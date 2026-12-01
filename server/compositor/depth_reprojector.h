@@ -25,71 +25,22 @@
 #include <array>
 #include <vulkan/vulkan_raii.hpp>
 
-// UBO mirror of server/compositor/shaders/reproject_splat.comp:
-// source clip -> target clip, plus depth sampling params.
-// mat4 arrays are column-major on both sides: xrt_matrix_4x4::v copies
-// straight across. The clip->clip product is folded on the CPU (one
-// mat4-vector per thread instead of two).
-struct reproject_splat_ubo
-{
-	xrt_matrix_4x4 clip_to_target;
-	float depth_rect[4]; // normalized depth sub-image: x, y, w, h
-	float depth_flip; // 1 = mirror rows (Vulkan-ordered source)
-	float src_reverse_z; // 1 = reverse-Z source (convert 1-z)
-	float pad[2];
-};
-static_assert(sizeof(reproject_splat_ubo) == 96);
-
-// UBO mirror of server/compositor/shaders/reproject_pull.comp:
-// target clip -> source clip, plus color sampling params.
-// The clip->clip product is folded on the CPU (one mat4-vector per
-// thread instead of two).
-struct reproject_pull_ubo
-{
-	xrt_matrix_4x4 dst_to_src;
-	float color_rect[4]; // normalized color sub-image: x, y, w, h
-	float color_flip; // 1 = mirror rows (Vulkan-ordered source)
-	float pad[3];
-};
-static_assert(sizeof(reproject_pull_ubo) == 96);
-
 namespace wivrn
 {
 struct vk_bundle;
 
-// Server-side 6DoF reprojection (v3): every commit carrying depth warps
-// the layer's own color+depth from its generation pose to the latest
-// predicted pose. No retained sources, no freshness tracking, no gates:
-// depth always travels paired with its color, so the warp reads the
-// layer images directly and runs at most once per commit.
-//
-// Two compute passes per eye: splat forwards each source pixel's depth
-// to the target pose (atomic min wins = foreground), pull warps color
-// backward per target pixel through the splatted depth
-// (premultiplied: valid (rgb, 1), holes black). A smear fill then copies
-// the nearest background-depth donor into each hole (verbatim texel:
-// smear instead of blur); holes with no background donor inside the
-// search radius, or no established background reference, stay black.
-//
-// Fixed owned scratch per (slot, eye): warped color + splat depth at
-// full render size — not a pool, no acquire/release. Per-warp
-// descriptor rewrites and UBO uploads land in the commit's slot, so
-// overlapping submits never share CPU-written state (the safety story
-// is slot ownership via image-busy lifetime, not the commit tail).
+// Server-side 6DoF reprojection stub: the compute warp
+// (splat/pull/bgmax/fill) is deleted pending the graphics mesh warp.
+// Same public interface so callers compile; reproject() always stands
+// down (returns false = degenerate/straight, records nothing), so the
+// packer never reads the views. Target color scratch + samplers are
+// kept — the mesh pass will reuse them.
 class depth_reprojector
 {
 public:
 	depth_reprojector(vk_bundle & vk, vk::Extent2D target_size, bool reverse_z);
 
-	// Warps one eye's layer images (generation pose/params) to
-	// dst_pose/dst_fov, recording into cmd. Slot selects the commit's
-	// per-slot scratch/UBO/sets (== compositor image index); view
-	// selects the eye. Norm-rects map each eye's sub-image; the flip
-	// flags select the per-plane row order (true = caller rows are
-	// Vulkan-ordered, top row first). Output ends in
-	// SHADER_READ_ONLY_OPTIMAL, ready to feed foveation (see
-	// get_views). Returns false on degenerate input (caller falls
-	// back: no warp recorded, slot's ready flag untouched).
+	// Warp stood down: always returns false, records nothing.
 	bool reproject(vk::raii::Device & device,
 	               vk::raii::CommandBuffer & cmd,
 	               int slot,
@@ -109,91 +60,29 @@ public:
 
 	std::array<vk::ImageView, 2> get_views(int slot);
 
-	// Warp scratch: per-eye target-view splat depth (R32Uint,
-	// DEPTH_SCALE-encoded NDC, 0xffffffff sentinel), GENERAL layout.
-	// Valid only after a recorded warp in this slot; consumed read-only
-	// by the depth packer. Slot-owned like everything above.
+	// Warp scratch views (mesh warp will produce dense depth codes
+	// here; sentinel only for clipped pixels). Currently aliases the
+	// target views as valid-but-unread handles — warped is never true
+	// so the packer never samples them.
 	std::array<vk::ImageView, 2> get_splat_views(int slot);
-	// Hole-depth scratch for this slot's warp (donor codes for
-	// filled holes, sentinel elsewhere). GENERAL layout, valid after
-	// the fill pass; consumed read-only by the depth packer.
-	std::array<vk::ImageView, 2> get_hole_views(int slot);
 
-	// Warp grid size (== splat/target allocation extent): the foveation
-	// warp_rect and the depth pack src extent must track this, never
-	// the stream staging size.
+	// Warp grid size: the foveation warp_rect and the depth pack src
+	// extent must track this, never the stream staging size.
 	vk::Extent2D target_extent() const
 	{
 		return extent;
 	}
 
 private:
-	// Depth encoding at construction (config source-reverse-z):
-	// reverse-Z sources are converted in the splat pass. Read once
-	// here so the hot path never touches the config.
-	const bool reverse_z;
 	const vk::Extent2D extent;
 
 	vk::raii::Sampler color_sampler = nullptr;
 	vk::raii::Sampler depth_sampler = nullptr;
 
-	// Per-(slot, eye) warped color targets (plain UNORM, sampled raw by
-	// foveation) plus per-(slot, eye) splatted foreground-depth scratch
-	// (R32_UINT, cleared each warp). Targets end SHADER_READ_ONLY,
-	// scratch ends GENERAL, between warps. Slot == compositor image
-	// index: the commit for images[i] only touches slot i, so a warp
-	// recording into slot i can never race a still-executing submit that
-	// used slot 1-i.
+	// Per-(slot, eye) warped color targets (plain UNORM scratch; the
+	// mesh pass will reuse them). Slot == compositor image index.
 	static constexpr size_t num_slots = 2;
-	std::array<std::array<bool, 2>, num_slots> warp_ready = {};
 	std::array<std::array<image_allocation, 2>, num_slots> target;
 	std::array<std::array<vk::raii::ImageView, 2>, num_slots> target_view{{{{nullptr, nullptr}}, {{nullptr, nullptr}}}};
-	std::array<std::array<image_allocation, 2>, num_slots> splat_depth;
-	std::array<std::array<vk::raii::ImageView, 2>, num_slots> splat_view{{{{nullptr, nullptr}}, {{nullptr, nullptr}}}};
-	// Hole-depth scratch: per-eye donor depth codes written by the fill
-	// pass for filled holes (sentinel elsewhere), consumed read-only by
-	// the depth packer. Lets the pack report background depth instead
-	// of pinning every disocclusion to FAR. Separate image (never the
-	// splat itself): holes read splat texels other holes would be
-	// writing, so in-place stores would make donor selection
-	// nondeterministic across runs.
-	std::array<std::array<image_allocation, 2>, num_slots> hole_depth;
-	std::array<std::array<vk::raii::ImageView, 2>, num_slots> hole_view{{{{nullptr, nullptr}}, {{nullptr, nullptr}}}};
-	// Coarse background reference: one R32_UINT texel per 64x64 block
-	// (perimeter-max splat depth, EMPTY-skipped). Same slot/eye
-	// ownership as splat/target; stays GENERAL between warps.
-	std::array<std::array<image_allocation, 2>, num_slots> bgmax;
-	std::array<std::array<vk::raii::ImageView, 2>, num_slots> bgmax_view{{{{nullptr, nullptr}}, {{nullptr, nullptr}}}};
-
-	// Splat: depth sampler + splat UBO + splat storage image.
-	// Pull: color sampler + pull UBO + splat storage image (read) +
-	// color storage target (write). Bgmax: splat storage image (read) +
-	// coarse reference storage image (write). Fill: splat storage image
-	// (read) + color storage target (read-write) + coarse reference
-	// storage image (read) + hole-depth image (write). Splat/pull sets are rewritten per warp (src
-	// views change per app frame); bgmax/fill sets reference only owned
-	// images and are written once. Only the UBO contents change
-	// otherwise. Per-(slot, eye): CPU rewrites are unordered by GPU
-	// barriers, so sharing one set across overlapping submits would race.
-	vk::raii::DescriptorSetLayout splat_ds_layout = nullptr;
-	vk::raii::PipelineLayout splat_layout = nullptr;
-	vk::raii::Pipeline splat_pipeline = nullptr;
-	vk::raii::DescriptorSetLayout pull_ds_layout = nullptr;
-	vk::raii::PipelineLayout pull_layout = nullptr;
-	vk::raii::Pipeline pull_pipeline = nullptr;
-	vk::raii::DescriptorSetLayout bgmax_ds_layout = nullptr;
-	vk::raii::PipelineLayout bgmax_layout = nullptr;
-	vk::raii::Pipeline bgmax_pipeline = nullptr;
-	vk::raii::DescriptorSetLayout fill_ds_layout = nullptr;
-	vk::raii::PipelineLayout fill_layout = nullptr;
-	vk::raii::Pipeline fill_pipeline = nullptr;
-	vk::raii::DescriptorPool pool = nullptr;
-	std::array<std::array<vk::DescriptorSet, 2>, num_slots> splat_sets;
-	std::array<std::array<vk::DescriptorSet, 2>, num_slots> pull_sets;
-	std::array<std::array<vk::DescriptorSet, 2>, num_slots> bgmax_sets;
-	std::array<std::array<vk::DescriptorSet, 2>, num_slots> fill_sets;
-
-	std::array<std::array<buffer_allocation, 2>, num_slots> splat_ubo;
-	std::array<std::array<buffer_allocation, 2>, num_slots> pull_ubo;
 };
 } // namespace wivrn

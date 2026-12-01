@@ -19,9 +19,9 @@
 /*
  * Virtual-depth pack (depth video stream, one dispatch per warped frame).
  *
- * Reads the warp's target-view splat depth (R32Uint, DEPTH_SCALE-encoded
- * NDC, 0xffffffff sentinel = no splat) for both eyes at full render size
- * and packs a foveated side-by-side 10-bit image: left eye in
+ * Reads the warp's per-eye dense depth (R32Uint, DEPTH_SCALE-encoded
+ * NDC, 0xffffffff sentinel = clipped pixel only) for both eyes at full
+ * render size and packs a foveated side-by-side 10-bit image: left eye in
  * x[0..half), right eye in x[half..2*half), each eye at per-eye stream
  * resolution with the SAME foveation tables as color (shared gaze center
  * and source size — the tables live in color's per-slot UBO, read-only
@@ -31,18 +31,18 @@
  * (foreground wins, order-independent): bilinear filtering of nonlinear
  * NDC would blend foreground/background into false mid-depths and halo
  * every silhouette. The sentinel is the max uint, so a plain min ignores
- * holes automatically; all-sentinel windows stay sentinel.
+ * clipped pixels automatically; all-sentinel windows stay sentinel.
  * No manual row flip: the shared y-tables already encode the
- * GL-ordered splat to top-down-wire mapping (same flip color
+ * GL-ordered warp depth to top-down-wire mapping (same flip color
  * foveation bakes in). Re-introducing one would mirror vertically
  * with no validation complaint.
  *
  * Linearisation runs only at depth resolution: zt back to eye meters
  * via the dst frustum near/far (same math as depth_viz's
  * linearize_depth, mirrored here), then 2mm/LSB quantize: valid codes
- * 0-1020 (0-2.040m); holes, sky pinned at 1.0 and beyond-range all pin
- * to 1023 (far). Codes 1021-1023 are a guard band absorbing lossy
- * wobble; the client decodes anything past 1020 as far. The client
+ * 0-1020 (0-2.040m); clipped pixels, sky pinned at 1.0 and
+ * beyond-range all pin to 1023 (far). Codes 1021-1023 are a guard band
+ * absorbing lossy wobble, decoded as far client-side. The client
  * compares in meters: reveal = !(virt strictly nearer than the
  * rasterized window), far-vs-far is a VR win.
  */
@@ -74,12 +74,6 @@ layout(set = 0, binding = 4) readonly buffer Tables
 	uint fy[2 * MAX_DIM];
 }
 tables;
-// Hole-depth views (donor splat codes for fill-repaired holes,
-// sentinel elsewhere): read-only here, same GENERAL layout as the
-// splat views.
-layout(set = 0, binding = 5, r32ui) readonly uniform uimage2D hole_l;
-layout(set = 0, binding = 6, r32ui) readonly uniform uimage2D hole_r;
-
 layout(push_constant) uniform Push
 {
 	float near_l;
@@ -93,7 +87,8 @@ pc;
 #define DEPTH_SENTINEL 0xffffffffu
 #define LSB_PER_M 500.0
 #define DEPTH_MAX_CODE 1023u
-// Valid codes 0-1020 (0-2.040m); holes/sky/beyond-range pin to FAR_CODE.
+// Valid codes 0-1020 (0-2.040m); clipped pixels, sky and
+// beyond-range pin to FAR_CODE.
 // 1021-1023 is a guard band absorbing lossy wobble, decoded as far
 // client-side.
 #define VALID_MAX_CODE 1020u
@@ -125,7 +120,7 @@ void main()
 	int iy = out_xy.y;
 
 	// Shared-table spans (same decode as foveation.comp): the tables
-	// already map GL-ordered splat rows to top-down output rows.
+	// already map GL-ordered warp-depth rows to top-down output rows.
 	uint xmin = tables.fx[MAX_DIM * iz + ix];
 	uint xmax = tables.fx[MAX_DIM * iz + ix + 1];
 	uint ymin = tables.fy[MAX_DIM * iz + iy];
@@ -142,7 +137,7 @@ void main()
 		ymin = ymax;
 		ymax = tmp;
 	}
-	// Belt-and-braces clamp against the splat: the shared tables always
+	// Belt-and-braces clamp against the warp depth image: the shared tables always
 	// cover exactly this image (same slot, same commit), but an OOB
 	// imageLoad is silent undefined behavior, never a validation error.
 	ivec2 splat_size = imageSize(splat_l);
@@ -158,12 +153,6 @@ void main()
 		{
 			uint v = iz == 1 ? imageLoad(splat_r, ivec2(x, y)).x
 			                 : imageLoad(splat_l, ivec2(x, y)).x;
-			// Fill-repaired disocclusion: prefer the donor's
-			// background depth over the splat sentinel (unfilled
-			// holes stay sentinel and pin FAR below as before).
-			if (v == DEPTH_SENTINEL)
-				v = iz == 1 ? imageLoad(hole_r, ivec2(x, y)).x
-				            : imageLoad(hole_l, ivec2(x, y)).x;
 			best = min(best, v);
 		}
 	}
@@ -171,7 +160,7 @@ void main()
 	float u10;
 	if (best == DEPTH_SENTINEL)
 	{
-		u10 = FAR_CODE; // hole: far
+		u10 = FAR_CODE; // clipped: far
 	}
 	else
 	{

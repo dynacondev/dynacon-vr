@@ -866,12 +866,14 @@ xrt_result_t compositor::layer_commit(xrt_graphics_sync_handle_t sync_handle)
 
 	cmd.writeTimestamp(vk::PipelineStageFlagBits::eBottomOfPipe, *query_pool, 1);
 
-	// Depth reprojection entry point (v3): a single depth layer warps
-	// from its own generation pose/images to the latest predicted pose,
-	// at most once per commit. Position matters: this records after q1
-	// so the queries bracket squash / warp / foveation in GPU order.
+	// Depth reprojection entry point: a single depth layer warps from
+	// its own generation pose/images to the latest predicted pose, at
+	// most once per commit. STUB stood down pending the mesh warp:
+	// reproject() always returns false, so every frame flows straight
+	// unchanged (no depth). Position matters: this records after q1 so
+	// the queries bracket squash / warp / foveation in GPU order.
 	// On a recorded warp the foveation call below reads the warp output
-	// with the dst poses; otherwise the frame flows straight unchanged.
+	// with the dst poses.
 	bool warped = false;
 	bool triage_time_warp = has_depth_src and depth_reprojection_enabled;
 	uint64_t triage_warp_start_ns = triage_time_warp ? uint64_t(os_monotonic_get_ns()) : 0;
@@ -1026,7 +1028,7 @@ xrt_result_t compositor::layer_commit(xrt_graphics_sync_handle_t sync_handle)
 	}
 
 	// Virtual-depth pack (stream 3): foveated MIN-gather over the
-	// warp's target-view splat (shared color tables, same gaze center
+	// warp's dense depth views (shared color tables, same gaze center
 	// and source size) down to per-eye stream res, linearise,
 	// quantize 2mm/LSB (valid 0-1020, far pins to 1023) into the SBS
 	// staging image (layer 3). Runs only on warped frames with
@@ -1071,20 +1073,19 @@ xrt_result_t compositor::layer_commit(xrt_graphics_sync_handle_t sync_handle)
 		// decoded pixel by +335 codes under 709-full). The pack
 		// dispatch writes neutral 0.5 through the out_cbcr view instead.
 
-		const auto splat_views = reprojector.get_splat_views(slot);
-		const auto hole_views = reprojector.get_hole_views(slot);
-		// Splat grid == warp grid (render size): the pack foveated-gathers
-		// from full warp res down to depth res, using color's per-slot
+		const auto depth_views = reprojector.get_splat_views(slot);
+		// Warp grid == render size: the pack foveated-gathers from
+		// full warp res down to depth res, using color's per-slot
 		// tables (foveate() ran above this commit — same slot, read-only
 		// here, never re-uploaded).
-		const auto splat_extent = reprojector.target_extent();
+		const auto warp_depth_extent = reprojector.target_extent();
 		if (packer.pack(
 		            vk.device,
 		            cmd,
 		            slot,
-		            splat_views[0],
-		            splat_views[1],
-		            splat_extent,
+		            depth_views[0],
+		            depth_views[1],
+		            warp_depth_extent,
 		            src_near_z[0],
 		            src_far_z[0],
 		            src_near_z[1],
@@ -1092,9 +1093,7 @@ xrt_result_t compositor::layer_commit(xrt_graphics_sync_handle_t sync_handle)
 		            *depth.out_y,
 		            *depth.out_cbcr,
 		            vk::Extent2D{depth_images[0].image.info().extent.width, depth_images[0].image.info().extent.height},
-		            foveation.tables_buffer(slot),
-		            hole_views[0],
-		            hole_views[1]))
+		            foveation.tables_buffer(slot)))
 		{
 			auto & depth_enc = encoders[3];
 			// Mirrors the color encoder handoff: single eColor barrier

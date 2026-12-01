@@ -29,13 +29,14 @@ struct vk_bundle;
 
 // Packs warped virtual depth for the depth video stream (stream_idx 3).
 //
-// Input: the warp's per-eye target-view splat images (R32Uint,
-// DEPTH_SCALE-encoded NDC, sentinel = no splat) at full render size, plus
+// Input: the warp's per-eye dense depth views (R32Uint,
+// DEPTH_SCALE-encoded NDC, sentinel = clipped pixel only — the mesh warp
+// covers every pixel, no disocclusion holes) at full render size, plus
 // the dst frustum near/far per eye, plus color's per-slot foveation
 // tables (shared gaze center and source size, read-only — never
 // re-uploaded here). Output: the Y plane (2D view on layer 3) of the
 // SBS staging image — left eye x[0..half), right eye x[half..2*half),
-// 10-bit 2mm/LSB valid codes 0-1020 (0-2.040m); holes, sky and
+// 10-bit 2mm/LSB valid codes 0-1020 (0-2.040m); clipped pixels, sky and
 // beyond-range pin to 1023 (far), 1021-1023 = guard band absorbing
 // lossy wobble, decoded as far. Each eye is foveated to per-eye stream
 // resolution with the same tables as color. The CbCr plane (2D R16G16
@@ -45,7 +46,7 @@ struct vk_bundle;
 // Gather is a variable-footprint MIN over the shared table spans
 // (foreground wins, order-independent): bilinear filtering of nonlinear
 // depth would blend foreground/background into false mid-depths.
-// The sentinel is the max uint, so a plain min ignores holes
+// The sentinel is the max uint, so a plain min ignores clipped pixels
 // automatically; all-sentinel windows stay sentinel. Linearisation +
 // quantize run at depth resolution. See shaders/depth_pack.comp.
 //
@@ -60,9 +61,8 @@ public:
 
 	// Records the pack into cmd. Returns false on degenerate input
 	// (nothing recorded). The caller owns layout/barrier transitions of
-	// dst_y/dst_cbcr (GENERAL on entry); splat and hole inputs must be
-	// visible for shader read (the warp's own barriers cover this when
-	// recorded after fill). dst_extent sizes the dispatch and must match
+	// dst_y/dst_cbcr (GENERAL on entry); depth inputs must be
+	// visible for shader read. dst_extent sizes the dispatch and must match
 	// the dst_y image.
 	bool pack(vk::raii::Device & device,
 	          vk::raii::CommandBuffer & cmd,
@@ -77,9 +77,7 @@ public:
 	          vk::ImageView dst_y,
 	          vk::ImageView dst_cbcr,
 	          vk::Extent2D dst_extent,
-	          vk::Buffer foveation_tables,
-	          vk::ImageView hole_l,
-	          vk::ImageView hole_r);
+	          vk::Buffer foveation_tables);
 
 private:
 	struct push
