@@ -215,6 +215,11 @@ struct configuration
 			realtime,
 		};
 		gpu_priority gpu_priority = gpu_priority::high;
+		// Mesh warp density relative to render resolution: mesh quads
+		// per dim = render extent / divisor (full=1, half=2,
+		// quarter=4, eighth=8). Color + encoded-depth targets always
+		// stay full render res; only the vertex sampling rate changes.
+		std::string mesh_density = "half";
 	};
 	reprojection reprojection;
 

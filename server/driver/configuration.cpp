@@ -804,6 +804,24 @@ configuration::configuration()
 							U_LOG_W("reprojection.gpu-priority must be \"medium\", \"high\" or \"realtime\", ignoring");
 					}
 				}
+				if (auto jt = it->find("mesh-density"); jt != it->end())
+				{
+					if (not jt->is_string())
+						U_LOG_W("reprojection.mesh-density must be a string, ignoring");
+					else
+					{
+						const auto value = jt->get<std::string>();
+						if (value == "full" or value == "half" or value == "quarter" or value == "eighth")
+							reprojection.mesh_density = value;
+						else if (value == "eigth")
+						{
+							U_LOG_W("reprojection.mesh-density \"eigth\" is deprecated, use \"eighth\"");
+							reprojection.mesh_density = "eighth";
+						}
+						else
+							U_LOG_W("reprojection.mesh-density must be \"full\", \"half\", \"quarter\" or \"eighth\", ignoring");
+					}
+				}
 			}
 		}
 
