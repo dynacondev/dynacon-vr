@@ -104,6 +104,7 @@ struct reprojection_switches
 {
 	bool enabled;
 	bool source_reverse_z;
+	std::string mesh_density;
 };
 
 const reprojection_switches & cached_reprojection_switches()
@@ -113,6 +114,7 @@ const reprojection_switches & cached_reprojection_switches()
 		return reprojection_switches{
 		        config.reprojection.enabled,
 		        config.reprojection.source_reverse_z,
+		        config.reprojection.mesh_density,
 		};
 	}();
 	return switches;
@@ -866,14 +868,13 @@ xrt_result_t compositor::layer_commit(xrt_graphics_sync_handle_t sync_handle)
 
 	cmd.writeTimestamp(vk::PipelineStageFlagBits::eBottomOfPipe, *query_pool, 1);
 
-	// Depth reprojection entry point: a single depth layer warps from
-	// its own generation pose/images to the latest predicted pose, at
-	// most once per commit. STUB stood down pending the mesh warp:
-	// reproject() always returns false, so every frame flows straight
-	// unchanged (no depth). Position matters: this records after q1 so
-	// the queries bracket squash / warp / foveation in GPU order.
-	// On a recorded warp the foveation call below reads the warp output
-	// with the dst poses.
+	// Depth reprojection entry point (mesh warp): a single depth layer
+	// warps from its own generation pose/images to the latest predicted
+	// pose, at most once per commit. Position matters: this records
+	// after q1 so the queries bracket squash / warp / foveation in GPU
+	// order. On a recorded warp the foveation call below reads the warp
+	// output with the dst poses; otherwise the frame flows straight
+	// unchanged.
 	bool warped = false;
 	bool triage_time_warp = has_depth_src and depth_reprojection_enabled;
 	uint64_t triage_warp_start_ns = triage_time_warp ? uint64_t(os_monotonic_get_ns()) : 0;
@@ -1480,7 +1481,8 @@ compositor::compositor(wivrn_session & session) :
         reprojector(
                 vk,
                 warp_extent(session.get_info()),
-                cached_reprojection_switches().source_reverse_z),
+                cached_reprojection_switches().source_reverse_z,
+                cached_reprojection_switches().mesh_density),
         packer(vk),
         depth_reprojection_enabled(cached_reprojection_switches().enabled)
         // depth_images left default-constructed (empty) here and filled
@@ -1592,9 +1594,10 @@ compositor::compositor(wivrn_session & session) :
 	u_var_add_f32_timing(this, &squasher_times.var, "layers processing");
 	u_var_add_f32_timing(this, &foveation_times.var, "foveation");
 	u_var_add_f32_timing(this, &warp_times.var, "warp");
-	U_LOG_I("depth reprojection %s (source-reverse-z %s)",
+	U_LOG_I("depth reprojection %s (source-reverse-z %s, mesh-density %s)",
 	        depth_reprojection_enabled ? "enabled" : "disabled",
-	        cached_reprojection_switches().source_reverse_z ? "true" : "false");
+	        cached_reprojection_switches().source_reverse_z ? "true" : "false",
+	        cached_reprojection_switches().mesh_density.c_str());
 
 	// Start the thread after everything is initialized
 	encoder_thread = std::jthread{[&](std::stop_token t) { encoder_work(t); }};
