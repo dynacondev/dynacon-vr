@@ -1,0 +1,117 @@
+/*
+ * WiVRn VR streaming
+ * Copyright (C) 2026  Patrick Nicolas <patricknicolas@laposte.net>
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <https://www.gnu.org/>.
+ */
+
+/*
+ * Mesh warp vertex stage (Vulkan).
+ *
+ * One thread per mesh vertex: taps the layer depth image through the
+ * eye's sub-image rect, unprojects with the render (source) inverses
+ * and reprojects to the target pose — the same math as the deleted
+ * reproject_splat.comp (same UBO fold, same sky rule, same row flip),
+ * only the tail differs: the GL-style target clip is remapped to
+ * Vulkan (z 0..1) for gl_Position. Behind-camera verts (w <= 0) are
+ * left for the rasterizer to clip — no abs(w) fold-over (that would
+ * mirror-project them onto the frame).
+ *
+ * Edge handling mirrors the original openwarp mesh warp: each vertex
+ * also takes the min of 6 depth taps one mesh quad away, and when the
+ * center sits further than edge_tolerance behind that min it snaps
+ * forward. This collapses stretched quads at silhouettes (less
+ * rubber-sheet) without creating holes — the smear IS the fill.
+ *
+ * Warp math follows the OpenWarp family (https://github.com/Zee2/openwarp,
+ * NCSA-licensed).
+ */
+
+#version 450
+
+layout(location = 0) in vec2 in_uv;
+
+layout(set = 0, binding = 0) uniform sampler2D src_depth;
+
+layout(set = 0, binding = 2) uniform WarpUBO
+{
+	mat4 clip_to_target; // source clip -> target clip (render_inv_vp then warp_vp, folded on CPU)
+	vec4 depth_rect; // normalized depth sub-image: x, y, w, h
+	float depth_flip; // 1 = mirror rows (Vulkan-ordered source)
+	float src_reverse_z; // 1 = reverse-Z source (convert 1-z)
+	vec2 _pad0;
+	vec4 color_rect; // normalized color sub-image (fragment use; here for a shared layout)
+	float color_flip; // 1 = mirror rows (fragment use; here for a shared layout)
+	float edge_tolerance; // bleed compare threshold, NDC units (~1e-4)
+	vec2 bleed_quad; // min-neighbor tap distance, depth-UV units (one mesh quad)
+} ubo;
+
+layout(location = 0) out vec2 warp_uv;
+
+void main()
+{
+	vec2 guv = in_uv;
+	vec2 dguv = vec2(guv.x, guv.y + ubo.depth_flip * (1.0 - 2.0 * guv.y));
+	vec2 duv = ubo.depth_rect.xy + dguv * ubo.depth_rect.zw;
+
+	// Source depth is standard 0..1 nonlinear (reverse-Z sources are
+	// converted here, once, instead of in a separate resolve pass).
+	// Taps convert before the min: for reverse-Z nearer is larger, so
+	// the min must run on converted values to keep picking the
+	// foreground.
+	float rev = ubo.src_reverse_z;
+	float zraw = textureLod(src_depth, duv, 0.0).x;
+	float z = mix(zraw, 1.0 - zraw, rev);
+
+	// Sky rule: clear pixels sit at exactly 1.0 (== far plane). Snap
+	// near-1.0 dust to exactly far; everything else passes through
+	// untouched. (A previous min(z, 0.995) here collapsed the whole
+	// 1.5 m..far range onto ~1.5 m: 0.995 sits at ~200x near whenever
+	// far>>near. Do not reintroduce a buffer-space clamp.)
+	if (z >= 1.0 - 1e-6)
+		z = 1.0;
+
+	float zn = z * 2.0 - 1.0;
+
+	// Bleed collapse: min over 6 taps one mesh quad away, compared in
+	// NDC units exactly like the openwarp original.
+	vec2 q = ubo.bleed_quad;
+	float lraw = textureLod(src_depth, duv - vec2(q.x, 0.0), 0.0).x;
+	float rraw = textureLod(src_depth, duv + vec2(q.x, 0.0), 0.0).x;
+	float draw = textureLod(src_depth, duv - vec2(0.0, q.y), 0.0).x;
+	float uraw = textureLod(src_depth, duv + vec2(0.0, q.y), 0.0).x;
+	float e1raw = textureLod(src_depth, duv + vec2(q.x, q.y) * 1.41421356, 0.0).x;
+	float e2raw = textureLod(src_depth, duv - vec2(q.x, q.y) * 1.41421356, 0.0).x;
+	float l = mix(lraw, 1.0 - lraw, rev);
+	float r = mix(rraw, 1.0 - rraw, rev);
+	float d = mix(draw, 1.0 - draw, rev);
+	float u = mix(uraw, 1.0 - uraw, rev);
+	float e1 = mix(e1raw, 1.0 - e1raw, rev);
+	float e2 = mix(e2raw, 1.0 - e2raw, rev);
+	float outlier = min(min(min(l, r), min(d, u)), min(e1, e2));
+	float outlier_n = outlier * 2.0 - 1.0;
+	if (zn - outlier_n > ubo.edge_tolerance)
+		z = outlier;
+
+	vec4 clip_pos = vec4(guv * 2.0 - 1.0, z * 2.0 - 1.0, 1.0);
+	vec4 result = ubo.clip_to_target * clip_pos;
+
+	// GL-style target clip -> Vulkan: x/y pass through (positive
+	// viewport keeps the GL row order the foveation tables expect),
+	// z remaps [-1,1] -> [0,1]. w <= 0 (behind the target camera)
+	// clips in the rasterizer — the old mesh abs(w) is deliberately
+	// gone, it used to mirror-project those verts onto the frame.
+	gl_Position = vec4(result.xy, (result.z + result.w) * 0.5, result.w);
+	warp_uv = guv;
+}
