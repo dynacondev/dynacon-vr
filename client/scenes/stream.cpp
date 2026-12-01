@@ -2905,7 +2905,18 @@ void scenes::stream::render(const XrFrameState & frame_state)
 						constexpr float op = 1;
 						if (not draw_visible(oid, mvp))
 							return;
-						out.push_back({oid, mvp, op, reversed});
+						// Model-space eye per view for the band's straddle-case
+						// 3D facing test (screen-space areas are garbage when a
+						// triangle crosses the near plane).
+						glm::mat4 inv_model = glm::inverse(model);
+						std::array<glm::vec3, 2> eye_model;
+						for (uint32_t view = 0; view < view_count; ++view)
+						{
+							const auto & ep = sync_pose[view].position;
+							glm::vec4 em = inv_model * glm::vec4(ep.x, ep.y, ep.z, 1.f);
+							eye_model[view] = glm::vec3(em);
+						}
+						out.push_back({oid, mvp, op, reversed, eye_model});
 					};
 					for (auto & [oid, ost]: passthrough_objects)
 					{

@@ -114,6 +114,11 @@ public:
 		std::array<glm::mat4, 2> mvp;
 		float opacity = 1;
 		bool reverse = false;
+		// Model-space eye position per eye (inverse(model) * eye world):
+		// lets the band classify facing in 3D when a triangle straddles
+		// the near plane (screen-space areas are garbage there).
+		// Filled by the scene per draw; raster ignores it.
+		std::array<glm::vec3, 2> eye_model{};
 	};
 
 	// Feather spread from feather-px (shared with the scene only for
@@ -292,7 +297,7 @@ private:
 	// working depth — the next use is a CLEAR with initialLayout
 	// UNDEFINED, which legally discards); stencil LOADs the mark;
 	// color LOAD/STOREs. Push-only layout
-	// (140B: MVP pair + opacity + viewport size), no descriptors.
+	// (176B: MVP pair + opacity + viewport size + eye pair), no descriptors.
 	vk::raii::PipelineLayout band_layout{nullptr};
 	// Band draw set (no depth test anywhere, no bias, no tuning;
 	// order-independent nearest-edge-wins: outer MAX, inner MIN):
