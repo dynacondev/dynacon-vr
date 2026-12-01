@@ -107,6 +107,16 @@ void main()
 	vec4 clip_pos = vec4(guv * 2.0 - 1.0, z * 2.0 - 1.0, 1.0);
 	vec4 result = ubo.clip_to_target * clip_pos;
 
+	// Far clamp: depth at/beside the far plane (sky) reprojects
+	// marginally past w on backward motion; without this the rasterizer
+	// clips those verts and the sky flickers black. Clamping pins them
+	// onto the far plane (the fragment then encodes FAR) instead of
+	// discarding them — show the pixel unless there is truly nothing to
+	// show. w <= 0 (behind the target camera) is left alone so it
+	// still clips.
+	if (result.w > 0.0)
+		result.z = min(result.z, result.w);
+
 	// GL-style target clip -> Vulkan: x/y pass through (positive
 	// viewport keeps the GL row order the foveation tables expect),
 	// z remaps [-1,1] -> [0,1]. w <= 0 (behind the target camera)
