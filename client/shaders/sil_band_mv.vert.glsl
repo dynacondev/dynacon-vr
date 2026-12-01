@@ -30,8 +30,11 @@
 // (gl_ViewIndex selects, plain integer indexing, no mat3/ternary).
 // Non-silhouette edges collapse to a behind-far point (zero
 // fragments, static instance count, no compaction pass). Behind-camera
-// edges (any w <= 0) collapse too: the binary raster clips those
-// correctly, the band just stays out of its way (aliasing, no hole).
+// edges (either endpoint w <= 0, or both opposites behind) collapse
+// too: the binary raster clips those correctly on its own, the band
+// just stays out of its way (aliasing, no hole). A single behind-plane
+// opposite vert never collapses: the edge emits with the in-front
+// opposite as its front (fail-safe over-reveal).
 // Degenerate screen edges (< 1e-6 px) collapse (NaN-guard).
 //
 // c1 == c0 (bitwise, inline copies of one vertex) marks a forced emit:
@@ -68,17 +71,27 @@ void main()
 	vec4 cc1 = M * vec4(c1, 1.0);
 	vec2 vp = vec2(pc.vp_w, pc.vp_h);
 	bool forced = all(equal(c0, c1));
-	float mw = min(min(ca.w, cb.w), min(cc0.w, cc1.w));
+	// Near-plane gate: the quad spans the edge endpoints, so only they
+	// must be in front. A behind-plane opposite vert must never kill a
+	// visible rim quad (it carries no quad pixels); the front fallback
+	// below keeps fC valid by taking the in-front opposite instead.
+	// All four in front: exact facing test. Edge in front with one
+	// opposite behind: emit unconditionally (fail-safe over-reveal —
+	// the garbage projected position can't classify facing). Edge
+	// itself behind, or both opposites behind: collapse (the binary
+	// raster clips those correctly on its own).
+	float mw_edge = min(ca.w, cb.w);
+	bool c0ok = cc0.w > 1e-6;
+	bool c1ok = cc1.w > 1e-6;
 	vec2 pa = (ca.xy / ca.w * 0.5 + 0.5) * vp;
 	vec2 pb = (cb.xy / cb.w * 0.5 + 0.5) * vp;
 	vec2 p0 = (cc0.xy / cc0.w * 0.5 + 0.5) * vp;
 	vec2 p1 = (cc1.xy / cc1.w * 0.5 + 0.5) * vp;
 	float area0 = (pb.x - pa.x) * (p0.y - pa.y) - (pb.y - pa.y) * (p0.x - pa.x);
 	float area1 = (pa.x - pb.x) * (p1.y - pb.y) - (pa.y - pb.y) * (p1.x - pb.x);
-	// Behind-camera gate covers the forced path too: negative-w
-	// division yields garbage pixel positions, so collapse (the binary
-	// raster clips those correctly on its own).
-	bool sil = mw > 1e-6 && (forced || area0 * area1 < 0.0);
+	bool all_in_front = mw_edge > 1e-6 && c0ok && c1ok;
+	bool sil = all_in_front ? (forced || area0 * area1 < 0.0)
+	                        : (mw_edge > 1e-6 && (c0ok || c1ok));
 	vec2 e = pb - pa;
 	float len = length(e);
 	if (!sil || len < 1e-6)
@@ -94,7 +107,17 @@ void main()
 	}
 	vec2 t = e / len;
 	vec2 n = vec2(-t.y, t.x);
-	vec2 front = area0 > 0.0 ? p0 : p1;
+	// Never derive the front from a behind-plane vert (its projected
+	// position is garbage from the negative-w divide) — take the
+	// in-front opposite; all-in-front keeps the area pick. The picked
+	// side stays self-consistent for the inner clip below.
+	vec2 front;
+	if (c0ok && !c1ok)
+		front = p0;
+	else if (c1ok && !c0ok)
+		front = p1;
+	else
+		front = area0 > 0.0 ? p0 : p1;
 	float s = dot(front - pa, n) >= 0.0 ? 1.0 : -1.0;
 	// Strip corners 0..3: (a,-) (a,+) (b,-) (b,+).
 	bool is_b = gl_VertexIndex >= 2;
