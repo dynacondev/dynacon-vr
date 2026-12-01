@@ -55,23 +55,16 @@ static_assert(sizeof(silhouette_mv_push) <= 256);
 
 // Explicit silhouette band push block (sil_band_mv.vert): per-eye MVP
 // pair + opacity + target size in pixels for the screen-space quad
-// expansion + per-eye model-space eye position for the 3D facing test
-// (straddling triangles only). 176B exceeds the 128-byte minimum;
-// Adreno 740 provides 256B (asserted where the band layout is built).
+// expansion. 140B exceeds the 128-byte minimum; Adreno 740 provides
+// 256B (asserted where the band layout is built).
 struct band_push
 {
 	std::array<glm::mat4, 2> mvp;
 	float opacity = 1;
 	float vp_w = 0;
 	float vp_h = 0;
-	float _pad0 = 0; // align eye to 16 (GLSL vec4 array stride)
-	// Model-space eye per eye (w unused): 3D facing when screen-space
-	// areas are garbage (near-plane straddle). Matches
-	// `vec4 eye_model[2]` at offset 144 in the shader.
-	std::array<glm::vec4, 2> eye{};
 };
-static_assert(sizeof(band_push) == 176);
-static_assert(offsetof(band_push, eye) == 144);
+static_assert(sizeof(band_push) == 140);
 static_assert(sizeof(band_push) <= 256);
 
 // Explicit silhouette band design (deterministic, depth-free): the
@@ -1002,7 +995,7 @@ feather_mask_renderer::feather_mask_renderer(vk::raii::Device & device_,
 	// file-scope band_push above); Adreno 740 provides 256B (same
 	// assertion as the silhouette layout above).
 	if (physical_device.getProperties().limits.maxPushConstantsSize < sizeof(band_push))
-		throw std::runtime_error("feather silhouette band needs 176B push constants");
+		throw std::runtime_error("feather silhouette band needs 140B push constants");
 	{
 		vk::PushConstantRange band_push_range{
 		        .stageFlags = vk::ShaderStageFlagBits::eVertex,
@@ -2812,7 +2805,7 @@ void feather_mask_renderer::record(vk::raii::CommandBuffer & cmd,
 				if (!draw_visible(d, e, 4))
 					continue;
 				cmd.pushConstants<band_push>(*band_layout, vk::ShaderStageFlagBits::eVertex, 0,
-				                             band_push{.mvp = {{d.mvp[0], d.mvp[1]}}, .opacity = d.opacity, .vp_w = (float)e.width, .vp_h = (float)e.height, .eye = {{glm::vec4(d.eye_model[0], 1.f), glm::vec4(d.eye_model[1], 1.f)}}});
+				                             band_push{.mvp = {{d.mvp[0], d.mvp[1]}}, .opacity = d.opacity, .vp_w = (float)e.width, .vp_h = (float)e.height});
 				cmd.bindVertexBuffers(1, (vk::Buffer)mit->second.edge_buffer, (vk::DeviceSize)0);
 				cmd.draw(4, mit->second.edge_count, 0, 0);
 				++n_draws;
