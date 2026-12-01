@@ -54,8 +54,8 @@ layout(local_size_x = 8, local_size_y = 8, local_size_z = 1) in;
 // Must match foveation.comp's table layout (same shared buffer).
 #define MAX_DIM 4097
 
-layout(set = 0, binding = 0, r32ui) readonly uniform uimage2D splat_l;
-layout(set = 0, binding = 1, r32ui) readonly uniform uimage2D splat_r;
+layout(set = 0, binding = 0, r32ui) readonly uniform uimage2D depth_l;
+layout(set = 0, binding = 1, r32ui) readonly uniform uimage2D depth_r;
 // Y plane of the depth staging image, 2D view on layer 3 (SBS canvas,
 // 10-bit in R16). Geometry derives from the actual image (never
 // hardcoded).
@@ -140,19 +140,19 @@ void main()
 	// Belt-and-braces clamp against the warp depth image: the shared tables always
 	// cover exactly this image (same slot, same commit), but an OOB
 	// imageLoad is silent undefined behavior, never a validation error.
-	ivec2 splat_size = imageSize(splat_l);
-	xmin = min(xmin, uint(splat_size.x));
-	xmax = min(xmax, uint(splat_size.x));
-	ymin = min(ymin, uint(splat_size.y));
-	ymax = min(ymax, uint(splat_size.y));
+	ivec2 depth_size = imageSize(depth_l);
+	xmin = min(xmin, uint(depth_size.x));
+	xmax = min(xmax, uint(depth_size.x));
+	ymin = min(ymin, uint(depth_size.y));
+	ymax = min(ymax, uint(depth_size.y));
 
 	uint best = DEPTH_SENTINEL;
 	for (uint y = ymin; y < ymax; ++y)
 	{
 		for (uint x = xmin; x < xmax; ++x)
 		{
-			uint v = iz == 1 ? imageLoad(splat_r, ivec2(x, y)).x
-			                 : imageLoad(splat_l, ivec2(x, y)).x;
+			uint v = iz == 1 ? imageLoad(depth_r, ivec2(x, y)).x
+			                 : imageLoad(depth_l, ivec2(x, y)).x;
 			best = min(best, v);
 		}
 	}

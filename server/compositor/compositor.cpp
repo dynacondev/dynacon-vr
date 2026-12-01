@@ -1074,7 +1074,7 @@ xrt_result_t compositor::layer_commit(xrt_graphics_sync_handle_t sync_handle)
 		// decoded pixel by +335 codes under 709-full). The pack
 		// dispatch writes neutral 0.5 through the out_cbcr view instead.
 
-		const auto depth_views = reprojector.get_splat_views(slot);
+		const auto depth_views = reprojector.get_depth_views(slot);
 		// Warp grid == render size: the pack foveated-gathers from
 		// full warp res down to depth res, using color's per-slot
 		// tables (foveate() ran above this commit — same slot, read-only

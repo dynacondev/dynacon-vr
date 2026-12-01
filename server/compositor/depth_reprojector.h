@@ -112,7 +112,7 @@ public:
 	// the mesh covers every other pixel), GENERAL layout. Valid only
 	// after a recorded warp in this slot; consumed read-only by the
 	// depth packer. Slot-owned like everything above.
-	std::array<vk::ImageView, 2> get_splat_views(int slot);
+	std::array<vk::ImageView, 2> get_depth_views(int slot);
 
 	// Warp grid size (== target/encode allocation extent): the foveation
 	// warp_rect and the depth pack src extent must track this, never

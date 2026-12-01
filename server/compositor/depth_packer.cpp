@@ -133,8 +133,8 @@ depth_packer::depth_packer(vk_bundle & vk)
 bool depth_packer::pack(vk::raii::Device & device,
                         vk::raii::CommandBuffer & cmd,
                         int slot,
-                        vk::ImageView splat_l,
-                        vk::ImageView splat_r,
+                        vk::ImageView depth_l,
+                        vk::ImageView depth_r,
                         vk::Extent2D src_extent,
                         float near_l,
                         float far_l,
@@ -153,17 +153,17 @@ bool depth_packer::pack(vk::raii::Device & device,
 		return false;
 	if (not(near_l > 0 and far_l > near_l and near_r > 0 and far_r > near_r))
 		return false;
-	if (splat_l == vk::ImageView{} or splat_r == vk::ImageView{} or dst_y == vk::ImageView{} or dst_cbcr == vk::ImageView{})
+	if (depth_l == vk::ImageView{} or depth_r == vk::ImageView{} or dst_y == vk::ImageView{} or dst_cbcr == vk::ImageView{})
 		return false;
 	if (foveation_tables == vk::Buffer{})
 		return false;
 
-	vk::DescriptorImageInfo splat_l_info{
-	        .imageView = splat_l,
+	vk::DescriptorImageInfo depth_l_info{
+	        .imageView = depth_l,
 	        .imageLayout = vk::ImageLayout::eGeneral,
 	};
-	vk::DescriptorImageInfo splat_r_info{
-	        .imageView = splat_r,
+	vk::DescriptorImageInfo depth_r_info{
+	        .imageView = depth_r,
 	        .imageLayout = vk::ImageLayout::eGeneral,
 	};
 	vk::DescriptorImageInfo dst_info{
@@ -185,14 +185,14 @@ bool depth_packer::pack(vk::raii::Device & device,
 	                .dstBinding = 0,
 	                .descriptorCount = 1,
 	                .descriptorType = vk::DescriptorType::eStorageImage,
-	                .pImageInfo = &splat_l_info,
+	                .pImageInfo = &depth_l_info,
 	        },
 	        vk::WriteDescriptorSet{
 	                .dstSet = sets[slot],
 	                .dstBinding = 1,
 	                .descriptorCount = 1,
 	                .descriptorType = vk::DescriptorType::eStorageImage,
-	                .pImageInfo = &splat_r_info,
+	                .pImageInfo = &depth_r_info,
 	        },
 	        vk::WriteDescriptorSet{
 	                .dstSet = sets[slot],

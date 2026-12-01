@@ -808,7 +808,7 @@ std::array<vk::ImageView, 2> depth_reprojector::get_views(int slot)
 	return {*target_view[slot][0], *target_view[slot][1]};
 }
 
-std::array<vk::ImageView, 2> depth_reprojector::get_splat_views(int slot)
+std::array<vk::ImageView, 2> depth_reprojector::get_depth_views(int slot)
 {
 	return {*enc_view[slot][0], *enc_view[slot][1]};
 }
