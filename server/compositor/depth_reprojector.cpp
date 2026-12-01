@@ -727,12 +727,14 @@ bool depth_reprojector::reproject(
 	                .clearValue = clear_enc,
 	        },
 	};
+	vk::ClearValue clear_depth{};
+	clear_depth.depthStencil = vk::ClearDepthStencilValue{1.0f, 0};
 	vk::RenderingAttachmentInfo depth_attachment{
 	        .imageView = *transient_view[slot][view],
 	        .imageLayout = vk::ImageLayout::eDepthAttachmentOptimal,
 	        .loadOp = vk::AttachmentLoadOp::eClear,
 	        .storeOp = vk::AttachmentStoreOp::eDontCare,
-	        .clearValue = vk::ClearDepthStencilValue{1.0f, 0},
+	        .clearValue = clear_depth,
 	};
 	vk::RenderingInfo rendering{
 	        .renderArea = vk::Rect2D{{0, 0}, extent},
