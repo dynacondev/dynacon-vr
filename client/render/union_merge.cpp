@@ -174,7 +174,7 @@ bool union_merge_renderer::ensure(xr::instance & inst, xr::session & sess, vk::F
 	// above suppressing recovery forever against stale targets.
 	vk::Format new_format = format;
 	vk::Extent2D new_extent{(uint32_t)w, (uint32_t)h};
-	// Merge dims are even (pinned half of 64-aligned full), asserted loudly.
+	// Merge dims are even (pinned quarter of 64-aligned full), asserted loudly.
 	assert(w % 2 == 0 and h % 2 == 0);
 	vk::Extent2D merge_extent = new_extent;
 	swapchain_ = xr::swapchain(inst, sess, *device, new_format, w, h, 1, 2);
@@ -203,7 +203,7 @@ bool union_merge_renderer::ensure(xr::instance & inst, xr::session & sess, vk::F
 		targets.back().view = vk::raii::ImageView(*device, iv_info);
 	}
 	// Owned targets (not swapchain): layer + verdict + merged all at
-	// the pinned half-res merge size. Rebuilt under the same
+	// the pinned quarter-res merge size. Rebuilt under the same
 	// waitIdle above; the mesh buffers survive (extent-independent).
 	// The layer and verdict keep their own framebuffers (own RPs);
 	// merged rides the per-image fold framebuffer (null renderpass =
@@ -264,7 +264,7 @@ bool union_merge_renderer::ensure(xr::instance & inst, xr::session & sess, vk::F
 	                     &geom_renderpass);
 	merged_ = make_owned(new_format, new_extent, vk::ImageUsageFlagBits::eColorAttachment | vk::ImageUsageFlagBits::eSampled, nullptr);
 	verdict_ = make_owned(verdict_format, merge_extent, vk::ImageUsageFlagBits::eColorAttachment | vk::ImageUsageFlagBits::eSampled, &verdict_rp);
-	// Sensor-compare copy + dilate scratch (R16F half res): sampled by
+	// Sensor-compare copy + dilate scratch (R16F quarter res): sampled by
 	// the feather compare, written by record_copy below. TRANSFER_SRC
 	// (layer clone) + TRANSFER_DST (copy receive) on top of the
 	// attachment/sampled use. FBs ride the LOAD twin (copy raster) and
@@ -339,7 +339,7 @@ bool union_merge_renderer::ensure(xr::instance & inst, xr::session & sess, vk::F
 		                                 });
 	}
 	// Foveation index maps (SSBO pair, host-visible): per-eye packed
-	// index per half-res loop pixel, same layout as the shader reads.
+	// index per quarter-res loop pixel, same layout as the shader reads.
 	verdict_tables_bytes = vk::DeviceSize(2 * (merge_extent.width + merge_extent.height)) * sizeof(uint32_t);
 	for (auto & t: verdict_tables)
 	{
@@ -355,7 +355,7 @@ bool union_merge_renderer::ensure(xr::instance & inst, xr::session & sess, vk::F
 		        },
 		        "union merge verdict tables");
 	}
-	spdlog::info("Union merge layer targets (pinned half): layer {}x{} merged {}x{} verdict {}x{} tables {}B",
+	spdlog::info("Union merge layer targets (pinned quarter): layer {}x{} merged {}x{} verdict {}x{} tables {}B",
 	             new_extent.width, new_extent.height, new_extent.width, new_extent.height,
 	             new_extent.width, new_extent.height, verdict_tables_bytes);
 	// Commit only after the whole rebuild succeeded (see above).
@@ -1021,7 +1021,7 @@ void union_merge_renderer::init_pipelines(vk::Format format)
 	// Standalone verdict renderpass (single attachment, multiview):
 	// the verdict runs ahead of the fold in its own RP (CLEAR-to-1
 	// semantics + content-box scissor differ from the fold, not the
-	// size: same pinned half extent). CLEAR-to-1 (opt #A box) +
+	// size: same pinned quarter extent). CLEAR-to-1 (opt #A box) +
 	// STORE + SHADER_READ final (viz samples it after the frame).
 	vk::AttachmentDescription verdict_attachment{
 	        .format = verdict_format,
@@ -1060,7 +1060,7 @@ void union_merge_renderer::init_pipelines(vk::Format format)
 	// layouts for layer/virt, FRAG-only, same Adreno-safe pattern as
 	// the merge): verdict reads layer NEAREST + SBS virt (handle-generation
 	// sampler); apply reads merged NEAREST (exact) + verdict NEAREST
-	// (1:1 — the smooth reveal ramp comes from the half-res feather
+	// (1:1 — the smooth reveal ramp comes from the quarter-res feather
 	// blur itself).
 	vk::SamplerCreateInfo nearest_info{
 	        .magFilter = vk::Filter::eNearest,
@@ -1351,7 +1351,7 @@ void union_merge_renderer::record_base(vk::raii::CommandBuffer & cmd, std::span<
 		}
 		else
 		{
-			// Pinned half-res working pixels: the verdict loop below runs
+			// Pinned quarter-res working pixels: the verdict loop below runs
 		// at the merge size, so the box is mapped there directly.
 		const float W = (float)layer_extent_.width, H = (float)layer_extent_.height;
 			int32_t px0 = std::max<int32_t>(0, (int32_t)((minx * 0.5f + 0.5f) * W) - 2);
@@ -1387,7 +1387,7 @@ void union_merge_renderer::record_base(vk::raii::CommandBuffer & cmd, std::span<
 	                });
 	// Full-layer scissor, set explicitly: prior passes in this command
 	// buffer may leave narrowed boxes behind (per-draw unions). The
-	// raster covers the whole (half-res) layer by design.
+	// raster covers the whole (quarter-res) layer by design.
 	cmd.setScissor(0, vk::Rect2D{.offset = {0, 0}, .extent = layer_extent_});
 	cmd.bindPipeline(vk::PipelineBindPoint::eGraphics, *geom_pipeline);
 	for (const auto & d: draws)
@@ -1939,7 +1939,7 @@ void union_merge_renderer::record_verdict(vk::raii::CommandBuffer & cmd,
 	                        .maxDepth = 1,
 	                });
 	// Full-layer scissor default; narrowed to the content box for the
-	// draw when non-empty (opt #A, box already in half pixels).
+	// draw when non-empty (opt #A, box already in quarter pixels).
 	cmd.setScissor(0, vk::Rect2D{.offset = {0, 0}, .extent = layer_extent_});
 	// Content-box verdict: draw only the box — outside it the CLEAR
 	// above already wrote reveal-1, exact. Empty box skips the update
@@ -2069,7 +2069,7 @@ bool union_merge_renderer::record_finish(vk::raii::CommandBuffer & cmd,
 	if (image_index >= targets.size())
 		return false;
 
-	// Single pinned half-res size: submit image, merged target, layer
+	// Single pinned quarter-res size: submit image, merged target, layer
 	// and verdict all share it. The apply below reads extent.
 	assert(extent.width == layer_extent_.width and extent.height == layer_extent_.height);
 
@@ -2120,7 +2120,7 @@ bool union_merge_renderer::record_finish(vk::raii::CommandBuffer & cmd,
 
 	// Apply pass into the acquired submit image. Verdict path:
 	// merged (NEAREST) x verdict (NEAREST, 1:1 — the smooth reveal ramp
-	// now comes from the half-res feather blur itself). Mask-only path (no verdict
+	// now comes from the quarter-res feather blur itself). Mask-only path (no verdict
 	// pass above): merged straight
 	// through (one tap, pixel-identical to x1). RGB zero; the
 	// submit-time REPLACE preserves dst color.
@@ -2154,7 +2154,7 @@ bool union_merge_renderer::record_finish(vk::raii::CommandBuffer & cmd,
 	// newly-written binding) — writing both bindings from the start
 	// avoids that path entirely.
 	// Verdict tap filter: NEAREST (1:1 — layer and verdict share the
-	// pinned half-res domain, so no upscale is needed). This samples
+	// pinned quarter-res domain, so no upscale is needed). This samples
 	// the post-decision binary mask exactly (pure alpha blending),
 	// never depths: no halo possible. The full-footprint write pattern
 	// is unchanged.

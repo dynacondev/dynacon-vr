@@ -133,7 +133,7 @@ constexpr vk::Format blur_format = vk::Format::eR8Unorm;
 // hence the explicit throw rather than a silent fallback).
 constexpr vk::Format depth_format = vk::Format::eD24UnormS8Uint;
 
-// Downsample level extent (level 1 = half): exact halving, so the 2x2 box
+// Downsample level extent (level 1 = half, level 2 = quarter): exact halving, so the 2x2 box
 // mapping stays exact. Shared with ensure_targets: sizes must match.
 // The mask extent is 64-quantized upstream, hence divisible throughout.
 vk::Extent2D level_extent(vk::Extent2D full, int level)
@@ -826,7 +826,7 @@ feather_mask_renderer::feather_mask_renderer(vk::raii::Device & device_,
 	}
 
 	// Depth reveal state (3d-depth-passthrough): single test
-	// MAX-blended over the half-res working alpha ahead of the blur
+	// MAX-blended over the quarter-res working alpha ahead of the blur
 	// chain (the blend unit does the OR — no work tap, which would be
 	// a feedback loop; R8 MIN-blend precedent from the reversed raster
 	// proves the blend path). R8 LOAD RP; ping-ponged sets (async mask
@@ -989,7 +989,7 @@ feather_mask_renderer::feather_mask_renderer(vk::raii::Device & device_,
 	// the 0 background, inner MIN into the 1 interior),
 	// stencil-gated two-draw partition, no depth
 	// test anywhere, cull-none; multiview broadcast like every raster
-	// path here). R8 against band_r8_depth_rp (half-res working
+	// path here). R8 against band_r8_depth_rp (quarter-res working
 	// target): dedicated stencil-carrying LOAD twin with per-image
 	// cached framebuffers (see band_fb_for). Push-only layout (the
 	// file-scope band_push above); Adreno 740 provides 256B (same
@@ -2024,11 +2024,11 @@ void feather_mask_renderer::ensure_targets(vk::Extent2D extent)
 	reveal_fb.clear();
 	reveal_fb_src = VK_NULL_HANDLE;
 	band_r8_fbs.clear();
-	// A/B intermediates at half mask resolution (the mask extent is
+	// A/B intermediates at quarter mask resolution (the mask extent is
 	// 64-quantized upstream, hence evenly divisible). Raster and H run
-	// small, V writes the half-res submitted image (the compositor
+	// small, V writes the quarter-res submitted image (the compositor
 	// upscales to full).
-	vk::Extent2D half_targets = level_extent(extent, 1);
+	vk::Extent2D quarter_targets = level_extent(extent, 2);
 	for (auto * target: {&target_a, &target_b})
 	{
 		// Views/framebuffers must die before the image they reference
@@ -2044,7 +2044,7 @@ void feather_mask_renderer::ensure_targets(vk::Extent2D extent)
 		vk::ImageCreateInfo image_info{
 		        .imageType = vk::ImageType::e2D,
 		        .format = blur_format,
-		        .extent = {half_targets.width, half_targets.height, 1},
+		        .extent = {quarter_targets.width, quarter_targets.height, 1},
 		        .mipLevels = 1,
 		        .arrayLayers = 2,
 		        .samples = vk::SampleCountFlagBits::e1,
@@ -2087,8 +2087,8 @@ void feather_mask_renderer::ensure_targets(vk::Extent2D extent)
 			                .renderPass = *raster_r8_renderpass_mv,
 			                .attachmentCount = 1,
 			                .pAttachments = &raw_array,
-			                .width = half_targets.width,
-			                .height = half_targets.height,
+			                .width = quarter_targets.width,
+			                .height = quarter_targets.height,
 			                .layers = 1,
 			        });
 		}
@@ -2096,7 +2096,7 @@ void feather_mask_renderer::ensure_targets(vk::Extent2D extent)
 		{
 			// Depth-tested raster companion: D24S8 image + array views
 			// + one layers=1 color+depth framebuffer (MV raster pass).
-			depth_entry depth = make_depth_entry(half_targets);
+			depth_entry depth = make_depth_entry(quarter_targets);
 			target->depth_image = std::move(depth.image);
 			target->depth_view_array = vk::raii::ImageView(device,
 			        vk::ImageViewCreateInfo{
@@ -2118,14 +2118,14 @@ void feather_mask_renderer::ensure_targets(vk::Extent2D extent)
 				                .renderPass = *raster_r8_depth_renderpass_mv,
 				                .attachmentCount = 2,
 				                .pAttachments = mv_atts,
-				                .width = half_targets.width,
-				                .height = half_targets.height,
+				                .width = quarter_targets.width,
+				                .height = quarter_targets.height,
 				                .layers = 1,
 				        });
 			}
 		}
 	}
-	spdlog::info("Feather mask blur targets: {}x{} (A/B at half)", extent.width, extent.height);
+	spdlog::info("Feather mask blur targets: {}x{} (A/B at quarter)", extent.width, extent.height);
 }
 
 void feather_mask_renderer::flush_upload(vk::raii::CommandBuffer & cmd, mesh_buffers & mesh)
@@ -2436,7 +2436,7 @@ void feather_mask_renderer::record(vk::raii::CommandBuffer & cmd,
 	};
 
 	auto it = targets.find(image);
-	// Swapchain-image targets track the submitted half-res size;
+	// Swapchain-image targets track the submitted quarter-res size;
 	// intermediates below track full extent.
 	if (it == targets.end() or it->second.extent.width != out_extent.width or it->second.extent.height != out_extent.height)
 	{
@@ -2574,7 +2574,7 @@ void feather_mask_renderer::record(vk::raii::CommandBuffer & cmd,
 	// instance) broadcasts to both layers. Missing meshes (removed
 	// object racing a queued draw) skip defensively. NDC is
 	// resolution-independent, so the same draws serve full- and
-	// half-res target with only the viewport changing.
+	// quarter-res target with only the viewport changing.
 	// Raster target bundle: color-only and depth (color+depth) MV
 	// framebuffers for one raster site. The caller engages depth
 	// whenever a reversed draw exists, and the mark pipe (stencil
@@ -2638,7 +2638,7 @@ void feather_mask_renderer::record(vk::raii::CommandBuffer & cmd,
 		}
 		cmd.endRenderPass();
 	};
-	// Explicit silhouette band (closed-volume dynamic AA, half res):
+	// Explicit silhouette band (closed-volume dynamic AA, quarter res):
 	// one instanced quad per baked loop edge on the just-rasterized
 	// target (LOAD re-begin, nearest-edge-wins color: outer MAX, inner
 	// MIN). Stencil counts front-facing
@@ -2856,16 +2856,16 @@ void feather_mask_renderer::record(vk::raii::CommandBuffer & cmd,
 			flush_upload(cmd, mesh);
 		ensure_targets(extent);
 
-		// Single half-res path: every group submits half res (V writes
-		// half pixels, the compositor upscales). Spread is in half-res
+		// Single quarter-res path: every group submits quarter res (V writes
+		// quarter pixels, the compositor upscales). Spread is in quarter-res
 		// texels; f=0 runs the same path with an identity blur and
 		// keeps the AA band.
 		float f = std::clamp(feather_px, 0.f, 32.f);
 		float spread = spread_for_feather(feather_px);
 
-		// Half-res working extent for the A/B intermediates (the mask
+		// Quarter-res working extent for the A/B intermediates (the mask
 		// extent is 64-quantized upstream, hence evenly divisible).
-		vk::Extent2D half_extent = level_extent(extent, 1);
+		vk::Extent2D quarter_extent = level_extent(extent, 2);
 
 		// Group content box (full working pixels): NDC bounds of every
 		// draw, both eyes, grown by a conservative support margin. The
@@ -2946,8 +2946,8 @@ void feather_mask_renderer::record(vk::raii::CommandBuffer & cmd,
 			return vk::Rect2D{{px0, py0}, {(uint32_t)(px1 - px0), (uint32_t)(py1 - py0)}};
 		};
 
-		// Raster happens below into half-res A; the V upscale writes the
-		// half-res submit image.
+		// Raster happens below into quarter-res A; the V upscale writes the
+		// quarter-res submit image.
 		// Band runs on positives-only groups with loop edges (reversed
 		// skips inside run_band too): raster marks stencil so the band
 		// can partition on it. The edge check spares edgeless groups
@@ -2967,54 +2967,54 @@ void feather_mask_renderer::record(vk::raii::CommandBuffer & cmd,
 		}
 		bool mark_cover = has_positive and not has_reversed and any_band_edges;
 		{
-		// Stages 1+2+3: raster into half-res A via one multiview pass,
+		// Stages 1+2+3: raster into quarter-res A via one multiview pass,
 		// then ONE multiview chain covers both eyes —
 		// erode H/V, blur H, V upscale. Same pushes and clears; the _mv
 		// fragment twins read each view's layer via gl_ViewIndex, so no
 		// per-eye state exists past the raster. One descriptor set per
 		// pass, each written once per frame.
 		blur_push base{
-		        .texel = {1.f / half_extent.width, 1.f / half_extent.height},
+		        .texel = {1.f / quarter_extent.width, 1.f / quarter_extent.height},
 		        .spread = spread,
 		};
 		// Internal-only feather (see header): separable box-min erode
-		// at half res (the blur input here), so the band below lands
+		// at quarter res (the blur input here), so the band below lands
 		// inside the silhouette for any feather width.
-		int erode = erode_radius(spread, 2.f);
+		int erode = erode_radius(spread, 4.f);
 		{
 			section_clock raster_clk(&ms_raster);
-			raster_silhouette_mv({*target_a.raster_fb_mv, *target_a.raster_depth_fb_mv, *raster_r8_pipeline_mv, *raster_r8_depth_pipeline_mv, *raster_r8_reverse_pipeline_mv, *raster_r8_mark_pipeline_mv, *raster_r8_renderpass_mv, *raster_r8_depth_renderpass_mv}, half_extent, has_reversed, mark_cover);
-			// Explicit silhouette band on the half-res target (native res).
+			raster_silhouette_mv({*target_a.raster_fb_mv, *target_a.raster_depth_fb_mv, *raster_r8_pipeline_mv, *raster_r8_depth_pipeline_mv, *raster_r8_reverse_pipeline_mv, *raster_r8_mark_pipeline_mv, *raster_r8_renderpass_mv, *raster_r8_depth_renderpass_mv}, quarter_extent, has_reversed, mark_cover);
+			// Explicit silhouette band on the quarter-res target (native res).
 			if (mark_cover)
-				run_band((vk::Image)target_a.image, (vk::Image)target_a.depth_image, *target_a.view_array, *target_a.depth_view_array, half_extent);
+				run_band((vk::Image)target_a.image, (vk::Image)target_a.depth_image, *target_a.view_array, *target_a.depth_view_array, quarter_extent);
 		}
 		if (reveal)
-			run_reveal((vk::Image)target_a.image, reveal_fb_for((vk::Image)target_a.image, *target_a.view_array, half_extent), *reveal_r8_rp, *reveal_r8_pipeline, half_extent);
+			run_reveal((vk::Image)target_a.image, reveal_fb_for((vk::Image)target_a.image, *target_a.view_array, quarter_extent), *reveal_r8_rp, *reveal_r8_pipeline, quarter_extent);
 		make_readable((vk::Image)target_a.image);
 		// Merged triple (one renderpass, subpasses 0/1/2): erode H into
 		// B, erode V back into A, blur H into B — tile-resident, ordered
 		// by subpass dependencies (no explicit barriers inside). Pushes,
 		// sets and sampler discipline identical to the standalone
 		// passes (nearest for erode taps, GENERAL descriptors inside).
-		vk::Framebuffer triple_fb = triple_fb_for((vk::Image)target_a.image, (vk::Image)target_b.image, *target_a.view_array, *target_b.view_array, half_extent);
+		vk::Framebuffer triple_fb = triple_fb_for((vk::Image)target_a.image, (vk::Image)target_b.image, *target_a.view_array, *target_b.view_array, quarter_extent);
 		vk::ClearValue triple_clears[2]{};
 		vk::RenderPassBeginInfo begin_triple{
 		        .renderPass = *triple_rp,
 		        .framebuffer = triple_fb,
-		        .renderArea = {.offset = {0, 0}, .extent = half_extent},
+		        .renderArea = {.offset = {0, 0}, .extent = quarter_extent},
 		        .clearValueCount = 2,
 		        .pClearValues = triple_clears,
 		};
 		cmd.beginRenderPass(begin_triple, vk::SubpassContents::eInline);
-		set_full_viewport(half_extent);
-		cmd.setScissor(0, pass_scissor(half_extent));
+		set_full_viewport(quarter_extent);
+		cmd.setScissor(0, pass_scissor(quarter_extent));
 		{
 			section_clock erode_clk(&ms_erode);
 			update_source(*target_a.view_array, 7, true, vk::ImageLayout::eGeneral);
 			cmd.bindPipeline(vk::PipelineBindPoint::eGraphics, *triple_erode_0);
 			std::array<vk::DescriptorSet, 1> sets_e0{*descriptor_sets[7]};
 			cmd.bindDescriptorSets(vk::PipelineBindPoint::eGraphics, *blur_layout, 0, sets_e0, no_offsets);
-			erode_push epush_h{{1.f / half_extent.width, 1.f / half_extent.height}, {1, 0}, (float)erode, 0};
+			erode_push epush_h{{1.f / quarter_extent.width, 1.f / quarter_extent.height}, {1, 0}, (float)erode, 0};
 			cmd.pushConstants<erode_push>(*blur_layout, vk::ShaderStageFlagBits::eFragment, 0, epush_h);
 			cmd.draw(3, 1, 0, 0);
 			cmd.nextSubpass(vk::SubpassContents::eInline);
@@ -3022,7 +3022,7 @@ void feather_mask_renderer::record(vk::raii::CommandBuffer & cmd,
 			cmd.bindPipeline(vk::PipelineBindPoint::eGraphics, *triple_erode_1);
 			std::array<vk::DescriptorSet, 1> sets_e1{*descriptor_sets[8]};
 			cmd.bindDescriptorSets(vk::PipelineBindPoint::eGraphics, *blur_layout, 0, sets_e1, no_offsets);
-			erode_push epush_v{{1.f / half_extent.width, 1.f / half_extent.height}, {0, 1}, (float)erode, 0};
+			erode_push epush_v{{1.f / quarter_extent.width, 1.f / quarter_extent.height}, {0, 1}, (float)erode, 0};
 			cmd.pushConstants<erode_push>(*blur_layout, vk::ShaderStageFlagBits::eFragment, 0, epush_v);
 			cmd.draw(3, 1, 0, 0);
 			cmd.nextSubpass(vk::SubpassContents::eInline);

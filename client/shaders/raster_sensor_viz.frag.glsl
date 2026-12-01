@@ -23,7 +23,7 @@
 #include "depth_viz_common.glsl.inc"
 
 // Raster-vs-sensor validation view: compares the owned R16F common depth
-// layer (linear meters, 2-layer array, half merge res) against the
+// layer (linear meters, 2-layer array, quarter merge res) against the
 // runtime D16 environment depth (linearized in-shader with the UBO
 // near/far, same math as depth_viz.frag), per eye. Green = agree,
 // red ramp = |layer - sensor| over 0..2m. Both-far reads green (caps at

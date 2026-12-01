@@ -24,7 +24,7 @@
 // hidden group used to submit its own UNPREMULTIPLIED_ALPHA layer and
 // union them with REPLACE-then-ADD dst-alpha blending. This pass
 // MAX-combines every active contributor into a single image at the
-// pinned half res (the runtime upscales the one submitted layer),
+// pinned quarter res (the runtime upscales the one submitted layer),
 // submitted once with REPLACE.
 //
 // MAX preserves the safety theorems: hidden-wins-reversed (hidden only
@@ -87,7 +87,7 @@ public:
 	// multiview array view (both layers, BORROWED from the owning
 	// feather renderer — same-frame use only, never cached here).
 	// extent is the contributor image size (kept for API stability;
-	// currently implied by the views). All contributors are half res;
+	// currently implied by the views). All contributors are quarter res;
 	// the merge LINEAR tap filters identically-sized inputs (flat
 	// interiors sample identically either way).
 	// All contributors end COLOR_ATTACHMENT_OPTIMAL and transition to
@@ -129,7 +129,7 @@ public:
 	// the wire). render_wh is the warp grid size (requested render
 	// eye size); packed_wh is the per-eye packed size (from the
 	// decoded SBS extent). The CPU expands runs to a direct
-	// packed-index map per half-merge-res loop pixel (merge->render
+	// packed-index map per quarter-res loop pixel (merge->render
 	// scale baked in) into the SSBO every verdict frame.
 	struct virt_input
 	{
@@ -151,7 +151,7 @@ public:
 	static void warm_pipelines(vk::raii::Device & device, vk::raii::PhysicalDevice & physical_device, vk::Format format);
 
 	// (Re)create swapchain + targets + pipeline for the pinned
-	// half-res size. waitIdle inside on rebuild; no-op when unchanged.
+	// quarter-res size. waitIdle inside on rebuild; no-op when unchanged.
 	// Returns true when rebuilt.
 	bool ensure(xr::instance & inst, xr::session & sess, vk::Format format, int w, int h);
 
@@ -263,7 +263,7 @@ public:
 	}
 
 	// Borrowed debug-viz views of the owned common-layer and verdict
-	// targets (2-layer arrays; layer + verdict live at half res now). Raw handles, same-frame
+	// targets (2-layer arrays; layer + verdict live at quarter res now). Raw handles, same-frame
 	// use only; null when never built. Images end SHADER_READ_ONLY
 	// after the mask-phase barriers, so the viz pass needs only an
 	// execution barrier on the async path (same-queue ordering).
@@ -297,7 +297,7 @@ public:
 			return *copy_.view_array;
 		return {};
 	}
-	// Pinned half-res working size (the layer raster + verdict target
+	// Pinned quarter-res working size (the layer raster + verdict target
 	// live here; viz upsamples by sampling).
 	vk::Extent2D debug_layer_extent() const
 	{
@@ -368,7 +368,7 @@ private:
 	// framebuffers live in fold_fbs below).
 	std::vector<target> targets;
 
-	// Common depth layer (R16F linear meters, pinned half res): one
+	// Common depth layer (R16F linear meters, pinned quarter res): one
 	// owned 2-layer image + array view + layers=1 framebuffer (view mask
 	// routes both eyes), rebuilt in ensure() alongside the swapchain
 	// targets above. MIN-blended by record_base, sampled by the verdict.
@@ -381,20 +381,20 @@ private:
 		vk::raii::Framebuffer framebuffer{nullptr};
 	};
 	layer_target layer_;
-	// Owned merged target (swapchain format, pinned half res): record()
+	// Owned merged target (swapchain format, pinned quarter res): record()
 	// MAXes contributors here instead of the submit image, so the
 	// verdict apply has a stable input.
 	layer_target merged_;
-	// Binary verdict (R8, pinned half res): fused foveated-decode +
+	// Binary verdict (R8, pinned quarter res): fused foveated-decode +
 	// compare output, sampled NEAREST 1:1 by the apply (the smooth
-	// reveal ramp comes from the half-res feather blur itself).
+	// reveal ramp comes from the quarter-res feather blur itself).
 	layer_target verdict_;
-	// Pinned half-res merge + common layer + verdict (all == extent_):
+	// Pinned quarter-res merge + common layer + verdict (all == extent_):
 	// merged target + submit image + layer raster + verdict loop +
 	// verdict target. The layer and verdict are compared texel-to-texel
 	// in this domain; the apply samples both NEAREST (1:1, no upscale).
 	// Always even (asserted in ensure: merge dims derive from 64-aligned
-	// full via hw/hh).
+	// full via qw/qh).
 	vk::Extent2D layer_extent_{0, 0};
 
 	// Geometry raster: R16F MIN-blend pipeline (CLEAR/STORE/OPTIMAL,
@@ -404,7 +404,7 @@ private:
 	vk::raii::PipelineLayout geom_layout{nullptr};
 	vk::raii::Pipeline geom_pipeline{nullptr};
 	// Verdict (fused SBS decode + exact compare) in its own
-	// single-attachment RP: half-res R8, CLEAR-to-1 + box draw,
+	// single-attachment RP: quarter-res R8, CLEAR-to-1 + box draw,
 	// STORE + SHADER_READ final (viz samples it after the frame).
 	// Fullscreen passes, no push, static sampler2DArray bindings
 	// (Adreno rule, same as the merge shader).
@@ -450,10 +450,10 @@ private:
 	vk::Rect2D verdict_box_{{0, 0}, {0, 0}};
 	bool verdict_box_empty_ = true;
 	// Foveation index maps (SSBO pair, ping-ponged with the verdict
-	// sets): per-eye packed-texel index per half-res loop pixel,
+	// sets): per-eye packed-texel index per quarter-res loop pixel,
 	// CPU-expanded from the shared foveation runs with the
 	// merge->render scale baked in. Layout: [x0(W)] [x1(W)] [y0(H)]
-	// [y1(H)] uint32s, W/H = half merge extent. Host-visible,
+	// [y1(H)] uint32s, W/H = merge extent. Host-visible,
 	// rewritten
 	// every verdict frame (depth_overlay UBO discipline: memcpy +
 	// vmaFlushAllocation under the same waitIdle'd ownership as the
@@ -464,7 +464,7 @@ private:
 	// Expanded index-map scratch (capacity persists after the first
 	// verdict frame): avoids a ~2*(W+H) uint32 heap alloc per frame.
 	std::vector<uint32_t> verdict_map_scratch;
-	// Sensor-compare copy (3d-depth-passthrough, R16F pinned half res): clone
+	// Sensor-compare copy (3d-depth-passthrough, R16F pinned quarter res): clone
 	// of the shared layer plus hidden occluders, MIN-dilated, plus
 	// volume back walls. Pass FBs ride the LOAD twin of the geom RP
 	// (raster) and the dilate RP (fullscreen H+V). Rebuilt in ensure()

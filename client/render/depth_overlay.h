@@ -140,7 +140,7 @@ public:
 	            vk::ImageView depth_view,
 	            const viz_params & params);
 
-	// Composited-layer viz (R16F linear meters, 2-layer array, half
+	// Composited-layer viz (R16F linear meters, 2-layer array, quarter
 	// merge res): green->red over 0..2.046m to match VR depth, FAR
 	// (>=65000) black. Null view records opaque black (no merge yet).
 	void record_layer(vk::raii::CommandBuffer & cmd, size_t image_index,

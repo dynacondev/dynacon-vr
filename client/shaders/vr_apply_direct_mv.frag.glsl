@@ -25,8 +25,8 @@ layout(location = 0) out vec4 out_color;
 
 // Verdict apply: merged contributor alpha (NEAREST — the feather
 // bands are already filtered) times the binary verdict (NEAREST 1:1 —
-// layer and verdict share the pinned half-res domain; the smooth
-// reveal ramp comes from the half-res feather blur itself). No push.
+// layer and verdict share the pinned quarter-res domain; the smooth
+// reveal ramp comes from the quarter-res feather blur itself). No push.
 // RGB stays zero (downstream the REPLACE blend preserves dst color
 // and the veil bias touches alpha only, same as the plain merge it
 // replaces). Always paired: the mask-only path (unpaired depth)

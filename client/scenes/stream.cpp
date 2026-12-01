@@ -2173,39 +2173,37 @@ void scenes::stream::render(const XrFrameState & frame_state)
 			{
 				int mw = std::max(64, (extents[0].width + 32) / 64 * 64);
 				int mh = std::max(64, (extents[0].height + 32) / 64 * 64);
-				// Member swapchains submit half res (V writes the submitted
+				// Member swapchains submit quarter res (V writes the submitted
 				// size, the compositor upscales). Intermediates stay keyed
 				// off full mw/mh.
-				int hw = std::max(64, mw / 2);
-				int hh = std::max(64, mh / 2);
 				int qw = std::max(64, mw / 4);
 				int qh = std::max(64, mh / 4);
 				// Merge + common depth layer storage (owned targets, not
 				// per-group): created once here so the layer mesh sync,
 				// record_base and the merge below all share it. ensure()
 				// is idempotent (no-op when size/format unchanged).
-				// Merge size is pinned at half res, not visibility: placement
+				// Merge size is pinned at quarter res, not visibility: placement
 				// flaps never resize (waitIdle'd rebuild). The runtime
 				// upscales the single merged layer on submit. Layer,
 				// verdict, copy and dilate all derive from the merge size,
 				// so their ratios are preserved.
 				if (not merge_renderer)
 					merge_renderer = std::make_unique<union_merge_renderer>(device, physical_device);
-				// Merge + common layer pinned at half res (all feather
-				// groups and debug submit half; hidden stays quarter and
-				// filters through the merge LINEAR).
-				int merge_w = hw, merge_h = hh;
-				// Hidden quarter-res inputs filter through the merge LINEAR
-				// (accepted for alert-grade layers). Dilate is in half-res
-				// copy texels now (was merge/2): the same slider value
-				// covers less world than before — retune per config.
+				// Merge + common layer pinned at quarter res (all feather
+				// groups and debug submit quarter, like hidden; all inputs
+				// share the merge size so the merge LINEAR filters 1:1).
+				int merge_w = qw, merge_h = qh;
+				// All inputs share the quarter-res merge size (merge LINEAR
+				// filters 1:1). Dilate is in quarter-res copy texels: the
+				// same slider value covers less world than at half —
+				// retune per config.
 				{
 					static int last_merge_w = 0, last_merge_h = 0;
 					if (merge_w != last_merge_w or merge_h != last_merge_h)
 					{
 						last_merge_w = merge_w;
 						last_merge_h = merge_h;
-						spdlog::info("Union merge size: {}x{} (pinned half, full {}x{})", merge_w, merge_h, mw, mh);
+						spdlog::info("Union merge size: {}x{} (pinned quarter, full {}x{})", merge_w, merge_h, mw, mh);
 					}
 				}
 				merge_renderer->ensure(instance, session, swapchain.format(), merge_w, merge_h);
@@ -2268,8 +2266,8 @@ void scenes::stream::render(const XrFrameState & frame_state)
 					{
 						pg.renderer = std::make_unique<feather_mask_renderer>(device, physical_device, swapchain.format());
 					}
-					int pgw = hw;
-					int pgh = hh;
+					int pgw = qw;
+					int pgh = qh;
 					if (not pg.swapchain or pg.swapchain.width() != pgw or pg.swapchain.height() != pgh)
 					{
 						device.waitIdle();
@@ -2831,12 +2829,12 @@ void scenes::stream::render(const XrFrameState & frame_state)
 					auto & g = mask_groups[f];
 					// Eager setup: member swapchain + intermediates ready
 					// before first draws, so first-visible frames pay
-					// record+submit only. All groups submit half res (V
+					// record+submit only. All groups submit quarter res (V
 					// writes the submitted size, the compositor upscales).
 					// g.extent tracks the submitted size; record() works
-					// intermediates at half.
-					int gw = hw;
-					int gh = hh;
+					// intermediates at quarter.
+					int gw = qw;
+					int gh = qh;
 					if (not g.swapchain or g.swapchain.width() != gw or g.swapchain.height() != gh)
 					{
 						// Rare path (first frame, feather/config change):
@@ -3048,7 +3046,7 @@ void scenes::stream::render(const XrFrameState & frame_state)
 					mask_split_written = true;
 					rec_cmd.writeTimestamp(vk::PipelineStageFlagBits::eTopOfPipe, *rec_pool, qsplit);
 				}
-				// Debug group record (cutouts only, half-res, clear + hard
+				// Debug group record (cutouts only, quarter-res, clear + hard
 				// punch): runs while claimed above. During the veil (or
 				// the depth/effects debug fullscreen) it also runs with
 				// empty cutouts (clear-only): the promoted carrier lifted
@@ -3061,14 +3059,14 @@ void scenes::stream::render(const XrFrameState & frame_state)
 					// dereferences a null renderer if the two ever diverge.
 					if (not g.renderer)
 						g.renderer = std::make_unique<feather_mask_renderer>(device, physical_device, swapchain.format());
-					if (g.extent.width != hw or g.extent.height != hh)
+					if (g.extent.width != qw or g.extent.height != qh)
 					{
 						// Match the mask-group recreation discipline above:
 						// wait for in-flight GPU work before destroying
 						// the swapchain out from under it.
 						device.waitIdle();
-						g.swapchain = xr::swapchain(instance, session, device, swapchain.format(), hw, hh, 1, 2);
-						g.extent = {(int32_t)hw, (int32_t)hh};
+						g.swapchain = xr::swapchain(instance, session, device, swapchain.format(), qw, qh, 1, 2);
+						g.extent = {(int32_t)qw, (int32_t)qh};
 						g.renderer->reset_targets();
 					}
 					int mask_index = g.swapchain.acquire();
@@ -3093,9 +3091,9 @@ void scenes::stream::render(const XrFrameState & frame_state)
 						feather_mask_renderer::mask_stage_cpu mstats{};
 						try
 						{
-							// Half-res submit: clear + crisp punch, no blur
+							// Quarter-res submit: clear + crisp punch, no blur
 							// intermediates needed for empty draws.
-							vk::Extent2D mex{(uint32_t)hw, (uint32_t)hh};
+							vk::Extent2D mex{(uint32_t)qw, (uint32_t)qh};
 							g.renderer->record(rec_cmd, g.swapchain.image(mask_index), mex, {}, true, 0,
 							                   cutouts, server_mvp, &mstats, mex);
 						}

@@ -571,14 +571,14 @@ configuration::configuration()
 						}
 						else if (o.feather_px > 32)
 						{
-							U_LOG_W("passthrough object \"%s\": feather-px %.1f clamped to 32 (half-res single-kernel range)", o.id.c_str(), (double)o.feather_px);
+							U_LOG_W("passthrough object \"%s\": feather-px %.1f clamped to 32 (quarter-res single-kernel range)", o.id.c_str(), (double)o.feather_px);
 							o.feather_px = 32;
 						}
 					}
 				}
 				else if (is_depth)
 				{
-					// Depth volumes default to 12px (half-res) when unconfigured.
+					// Depth volumes default to 12px (quarter-res) when unconfigured.
 					o.feather_px = 12;
 				}
 				if (item.contains("transition-distance"))

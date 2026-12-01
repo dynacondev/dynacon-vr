@@ -21,14 +21,14 @@
 // Feathered passthrough window mask.
 //
 // Per frame (both eyes): rasterize the calibrated mesh silhouette binary
-// at half resolution into intermediate A, separable Gaussian blur H into
-// B and V upscale into the submitted half-res swapchain image (the
+// at quarter resolution into intermediate A, separable Gaussian blur H into
+// B and V upscale into the submitted quarter-res swapchain image (the
 // compositor's bilinear step is the final upscale, free). The blur
 // decouples feather width from shape resolution: opaque interiors stay
 // pixel-exact while the band is genuinely smooth (robust to the
 // compositor sampling with or without filtering). Fixed 5-tap kernel
 // (sigma 2, tails truncated); feather-px maps to tap spread, clamped
-// 0..32 (spread = f/24 at half res; f=0 runs the same path with an
+// 0..32 (spread = f/48 at quarter res; f=0 runs the same path with an
 // identity blur and keeps the AA band).
 //
 // Feathering is internal-only: a separable box-min erosion runs on the
@@ -117,12 +117,12 @@ public:
 	};
 
 	// Feather spread from feather-px (shared with the scene only for
-	// diagnostics): clamped 0..32, spread = f/24 at half res. Single
+	// diagnostics): clamped 0..32, spread = f/48 at quarter res. Single
 	// source of truth for the blur/erode mapping.
 	static float spread_for_feather(float feather_px)
 	{
 		float f = std::clamp(feather_px, 0.f, 32.f);
-		return f / 24.f;
+		return f / 48.f;
 	}
 
 	// Per-record host-side cost breakdown (steady_clock, milliseconds).
@@ -134,7 +134,7 @@ public:
 	// interest); CPU sections here identify the host-hot stage.
 	struct mask_stage_cpu
 	{
-		double raster_ms = 0; // Stage 1 silhouettes at half res
+		double raster_ms = 0; // Stage 1 silhouettes at quarter res
 		double erode_ms = 0;  // separable box-min erosion (H+V, any radius)
 		double blur_ms = 0;   // blur H+V (spread-scaled single kernel)
 		double punch_ms = 0;  // marker-window cutout punch
@@ -151,7 +151,7 @@ public:
 	// acquired swapchain image. No-op when no mesh is set. The image must
 	// be unused (UNDEFINED is fine); it is left in COLOR_ATTACHMENT_OPTIMAL
 	// for the compositor. extent sizes the intermediates (full working);
-	// out_extent is the submitted half-res image (V writes half pixels,
+	// out_extent is the submitted quarter-res image (V writes quarter pixels,
 	// the compositor upscales on submit). Feather maps to blur spread as
 	// documented; rasterize=false clears only.
 	// Cutouts are world-space quads (two triangles each) punched crisp
@@ -256,7 +256,7 @@ public:
 		band_r8_fbs.clear();
 	}
 
-	// Ensure half-res intermediates for an extent (idempotent,
+	// Ensure quarter-res intermediates for an extent (idempotent,
 	// change-gated). Public so the scene can warm targets at map
 	// arrival, before first draws; record() calls it too (same gate,
 	// no double work).
@@ -274,18 +274,18 @@ private:
 	vk::raii::PipelineLayout silhouette_mv_layout{nullptr};
 	// RGBA silhouette pipe for the marker cutout punch only (submit
 	// target is RGBA8; blend-off overwrite). All silhouette raster
-	// runs at half res through the R8 pipes below.
+	// runs at quarter res through the R8 pipes below.
 	vk::raii::Pipeline pipeline_mv{nullptr};
 	vk::raii::Pipeline raster_r8_pipeline_mv{nullptr};
 	vk::raii::Pipeline raster_r8_depth_pipeline_mv{nullptr};
 	vk::raii::Pipeline raster_r8_reverse_pipeline_mv{nullptr};
 	vk::raii::Pipeline raster_r8_mark_pipeline_mv{nullptr};
-	// Explicit silhouette band (closed-volume dynamic AA, half res):
+	// Explicit silhouette band (closed-volume dynamic AA, quarter res):
 	// per-edge instanced quads (sil_band_mv.vert + sil_band_mv.frag
 	// outer / sil_band_inner_mv.frag inner, 4 verts/edge as a triangle
 	// strip, nearest-edge-wins blend (outer MAX, inner MIN), stencil-gated two-draw partition, no
 	// depth test anywhere, cull-none), evaluated per eye from the
-	// calling view's MVP. R8 pipe renders the half-res working
+	// calling view's MVP. R8 pipe renders the quarter-res working
 	// intermediates under band_r8_depth_rp (dedicated stencil-carrying
 	// LOAD twin: Pass 1 marked coverage, the band tests stencil +
 	// front-triangle clip and overwrites color). Depth LOAD/STOREs are DONT_CARE (nothing reads
@@ -303,7 +303,7 @@ private:
 	// soften instead of keeping binary. Occluded and front-over-behind
 	// quads still fail the clip, so step overhangs and hidden back
 	// edges keep binary; true rims ramp both halves. Full object-ID
-	// image restores the overlap guard as follow-up. R8 only (half-res
+	// image restores the overlap guard as follow-up. R8 only (quarter-res
 	// working target).
 	vk::raii::Pipeline band_r8_outer_pipeline{nullptr};
 	vk::raii::Pipeline band_r8_inner_pipeline{nullptr};
@@ -374,10 +374,10 @@ private:
 	vk::raii::Sampler sampler_nearest{nullptr};
 
 	// Depth reveal (3d-depth-passthrough): single test MAX-blended over
-	// the half-res working alpha (binary) ahead of the erode/blur chain
+	// the quarter-res working alpha (binary) ahead of the erode/blur chain
 	// (the blend unit does the OR — no work tap, which would be a
 	// feedback loop; R8 MIN-blend precedent from the reversed raster
-	// proves the blend path). R8 LOAD RP for the half-res working
+	// proves the blend path). R8 LOAD RP for the quarter-res working
 	// target; ping-ponged sets (async mask CB may still read the other,
 	// merge precedent); 4B bias push.
 	// Reversed cuts raster as usual first; the reveal MAXes over them
@@ -394,7 +394,7 @@ private:
 	vk::raii::Framebuffer reveal_fb{nullptr};
 	vk::Image reveal_fb_src = VK_NULL_HANDLE;
 
-	// Blur intermediates (half mask resolution, own images: full usage
+	// Blur intermediates (quarter mask resolution, own images: full usage
 	// control, unlike swapchain images). Recreated when the extent changes.
 	struct blur_target
 	{

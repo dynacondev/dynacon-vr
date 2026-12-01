@@ -23,7 +23,7 @@
 #include "depth_viz_common.glsl.inc"
 
 // Composited-layer debug false-color: samples the owned R16F common
-// depth layer (linear meters, 2-layer array, half merge res) and maps
+// depth layer (linear meters, 2-layer array, quarter merge res) and maps
 // 0..2.046m green->red to match the VR-depth viz, so the two are
 // directly comparable. Far windows (>2.041m, same cut as the verdict)
 // saturate red; FAR clear (65504, geometry-free pixels incl.

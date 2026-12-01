@@ -28,7 +28,7 @@
 // (far past 1020 reads black, same decode convention as the verdict:
 // green channel, 2mm/LSB, server clamp + guard band), then replaces
 // every pixel where the owned R16F common depth layer holds a window
-// (linear meters, 2-layer array, half merge res) with the same
+// (linear meters, 2-layer array, quarter merge res) with the same
 // green->red ramp of the raster depth. Scale mismatches between the
 // two paths read directly off the shared ramp: same wall, different
 // color = the paths disagree by that ramp distance.

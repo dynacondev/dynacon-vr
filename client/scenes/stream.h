@@ -677,7 +677,7 @@ private:
 		// never the shared pool).
 		xr::swapchain swapchain;
 		bool wait_warned = false; // image-wait timeout already reported
-		XrExtent2Di extent{0, 0}; // submitted size (half for feather/debug groups, quarter for hidden)
+		XrExtent2Di extent{0, 0}; // submitted size (quarter for feather/debug/hidden groups)
 		bool active = false; // submitting this frame
 		// Acquired swapchain image this frame (-1 = none): lets the
 		// merge borrow the recorded image + its array view
@@ -745,7 +745,7 @@ private:
 	std::map<std::string, std::string> copy_occluder_hashes;
 	std::map<std::string, std::string> copy_volume_hashes;
 	// Depth reveal tuning (Passthrough-tab sliders, session-only,
-	// applied live): dilate radius in half-res texels (known-occluder
+	// applied live): dilate radius in quarter-res texels (known-occluder
 	// widening, 0 = off) and sensor-compare bias in meters (added to
 	// the whole copy before the test).
 	int depth_dilate_px = 2;

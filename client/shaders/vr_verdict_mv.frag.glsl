@@ -23,9 +23,9 @@
 layout(location = 0) in vec2 uv;
 layout(location = 0) out vec4 out_color;
 
-// Foveated virtual-depth decode + exact verdict at the pinned half
+// Foveated virtual-depth decode + exact verdict at the pinned quarter
 // merge res (the apply samples it NEAREST 1:1; the smooth reveal ramp
-// comes from the half-res feather blur itself). One fullscreen pass,
+// comes from the quarter-res feather blur itself). One fullscreen pass,
 // no intermediate depth canvas: the verdict compares the uniform
 // raster layer against the foveated SBS depth through the shared
 // foveation tables (same tables as color: same gaze center and source
@@ -51,7 +51,7 @@ layout(location = 0) out vec4 out_color;
 //
 // Tables: CPU-expanded per frame from the shared compact runs into a
 // direct packed-index map per loop pixel (merge->render scale baked
-// in at the pinned half res). Layout: [x0(W)] [x1(W)] [y0(H)] [y1(H)]
+// in at the pinned quarter res). Layout: [x0(W)] [x1(W)] [y0(H)] [y1(H)]
 // uint32s, W/H = merge extent. SSBO (not UBO): the expanded map exceeds
 // the guaranteed maxUniformBufferRange.
 //
