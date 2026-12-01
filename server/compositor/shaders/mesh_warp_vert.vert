@@ -21,8 +21,8 @@
  *
  * One thread per mesh vertex: taps the layer depth image through the
  * eye's sub-image rect, unprojects with the render (source) inverses
- * and reprojects to the target pose — the same math as the deleted
- * reproject_splat.comp (same UBO fold, same sky rule, same row flip),
+ * and reprojects to the target pose — the same math as the former
+ * compute warp (same UBO fold, same sky rule, same row flip),
  * only the tail differs: the GL-style target clip is remapped to
  * Vulkan (z 0..1) for gl_Position. Behind-camera verts (w <= 0) are
  * left for the rasterizer to clip — no abs(w) fold-over (that would

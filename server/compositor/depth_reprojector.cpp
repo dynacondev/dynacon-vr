@@ -27,7 +27,6 @@
 #include <cstdint>
 #include <cstring>
 #include <format>
-#include <span>
 #include <vector>
 
 namespace
@@ -92,8 +91,10 @@ uint32_t mesh_divisor_for(const std::string & mesh_density)
 		return 2;
 	if (mesh_density == "quarter")
 		return 4;
-	if (mesh_density == "eighth" or mesh_density == "eigth")
+	if (mesh_density == "eighth")
 		return 8;
+	// Config already validated + normalized (unknown warns and keeps
+	// "half" there); fall through to half here, never throw.
 	return 2;
 }
 
@@ -110,7 +111,6 @@ vk::raii::Sampler make_sampler(wivrn::vk_bundle & vk, vk::Filter filter, const c
 	                .addressModeW = vk::SamplerAddressMode::eClampToEdge,
 	                .minLod = 0.0f,
 	                .maxLod = 0.0f,
-	                .borderColor = vk::BorderColor::eFloatOpaqueBlack,
 	        }};
 	vk.name(res, name);
 	return res;
@@ -236,7 +236,11 @@ struct mesh_vert
 // Static UV grid mesh, ported from openwarp's BuildMesh: (qw+1)*(qh+1)
 // verts, qw*qh*6 indices. The border ring pushes a half-image past
 // each edge so edge quads stretch outside the frustum and cover
-// outward motion instead of clamping at the screen edge. Row j maps to
+// outward motion instead of clamping at the screen edge. Border quads
+// are wider than bleed_quad assumes (half-image vs one quad), so the
+// collapse radius effectively shrinks on the outer ring — harmless
+// (clamped, still a valid foreground-min; the ring is motion margin
+// only). Row j maps to grid v=j/qh (v=0 is the image's row 0); with
 // grid v=j/qh (v=0 is the image's row 0); with the y-up clip + positive
 // viewport the output stays GL-ordered, which is what the foveation
 // tables and the packer expect. Winding is irrelevant (CULL_NONE).
@@ -553,8 +557,8 @@ bool depth_reprojector::reproject(
         const xrt_fov & dst_fov)
 {
 	// Fold the matrix products on the CPU and validate first: nothing
-	// is recorded on degenerate input. Same fold as the old splat
-	// pass (source clip -> world -> target clip); the vertex shader
+	// is recorded on degenerate input. Same fold as the former compute
+	// warp (source clip -> world -> target clip); the vertex shader
 	// remaps the GL-style result to Vulkan for gl_Position.
 	xrt_matrix_4x4 src_proj, src_view, dst_proj, dst_view;
 	xrt_matrix_4x4 render_inv_p, render_inv_v, render_inv_vp, warp_vp;
@@ -567,6 +571,10 @@ bool depth_reprojector::reproject(
 	// Same near/far both ends (the packer linearises with the source
 	// pair too).
 	if (not frustum_gl(dst_fov, src_near_z, src_far_z, dst_proj))
+		return false;
+	// Degenerate sub-images carry no content: constant/NaN UVs would
+	// warp garbage with no crash. Stand down like any degenerate input.
+	if (not(color_rect[2] > 0 and color_rect[3] > 0 and depth_rect[2] > 0 and depth_rect[3] > 0))
 		return false;
 	math_matrix_4x4_view_from_pose(&dst_pose, &dst_view);
 	math_matrix_4x4_multiply(&dst_proj, &dst_view, &warp_vp);

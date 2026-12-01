@@ -439,7 +439,7 @@ wivrn::vk_bundle::vk_bundle() :
 			}
 		}
 		queue.queue = device.getQueue(queue.family_index, queue_index);
-		name(queue.queue, "compute queue");
+		name(queue.queue, "compositor queue");
 		if (transfer_queue_index >= 0)
 		{
 			transfer_queue.queue = device.getQueue(transfer_queue.family_index, transfer_queue_index);

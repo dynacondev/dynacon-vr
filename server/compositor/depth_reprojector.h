@@ -81,11 +81,13 @@ public:
 	// per-slot scratch/UBO/sets (== compositor image index); view
 	// selects the eye. Norm-rects map each eye's sub-image; the flip
 	// flags select the per-plane row order (true = caller rows are
-	// Vulkan-ordered, top row first). Color output ends in
-	// SHADER_READ_ONLY_OPTIMAL, ready to feed foveation (see
-	// get_views); depth output ends GENERAL for the packer. Returns
-	// false on degenerate input (caller falls back: no warp recorded,
-	// slot's ready flags untouched).
+	// Vulkan-ordered, top row first). src_color/src_depth must already
+	// be in SHADER_READ_ONLY_OPTIMAL (same convention as the squasher
+	// and foveation inputs — the warp records no source-layout
+	// barrier). Color output ends in SHADER_READ_ONLY_OPTIMAL, ready
+	// to feed foveation (see get_views); depth output ends GENERAL
+	// for the packer. Returns false on degenerate input (caller falls
+	// back: no warp recorded, slot's ready flags untouched).
 	bool reproject(vk::raii::Device & device,
 	               vk::raii::CommandBuffer & cmd,
 	               int slot,
@@ -159,8 +161,6 @@ private:
 	buffer_allocation mesh_indices;
 	uint32_t mesh_index_count = 0;
 
-	vk::raii::ShaderModule vert_module = nullptr;
-	vk::raii::ShaderModule frag_module = nullptr;
 	vk::raii::DescriptorSetLayout ds_layout = nullptr;
 	vk::raii::PipelineLayout pipe_layout = nullptr;
 	vk::raii::Pipeline pipeline = nullptr;
