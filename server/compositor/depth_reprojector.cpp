@@ -320,6 +320,7 @@ vk::raii::Pipeline make_graphics_pipeline(
         vk::PipelineLayout layout,
         vk::ShaderModule vert,
         vk::ShaderModule frag,
+        vk::Extent2D extent,
         const char * name)
 {
 	std::array stages{
@@ -354,9 +355,22 @@ vk::raii::Pipeline make_graphics_pipeline(
 	vk::PipelineInputAssemblyStateCreateInfo input_assembly{
 	        .topology = vk::PrimitiveTopology::eTriangleList,
 	};
+	// Viewport/scissor are baked static: the warp extent is fixed at
+	// construction, so no per-draw dynamic state is needed.
+	vk::Viewport viewport{
+	        .x = 0.0f,
+	        .y = 0.0f,
+	        .width = float(extent.width),
+	        .height = float(extent.height),
+	        .minDepth = 0.0f,
+	        .maxDepth = 1.0f,
+	};
+	vk::Rect2D scissor{{0, 0}, extent};
 	vk::PipelineViewportStateCreateInfo viewport_state{
 	        .viewportCount = 1,
+	        .pViewports = &viewport,
 	        .scissorCount = 1,
+	        .pScissors = &scissor,
 	};
 	vk::PipelineRasterizationStateCreateInfo rasterization{
 	        .polygonMode = vk::PolygonMode::eFill,
@@ -388,14 +402,8 @@ vk::raii::Pipeline make_graphics_pipeline(
 	        .attachmentCount = blend_attachments.size(),
 	        .pAttachments = blend_attachments.data(),
 	};
-	std::array dynamic_states{
-	        vk::DynamicState::eViewport,
-	        vk::DynamicState::eScissor,
-	};
-	vk::PipelineDynamicStateCreateInfo dynamic{
-	        .dynamicStateCount = dynamic_states.size(),
-	        .pDynamicStates = dynamic_states.data(),
-	};
+	// No dynamic state: viewport/scissor are baked above (extent is
+	// construction-fixed), and nothing else varies per draw.
 	std::array color_formats{
 	        vk::Format::eR8G8B8A8Unorm,
 	        vk::Format::eR32Uint,
@@ -420,7 +428,7 @@ vk::raii::Pipeline make_graphics_pipeline(
 	                .pMultisampleState = &multisample,
 	                .pDepthStencilState = &depth_stencil,
 	                .pColorBlendState = &color_blend,
-	                .pDynamicState = &dynamic,
+	                .pDynamicState = nullptr,
 	                .layout = layout,
 	                .renderPass = nullptr,
 	        },
@@ -499,7 +507,7 @@ depth_reprojector::depth_reprojector(vk_bundle & vk, vk::Extent2D target_size, b
 	        },
 	};
 	vk.name(*pipe_layout, "mesh warp pipeline layout");
-	pipeline = make_graphics_pipeline(vk, *pipe_layout, *vert_module, *frag_module, "mesh warp pipeline");
+	pipeline = make_graphics_pipeline(vk, *pipe_layout, *vert_module, *frag_module, target_size, "mesh warp pipeline");
 
 	// Per (slot, eye): depth sampler + color sampler + UBO.
 	std::array pool_sizes{
@@ -745,17 +753,8 @@ bool depth_reprojector::reproject(
 	};
 	cmd.beginRendering(rendering);
 
-	vk::Viewport viewport{
-	        .x = 0.0f,
-	        .y = 0.0f,
-	        .width = float(extent.width),
-	        .height = float(extent.height),
-	        .minDepth = 0.0f,
-	        .maxDepth = 1.0f,
-	};
-	vk::Rect2D scissor{{0, 0}, extent};
-	cmd.setViewport(0, viewport);
-	cmd.setScissor(0, scissor);
+	// Viewport/scissor are baked into the pipeline (static, full
+	// extent) — nothing dynamic per draw.
 	cmd.bindPipeline(vk::PipelineBindPoint::eGraphics, *pipeline);
 	cmd.bindDescriptorSets(vk::PipelineBindPoint::eGraphics, *pipe_layout, 0, sets[slot][view], {});
 	vk::Buffer vb = mesh_vertices;
