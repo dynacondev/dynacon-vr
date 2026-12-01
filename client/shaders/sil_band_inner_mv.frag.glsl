@@ -21,9 +21,9 @@
 #extension GL_EXT_multiview : require
 
 // Explicit silhouette band inner fragment: linear coverage ramped only
-// inside the edge's own front triangle (stencil != 0 proves coverage;
-// containment proves it is THIS edge's surface — single-mesh ID proof:
-// folds reading 2+ now ramp, cross-object overlaps soften). Front-over-behind and occluded quads fall outside the
+// inside the edge's own front triangle (stencil == 1 proves single
+// front-facing coverage; containment proves it is THIS edge's
+// surface). Front-over-behind and occluded quads fall outside the
 // triangle, so valid geometry behind keeps binary with no depth test,
 // no bias, no tuning — the test is resolution-exact by construction.
 // Inner-draw blend is MIN (nearest-edge-wins into the 1 interior;

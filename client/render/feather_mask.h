@@ -297,14 +297,20 @@ private:
 	// Band draw set (no depth test anywhere, no bias, no tuning;
 	// order-independent nearest-edge-wins: outer MAX, inner MIN):
 	// outer paints background-only pixels (stencil == 0); inner paints
-	// covered pixels (stencil != 0 AND inside the edge's front triangle
-	// — deterministic clip, depth-free). Single-mesh ID proof: folds
-	// read 2+ and now ramp (was == 1, binary kept); overlaps also
-	// soften instead of keeping binary. Occluded and front-over-behind
-	// quads still fail the clip, so step overhangs and hidden back
-	// edges keep binary; true rims ramp both halves. Full object-ID
-	// image restores the overlap guard as follow-up. R8 only (quarter-res
-	// working target).
+	// single-covered own-surface pixels (stencil == 1 AND inside the
+	// edge's front triangle — deterministic clip, depth-free).
+	// Overlaps (2+) paint in neither, so over/under-lap interiors keep
+	// binary; occluded and front-over-behind quads fail the clip, so
+	// step overhangs and hidden back edges keep binary; true rims ramp
+	// both halves. Grazing-fold residual (accepted): at near-tangent
+	// folds of curved surfaces, several non-adjacent front-facing rings
+	// cover the same inner-quarter pixel, so the count reads 2+ and the
+	// inner draw keeps binary — outer-only AA there. The count cannot
+	// distinguish same-object folds (want ramp) from cross-object
+	// overlaps (want binary) without surface identity, and depth cannot
+	// either (both have real gaps); any relaxation re-opens the
+	// over/under-lap seam. Fail-safe solid, confined to near-tangent
+	// slivers. R8 only (quarter-res working target).
 	vk::raii::Pipeline band_r8_outer_pipeline{nullptr};
 	vk::raii::Pipeline band_r8_inner_pipeline{nullptr};
 	vk::raii::RenderPass band_r8_depth_rp{nullptr};

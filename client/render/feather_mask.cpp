@@ -1122,12 +1122,12 @@ feather_mask_renderer::feather_mask_renderer(vk::raii::Device & device_,
 		                                        });
 	};
 	band_r8_depth_rp = make_band_rp(blur_format);
-	auto band_stencil = [&](uint32_t compare_mask, uint32_t reference, vk::CompareOp compare_op) {
+	auto band_stencil = [&](uint32_t compare_mask, uint32_t reference) {
 		vk::StencilOpState state{
 		        .failOp = vk::StencilOp::eKeep,
 		        .passOp = vk::StencilOp::eKeep,
 		        .depthFailOp = vk::StencilOp::eKeep,
-		        .compareOp = compare_op,
+		        .compareOp = vk::CompareOp::eEqual,
 		        .compareMask = compare_mask,
 		        .writeMask = 0x00,
 		        .reference = reference,
@@ -1136,21 +1136,20 @@ feather_mask_renderer::feather_mask_renderer(vk::raii::Device & device_,
 	};
 	// No depth test anywhere in the band (the partition is stencil +
 	// triangle clip, both exact); pDepthStencilState carries the
-	// stencil test only. Outer == 0 (uncovered), inner != 0 (any
-	// coverage — single-mesh ID proof: folds read 2+ and now ramp
-	// instead of keeping binary; cross-object overlaps will also
-	// soften, accepted for this proof). The mask 0xFF is load-bearing
-	// (0x01 would alias count 2 into the outer test).
+	// stencil test only. Exact-equality tests over the front-facing
+	// coverage count: outer == 0 (uncovered), inner == 1 (single
+	// surface). Overlaps read 2+ and paint in neither draw (binary
+	// kept) — the mask 0xFF is load-bearing (0x01 would alias count 2
+	// into the outer test).
 	auto make_band_pipe = [&](vk::raii::RenderPass & rp, vk::PipelineShaderStageCreateInfo * stages,
-	                          uint32_t cmp_mask, uint32_t reference, vk::BlendOp blend_op,
-	                          vk::CompareOp compare_op) {
+	                          uint32_t cmp_mask, uint32_t reference, vk::BlendOp blend_op) {
 		vk::PipelineRasterizationStateCreateInfo band_rasterization{
 		        .polygonMode = vk::PolygonMode::eFill,
 		        .cullMode = vk::CullModeFlagBits::eNone,
 		        .frontFace = vk::FrontFace::eCounterClockwise,
 		        .lineWidth = 1,
 		};
-		auto [stencil_front, stencil_back] = band_stencil(cmp_mask, reference, compare_op);
+		auto [stencil_front, stencil_back] = band_stencil(cmp_mask, reference);
 		vk::PipelineDepthStencilStateCreateInfo band_depth{
 		        .depthTestEnable = VK_FALSE,
 		        .depthWriteEnable = VK_FALSE,
@@ -1204,14 +1203,11 @@ feather_mask_renderer::feather_mask_renderer(vk::raii::Device & device_,
 		return vk::raii::Pipeline(device, *pipe_cache, band_pipe_info);
 	};
 	// Outer (background only): stencil == 0, MAX (nearest edge wins).
-	band_r8_outer_pipeline = make_band_pipe(band_r8_depth_rp, band_stages, 0xFF, 0, vk::BlendOp::eMax, vk::CompareOp::eEqual);
-	// Inner (any covered surface): stencil != 0 + front-triangle clip
-	// in the fragment, MIN (nearest edge wins). Single-mesh ID proof:
-	// folds read 2+ and now ramp (was == 1, binary kept); same-object
-	// steps / cross-object overlaps will also soften — accepted for
-	// this proof, full object-ID image restores the guard as follow-up.
-	// No depth test, no bias — exact.
-	band_r8_inner_pipeline = make_band_pipe(band_r8_depth_rp, band_inner_stages, 0xFF, 0, vk::BlendOp::eMin, vk::CompareOp::eNotEqual);
+	band_r8_outer_pipeline = make_band_pipe(band_r8_depth_rp, band_stages, 0xFF, 0, vk::BlendOp::eMax);
+	// Inner (own surface only): stencil == 1 + front-triangle clip in
+	// the fragment (2+ = overlap interior, binary kept), MIN (nearest
+	// edge wins). No depth test, no bias — exact.
+	band_r8_inner_pipeline = make_band_pipe(band_r8_depth_rp, band_inner_stages, 0xFF, 1, vk::BlendOp::eMin);
 	spdlog::info("feather silhouette band pipes built (explicit loop, stencil outer-MAX + triangle-clip inner-MIN)");
 }
 
@@ -2643,18 +2639,17 @@ void feather_mask_renderer::record(vk::raii::CommandBuffer & cmd,
 	// target (LOAD re-begin, nearest-edge-wins color: outer MAX, inner
 	// MIN). Stencil counts front-facing
 	// coverage (Pass 1 INCRs once per front triangle); the two draws
-	// partition coverage — outer paints background-only pixels
-	// (stencil == 0), inner paints covered pixels (stencil != 0 AND
-	// inside the edge's front triangle). Single-mesh ID proof: folds
-	// (2+) now ramp; overlaps also soften (binary not kept). Occluded
-	// and front-over-behind quads still fail the clip, so step
-	// overhangs and hidden back edges keep binary instead of darkening
-	// valid pixels.
+	// partition every case — outer paints background-only pixels
+	// (stencil == 0), inner paints single-covered own-surface pixels
+	// (stencil == 1 AND inside the edge's front triangle). Overlaps
+	// (2+) paint in neither (binary union kept). Occluded and
+	// front-over-behind quads fail the clip, so step overhangs and
+	// hidden back edges keep binary instead of darkening valid pixels.
 	// Back-viewed open sheets count 0 (backfaces don't INCR), so the
 	// outer draw alone repaints the binary ramp and the interior stays
 	// binary — fail-safe, no hole. INCR_AND_CLAMP saturates at 255
-	// instead of wrapping, so the ==0/!=0 tests never alias a wrapped
-	// count.
+	// instead of wrapping, so the ==0/==1 tests never alias a wrapped
+	// count — deep stacks keep binary.
 	// Kill-side failure is fail-safe (a dead quad leaves the binary
 	// raster underneath, never a hole). Reversed groups skip (cuts
 	// stay binary); band time folds into the raster stage diagnostics.
@@ -2784,12 +2779,12 @@ void feather_mask_renderer::record(vk::raii::CommandBuffer & cmd,
 		cmd.beginRenderPass(band_begin, vk::SubpassContents::eInline);
 		set_full_viewport(e);
 		cmd.setScissor(0, band_area);
-		// Two draws partition coverage: outer paints
+		// Two draws partition every case: outer paints
 		// background-only pixels (stencil == 0); inner paints
-		// covered pixels (stencil != 0 AND inside
+		// single-covered own-surface pixels (stencil == 1 AND inside
 		// the edge's front triangle — deterministic, depth-free).
 		// Draw order irrelevant
-		// (disjoint pixel sets: {s==0} vs {s!=0 ∧ inside}).
+		// (disjoint pixel sets: {s==0} vs {s==1 ∧ inside}).
 		vk::Pipeline band_pipes[2] = {
 		        *band_r8_outer_pipeline,
 		        *band_r8_inner_pipeline,
