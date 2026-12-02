@@ -54,9 +54,10 @@ struct geom_push
 };
 static_assert(sizeof(geom_push) == 128);
 
-// Expand compact foveation runs to a direct packed-index map per merge
-// pixel, baking the merge->render scale. Layout: [x0(W)] [x1(W)]
-// [y0(H)] [y1(H)] uint32s, W/H = merge extent. Runs describe packed
+// Expand compact foveation runs to a direct packed-index map per verdict
+// sub-tap, baking the merge->render scale. Layout: [x0(SUB*W)]
+// [x1(SUB*W)] [y0(SUB*H)] [y1(SUB*H)] uint32s, W/H = merge extent,
+// SUB = verdict_sub. Runs describe packed
 // texels: entry i holds n_i texels covering n_i * ratio_i source
 // pixels (ratio_i = |n_ratio - i| + 1, middle run 1:1). Inverting gives
 // render->packed; the merge scale then picks the packed texel per
@@ -116,8 +117,8 @@ uint32_t find_memory_type(vk::raii::PhysicalDevice & physical_device, uint32_t t
 	throw std::runtime_error("union_merge: no suitable memory type");
 }
 
-// Common depth layer (R16F linear meters, MIN-blended) and binary
-// verdict (R8) formats. R16F needs COLOR_ATTACHMENT + BLEND on this
+// Common depth layer (R16F linear meters, MIN-blended) and fractional-
+// coverage verdict (R8) formats. R16F needs COLOR_ATTACHMENT + BLEND on this
 // device — checked loudly in init_pipelines (no silent fallback: a
 // missing MIN blend would under/over-reveal silently).
 constexpr vk::Format layer_format = vk::Format::eR16Sfloat;

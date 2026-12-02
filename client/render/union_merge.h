@@ -129,8 +129,9 @@ public:
 	// the wire). render_wh is the warp grid size (requested render
 	// eye size); packed_wh is the per-eye packed size (from the
 	// decoded SBS extent). The CPU expands runs to a direct
-	// packed-index map per quarter-res loop pixel (merge->render
-	// scale baked in) into the SSBO every verdict frame.
+	// packed-index map per verdict sub-tap (SUBxSUB per quarter-res
+	// loop pixel, merge->render scale baked in) into the SSBO every
+	// verdict frame.
 	struct virt_input
 	{
 		vk::ImageView view = nullptr;
@@ -180,9 +181,9 @@ public:
 	            vk::Extent2D extent, std::span<const input> inputs);
 
 	// Verdict subpass content, own renderpass (R8, CLEAR-to-1 +
-	// content-box draw): fused foveated-decode + exact compare
-	// (common layer vs virtual depth, NEAREST/NEAREST). Empty box
-	// skips the update + draw, identical to all-absent. Ends
+	// content-box draw): fused foveated-decode + per-tap exact compare
+	// averaged to fractional coverage (common layer vs virtual depth).
+	// Empty box skips the update + draw, identical to all-absent. Ends
 	// SHADER_READ_ONLY for the apply tap (own barrier below).
 	// No-op (no stamp) unless virt is valid with view + sampler.
 	void record_verdict(vk::raii::CommandBuffer & cmd,
@@ -406,7 +407,8 @@ private:
 	vk::raii::RenderPass geom_renderpass{nullptr};
 	vk::raii::PipelineLayout geom_layout{nullptr};
 	vk::raii::Pipeline geom_pipeline{nullptr};
-	// Verdict (fused SBS decode + exact compare) in its own
+	// Verdict (fused SBS decode + per-tap exact compare averaged to
+	// fractional coverage) in its own
 	// single-attachment RP: quarter-res R8, CLEAR-to-1 + box draw,
 	// STORE + SHADER_READ final (viz samples it after the frame).
 	// Fullscreen passes, no push, static sampler2DArray bindings
@@ -470,7 +472,7 @@ private:
 	buffer_allocation verdict_tables[2];
 	vk::DeviceSize verdict_tables_bytes = 0;
 	// Expanded index-map scratch (capacity persists after the first
-	// verdict frame): avoids a ~2*(W+H) uint32 heap alloc per frame.
+	// verdict frame): avoids a ~2*SUB*(W+H) uint32 heap alloc per frame.
 	std::vector<uint32_t> verdict_map_scratch;
 	// Sensor-compare copy (3d-depth-passthrough, R16F pinned quarter res): clone
 	// of the shared layer plus hidden occluders, MIN-dilated, plus
@@ -523,8 +525,8 @@ private:
 	// (Fold subpass apply pipelines live with the fold members above:
 	// fold_apply_pipeline s1 paired, fold_maskapply_pipeline s1 mask.)
 	// NEAREST + ClampToEdge throughout (layer tap in the verdict,
-	// merged + verdict taps in the apply: all inputs already filtered,
-	// all domains 1:1).
+	// merged + verdict taps in the apply: inputs arrive pre-filtered;
+	// verdict fractions are the coverage, V domain is SUBx).
 	vk::raii::Sampler sampler_nearest{nullptr};
 
 	// One uploaded window mesh per object id. Staging is per mesh and

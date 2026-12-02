@@ -12,13 +12,15 @@
  * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
  * GNU General Public License for more details.
  *
- * You should have received a copy of the GNU General Public License,
+ * You should have received a copy of the GNU General Public License
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
 #version 450
 
 #extension GL_EXT_multiview : require
+
+#define VSUB 2 // must match union_merge.h verdict_sub (2x2 = 4x coverage)
 
 layout(location = 0) in vec2 uv;
 layout(location = 0) out vec4 out_color;
@@ -116,12 +118,12 @@ void main()
 	dst_texel = clamp(dst_texel, ivec2(0, 0), msize - ivec2(1, 1));
 	int W = msize.x;
 	int H = msize.y;
-	int bx = dst_texel.x * 2;
-	int by = dst_texel.y * 2;
-	uint px0 = t[eye * 2 * W + bx + 0];
-	uint px1 = t[eye * 2 * W + bx + 1];
-	uint py0 = t[2 * 2 * W + eye * 2 * H + by + 0];
-	uint py1 = t[2 * 2 * W + eye * 2 * H + by + 1];
+	int bx = dst_texel.x * VSUB;
+	int by = dst_texel.y * VSUB;
+	uint px0 = t[eye * VSUB * W + bx + 0];
+	uint px1 = t[eye * VSUB * W + bx + 1];
+	uint py0 = t[2 * VSUB * W + eye * VSUB * H + by + 0];
+	uint py1 = t[2 * VSUB * W + eye * VSUB * H + by + 1];
 
 	// Texel-center UVs into the SBS frame (row 0 = scene top on the
 	// wire, matching the tables' top-down packed rows). LINEAR-at-center
