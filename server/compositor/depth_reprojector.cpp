@@ -325,6 +325,7 @@ vk::raii::Pipeline make_graphics_pipeline(
         const vk::SpecializationInfo * vert_spec,
         bool depth_test_enable,
         vk::ColorComponentFlags mrt0_write_mask,
+        vk::ColorComponentFlags mrt1_write_mask,
         const char * name)
 {
 	std::array stages{
@@ -398,8 +399,7 @@ vk::raii::Pipeline make_graphics_pipeline(
 	        },
 	        vk::PipelineColorBlendAttachmentState{
 	                .blendEnable = vk::False,
-	                .colorWriteMask = vk::ColorComponentFlagBits::eR | vk::ColorComponentFlagBits::eG |
-	                vk::ColorComponentFlagBits::eB | vk::ColorComponentFlagBits::eA,
+	                .colorWriteMask = mrt1_write_mask,
 	        },
 	};
 	vk::PipelineColorBlendStateCreateInfo color_blend{
@@ -515,6 +515,7 @@ depth_reprojector::depth_reprojector(vk_bundle & vk, vk::Extent2D target_size, b
 
 	auto vert_module = vk.load_shader("mesh_warp_vert");
 	auto frag_module = vk.load_shader("mesh_warp_frag");
+	auto depth_frag_module = vk.load_shader("mesh_warp_depth");
 	ds_layout = make_ds_layout(vk);
 	pipe_layout = vk::raii::PipelineLayout{
 	        vk.device,
@@ -526,20 +527,24 @@ depth_reprojector::depth_reprojector(vk_bundle & vk, vk::Extent2D target_size, b
 	vk.name(*pipe_layout, "mesh warp pipeline layout");
 	// One vertex module, two specializations: the color draw keeps
 	// the bleed collapse, the depth pre-pass disables it. The depth
-	// pipeline reuses the warp fragment module with MRT0 writes
-	// masked off (R32 depth + transient only — the color tap still
-	// executes, a noted micro-opt, not a second frag module). Both
-	// pipelines declare colorAttachmentCount=2 with identical formats
-	// (see the rendering instance in reproject) and bake identical
-	// static viewport/scissor.
+	// pre-pass uses the depth-only fragment module (MRT1 + transient
+	// only, no color tap) with MRT0 writes masked off; the color draw
+	// uses the color fragment module with MRT1 masked off so it never
+	// clobbers the fine depth. Both pipelines declare
+	// colorAttachmentCount=2 with identical formats (see the rendering
+	// instance in reproject) and bake identical static
+	// viewport/scissor.
 	auto spc_collapse = make_specialization_constants(VkBool32(true));
 	auto spc_no_collapse = make_specialization_constants(VkBool32(false));
 	const vk::ColorComponentFlags mrt0_full = vk::ColorComponentFlagBits::eR | vk::ColorComponentFlagBits::eG |
 	        vk::ColorComponentFlagBits::eB | vk::ColorComponentFlagBits::eA;
+	// R32Uint has only R: mask R alone to state intent (extra bits
+	// would be ignored, but the symmetric RGBA spelling misleads).
+	const vk::ColorComponentFlags mrt1_full = vk::ColorComponentFlagBits::eR;
 	color_pipeline = make_graphics_pipeline(
-	        vk, *pipe_layout, *vert_module, *frag_module, target_size, spc_collapse.info(), false, mrt0_full, "mesh warp color pipeline");
+	        vk, *pipe_layout, *vert_module, *frag_module, target_size, spc_collapse.info(), false, mrt0_full, vk::ColorComponentFlags{}, "mesh warp color pipeline");
 	depth_pipeline = make_graphics_pipeline(
-	        vk, *pipe_layout, *vert_module, *frag_module, target_size, spc_no_collapse.info(), true, vk::ColorComponentFlags{}, "mesh warp depth pipeline");
+	        vk, *pipe_layout, *vert_module, *depth_frag_module, target_size, spc_no_collapse.info(), true, vk::ColorComponentFlags{}, mrt1_full, "mesh warp depth pipeline");
 
 	// Per (slot, eye): depth sampler + color sampler + UBO.
 	std::array pool_sizes{
@@ -788,13 +793,16 @@ bool depth_reprojector::reproject(
 
 	// Viewport/scissor are baked into both pipelines (static, full
 	// extent) — nothing dynamic per draw. One set + one UBO write
-	// cover both draws (bound once: same layout, same set). Depth
-	// pre-pass first (full density, COLLAPSE=false): keeps depth
-	// test/write on, establishes the transient occlusion depth; MRT0
-	// writes are masked off. Color mesh second (configured density,
-	// COLLAPSE=true): depth test/write off, writes color + encoded
-	// depth. No barrier between the draws: rasterization ordering
-	// covers depth->color within the one render instance.
+	// cover both draws (bound once: same layout, same set; the
+	// depth-only frag ignores the bound descriptors). Depth pre-pass
+	// first (full density, COLLAPSE=false, depth-only frag): keeps
+	// depth test/write on, establishes the transient occlusion depth
+	// and the final MRT1 encoded depth; MRT0 writes are masked off.
+	// Color mesh second (configured density, COLLAPSE=true): depth
+	// test/write off, writes MRT0 color only (MRT1 masked off so the
+	// fine depth survives). No barrier between the draws: the draws
+	// touch disjoint color attachments, so there is no cross-draw
+	// hazard (masked MRT1 writes are preserved, not clobbered).
 	cmd.bindDescriptorSets(vk::PipelineBindPoint::eGraphics, *pipe_layout, 0, sets[slot][view], {});
 	cmd.bindPipeline(vk::PipelineBindPoint::eGraphics, *depth_pipeline);
 	vk::Buffer dvb = depth_mesh_vertices;

@@ -57,14 +57,15 @@ struct vk_bundle;
 //
 // One graphics pass per eye: two draws share one render instance. A
 // full-density depth pre-pass (divisor 1, bleed collapse specialized
-// off) establishes the transient occlusion depth, then the color mesh
-// (density from reprojection.mesh-density, collapse on) writes warped
-// color (MRT0, opaque) plus the winning target-view depth (MRT1,
-// DEPTH_SCALE-encoded, 0xffffffff sentinel for clipped pixels). The
-// rasterizer + LEQUAL transient depth resolves occlusion, the fragment
-// needs no atomics. Stretched triangles smear foreground over
-// disocclusions — that smear IS the fill, by design: no holes, no hole
-// search.
+// off, depth-only frag) establishes the transient occlusion depth and
+// the final MRT1 encoded depth (DEPTH_SCALE, 0xffffffff sentinel for
+// clipped pixels), then the color mesh (density from
+// reprojection.mesh-density, collapse on) writes warped color (MRT0,
+// opaque) with MRT1 masked off so the fine depth survives. The
+// rasterizer + LEQUAL transient depth resolves occlusion within the
+// depth draw, the fragments need no atomics. Stretched triangles smear
+// foreground over disocclusions — that smear IS the fill, by design:
+// no holes, no hole search.
 //
 // Fixed owned scratch per (slot, eye): warped color + encoded depth +
 // transient depth — not a pool, no acquire/release. The mesh buffers
@@ -175,11 +176,11 @@ private:
 	vk::raii::DescriptorSetLayout ds_layout = nullptr;
 	vk::raii::PipelineLayout pipe_layout = nullptr;
 	// Two pipelines from the one vertex module (specialization picks
-	// the bleed collapse): color keeps COLLAPSE=true, depth builds
-	// COLLAPSE=false with MRT0 writes masked off (writes R32 depth +
-	// transient only — the fragment's color tap still executes, kept
-	// as a micro-opt rather than a second frag module). The color
-	// draw disables depth test/write.
+	// the bleed collapse): color keeps COLLAPSE=true with MRT1 masked
+	// off (MRT0 color only), depth builds COLLAPSE=false with the
+	// depth-only frag module and MRT0 masked off (MRT1 depth +
+	// transient only, no color tap). The color draw disables depth
+	// test/write.
 	vk::raii::Pipeline color_pipeline = nullptr;
 	vk::raii::Pipeline depth_pipeline = nullptr;
 	vk::raii::DescriptorPool pool = nullptr;
