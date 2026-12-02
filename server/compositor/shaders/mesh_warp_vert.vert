@@ -84,6 +84,11 @@ void main()
 
 	float zn = z * 2.0 - 1.0;
 
+	// TEMP-TEST (working tree only, revert after): bleed collapse
+	// disabled — center tap only, to isolate the silhouette-bleed
+	// contribution to edge quality vs the collapse's foreground
+	// dilation. See explanation in session notes before judging.
+#if 0
 	// Bleed collapse: min over 6 taps one mesh quad away, compared in
 	// NDC units exactly like the openwarp original.
 	vec2 q = ubo.bleed_quad;
@@ -103,6 +108,8 @@ void main()
 	float outlier_n = outlier * 2.0 - 1.0;
 	if (zn - outlier_n > ubo.edge_tolerance)
 		z = outlier;
+#endif
+	(void)zn; // TEMP-TEST: zn only fed the disabled collapse above
 
 	vec4 clip_pos = vec4(guv * 2.0 - 1.0, z * 2.0 - 1.0, 1.0);
 	vec4 result = ubo.clip_to_target * clip_pos;
