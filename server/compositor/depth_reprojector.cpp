@@ -28,7 +28,6 @@
 #include <cstdint>
 #include <cstring>
 #include <format>
-#include <vector>
 
 namespace
 {
@@ -199,10 +198,9 @@ buffer_allocation make_buffer(
         vk::BufferUsageFlags usage,
         const char * name)
 {
-	// Host-visible, device-preferred: written once (mesh topology at
-	// construction, UBOs per warp), read by the GPU every warp. A
-	// device-local + staging upload is the perf follow-up if the warp
-	// ever dominates GPU time.
+	// Host-visible, device-preferred: UBOs rewritten per warp, read
+	// by the GPU every warp. (The warp grid itself is procedural —
+	// no topology buffers exist.)
 	return buffer_allocation{
 	        device,
 	        vk::BufferCreateInfo{
@@ -222,63 +220,6 @@ void upload_buffer(buffer_allocation & buf, const T & data)
 	// Maps, copies, flushes if the heap needs it: correct on coherent
 	// and non-coherent memory alike.
 	vmaCopyMemoryToAllocation(vk_allocator::instance(), &data, buf, 0, sizeof(data));
-}
-
-void upload_bytes(buffer_allocation & buf, const void * data, size_t size)
-{
-	vmaCopyMemoryToAllocation(vk_allocator::instance(), data, buf, 0, size);
-}
-
-struct mesh_vert
-{
-	float uv[2];
-};
-
-// Static UV grid mesh, ported from openwarp's BuildMesh: (qw+1)*(qh+1)
-// verts, qw*qh*6 indices. The border ring pushes a half-image past
-// each edge so edge quads stretch outside the frustum and cover
-// outward motion instead of clamping at the screen edge. Border quads
-// are wider than bleed_quad assumes (half-image vs one quad), so the
-// collapse radius effectively shrinks on the outer ring — harmless
-// (clamped, still a valid foreground-min; the ring is motion margin
-// only). Row j maps to grid v=j/qh (v=0 is the image's row 0); with
-// grid v=j/qh (v=0 is the image's row 0); with the y-up clip + positive
-// viewport the output stays GL-ordered, which is what the foveation
-// tables and the packer expect. Winding is irrelevant (CULL_NONE).
-void build_mesh(uint32_t qw, uint32_t qh, std::vector<mesh_vert> & verts, std::vector<uint32_t> & indices)
-{
-	verts.resize(size_t(qw + 1) * (qh + 1));
-	indices.resize(size_t(qw) * qh * 6);
-	for (uint32_t y = 0; y < qh; y++)
-	{
-		for (uint32_t x = 0; x < qw; x++)
-		{
-			const size_t offset = (size_t(y) * qw + x) * 6;
-			indices[offset + 0] = (y + 0) * (qw + 1) + (x + 0);
-			indices[offset + 1] = (y + 1) * (qw + 1) + (x + 0);
-			indices[offset + 2] = (y + 0) * (qw + 1) + (x + 1);
-			indices[offset + 3] = (y + 0) * (qw + 1) + (x + 1);
-			indices[offset + 4] = (y + 1) * (qw + 1) + (x + 0);
-			indices[offset + 5] = (y + 1) * (qw + 1) + (x + 1);
-		}
-	}
-	for (uint32_t j = 0; j < qh + 1; j++)
-	{
-		for (uint32_t i = 0; i < qw + 1; i++)
-		{
-			mesh_vert & v = verts[size_t(j) * (qw + 1) + i];
-			v.uv[0] = float(i) / float(qw);
-			v.uv[1] = float(j) / float(qh);
-			if (i == 0)
-				v.uv[0] = -0.5f;
-			if (i == qw)
-				v.uv[0] = 1.5f;
-			if (j == 0)
-				v.uv[1] = -0.5f;
-			if (j == qh)
-				v.uv[1] = 1.5f;
-		}
-	}
 }
 
 vk::raii::DescriptorSetLayout make_ds_layout(wivrn::vk_bundle & vk)
@@ -341,23 +282,9 @@ vk::raii::Pipeline make_graphics_pipeline(
 	                .pName = "main",
 	        },
 	};
-	vk::VertexInputBindingDescription binding{
-	        .binding = 0,
-	        .stride = sizeof(mesh_vert),
-	        .inputRate = vk::VertexInputRate::eVertex,
-	};
-	vk::VertexInputAttributeDescription attribute{
-	        .location = 0,
-	        .binding = 0,
-	        .format = vk::Format::eR32G32Sfloat,
-	        .offset = 0,
-	};
-	vk::PipelineVertexInputStateCreateInfo vertex_input{
-	        .vertexBindingDescriptionCount = 1,
-	        .pVertexBindingDescriptions = &binding,
-	        .vertexAttributeDescriptionCount = 1,
-	        .pVertexAttributeDescriptions = &attribute,
-	};
+	// No vertex input: the grid is procedural from gl_VertexIndex
+	// (GRID_W/H specialization), so no bindings or attributes exist.
+	vk::PipelineVertexInputStateCreateInfo vertex_input{};
 	vk::PipelineInputAssemblyStateCreateInfo input_assembly{
 	        .topology = vk::PrimitiveTopology::eTriangleList,
 	};
@@ -487,31 +414,16 @@ depth_reprojector::depth_reprojector(vk_bundle & vk, vk::Extent2D target_size, b
 		}
 	}
 
-	// Mesh topologies, built once: pure UV grids, per-eye warp comes
-	// from the UBO + per-eye targets. The color mesh uses the
-	// configured density; the depth pre-pass mesh always builds at
-	// divisor 1 (full density — depth density is
-	// correctness-coupled, so no config key exists for it).
-	std::vector<mesh_vert> verts;
-	std::vector<uint32_t> indices;
-	build_mesh(mesh_quads_w, mesh_quads_h, verts, indices);
-	mesh_index_count = uint32_t(indices.size());
-	mesh_vertices = make_buffer(
-	        vk.device, verts.size() * sizeof(mesh_vert), vk::BufferUsageFlagBits::eVertexBuffer, "mesh warp vertices");
-	upload_bytes(mesh_vertices, verts.data(), verts.size() * sizeof(mesh_vert));
-	mesh_indices = make_buffer(
-	        vk.device, indices.size() * sizeof(uint32_t), vk::BufferUsageFlagBits::eIndexBuffer, "mesh warp indices");
-	upload_bytes(mesh_indices, indices.data(), indices.size() * sizeof(uint32_t));
-	std::vector<mesh_vert> depth_verts;
-	std::vector<uint32_t> depth_indices;
-	build_mesh(std::max(2u, target_size.width), std::max(2u, target_size.height), depth_verts, depth_indices);
-	depth_mesh_index_count = uint32_t(depth_indices.size());
-	depth_mesh_vertices = make_buffer(
-	        vk.device, depth_verts.size() * sizeof(mesh_vert), vk::BufferUsageFlagBits::eVertexBuffer, "mesh warp depth vertices");
-	upload_bytes(depth_mesh_vertices, depth_verts.data(), depth_verts.size() * sizeof(mesh_vert));
-	depth_mesh_indices = make_buffer(
-	        vk.device, depth_indices.size() * sizeof(uint32_t), vk::BufferUsageFlagBits::eIndexBuffer, "mesh warp depth indices");
-	upload_bytes(depth_mesh_indices, depth_indices.data(), depth_indices.size() * sizeof(uint32_t));
+	// Procedural grid: no vertex/index buffers exist (the vertex
+	// stage derives every UV from gl_VertexIndex + GRID_W/H). Counts
+	// are quads*6 triangle-list verts. The color grid uses the
+	// configured density; the depth grid is always divisor 1 (full
+	// density — depth density is correctness-coupled, so no config
+	// key exists for it).
+	depth_quads_w = std::max(2u, target_size.width);
+	depth_quads_h = std::max(2u, target_size.height);
+	mesh_vertex_count = mesh_quads_w * mesh_quads_h * 6u;
+	depth_vertex_count = depth_quads_w * depth_quads_h * 6u;
 
 	auto vert_module = vk.load_shader("mesh_warp_vert");
 	auto frag_module = vk.load_shader("mesh_warp_frag");
@@ -534,8 +446,10 @@ depth_reprojector::depth_reprojector(vk_bundle & vk, vk::Extent2D target_size, b
 	// colorAttachmentCount=2 with identical formats (see the rendering
 	// instance in reproject) and bake identical static
 	// viewport/scissor.
-	auto spc_collapse = make_specialization_constants(VkBool32(true));
-	auto spc_no_collapse = make_specialization_constants(VkBool32(false));
+	auto spc_collapse = make_specialization_constants(
+	        VkBool32(true), int32_t(mesh_quads_w), int32_t(mesh_quads_h));
+	auto spc_no_collapse = make_specialization_constants(
+	        VkBool32(false), int32_t(depth_quads_w), int32_t(depth_quads_h));
 	const vk::ColorComponentFlags mrt0_full = vk::ColorComponentFlagBits::eR | vk::ColorComponentFlagBits::eG |
 	        vk::ColorComponentFlagBits::eB | vk::ColorComponentFlagBits::eA;
 	// R32Uint has only R: mask R alone to state intent (extra bits
@@ -805,17 +719,9 @@ bool depth_reprojector::reproject(
 	// hazard (masked MRT1 writes are preserved, not clobbered).
 	cmd.bindDescriptorSets(vk::PipelineBindPoint::eGraphics, *pipe_layout, 0, sets[slot][view], {});
 	cmd.bindPipeline(vk::PipelineBindPoint::eGraphics, *depth_pipeline);
-	vk::Buffer dvb = depth_mesh_vertices;
-	vk::Buffer dib = depth_mesh_indices;
-	cmd.bindVertexBuffers(0, dvb, {vk::DeviceSize(0)});
-	cmd.bindIndexBuffer(dib, vk::DeviceSize(0), vk::IndexType::eUint32);
-	cmd.drawIndexed(depth_mesh_index_count, 1, 0, 0, 0);
+	cmd.draw(depth_vertex_count, 1, 0, 0);
 	cmd.bindPipeline(vk::PipelineBindPoint::eGraphics, *color_pipeline);
-	vk::Buffer vb = mesh_vertices;
-	vk::Buffer ib = mesh_indices;
-	cmd.bindVertexBuffers(0, vb, {vk::DeviceSize(0)});
-	cmd.bindIndexBuffer(ib, vk::DeviceSize(0), vk::IndexType::eUint32);
-	cmd.drawIndexed(mesh_index_count, 1, 0, 0, 0);
+	cmd.draw(mesh_vertex_count, 1, 0, 0);
 	cmd.endRendering();
 
 	// Warp outputs: color ends SHADER_READ_ONLY, ready to feed

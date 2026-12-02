@@ -68,9 +68,10 @@ struct vk_bundle;
 // no holes, no hole search.
 //
 // Fixed owned scratch per (slot, eye): warped color + encoded depth +
-// transient depth — not a pool, no acquire/release. The mesh buffers
-// are shared across slots/eyes (pure UV topology; per-eye warp comes
-// from the UBO + per-eye targets). Per-warp descriptor rewrites and
+// transient depth — not a pool, no acquire/release. There are no mesh
+// buffers — both grids are procedural from gl_VertexIndex + GRID_W/H
+// specialization (color = configured density, depth = full); per-eye
+// warp comes from the UBO + per-eye targets. Per-warp descriptor rewrites and
 // UBO uploads land in the commit's slot, so overlapping submits never
 // share CPU-written state (the safety story is slot ownership via
 // image-busy lifetime, not the commit tail).
@@ -133,7 +134,7 @@ private:
 	const vk::Extent2D extent;
 	// Mesh quads per dim for the COLOR mesh (from mesh-density): the
 	// vertex sampling rate. Targets always stay full render res. The
-	// depth pre-pass mesh always builds at divisor 1 (full density):
+	// depth pre-pass grid always specializes GRID_W/H at divisor 1 (full density):
 	// depth density is correctness-coupled, so no config key exists
 	// for it.
 	const uint32_t mesh_quads_w;
@@ -159,19 +160,16 @@ private:
 	std::array<std::array<image_allocation, 2>, num_slots> transient_depth;
 	std::array<std::array<vk::raii::ImageView, 2>, num_slots> transient_view{{{{nullptr, nullptr}}, {{nullptr, nullptr}}}};
 
-	// Mesh topologies: static UV grids (+ overscan border ring),
-	// one copy for all slots/eyes. Host-written once at construction
-	// (VMA host-visible, device-preferred — a device-local + staging
-	// upload is the perf follow-up if the warp ever dominates).
-	// mesh_* is the color mesh (configured density); depth_mesh_* is
-	// the pre-pass mesh (always divisor 1). Pure UV topology either
-	// way; per-eye warp comes from the UBO + per-eye targets.
-	buffer_allocation mesh_vertices;
-	buffer_allocation mesh_indices;
-	uint32_t mesh_index_count = 0;
-	buffer_allocation depth_mesh_vertices;
-	buffer_allocation depth_mesh_indices;
-	uint32_t depth_mesh_index_count = 0;
+	// Procedural grid: no vertex/index buffers exist for either mesh
+	// (+ overscan border ring is computed in-shader). Per-eye warp
+	// comes from the UBO + per-eye targets. mesh_* is the color grid
+	// (configured density); depth_* is the pre-pass grid (always
+	// divisor 1). Triangle-list vertex counts (quads*6); shared grid
+	// points compute bit-identical UVs, so edges stay watertight.
+	uint32_t depth_quads_w = 0;
+	uint32_t depth_quads_h = 0;
+	uint32_t mesh_vertex_count = 0;
+	uint32_t depth_vertex_count = 0;
 
 	vk::raii::DescriptorSetLayout ds_layout = nullptr;
 	vk::raii::PipelineLayout pipe_layout = nullptr;

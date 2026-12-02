@@ -158,8 +158,9 @@ quads. The depth pre-pass always reprojects at full density
 throttles the color mesh. The warped color + depth targets always
 stay full render res — only the vertex sampling rate changes. `half`
 matches the openwarp default (~1M quads per eye at 2K render).
-`full` at high render res is heavy (~108 MB indices per mesh at
-2064x2208); drop to `quarter`/`eighth` if the warp dominates GPU time.
+The grid is procedural (no vertex/index topology memory — ~290MB at 2K full for both meshes); drop to `quarter`/`eighth`
+if warp vertex work dominates GPU time — but both draws still
+rasterize full-res targets, so fragment cost is unaffected by this key.
 Note that lowering this key only thins the color mesh — the depth
 pre-pass always runs at full density, so its cost is unaffected.
 

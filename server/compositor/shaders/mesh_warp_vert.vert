@@ -19,7 +19,8 @@
 /*
  * Mesh warp vertex stage (Vulkan).
  *
- * One thread per mesh vertex: taps the layer depth image through the
+ * One thread per triangle-list vertex (procedural grid, no buffers):
+ * taps the layer depth image through the
  * eye's sub-image rect, unprojects with the render (source) inverses
  * and reprojects to the target pose — the same math as the former
  * compute warp (same UBO fold, same sky rule, same row flip),
@@ -40,8 +41,9 @@
 
 #version 450
 
-layout(location = 0) in vec2 in_uv;
-
+// No vertex input: the grid is procedural from gl_VertexIndex (one
+// non-indexed triangle list, 6 verts per quad). GRID_W/H specialize
+// per pipeline (depth = full res, color = configured density).
 layout(set = 0, binding = 0) uniform sampler2D src_depth;
 
 layout(set = 0, binding = 2) uniform WarpUBO
@@ -61,12 +63,39 @@ layout(constant_id = 0) const bool COLLAPSE = true;
 // Specialization gate for the bleed collapse below: the full-density
 // depth pre-pass builds this module with COLLAPSE=false (depth density
 // is correctness-coupled), the color mesh keeps the default true.
+layout(constant_id = 1) const int GRID_W = 1;
+layout(constant_id = 2) const int GRID_H = 1;
+// Procedural grid dims: quads per dimension (depth = full target res,
+// color = configured density). No vertex/index buffers exist.
 
 layout(location = 0) out vec2 warp_uv;
 
 void main()
 {
-	vec2 guv = in_uv;
+	// Triangle-list expansion of the openwarp UV grid: 6 verts per
+	// quad, same triangle order as the former index buffer
+	// ((0,0),(0,1),(1,0) / (1,0),(0,1),(1,1) in (dx,dy)). Shared grid
+	// points compute bit-identical UVs in every invocation, so edges
+	// stay watertight without shared verts. Border ring replicates
+	// the old mesh: half-image overscan for motion margin.
+	uint vid = uint(gl_VertexIndex);
+	uint qid = vid / 6u;
+	uint corner = vid % 6u;
+	uint qx = qid % uint(GRID_W);
+	uint qy = qid / uint(GRID_W);
+	uint dx = (corner == 2u || corner == 3u || corner == 5u) ? 1u : 0u;
+	uint dy = (corner == 1u || corner == 4u || corner == 5u) ? 1u : 0u;
+	uint i = qx + dx;
+	uint j = qy + dy;
+	vec2 guv = vec2(float(i) / float(GRID_W), float(j) / float(GRID_H));
+	if (i == 0u)
+		guv.x = -0.5f;
+	if (i == uint(GRID_W))
+		guv.x = 1.5f;
+	if (j == 0u)
+		guv.y = -0.5f;
+	if (j == uint(GRID_H))
+		guv.y = 1.5f;
 	vec2 dguv = vec2(guv.x, guv.y + ubo.depth_flip * (1.0 - 2.0 * guv.y));
 	vec2 duv = ubo.depth_rect.xy + dguv * ubo.depth_rect.zw;
 
