@@ -19,6 +19,7 @@
 #include "depth_reprojector.h"
 
 #include "utils/wivrn_vk_bundle.h"
+#include "vk/specialization_constants.h"
 
 #include "math/m_space.h"
 
@@ -321,6 +322,9 @@ vk::raii::Pipeline make_graphics_pipeline(
         vk::ShaderModule vert,
         vk::ShaderModule frag,
         vk::Extent2D extent,
+        const vk::SpecializationInfo * vert_spec,
+        bool depth_test_enable,
+        vk::ColorComponentFlags mrt0_write_mask,
         const char * name)
 {
 	std::array stages{
@@ -328,6 +332,7 @@ vk::raii::Pipeline make_graphics_pipeline(
 	                .stage = vk::ShaderStageFlagBits::eVertex,
 	                .module = vert,
 	                .pName = "main",
+	                .pSpecializationInfo = vert_spec,
 	        },
 	        vk::PipelineShaderStageCreateInfo{
 	                .stage = vk::ShaderStageFlagBits::eFragment,
@@ -382,15 +387,14 @@ vk::raii::Pipeline make_graphics_pipeline(
 	        .rasterizationSamples = vk::SampleCountFlagBits::e1,
 	};
 	vk::PipelineDepthStencilStateCreateInfo depth_stencil{
-	        .depthTestEnable = vk::True,
-	        .depthWriteEnable = vk::True,
+	        .depthTestEnable = depth_test_enable ? vk::True : vk::False,
+	        .depthWriteEnable = depth_test_enable ? vk::True : vk::False,
 	        .depthCompareOp = vk::CompareOp::eLessOrEqual,
 	};
 	std::array blend_attachments{
 	        vk::PipelineColorBlendAttachmentState{
 	                .blendEnable = vk::False,
-	                .colorWriteMask = vk::ColorComponentFlagBits::eR | vk::ColorComponentFlagBits::eG |
-	                vk::ColorComponentFlagBits::eB | vk::ColorComponentFlagBits::eA,
+	                .colorWriteMask = mrt0_write_mask,
 	        },
 	        vk::PipelineColorBlendAttachmentState{
 	                .blendEnable = vk::False,
@@ -483,8 +487,11 @@ depth_reprojector::depth_reprojector(vk_bundle & vk, vk::Extent2D target_size, b
 		}
 	}
 
-	// Shared mesh topology, built once: pure UV grid, per-eye warp
-	// comes from the UBO + per-eye targets.
+	// Mesh topologies, built once: pure UV grids, per-eye warp comes
+	// from the UBO + per-eye targets. The color mesh uses the
+	// configured density; the depth pre-pass mesh always builds at
+	// divisor 1 (full density — depth density is
+	// correctness-coupled, so no config key exists for it).
 	std::vector<mesh_vert> verts;
 	std::vector<uint32_t> indices;
 	build_mesh(mesh_quads_w, mesh_quads_h, verts, indices);
@@ -495,6 +502,16 @@ depth_reprojector::depth_reprojector(vk_bundle & vk, vk::Extent2D target_size, b
 	mesh_indices = make_buffer(
 	        vk.device, indices.size() * sizeof(uint32_t), vk::BufferUsageFlagBits::eIndexBuffer, "mesh warp indices");
 	upload_bytes(mesh_indices, indices.data(), indices.size() * sizeof(uint32_t));
+	std::vector<mesh_vert> depth_verts;
+	std::vector<uint32_t> depth_indices;
+	build_mesh(std::max(2u, target_size.width), std::max(2u, target_size.height), depth_verts, depth_indices);
+	depth_mesh_index_count = uint32_t(depth_indices.size());
+	depth_mesh_vertices = make_buffer(
+	        vk.device, depth_verts.size() * sizeof(mesh_vert), vk::BufferUsageFlagBits::eVertexBuffer, "mesh warp depth vertices");
+	upload_bytes(depth_mesh_vertices, depth_verts.data(), depth_verts.size() * sizeof(mesh_vert));
+	depth_mesh_indices = make_buffer(
+	        vk.device, depth_indices.size() * sizeof(uint32_t), vk::BufferUsageFlagBits::eIndexBuffer, "mesh warp depth indices");
+	upload_bytes(depth_mesh_indices, depth_indices.data(), depth_indices.size() * sizeof(uint32_t));
 
 	auto vert_module = vk.load_shader("mesh_warp_vert");
 	auto frag_module = vk.load_shader("mesh_warp_frag");
@@ -507,7 +524,22 @@ depth_reprojector::depth_reprojector(vk_bundle & vk, vk::Extent2D target_size, b
 	        },
 	};
 	vk.name(*pipe_layout, "mesh warp pipeline layout");
-	pipeline = make_graphics_pipeline(vk, *pipe_layout, *vert_module, *frag_module, target_size, "mesh warp pipeline");
+	// One vertex module, two specializations: the color draw keeps
+	// the bleed collapse, the depth pre-pass disables it. The depth
+	// pipeline reuses the warp fragment module with MRT0 writes
+	// masked off (R32 depth + transient only — the color tap still
+	// executes, a noted micro-opt, not a second frag module). Both
+	// pipelines declare colorAttachmentCount=2 with identical formats
+	// (see the rendering instance in reproject) and bake identical
+	// static viewport/scissor.
+	auto spc_collapse = make_specialization_constants(VkBool32(true));
+	auto spc_no_collapse = make_specialization_constants(VkBool32(false));
+	const vk::ColorComponentFlags mrt0_full = vk::ColorComponentFlagBits::eR | vk::ColorComponentFlagBits::eG |
+	        vk::ColorComponentFlagBits::eB | vk::ColorComponentFlagBits::eA;
+	color_pipeline = make_graphics_pipeline(
+	        vk, *pipe_layout, *vert_module, *frag_module, target_size, spc_collapse.info(), false, mrt0_full, "mesh warp color pipeline");
+	depth_pipeline = make_graphics_pipeline(
+	        vk, *pipe_layout, *vert_module, *frag_module, target_size, spc_no_collapse.info(), true, vk::ColorComponentFlags{}, "mesh warp depth pipeline");
 
 	// Per (slot, eye): depth sampler + color sampler + UBO.
 	std::array pool_sizes{
@@ -595,8 +627,9 @@ bool depth_reprojector::reproject(
 	std::memcpy(data.color_rect, color_rect.data(), sizeof(data.color_rect));
 	data.color_flip = flip_color ? 1.f : 0.f;
 	data.edge_tolerance = 1e-4f;
-	// One mesh quad in depth-UV units: the bleed taps sit on the
-	// neighboring vertices.
+	// One COLOR-mesh quad in depth-UV units: the bleed taps sit on
+	// the neighboring vertices. The depth pre-pass specialization
+	// ignores edge_tolerance/bleed_quad, so no second value needed.
 	data.bleed_quad[0] = depth_rect[2] / float(mesh_quads_w);
 	data.bleed_quad[1] = depth_rect[3] / float(mesh_quads_h);
 	upload_buffer(ubo[slot][view], data);
@@ -753,10 +786,23 @@ bool depth_reprojector::reproject(
 	};
 	cmd.beginRendering(rendering);
 
-	// Viewport/scissor are baked into the pipeline (static, full
-	// extent) — nothing dynamic per draw.
-	cmd.bindPipeline(vk::PipelineBindPoint::eGraphics, *pipeline);
+	// Viewport/scissor are baked into both pipelines (static, full
+	// extent) — nothing dynamic per draw. One set + one UBO write
+	// cover both draws (bound once: same layout, same set). Depth
+	// pre-pass first (full density, COLLAPSE=false): keeps depth
+	// test/write on, establishes the transient occlusion depth; MRT0
+	// writes are masked off. Color mesh second (configured density,
+	// COLLAPSE=true): depth test/write off, writes color + encoded
+	// depth. No barrier between the draws: rasterization ordering
+	// covers depth->color within the one render instance.
 	cmd.bindDescriptorSets(vk::PipelineBindPoint::eGraphics, *pipe_layout, 0, sets[slot][view], {});
+	cmd.bindPipeline(vk::PipelineBindPoint::eGraphics, *depth_pipeline);
+	vk::Buffer dvb = depth_mesh_vertices;
+	vk::Buffer dib = depth_mesh_indices;
+	cmd.bindVertexBuffers(0, dvb, {vk::DeviceSize(0)});
+	cmd.bindIndexBuffer(dib, vk::DeviceSize(0), vk::IndexType::eUint32);
+	cmd.drawIndexed(depth_mesh_index_count, 1, 0, 0, 0);
+	cmd.bindPipeline(vk::PipelineBindPoint::eGraphics, *color_pipeline);
 	vk::Buffer vb = mesh_vertices;
 	vk::Buffer ib = mesh_indices;
 	cmd.bindVertexBuffers(0, vb, {vk::DeviceSize(0)});

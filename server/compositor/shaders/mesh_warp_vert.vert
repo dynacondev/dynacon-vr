@@ -57,6 +57,11 @@ layout(set = 0, binding = 2) uniform WarpUBO
 	vec2 bleed_quad; // min-neighbor tap distance, depth-UV units (one mesh quad)
 } ubo;
 
+layout(constant_id = 0) const bool COLLAPSE = true;
+// Specialization gate for the bleed collapse below: the full-density
+// depth pre-pass builds this module with COLLAPSE=false (depth density
+// is correctness-coupled), the color mesh keeps the default true.
+
 layout(location = 0) out vec2 warp_uv;
 
 void main()
@@ -82,32 +87,32 @@ void main()
 	if (z >= 1.0 - 1e-6)
 		z = 1.0;
 
-	// TEMP-TEST (working tree only, revert after): bleed collapse
-	// disabled — center tap only, to isolate the silhouette-bleed
-	// contribution to edge quality vs the collapse's foreground
-	// dilation. See explanation in session notes before judging.
-#if 0
-	float zn = z * 2.0 - 1.0;
-	// Bleed collapse: min over 6 taps one mesh quad away, compared in
-	// NDC units exactly like the openwarp original.
-	vec2 q = ubo.bleed_quad;
-	float lraw = textureLod(src_depth, duv - vec2(q.x, 0.0), 0.0).x;
-	float rraw = textureLod(src_depth, duv + vec2(q.x, 0.0), 0.0).x;
-	float draw = textureLod(src_depth, duv - vec2(0.0, q.y), 0.0).x;
-	float uraw = textureLod(src_depth, duv + vec2(0.0, q.y), 0.0).x;
-	float e1raw = textureLod(src_depth, duv + vec2(q.x, q.y) * 1.41421356, 0.0).x;
-	float e2raw = textureLod(src_depth, duv - vec2(q.x, q.y) * 1.41421356, 0.0).x;
-	float l = mix(lraw, 1.0 - lraw, rev);
-	float r = mix(rraw, 1.0 - rraw, rev);
-	float d = mix(draw, 1.0 - draw, rev);
-	float u = mix(uraw, 1.0 - uraw, rev);
-	float e1 = mix(e1raw, 1.0 - e1raw, rev);
-	float e2 = mix(e2raw, 1.0 - e2raw, rev);
-	float outlier = min(min(min(l, r), min(d, u)), min(e1, e2));
-	float outlier_n = outlier * 2.0 - 1.0;
-	if (zn - outlier_n > ubo.edge_tolerance)
-		z = outlier;
-#endif
+	// Bleed collapse (specialization-gated): the full-density depth
+	// pre-pass builds this module with COLLAPSE=false, the color mesh
+	// keeps the default true.
+	if (COLLAPSE)
+	{
+		float zn = z * 2.0 - 1.0;
+		// Bleed collapse: min over 6 taps one mesh quad away, compared in
+		// NDC units exactly like the openwarp original.
+		vec2 q = ubo.bleed_quad;
+		float lraw = textureLod(src_depth, duv - vec2(q.x, 0.0), 0.0).x;
+		float rraw = textureLod(src_depth, duv + vec2(q.x, 0.0), 0.0).x;
+		float draw = textureLod(src_depth, duv - vec2(0.0, q.y), 0.0).x;
+		float uraw = textureLod(src_depth, duv + vec2(0.0, q.y), 0.0).x;
+		float e1raw = textureLod(src_depth, duv + vec2(q.x, q.y) * 1.41421356, 0.0).x;
+		float e2raw = textureLod(src_depth, duv - vec2(q.x, q.y) * 1.41421356, 0.0).x;
+		float l = mix(lraw, 1.0 - lraw, rev);
+		float r = mix(rraw, 1.0 - rraw, rev);
+		float d = mix(draw, 1.0 - draw, rev);
+		float u = mix(uraw, 1.0 - uraw, rev);
+		float e1 = mix(e1raw, 1.0 - e1raw, rev);
+		float e2 = mix(e2raw, 1.0 - e2raw, rev);
+		float outlier = min(min(min(l, r), min(d, u)), min(e1, e2));
+		float outlier_n = outlier * 2.0 - 1.0;
+		if (zn - outlier_n > ubo.edge_tolerance)
+			z = outlier;
+	}
 
 	vec4 clip_pos = vec4(guv * 2.0 - 1.0, z * 2.0 - 1.0, 1.0);
 	vec4 result = ubo.clip_to_target * clip_pos;
