@@ -466,9 +466,9 @@ private:
 	// vmaFlushAllocation under the same waitIdle'd ownership as the
 	// targets); ping-ponged so an inline record never rewrites what
 	// an in-flight async verdict still reads.
-	// SUB lives here so CPU expansion and the shader agree; start 2
-	// (2x2 = 4x coverage), graduate to 4 on measured headroom.
-	static constexpr int verdict_sub = 2;
+	// SUB lives here so CPU expansion and the shader agree; 4
+	// (4x4 = 16x coverage) for smooth foveal edges on VR over windows.
+	static constexpr int verdict_sub = 4;
 	buffer_allocation verdict_tables[2];
 	vk::DeviceSize verdict_tables_bytes = 0;
 	// Expanded index-map scratch (capacity persists after the first

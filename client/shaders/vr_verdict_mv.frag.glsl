@@ -20,7 +20,7 @@
 
 #extension GL_EXT_multiview : require
 
-#define VSUB 2 // must match union_merge.h verdict_sub (2x2 = 4x coverage)
+#define VSUB 4 // must match union_merge.h verdict_sub (4x4 = 16x coverage)
 
 layout(location = 0) in vec2 uv;
 layout(location = 0) out vec4 out_color;
@@ -49,7 +49,7 @@ layout(location = 0) out vec4 out_color;
 //
 // Tables: CPU-expanded per frame from the shared compact runs into a
 // direct packed-index map per verdict sub-tap (merge->render scale baked
-// in at SUBx the pinned quarter res). SUB=2 (2x2 = 4x coverage), layout:
+// in at SUBx the pinned quarter res). SUB=4 (4x4 = 16x coverage), layout:
 // [x0(SUB*W)] [x1(SUB*W)] [y0(SUB*H)] [y1(SUB*H)] uint32s, W/H = merge
 // extent. SSBO (not UBO): the expanded map exceeds the guaranteed
 // maxUniformBufferRange. Must match union_merge.h verdict_sub.
@@ -109,10 +109,11 @@ void main()
 		return;
 	}
 
-	// Merge pixel -> 2x2 packed texels through the CPU-expanded tables
+	// Merge pixel -> 4x4 packed texels through the CPU-expanded tables
 	// (single domain: same normalized uv as the layer tap, so the
 	// verdict cannot misalign under a future viewport offset).
-	// SUB=2 unrolled to 4 explicit taps (Adreno-safe: no loops).
+	// VSUBxVSUB macro-unrolled to 16 explicit taps (Adreno-safe: no loops,
+	// integer SSBO indexing, texel-center UVs only).
 	ivec2 msize = textureSize(layer_tex, 0).xy;
 	ivec2 dst_texel = ivec2(uv * vec2(msize));
 	dst_texel = clamp(dst_texel, ivec2(0, 0), msize - ivec2(1, 1));
@@ -122,8 +123,12 @@ void main()
 	int by = dst_texel.y * VSUB;
 	uint px0 = t[eye * VSUB * W + bx + 0];
 	uint px1 = t[eye * VSUB * W + bx + 1];
+	uint px2 = t[eye * VSUB * W + bx + 2];
+	uint px3 = t[eye * VSUB * W + bx + 3];
 	uint py0 = t[2 * VSUB * W + eye * VSUB * H + by + 0];
 	uint py1 = t[2 * VSUB * W + eye * VSUB * H + by + 1];
+	uint py2 = t[2 * VSUB * W + eye * VSUB * H + by + 2];
+	uint py3 = t[2 * VSUB * W + eye * VSUB * H + by + 3];
 
 	// Texel-center UVs into the SBS frame (row 0 = scene top on the
 	// wire, matching the tables' top-down packed rows). LINEAR-at-center
@@ -132,27 +137,17 @@ void main()
 	int half_w = vsize.x / 2;
 	float layer_far = step(2.041, l);
 	float wins = 0.0;
-	vec2 vuv0 = vec2((float(int(px0) + eye * half_w) + 0.5) / float(vsize.x),
-	                 (float(py0) + 0.5) / float(vsize.y));
-	float vd0 = texture(virt_tex, vuv0).g;
-	float vf0 = step(1020.5 / 1023.0, vd0);
-	wins += max((1.0 - vf0) * (1.0 - step(l, vd0 * 2.046)), vf0 * layer_far);
-	vec2 vuv1 = vec2((float(int(px1) + eye * half_w) + 0.5) / float(vsize.x),
-	                 (float(py0) + 0.5) / float(vsize.y));
-	float vd1 = texture(virt_tex, vuv1).g;
-	float vf1 = step(1020.5 / 1023.0, vd1);
-	wins += max((1.0 - vf1) * (1.0 - step(l, vd1 * 2.046)), vf1 * layer_far);
-	vec2 vuv2 = vec2((float(int(px0) + eye * half_w) + 0.5) / float(vsize.x),
-	                 (float(py1) + 0.5) / float(vsize.y));
-	float vd2 = texture(virt_tex, vuv2).g;
-	float vf2 = step(1020.5 / 1023.0, vd2);
-	wins += max((1.0 - vf2) * (1.0 - step(l, vd2 * 2.046)), vf2 * layer_far);
-	vec2 vuv3 = vec2((float(int(px1) + eye * half_w) + 0.5) / float(vsize.x),
-	                 (float(py1) + 0.5) / float(vsize.y));
-	float vd3 = texture(virt_tex, vuv3).g;
-	float vf3 = step(1020.5 / 1023.0, vd3);
-	wins += max((1.0 - vf3) * (1.0 - step(l, vd3 * 2.046)), vf3 * layer_far);
+#define VWIN(PX, PY)                                                                                                  \
+	{                                                                                                             \
+		vec2 vuv = vec2((float(int(PX) + eye * half_w) + 0.5) / float(vsize.x), (float(PY) + 0.5) / float(vsize.y)); \
+		float vd = texture(virt_tex, vuv).g;                                                                  \
+		float vf = step(1020.5 / 1023.0, vd);                                                                 \
+		wins += max((1.0 - vf) * (1.0 - step(l, vd * 2.046)), vf * layer_far);                                 \
+	}
+	VWIN(px0, py0) VWIN(px1, py0) VWIN(px2, py0) VWIN(px3, py0) VWIN(px0, py1) VWIN(px1, py1) VWIN(px2, py1) VWIN(px3, py1)
+	    VWIN(px0, py2) VWIN(px1, py2) VWIN(px2, py2) VWIN(px3, py2) VWIN(px0, py3) VWIN(px1, py3) VWIN(px2, py3) VWIN(px3, py3)
+#undef VWIN
 
-	float reveal = 1.0 - wins * 0.25;
+	float reveal = 1.0 - wins * 0.0625;
 	out_color = vec4(reveal);
 }

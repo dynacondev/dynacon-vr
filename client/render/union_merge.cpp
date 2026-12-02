@@ -1968,7 +1968,7 @@ void union_merge_renderer::record_verdict(vk::raii::CommandBuffer & cmd,
 		{
 			const int W = (int)layer_extent_.width, H = (int)layer_extent_.height;
 			constexpr int SUB = verdict_sub;
-			static_assert(SUB == 2, "verdict coverage grid is 2x2; shader unroll must match");
+			static_assert(SUB == 4, "verdict coverage grid is 4x4; shader unroll must match");
 			const int render_w = virt_in.render_w, render_h = virt_in.render_h;
 			const int packed_w = virt_in.packed_w, packed_h = virt_in.packed_h;
 			assert(W > 0 and H > 0);
