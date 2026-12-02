@@ -31,6 +31,12 @@
 // Far reads opaque black (same as the layer and verdict viz modes),
 // never transparent.
 //
+// The foveated packing is unwarped through per-frame CPU-expanded
+// tables (same helper/convention as the verdict, SUB=1: one packed
+// texel per viz pixel, exact texel centers, LINEAR-at-center exact).
+// Sampling the packed SBS linearly would show the warped packing
+// stretched, not the display-domain depth.
+//
 // No Y-flip: the SBS image shares the top-left UV convention of the
 // fullscreen triangle (verdict path), unlike the runtime D16 which is
 // bottom-up.
@@ -43,6 +49,13 @@ layout(location = 0) out vec4 out_color;
 
 layout(set = 0, binding = 0) uniform sampler2D virt_tex;
 
+// Viz unfoveation tables, set 1 (shared family, see depth_overlay):
+// t[0]=W, t[1]=H, then [x0(W)][x1(W)][y0(H)][y1(H)] packed indices.
+layout(set = 1, binding = 0) readonly buffer VizFovea
+{
+	uint t[];
+};
+
 layout(push_constant) uniform pc
 {
 	int eye;
@@ -53,14 +66,22 @@ layout(push_constant) uniform pc
 
 void main()
 {
-	float e = float(push.eye);
-	vec2 vuv = vec2(v_uv.x * 0.5 + e * 0.5, v_uv.y);
+	int eye = push.eye;
+	int W = int(t[0]);
+	int H = int(t[1]);
+	ivec2 dst = ivec2(v_uv * vec2(W, H));
+	dst = clamp(dst, ivec2(0, 0), ivec2(W, H) - ivec2(1, 1));
+	uint px = t[2 + eye * W + dst.x];
+	uint py = t[2 + 2 * W + eye * H + dst.y];
+	ivec2 vsize = textureSize(virt_tex, 0).xy;
+	int half_w = vsize.x / 2;
+	vec2 vuv = vec2((float(int(px) + eye * half_w) + 0.5) / float(vsize.x), (float(py) + 0.5) / float(vsize.y));
 	float vd = texture(virt_tex, vuv).g;
 
 	float empty = step(1020.5 / 1023.0, vd);
 	float d = clamp(vd * 2.046, 0.0, 2.046);
-	float t = d / 2.046;
-	vec3 col = viz_ramp(t);
+	float t_ = d / 2.046;
+	vec3 col = viz_ramp(t_);
 	col = mix(col, vec3(0.0), empty);
 
 	out_color = vec4(col, push.opacity);

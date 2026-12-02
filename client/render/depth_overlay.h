@@ -174,13 +174,14 @@ public:
 	// pixels keep the VR color). Null virt view records opaque black;
 	// null layer falls back to plain VR depth. YCbCr views ride the
 	// immutable-sampler path (verdict pattern: handle-generation
-	// sampler baked immutable, waitIdle'd rebuild).
+	// sampler baked immutable, waitIdle'd rebuild). Same viz unwarp
+	// tables as record_virt above.
 	void record_vr_raster(vk::raii::CommandBuffer & cmd, size_t image_index,
 	                      const std::array<vk::Extent2D, 2> & extents,
 	                      vk::ImageView virt_view, vk::Sampler virt_sampler,
 	                      const wivrn::decoder::ycbcr_definition & ycbcr,
 	                      vk::Image layer_image, vk::ImageView layer_view,
-	                      const viz_params & params);
+	                      const viz_params & params, const virt_unwarp_input & unwarp);
 
 	// Forward-splat warp params (std140): per-eye rotation rows
 	// (R = Qc^-1 * Qd), sensor/display frustum tangents, near/far,
@@ -268,12 +269,21 @@ public:
 	// over 0..2.046m, far past 1020 black. Null view records opaque
 	// black. YCbCr views ride the immutable-sampler path (verdict
 	// pattern: handle-generation sampler baked immutable, waitIdle'd
-	// rebuild).
+	// rebuild). The foveated packing is unwarped through per-frame
+	// CPU-expanded tables (same convention as the verdict, SUB=1);
+	// without unwarp the viz would show the packed domain stretched
+	// linear (warped center).
+	struct virt_unwarp_input
+	{
+		const std::array<wivrn::to_headset::foveation_parameter, 2> * foveation = nullptr;
+		uint16_t render_w = 0, render_h = 0;
+		uint16_t packed_w = 0, packed_h = 0;
+	};
 	void record_virt(vk::raii::CommandBuffer & cmd, size_t image_index,
 	                 const std::array<vk::Extent2D, 2> & extents,
 	                 vk::ImageView virt_view, vk::Sampler virt_sampler,
 	                 const wivrn::decoder::ycbcr_definition & ycbcr,
-	                 const viz_params & params);
+	                 const viz_params & params, const virt_unwarp_input & unwarp);
 
 	// Release the acquired image (after submit, before endFrame).
 	void release();
@@ -291,7 +301,7 @@ private:
 	// opaque black at opacity when have_data is false and no draw).
 	void draw_viz_eyes(vk::raii::CommandBuffer & cmd, vk::PipelineLayout layout, vk::Pipeline pipeline,
 	                   vk::DescriptorSet set, const std::array<vk::Extent2D, 2> & extents, size_t image_index,
-	                   const viz_params & params, bool have_data);
+	                   const viz_params & params, bool have_data, vk::DescriptorSet table_set = {});
 	// Fullscreen-triangle pass-2 pipeline against an explicit layout
 	// (base 1-image, two-image, or converted immutable): shared vertex
 	// input/assembly/viewport/raster/multisample/blend/dynamic state,
@@ -439,6 +449,25 @@ private:
 	vk::raii::DescriptorSet virt_set{nullptr};
 	vk::raii::PipelineLayout virt_pipeline_layout{nullptr};
 	vk::raii::Pipeline virt_pipeline{nullptr};
+	// Viz unfoveation tables (VR-depth + VR+raster virt taps): one
+	// shared set=1 family bound alongside the four virt pipelines
+	// (plain/converted x depth/raster) whose layouts all list it.
+	// Layout: t[0]=W, t[1]=H, then [x0(W)][x1(W)][y0(H)][y1(H)]
+	// uint32s at the viz loop size (SUB=1: one packed texel per viz
+	// pixel). CPU-expanded per viz record with the same helper as the
+	// verdict; empty runs degrade to the old linear map. Sized in
+	// ensure() for the max viz loop ((w+1)/2); records use the prefix.
+	vk::raii::DescriptorSetLayout viz_fovea_layout{nullptr};
+	vk::raii::DescriptorPool viz_fovea_pool{nullptr};
+	vk::raii::DescriptorSet viz_fovea_set{nullptr};
+	buffer_allocation viz_fovea_tables;
+	vk::DeviceSize viz_fovea_bytes = 0;
+	std::vector<uint32_t> viz_fovea_scratch;
+	// Expand + upload + write the viz tables for a record at loop
+	// size W/H (uses the extents[0] eye size; both eyes share it).
+	// Returns the set to bind as set 1 (null when unavailable, in
+	// which case the caller must not draw with a table-reading pipe).
+	vk::DescriptorSet update_viz_fovea_tables(int W, int H, const virt_unwarp_input & unwarp);
 
 	xr::swapchain swapchain_;
 	vk::Format format_ = vk::Format::eUndefined;

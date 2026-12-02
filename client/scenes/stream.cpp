@@ -4272,14 +4272,17 @@ void scenes::stream::render(const XrFrameState & frame_state)
 						vk::Sampler samp = dh ? dh->sampler : vk::Sampler{};
 						if (dh and dh->image_view and samp)
 						{
+							depth_overlay_renderer::virt_unwarp_input unwarp{&dh->view_info.foveation,
+							                                                   diag.req_render_w, diag.req_render_h,
+							                                                   (uint16_t)(dh->extent.width / 2), (uint16_t)dh->extent.height};
 							depth_overlay->record_virt(command_buffer, (size_t)depth_image, depth_ext,
-							                           dh->image_view, samp, dh->ycbcr, params);
+							                           dh->image_view, samp, dh->ycbcr, params, unwarp);
 							if (status_rebuild_due(frame_state.predictedDisplayTime)) { depth_status = fmt::format("VR depth live {}x{}", dh->extent.width, dh->extent.height); }
 						}
 						else
 						{
 							depth_overlay->record_virt(command_buffer, (size_t)depth_image, depth_ext,
-							                           vk::ImageView{}, vk::Sampler{}, wivrn::decoder::ycbcr_definition{}, params);
+							                           vk::ImageView{}, vk::Sampler{}, wivrn::decoder::ycbcr_definition{}, params, {});
 							if (status_rebuild_due(frame_state.predictedDisplayTime)) { depth_status = "waiting for VR depth stream"; }
 						}
 						break;
@@ -4377,11 +4380,14 @@ void scenes::stream::render(const XrFrameState & frame_state)
 						bool have_layer = merge_renderer and merge_this_frame;
 						if (have_virt)
 						{
+							depth_overlay_renderer::virt_unwarp_input unwarp{&dh->view_info.foveation,
+							                                                   diag.req_render_w, diag.req_render_h,
+							                                                   (uint16_t)(dh->extent.width / 2), (uint16_t)dh->extent.height};
 							depth_overlay->record_vr_raster(command_buffer, (size_t)depth_image, depth_ext,
 							                               dh->image_view, samp, dh->ycbcr,
 							                               have_layer ? merge_renderer->layer_image() : vk::Image{},
 							                               have_layer ? merge_renderer->layer_view_array() : vk::ImageView{},
-							                               params);
+							                               params, unwarp);
 							if (have_layer)
 							{
 								auto le = merge_renderer->debug_layer_extent();
@@ -4397,7 +4403,7 @@ void scenes::stream::render(const XrFrameState & frame_state)
 						{
 							depth_overlay->record_vr_raster(command_buffer, (size_t)depth_image, depth_ext,
 							                               vk::ImageView{}, vk::Sampler{}, wivrn::decoder::ycbcr_definition{},
-							                               vk::Image{}, vk::ImageView{}, params);
+							                               vk::Image{}, vk::ImageView{}, params, {});
 							if (status_rebuild_due(frame_state.predictedDisplayTime)) { depth_status = "waiting for VR depth stream"; }
 						}
 						break;

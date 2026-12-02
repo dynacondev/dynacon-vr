@@ -18,6 +18,7 @@
 
 #include "render/depth_overlay.h"
 
+#include "render/foveation_expand.h"
 #include "vk/shader.h"
 
 #include <array>
@@ -152,6 +153,21 @@ void depth_overlay_renderer::ensure(xr::instance & inst, xr::session & sess, vk:
 		}
 	}
 	ensure_splat_targets();
+	// Viz unfoveation tables at the max viz loop size (records use
+	// the depth_ext prefix; extents never exceed the overlay size).
+	viz_fovea_bytes = vk::DeviceSize(2 + 2 * (extent_.width + extent_.height)) * sizeof(uint32_t);
+	viz_fovea_tables = buffer_allocation(
+	        *device,
+	        vk::BufferCreateInfo{
+	                .size = viz_fovea_bytes,
+	                .usage = vk::BufferUsageFlagBits::eStorageBuffer,
+	        },
+	        VmaAllocationCreateInfo{
+	                .flags = VMA_ALLOCATION_CREATE_HOST_ACCESS_SEQUENTIAL_WRITE_BIT,
+	                .usage = VMA_MEMORY_USAGE_AUTO,
+	        },
+	        "depth overlay viz fovea tables");
+	viz_fovea_scratch.reserve((size_t)viz_fovea_bytes / sizeof(uint32_t));
 }
 
 void depth_overlay_renderer::ensure_splat_targets()
@@ -448,6 +464,43 @@ void depth_overlay_renderer::init_pipelines(vk::Format format)
 	auto sets = vk::raii::DescriptorSets(*device, alloc_info);
 	descriptor_set = std::move(sets.front());
 
+	// Viz unfoveation tables (shared set=1 for the four virt pipelines,
+	// plain/converted x depth/raster): one SSBO binding, FRAG-only. The
+	// set-0 layouts stay shared/untouched (see header); the four virt
+	// pipeline layouts below list this as their second set. Shaders
+	// that don't declare set 1 ignore it legally. Created once: the
+	// shape never changes, so keep the handle stable across rebuilds
+	// (every pipeline layout below references it).
+	if (not viz_fovea_layout)
+	{
+		vk::DescriptorSetLayoutBinding fovea_binding{
+		        .binding = 0,
+		        .descriptorType = vk::DescriptorType::eStorageBuffer,
+		        .descriptorCount = 1,
+		        .stageFlags = vk::ShaderStageFlagBits::eFragment,
+		};
+		viz_fovea_layout = vk::raii::DescriptorSetLayout(*device, vk::DescriptorSetLayoutCreateInfo{
+		                                                                         .bindingCount = 1,
+		                                                                         .pBindings = &fovea_binding,
+		                                                                 });
+		vk::DescriptorPoolSize fovea_pool_size{
+		        .type = vk::DescriptorType::eStorageBuffer,
+		        .descriptorCount = 1,
+		};
+		viz_fovea_pool = vk::raii::DescriptorPool(*device, vk::DescriptorPoolCreateInfo{
+		                                                                  .flags = vk::DescriptorPoolCreateFlagBits::eFreeDescriptorSet,
+		                                                                  .maxSets = 1,
+		                                                                  .poolSizeCount = 1,
+		                                                                  .pPoolSizes = &fovea_pool_size,
+		                                                          });
+		auto fovea_sets = vk::raii::DescriptorSets(*device, vk::DescriptorSetAllocateInfo{
+		                                                                      .descriptorPool = *viz_fovea_pool,
+		                                                                      .descriptorSetCount = 1,
+		                                                                      .pSetLayouts = &*viz_fovea_layout,
+		                                                              });
+		viz_fovea_set = std::move(fovea_sets.front());
+	}
+
 	// Depth is exact per-texel data (Godot samples NEAREST too):
 	// filtering would smear silhouette edges into false ranges.
 	vk::SamplerCreateInfo sampler_info{
@@ -487,9 +540,14 @@ void depth_overlay_renderer::init_pipelines(vk::Format format)
 	        .offset = 0,
 	        .size = sizeof(viz_push),
 	};
+	// The four virt pipelines (plain/converted x depth/raster) declare
+	// an additional set=1 SSBO (viz unfoveation tables); extra sets are
+	// legal for shaders that don't declare them, so the shared
+	// pipelines on these layouts are unaffected.
+	vk::DescriptorSetLayout two_sets_1img[2] = {*set_layout, *viz_fovea_layout};
 	vk::PipelineLayoutCreateInfo layout_info{
-	        .setLayoutCount = 1,
-	        .pSetLayouts = &*set_layout,
+	        .setLayoutCount = 2,
+	        .pSetLayouts = two_sets_1img,
 	        .pushConstantRangeCount = 1,
 	        .pPushConstantRanges = &push_range,
 	};
@@ -591,9 +649,10 @@ void depth_overlay_renderer::init_pipelines(vk::Format format)
 	{
 		// Dedicated layout (a pipeline bakes its set layout, so the
 		// two-image layout needs its own); reuses the 16 B viz_push range.
+		vk::DescriptorSetLayout two_sets_2img[2] = {*twoimg_layout, *viz_fovea_layout};
 		twoimg_pipeline_layout = vk::raii::PipelineLayout(*device, vk::PipelineLayoutCreateInfo{
-		                                                                          .setLayoutCount = 1,
-		                                                                          .pSetLayouts = &*twoimg_layout,
+		                                                                          .setLayoutCount = 2,
+		                                                                          .pSetLayouts = two_sets_2img,
 		                                                                          .pushConstantRangeCount = 1,
 		                                                                          .pPushConstantRanges = &push_range,
 		                                                                  });
@@ -957,6 +1016,8 @@ void depth_overlay_renderer::draw_viz_eyes(vk::raii::CommandBuffer & cmd, vk::Pi
 	{
 		cmd.bindPipeline(vk::PipelineBindPoint::eGraphics, pipeline);
 		cmd.bindDescriptorSets(vk::PipelineBindPoint::eGraphics, layout, 0, set, {});
+		if (table_set)
+			cmd.bindDescriptorSets(vk::PipelineBindPoint::eGraphics, layout, 1, table_set, {});
 	}
 	for (uint32_t eye = 0; eye < 2; ++eye)
 	{
@@ -1074,9 +1135,10 @@ void depth_overlay_renderer::create_converted_state(wivrn::decoder::ycbcr_defini
 	        .offset = 0,
 	        .size = sizeof(viz_push),
 	};
+	vk::DescriptorSetLayout viz_sets_conv[2] = {*layout, *viz_fovea_layout};
 	vk::PipelineLayoutCreateInfo layout_info{
-	        .setLayoutCount = 1,
-	        .pSetLayouts = &*layout,
+	        .setLayoutCount = 2,
+	        .pSetLayouts = viz_sets_conv,
 	        .pushConstantRangeCount = 1,
 	        .pPushConstantRanges = &push,
 	};
@@ -1674,11 +1736,50 @@ void depth_overlay_renderer::record_raster_splat(vk::raii::CommandBuffer & cmd, 
 }
 
 
+vk::DescriptorSet depth_overlay_renderer::update_viz_fovea_tables(int W, int H, const virt_unwarp_input & unwarp)
+{
+	if (W <= 0 or H <= 0 or viz_fovea_bytes == 0)
+		return {};
+	static const std::vector<uint16_t> no_runs;
+	const std::vector<uint16_t> &runx0 = unwarp.foveation ? unwarp.foveation->at(0).x : no_runs;
+	const std::vector<uint16_t> &runx1 = unwarp.foveation ? unwarp.foveation->at(1).x : no_runs;
+	const std::vector<uint16_t> &runy0 = unwarp.foveation ? unwarp.foveation->at(0).y : no_runs;
+	const std::vector<uint16_t> &runy1 = unwarp.foveation ? unwarp.foveation->at(1).y : no_runs;
+	vk::DeviceSize need = vk::DeviceSize(2 + 2 * (W + H)) * sizeof(uint32_t);
+	if (need > viz_fovea_bytes)
+		return {}; // overlay-size prefix always covers record sizes
+	viz_fovea_scratch.resize((size_t)2 + 2 * (W + H));
+	uint32_t * map = viz_fovea_scratch.data();
+	map[0] = (uint32_t)W;
+	map[1] = (uint32_t)H;
+	expand_foveation_axis(runx0, unwarp.render_w, W, unwarp.packed_w, map + 2);
+	expand_foveation_axis(runx1, unwarp.render_w, W, unwarp.packed_w, map + 2 + W);
+	expand_foveation_axis(runy0, unwarp.render_h, H, unwarp.packed_h, map + 2 + 2 * W);
+	expand_foveation_axis(runy1, unwarp.render_h, H, unwarp.packed_h, map + 2 + 2 * W + H);
+	std::memcpy(viz_fovea_tables.map(), map, viz_fovea_scratch.size() * sizeof(uint32_t));
+	viz_fovea_tables.unmap();
+	vmaFlushAllocation(vk_allocator::instance(), viz_fovea_tables, 0, viz_fovea_scratch.size() * sizeof(uint32_t));
+	vk::DescriptorBufferInfo tables_info{
+	        .buffer = vk::Buffer(viz_fovea_tables),
+	        .offset = 0,
+	        .range = need,
+	};
+	device->updateDescriptorSets(vk::WriteDescriptorSet{
+	        .dstSet = *viz_fovea_set,
+	        .dstBinding = 0,
+	        .descriptorCount = 1,
+	        .descriptorType = vk::DescriptorType::eStorageBuffer,
+	        .pBufferInfo = &tables_info,
+	},
+	                                {});
+	return *viz_fovea_set;
+}
+
 void depth_overlay_renderer::record_virt(vk::raii::CommandBuffer & cmd, size_t image_index,
                                          const std::array<vk::Extent2D, 2> & extents,
                                          vk::ImageView virt_view, vk::Sampler virt_sampler,
                                          const wivrn::decoder::ycbcr_definition & ycbcr,
-                                         const viz_params & params)
+                                         const viz_params & params, const virt_unwarp_input & unwarp)
 {
 	if (image_index >= targets.size())
 		return;
@@ -1691,6 +1792,9 @@ void depth_overlay_renderer::record_virt(vk::raii::CommandBuffer & cmd, size_t i
 		// sampler changes. waitIdle'd, rare. Plain views use the shared
 		// base state (no per-definition objects).
 		ensure_virt_layout(ycbcr, virt_sampler);
+		// Unwarp tables at the viz loop size (both eyes share it);
+		// the shaders index packed texel centers in display domain.
+		vk::DescriptorSet table_set = update_viz_fovea_tables((int)extents[0].width, (int)extents[0].height, unwarp);
 		// Decoder SBS image: GENERAL layout at frame top (same
 		// steady-state discipline as the video path). The write sampler
 		// is ignored when the layout baked an immutable one; pass the
@@ -1713,10 +1817,10 @@ void depth_overlay_renderer::record_virt(vk::raii::CommandBuffer & cmd, size_t i
 		device->updateDescriptorSets(writes, nullptr);
 		if (ycbcr.has_conversion)
 			draw_viz_eyes(cmd, *virt_pipeline_layout, *virt_pipeline, *virt_set, extents, image_index,
-			              params, true);
+			              params, true, table_set);
 		else
 			draw_viz_eyes(cmd, *pipeline_layout, *virt_plain_pipeline, *descriptor_set, extents, image_index,
-			              params, true);
+			              params, true, table_set);
 		return;
 	}
 
@@ -1730,7 +1834,7 @@ void depth_overlay_renderer::record_vr_raster(vk::raii::CommandBuffer & cmd, siz
                                               vk::ImageView virt_view, vk::Sampler virt_sampler,
                                               const wivrn::decoder::ycbcr_definition & ycbcr,
                                               vk::Image layer_image, vk::ImageView layer_view,
-                                              const viz_params & params)
+                                              const viz_params & params, const virt_unwarp_input & unwarp)
 {
 	if (image_index >= targets.size())
 		return;
@@ -1756,7 +1860,7 @@ void depth_overlay_renderer::record_vr_raster(vk::raii::CommandBuffer & cmd, siz
 	{
 		// No layer to composite: plain VR depth through the dedicated
 		// path (same image, no overlay).
-		record_virt(cmd, image_index, extents, virt_view, virt_sampler, ycbcr, params);
+		record_virt(cmd, image_index, extents, virt_view, virt_sampler, ycbcr, params, unwarp);
 		return;
 	}
 	if (have_data)
@@ -1766,6 +1870,7 @@ void depth_overlay_renderer::record_vr_raster(vk::raii::CommandBuffer & cmd, siz
 		// sampler changes. waitIdle'd, rare. Plain views use the shared
 		// two-image state (no per-definition objects).
 		ensure_vr_raster_layout(ycbcr, virt_sampler);
+		vk::DescriptorSet table_set = update_viz_fovea_tables((int)extents[0].width, (int)extents[0].height, unwarp);
 		// Decoder SBS image: GENERAL layout at frame top (same
 		// steady-state discipline as the video path). The write sampler
 		// is ignored when the layout baked an immutable one; pass the
@@ -1800,10 +1905,10 @@ void depth_overlay_renderer::record_vr_raster(vk::raii::CommandBuffer & cmd, siz
 		device->updateDescriptorSets(writes, nullptr);
 		if (ycbcr.has_conversion)
 			draw_viz_eyes(cmd, *vr_raster_pipeline_layout, *vr_raster_pipeline, *vr_raster_set, extents, image_index,
-			              params, true);
+			              params, true, table_set);
 		else
 			draw_viz_eyes(cmd, *twoimg_pipeline_layout, *vr_raster_plain_pipeline, *twoimg_set, extents, image_index,
-			              params, true);
+			              params, true, table_set);
 		return;
 	}
 
