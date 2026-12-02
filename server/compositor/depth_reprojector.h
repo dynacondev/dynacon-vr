@@ -55,23 +55,19 @@ struct vk_bundle;
 // depth always travels paired with its color, so the warp reads the
 // layer images directly and runs at most once per commit.
 //
-// One graphics pass per eye: two draws share one render instance. A
-// full-density depth pre-pass (divisor 1, bleed collapse specialized
-// off, depth-only frag) establishes the transient occlusion depth and
-// the final MRT1 encoded depth (DEPTH_SCALE, 0xffffffff sentinel for
-// clipped pixels), then the color mesh (density from
-// reprojection.mesh-density, collapse on) writes warped color (MRT0,
-// opaque) with MRT1 masked off so the fine depth survives. The
-// rasterizer + LEQUAL transient depth resolves occlusion within the
-// depth draw, the fragments need no atomics. Stretched triangles smear
-// foreground over disocclusions — that smear IS the fill, by design:
-// no holes, no hole search.
+// One graphics pass per eye: a static UV grid mesh (density from
+// reprojection.mesh-density) displaces each vertex by its depth tap
+// (with the openwarp min-neighbor bleed collapse), the rasterizer +
+// LEQUAL transient depth resolves occlusion, and the fragment writes
+// warped color (MRT0, opaque) plus the winning target-view depth
+// (MRT1, DEPTH_SCALE-encoded, 0xffffffff sentinel for clipped pixels).
+// Stretched triangles smear foreground over disocclusions — that smear
+// IS the fill, by design: no holes, no hole search.
 //
 // Fixed owned scratch per (slot, eye): warped color + encoded depth +
-// transient depth — not a pool, no acquire/release. There are no mesh
-// buffers — both grids are procedural from gl_VertexIndex + GRID_W/H
-// specialization (color = configured density, depth = full); per-eye
-// warp comes from the UBO + per-eye targets. Per-warp descriptor rewrites and
+// transient depth — not a pool, no acquire/release. The mesh buffers
+// are shared across slots/eyes (pure UV topology; per-eye warp comes
+// from the UBO + per-eye targets). Per-warp descriptor rewrites and
 // UBO uploads land in the commit's slot, so overlapping submits never
 // share CPU-written state (the safety story is slot ownership via
 // image-busy lifetime, not the commit tail).
@@ -132,11 +128,8 @@ private:
 	// here so the hot path never touches the config.
 	const bool reverse_z;
 	const vk::Extent2D extent;
-	// Mesh quads per dim for the COLOR mesh (from mesh-density): the
-	// vertex sampling rate. Targets always stay full render res. The
-	// depth pre-pass grid always specializes GRID_W/H at divisor 1 (full density):
-	// depth density is correctness-coupled, so no config key exists
-	// for it.
+	// Mesh quads per dim (from mesh-density): the vertex sampling
+	// rate. Targets always stay full render res.
 	const uint32_t mesh_quads_w;
 	const uint32_t mesh_quads_h;
 
@@ -160,27 +153,17 @@ private:
 	std::array<std::array<image_allocation, 2>, num_slots> transient_depth;
 	std::array<std::array<vk::raii::ImageView, 2>, num_slots> transient_view{{{{nullptr, nullptr}}, {{nullptr, nullptr}}}};
 
-	// Procedural grid: no vertex/index buffers exist for either mesh
-	// (+ overscan border ring is computed in-shader). Per-eye warp
-	// comes from the UBO + per-eye targets. mesh_* is the color grid
-	// (configured density); depth_* is the pre-pass grid (always
-	// divisor 1). Triangle-list vertex counts (quads*6); shared grid
-	// points compute bit-identical UVs, so edges stay watertight.
-	uint32_t depth_quads_w = 0;
-	uint32_t depth_quads_h = 0;
-	uint32_t mesh_vertex_count = 0;
-	uint32_t depth_vertex_count = 0;
+	// Shared mesh topology: static UV grid (+ overscan border ring),
+	// one copy for all slots/eyes. Host-written once at construction
+	// (VMA host-visible, device-preferred — a device-local + staging
+	// upload is the perf follow-up if the warp ever dominates).
+	buffer_allocation mesh_vertices;
+	buffer_allocation mesh_indices;
+	uint32_t mesh_index_count = 0;
 
 	vk::raii::DescriptorSetLayout ds_layout = nullptr;
 	vk::raii::PipelineLayout pipe_layout = nullptr;
-	// Two pipelines from the one vertex module (specialization picks
-	// the bleed collapse): color keeps COLLAPSE=true with MRT1 masked
-	// off (MRT0 color only), depth builds COLLAPSE=false with the
-	// depth-only frag module and MRT0 masked off (MRT1 depth +
-	// transient only, no color tap). The color draw disables depth
-	// test/write.
-	vk::raii::Pipeline color_pipeline = nullptr;
-	vk::raii::Pipeline depth_pipeline = nullptr;
+	vk::raii::Pipeline pipeline = nullptr;
 	vk::raii::DescriptorPool pool = nullptr;
 	// Per-(slot, eye): depth sampler + color sampler + UBO. Rewritten
 	// per warp (src views change per app frame). CPU rewrites are

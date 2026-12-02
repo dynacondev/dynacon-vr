@@ -277,7 +277,6 @@ if (WIVRN_BUILD_SERVER)
 			"${CMAKE_CURRENT_SOURCE_DIR}/compositor/shaders/foveation.comp"
 			"${CMAKE_CURRENT_SOURCE_DIR}/compositor/shaders/mesh_warp_vert.vert"
 			"${CMAKE_CURRENT_SOURCE_DIR}/compositor/shaders/mesh_warp_frag.frag"
-			"${CMAKE_CURRENT_SOURCE_DIR}/compositor/shaders/mesh_warp_depth.frag"
 			"${CMAKE_CURRENT_SOURCE_DIR}/compositor/shaders/depth_pack.comp"
 		)
 

@@ -19,7 +19,6 @@
 #include "depth_reprojector.h"
 
 #include "utils/wivrn_vk_bundle.h"
-#include "vk/specialization_constants.h"
 
 #include "math/m_space.h"
 
@@ -28,6 +27,7 @@
 #include <cstdint>
 #include <cstring>
 #include <format>
+#include <vector>
 
 namespace
 {
@@ -198,9 +198,10 @@ buffer_allocation make_buffer(
         vk::BufferUsageFlags usage,
         const char * name)
 {
-	// Host-visible, device-preferred: UBOs rewritten per warp, read
-	// by the GPU every warp. (The warp grid itself is procedural —
-	// no topology buffers exist.)
+	// Host-visible, device-preferred: written once (mesh topology at
+	// construction, UBOs per warp), read by the GPU every warp. A
+	// device-local + staging upload is the perf follow-up if the warp
+	// ever dominates GPU time.
 	return buffer_allocation{
 	        device,
 	        vk::BufferCreateInfo{
@@ -220,6 +221,63 @@ void upload_buffer(buffer_allocation & buf, const T & data)
 	// Maps, copies, flushes if the heap needs it: correct on coherent
 	// and non-coherent memory alike.
 	vmaCopyMemoryToAllocation(vk_allocator::instance(), &data, buf, 0, sizeof(data));
+}
+
+void upload_bytes(buffer_allocation & buf, const void * data, size_t size)
+{
+	vmaCopyMemoryToAllocation(vk_allocator::instance(), data, buf, 0, size);
+}
+
+struct mesh_vert
+{
+	float uv[2];
+};
+
+// Static UV grid mesh, ported from openwarp's BuildMesh: (qw+1)*(qh+1)
+// verts, qw*qh*6 indices. The border ring pushes a half-image past
+// each edge so edge quads stretch outside the frustum and cover
+// outward motion instead of clamping at the screen edge. Border quads
+// are wider than bleed_quad assumes (half-image vs one quad), so the
+// collapse radius effectively shrinks on the outer ring — harmless
+// (clamped, still a valid foreground-min; the ring is motion margin
+// only). Row j maps to grid v=j/qh (v=0 is the image's row 0); with
+// grid v=j/qh (v=0 is the image's row 0); with the y-up clip + positive
+// viewport the output stays GL-ordered, which is what the foveation
+// tables and the packer expect. Winding is irrelevant (CULL_NONE).
+void build_mesh(uint32_t qw, uint32_t qh, std::vector<mesh_vert> & verts, std::vector<uint32_t> & indices)
+{
+	verts.resize(size_t(qw + 1) * (qh + 1));
+	indices.resize(size_t(qw) * qh * 6);
+	for (uint32_t y = 0; y < qh; y++)
+	{
+		for (uint32_t x = 0; x < qw; x++)
+		{
+			const size_t offset = (size_t(y) * qw + x) * 6;
+			indices[offset + 0] = (y + 0) * (qw + 1) + (x + 0);
+			indices[offset + 1] = (y + 1) * (qw + 1) + (x + 0);
+			indices[offset + 2] = (y + 0) * (qw + 1) + (x + 1);
+			indices[offset + 3] = (y + 0) * (qw + 1) + (x + 1);
+			indices[offset + 4] = (y + 1) * (qw + 1) + (x + 0);
+			indices[offset + 5] = (y + 1) * (qw + 1) + (x + 1);
+		}
+	}
+	for (uint32_t j = 0; j < qh + 1; j++)
+	{
+		for (uint32_t i = 0; i < qw + 1; i++)
+		{
+			mesh_vert & v = verts[size_t(j) * (qw + 1) + i];
+			v.uv[0] = float(i) / float(qw);
+			v.uv[1] = float(j) / float(qh);
+			if (i == 0)
+				v.uv[0] = -0.5f;
+			if (i == qw)
+				v.uv[0] = 1.5f;
+			if (j == 0)
+				v.uv[1] = -0.5f;
+			if (j == qh)
+				v.uv[1] = 1.5f;
+		}
+	}
 }
 
 vk::raii::DescriptorSetLayout make_ds_layout(wivrn::vk_bundle & vk)
@@ -263,10 +321,6 @@ vk::raii::Pipeline make_graphics_pipeline(
         vk::ShaderModule vert,
         vk::ShaderModule frag,
         vk::Extent2D extent,
-        const vk::SpecializationInfo * vert_spec,
-        bool depth_test_enable,
-        vk::ColorComponentFlags mrt0_write_mask,
-        vk::ColorComponentFlags mrt1_write_mask,
         const char * name)
 {
 	std::array stages{
@@ -274,7 +328,6 @@ vk::raii::Pipeline make_graphics_pipeline(
 	                .stage = vk::ShaderStageFlagBits::eVertex,
 	                .module = vert,
 	                .pName = "main",
-	                .pSpecializationInfo = vert_spec,
 	        },
 	        vk::PipelineShaderStageCreateInfo{
 	                .stage = vk::ShaderStageFlagBits::eFragment,
@@ -282,9 +335,23 @@ vk::raii::Pipeline make_graphics_pipeline(
 	                .pName = "main",
 	        },
 	};
-	// No vertex input: the grid is procedural from gl_VertexIndex
-	// (GRID_W/H specialization), so no bindings or attributes exist.
-	vk::PipelineVertexInputStateCreateInfo vertex_input{};
+	vk::VertexInputBindingDescription binding{
+	        .binding = 0,
+	        .stride = sizeof(mesh_vert),
+	        .inputRate = vk::VertexInputRate::eVertex,
+	};
+	vk::VertexInputAttributeDescription attribute{
+	        .location = 0,
+	        .binding = 0,
+	        .format = vk::Format::eR32G32Sfloat,
+	        .offset = 0,
+	};
+	vk::PipelineVertexInputStateCreateInfo vertex_input{
+	        .vertexBindingDescriptionCount = 1,
+	        .pVertexBindingDescriptions = &binding,
+	        .vertexAttributeDescriptionCount = 1,
+	        .pVertexAttributeDescriptions = &attribute,
+	};
 	vk::PipelineInputAssemblyStateCreateInfo input_assembly{
 	        .topology = vk::PrimitiveTopology::eTriangleList,
 	};
@@ -315,18 +382,20 @@ vk::raii::Pipeline make_graphics_pipeline(
 	        .rasterizationSamples = vk::SampleCountFlagBits::e1,
 	};
 	vk::PipelineDepthStencilStateCreateInfo depth_stencil{
-	        .depthTestEnable = depth_test_enable ? vk::True : vk::False,
-	        .depthWriteEnable = depth_test_enable ? vk::True : vk::False,
+	        .depthTestEnable = vk::True,
+	        .depthWriteEnable = vk::True,
 	        .depthCompareOp = vk::CompareOp::eLessOrEqual,
 	};
 	std::array blend_attachments{
 	        vk::PipelineColorBlendAttachmentState{
 	                .blendEnable = vk::False,
-	                .colorWriteMask = mrt0_write_mask,
+	                .colorWriteMask = vk::ColorComponentFlagBits::eR | vk::ColorComponentFlagBits::eG |
+	                vk::ColorComponentFlagBits::eB | vk::ColorComponentFlagBits::eA,
 	        },
 	        vk::PipelineColorBlendAttachmentState{
 	                .blendEnable = vk::False,
-	                .colorWriteMask = mrt1_write_mask,
+	                .colorWriteMask = vk::ColorComponentFlagBits::eR | vk::ColorComponentFlagBits::eG |
+	                vk::ColorComponentFlagBits::eB | vk::ColorComponentFlagBits::eA,
 	        },
 	};
 	vk::PipelineColorBlendStateCreateInfo color_blend{
@@ -414,20 +483,21 @@ depth_reprojector::depth_reprojector(vk_bundle & vk, vk::Extent2D target_size, b
 		}
 	}
 
-	// Procedural grid: no vertex/index buffers exist (the vertex
-	// stage derives every UV from gl_VertexIndex + GRID_W/H). Counts
-	// are quads*6 triangle-list verts. The color grid uses the
-	// configured density; the depth grid is always divisor 1 (full
-	// density — depth density is correctness-coupled, so no config
-	// key exists for it).
-	depth_quads_w = std::max(2u, target_size.width);
-	depth_quads_h = std::max(2u, target_size.height);
-	mesh_vertex_count = mesh_quads_w * mesh_quads_h * 6u;
-	depth_vertex_count = depth_quads_w * depth_quads_h * 6u;
+	// Shared mesh topology, built once: pure UV grid, per-eye warp
+	// comes from the UBO + per-eye targets.
+	std::vector<mesh_vert> verts;
+	std::vector<uint32_t> indices;
+	build_mesh(mesh_quads_w, mesh_quads_h, verts, indices);
+	mesh_index_count = uint32_t(indices.size());
+	mesh_vertices = make_buffer(
+	        vk.device, verts.size() * sizeof(mesh_vert), vk::BufferUsageFlagBits::eVertexBuffer, "mesh warp vertices");
+	upload_bytes(mesh_vertices, verts.data(), verts.size() * sizeof(mesh_vert));
+	mesh_indices = make_buffer(
+	        vk.device, indices.size() * sizeof(uint32_t), vk::BufferUsageFlagBits::eIndexBuffer, "mesh warp indices");
+	upload_bytes(mesh_indices, indices.data(), indices.size() * sizeof(uint32_t));
 
 	auto vert_module = vk.load_shader("mesh_warp_vert");
 	auto frag_module = vk.load_shader("mesh_warp_frag");
-	auto depth_frag_module = vk.load_shader("mesh_warp_depth");
 	ds_layout = make_ds_layout(vk);
 	pipe_layout = vk::raii::PipelineLayout{
 	        vk.device,
@@ -437,28 +507,7 @@ depth_reprojector::depth_reprojector(vk_bundle & vk, vk::Extent2D target_size, b
 	        },
 	};
 	vk.name(*pipe_layout, "mesh warp pipeline layout");
-	// One vertex module, two specializations: the color draw keeps
-	// the bleed collapse, the depth pre-pass disables it. The depth
-	// pre-pass uses the depth-only fragment module (MRT1 + transient
-	// only, no color tap) with MRT0 writes masked off; the color draw
-	// uses the color fragment module with MRT1 masked off so it never
-	// clobbers the fine depth. Both pipelines declare
-	// colorAttachmentCount=2 with identical formats (see the rendering
-	// instance in reproject) and bake identical static
-	// viewport/scissor.
-	auto spc_collapse = make_specialization_constants(
-	        VkBool32(true), int32_t(mesh_quads_w), int32_t(mesh_quads_h));
-	auto spc_no_collapse = make_specialization_constants(
-	        VkBool32(false), int32_t(depth_quads_w), int32_t(depth_quads_h));
-	const vk::ColorComponentFlags mrt0_full = vk::ColorComponentFlagBits::eR | vk::ColorComponentFlagBits::eG |
-	        vk::ColorComponentFlagBits::eB | vk::ColorComponentFlagBits::eA;
-	// R32Uint has only R: mask R alone to state intent (extra bits
-	// would be ignored, but the symmetric RGBA spelling misleads).
-	const vk::ColorComponentFlags mrt1_full = vk::ColorComponentFlagBits::eR;
-	color_pipeline = make_graphics_pipeline(
-	        vk, *pipe_layout, *vert_module, *frag_module, target_size, spc_collapse.info(), false, mrt0_full, vk::ColorComponentFlags{}, "mesh warp color pipeline");
-	depth_pipeline = make_graphics_pipeline(
-	        vk, *pipe_layout, *vert_module, *depth_frag_module, target_size, spc_no_collapse.info(), true, vk::ColorComponentFlags{}, mrt1_full, "mesh warp depth pipeline");
+	pipeline = make_graphics_pipeline(vk, *pipe_layout, *vert_module, *frag_module, target_size, "mesh warp pipeline");
 
 	// Per (slot, eye): depth sampler + color sampler + UBO.
 	std::array pool_sizes{
@@ -546,9 +595,8 @@ bool depth_reprojector::reproject(
 	std::memcpy(data.color_rect, color_rect.data(), sizeof(data.color_rect));
 	data.color_flip = flip_color ? 1.f : 0.f;
 	data.edge_tolerance = 1e-4f;
-	// One COLOR-mesh quad in depth-UV units: the bleed taps sit on
-	// the neighboring vertices. The depth pre-pass specialization
-	// ignores edge_tolerance/bleed_quad, so no second value needed.
+	// One mesh quad in depth-UV units: the bleed taps sit on the
+	// neighboring vertices.
 	data.bleed_quad[0] = depth_rect[2] / float(mesh_quads_w);
 	data.bleed_quad[1] = depth_rect[3] / float(mesh_quads_h);
 	upload_buffer(ubo[slot][view], data);
@@ -705,23 +753,15 @@ bool depth_reprojector::reproject(
 	};
 	cmd.beginRendering(rendering);
 
-	// Viewport/scissor are baked into both pipelines (static, full
-	// extent) — nothing dynamic per draw. One set + one UBO write
-	// cover both draws (bound once: same layout, same set; the
-	// depth-only frag ignores the bound descriptors). Depth pre-pass
-	// first (full density, COLLAPSE=false, depth-only frag): keeps
-	// depth test/write on, establishes the transient occlusion depth
-	// and the final MRT1 encoded depth; MRT0 writes are masked off.
-	// Color mesh second (configured density, COLLAPSE=true): depth
-	// test/write off, writes MRT0 color only (MRT1 masked off so the
-	// fine depth survives). No barrier between the draws: the draws
-	// touch disjoint color attachments, so there is no cross-draw
-	// hazard (masked MRT1 writes are preserved, not clobbered).
+	// Viewport/scissor are baked into the pipeline (static, full
+	// extent) — nothing dynamic per draw.
+	cmd.bindPipeline(vk::PipelineBindPoint::eGraphics, *pipeline);
 	cmd.bindDescriptorSets(vk::PipelineBindPoint::eGraphics, *pipe_layout, 0, sets[slot][view], {});
-	cmd.bindPipeline(vk::PipelineBindPoint::eGraphics, *depth_pipeline);
-	cmd.draw(depth_vertex_count, 1, 0, 0);
-	cmd.bindPipeline(vk::PipelineBindPoint::eGraphics, *color_pipeline);
-	cmd.draw(mesh_vertex_count, 1, 0, 0);
+	vk::Buffer vb = mesh_vertices;
+	vk::Buffer ib = mesh_indices;
+	cmd.bindVertexBuffers(0, vb, {vk::DeviceSize(0)});
+	cmd.bindIndexBuffer(ib, vk::DeviceSize(0), vk::IndexType::eUint32);
+	cmd.drawIndexed(mesh_index_count, 1, 0, 0, 0);
 	cmd.endRendering();
 
 	// Warp outputs: color ends SHADER_READ_ONLY, ready to feed
