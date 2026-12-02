@@ -12,7 +12,7 @@
  * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
  * GNU General Public License for more details.
  *
- * You should have received a copy of the GNU General Public License
+ * You should have received a copy of the GNU General Public License,
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
@@ -23,37 +23,34 @@
 layout(location = 0) in vec2 uv;
 layout(location = 0) out vec4 out_color;
 
-// Foveated virtual-depth decode + exact verdict at the pinned quarter
-// merge res (the apply samples it NEAREST 1:1; the smooth reveal ramp
-// comes from the quarter-res feather blur itself). One fullscreen pass,
-// no intermediate depth canvas: the verdict compares the uniform
-// raster layer against the foveated SBS depth through the shared
-// foveation tables (same tables as color: same gaze center and source
-// size on every depth-carrying warped frame).
+// Foveated virtual-depth decode + V-only coverage verdict at the pinned
+// quarter merge res (the apply samples it NEAREST; the runtime compositor
+// upscale smooths the fractions). One fullscreen pass, no intermediate
+// depth canvas: the verdict compares the uniform raster layer against the
+// foveated SBS depth through the shared foveation tables (same tables as
+// color: same gaze center and source size on every depth-carrying warped
+// frame).
 //
 // layer_tex: R16F common layer (linear meters, MIN of the positive
-// window draws, FAR clear 65504 reads as absent). NEAREST: sampled at
-// exact fragment centers, no halo.
+// window draws, FAR clear 65504 reads as absent). NEAREST, single tap
+// per loop pixel (V-only: L is uniform across the subtaps by design).
 //
 // virt_tex: decoded stream-3 SBS frame (single image, both eyes side
-// by side), sampled with the frame handle's own generation sampler at exact
-// packed texel centers. Green channel: smallest chroma-crosstalk gain
-// under the 709 conversion, so lossy chroma wobble perturbs depth
-// least through green (same convention as the old volume_virt decode).
-// A center tap returns that texel — but note the depth payload writes
-// constant neutral chroma, so no chroma filtering can perturb this
-// path today; a future chroma-modulating payload would need to
-// re-check the LINEAR case. Either way the foveated packing is read
-// exactly, never interpolated. Interpolating depths would blend
+// by side), sampled with the frame handle's own generation sampler,
+// which is LINEAR — a LINEAR tap exactly on a texel center returns that
+// texel, so all taps below land on packed centers and stay exact.
+// Green channel: smallest chroma-crosstalk gain under the 709 conversion.
+// Taps must never go off-center: interpolating depths would blend
 // foreground/background into false mid-depths (halo); the broadcast
 // used here (many uniform pixels sharing one packed texel) is exact
 // by construction.
 //
 // Tables: CPU-expanded per frame from the shared compact runs into a
-// direct packed-index map per loop pixel (merge->render scale baked
-// in at the pinned quarter res). Layout: [x0(W)] [x1(W)] [y0(H)] [y1(H)]
-// uint32s, W/H = merge extent. SSBO (not UBO): the expanded map exceeds
-// the guaranteed maxUniformBufferRange.
+// direct packed-index map per verdict sub-tap (merge->render scale baked
+// in at SUBx the pinned quarter res). SUB=2 (2x2 = 4x coverage), layout:
+// [x0(SUB*W)] [x1(SUB*W)] [y0(SUB*H)] [y1(SUB*H)] uint32s, W/H = merge
+// extent. SSBO (not UBO): the expanded map exceeds the guaranteed
+// maxUniformBufferRange. Must match union_merge.h verdict_sub.
 //
 // SBS encoding: 10-bit 2mm/LSB luma, valid codes 0-1020 (0-2.040m);
 // holes, sky and beyond-range pin to 1023 (far); 1021-1023 is a guard
@@ -64,10 +61,12 @@ layout(location = 0) out vec4 out_color;
 //
 // verdict: absent (FAR clear) keeps merged; far-vs-far is a VR win
 // (reveal 0); virt-far alone keeps the window (reveal 1); otherwise
-// reveal = !(virt strictly nearer). Exact, no bias anywhere — the
-// boundary follows the sharper input per pixel (partial smoothness:
-// the full-res raster varies inside one packed texel). Tie keeps the
-// window.
+// reveal = !(virt strictly nearer) per subtap, averaged over the
+// SUBxSUB taps into fractional coverage. Tie keeps the window.
+// Exact per tap, no bias anywhere.
+// Scope: converges to true coverage where L is uniform (V silhouette
+// inside the window — the dominant edge); window raster edges stay
+// binary-staircased at merge res (half-res layer follow-up, not here).
 // Geometry-free pixels (reversed-only cuts, hidden, debug cutouts
 // never write the layer) read FAR and keep whatever
 // the merged union says. Global: applies to every group at once,
@@ -108,30 +107,50 @@ void main()
 		return;
 	}
 
-	// Merge pixel -> packed texel through the CPU-expanded tables
+	// Merge pixel -> 2x2 packed texels through the CPU-expanded tables
 	// (single domain: same normalized uv as the layer tap, so the
 	// verdict cannot misalign under a future viewport offset).
+	// SUB=2 unrolled to 4 explicit taps (Adreno-safe: no loops).
 	ivec2 msize = textureSize(layer_tex, 0).xy;
 	ivec2 dst_texel = ivec2(uv * vec2(msize));
 	dst_texel = clamp(dst_texel, ivec2(0, 0), msize - ivec2(1, 1));
 	int W = msize.x;
 	int H = msize.y;
-	uint px = t[eye * W + dst_texel.x];
-	uint py = t[2 * W + eye * H + dst_texel.y];
+	int bx = dst_texel.x * 2;
+	int by = dst_texel.y * 2;
+	uint px0 = t[eye * 2 * W + bx + 0];
+	uint px1 = t[eye * 2 * W + bx + 1];
+	uint py0 = t[2 * 2 * W + eye * 2 * H + by + 0];
+	uint py1 = t[2 * 2 * W + eye * 2 * H + by + 1];
 
-	// Texel-center UV into the SBS frame (row 0 = scene top on the
-	// wire, matching the tables' top-down packed rows).
+	// Texel-center UVs into the SBS frame (row 0 = scene top on the
+	// wire, matching the tables' top-down packed rows). LINEAR-at-center
+	// is exact; off-center would halo, so the +0.5 stays.
 	ivec2 vsize = textureSize(virt_tex, 0).xy;
 	int half_w = vsize.x / 2;
-	vec2 vuv = vec2((float(int(px) + eye * half_w) + 0.5) / float(vsize.x),
-	                (float(py) + 0.5) / float(vsize.y));
-	float vd = texture(virt_tex, vuv).g;
+	float layer_far = step(2.041, l);
+	float wins = 0.0;
+	vec2 vuv0 = vec2((float(int(px0) + eye * half_w) + 0.5) / float(vsize.x),
+	                 (float(py0) + 0.5) / float(vsize.y));
+	float vd0 = texture(virt_tex, vuv0).g;
+	float vf0 = step(1020.5 / 1023.0, vd0);
+	wins += max((1.0 - vf0) * (1.0 - step(l, vd0 * 2.046)), vf0 * layer_far);
+	vec2 vuv1 = vec2((float(int(px1) + eye * half_w) + 0.5) / float(vsize.x),
+	                 (float(py0) + 0.5) / float(vsize.y));
+	float vd1 = texture(virt_tex, vuv1).g;
+	float vf1 = step(1020.5 / 1023.0, vd1);
+	wins += max((1.0 - vf1) * (1.0 - step(l, vd1 * 2.046)), vf1 * layer_far);
+	vec2 vuv2 = vec2((float(int(px0) + eye * half_w) + 0.5) / float(vsize.x),
+	                 (float(py1) + 0.5) / float(vsize.y));
+	float vd2 = texture(virt_tex, vuv2).g;
+	float vf2 = step(1020.5 / 1023.0, vd2);
+	wins += max((1.0 - vf2) * (1.0 - step(l, vd2 * 2.046)), vf2 * layer_far);
+	vec2 vuv3 = vec2((float(int(px1) + eye * half_w) + 0.5) / float(vsize.x),
+	                 (float(py1) + 0.5) / float(vsize.y));
+	float vd3 = texture(virt_tex, vuv3).g;
+	float vf3 = step(1020.5 / 1023.0, vd3);
+	wins += max((1.0 - vf3) * (1.0 - step(l, vd3 * 2.046)), vf3 * layer_far);
 
-	float virt_far = step(1020.5 / 1023.0, vd);
-	float layer_far = step(2.041, l) * (1.0 - layer_absent);
-	float virt_m = vd * 2.046;
-	float vr_wins_near = (1.0 - virt_far) * (1.0 - step(l, virt_m));
-	float vr_wins = max(vr_wins_near, virt_far * layer_far);
-	float reveal = 1.0 - (1.0 - layer_absent) * vr_wins;
+	float reveal = 1.0 - wins * 0.25;
 	out_color = vec4(reveal);
 }

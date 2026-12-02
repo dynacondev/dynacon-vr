@@ -505,9 +505,9 @@ private:
 	double mask_raster_ms = 0, mask_erode_ms = 0, mask_blur_ms = 0, mask_gizmo_ms = 0, mask_depth_ms = 0;
 	int mask_draws = 0;
 	// Union-merge split timings (milliseconds, CPU record cost):
-	// common-layer base, merge record, finish (verdict + apply).
-	// Assigned per merge block (zeroed when the merge sits out).
-	double um_base_ms = 0, um_merge_ms = 0, um_finish_ms = 0;
+	// common-layer base, merge record, verdict (tables + pass), finish
+	// (apply). Assigned per merge block (zeroed when the merge sits out).
+	double um_base_ms = 0, um_merge_ms = 0, um_verdict_ms = 0, um_finish_ms = 0;
 	// Split-query guard: true when the last recorded mask phase wrote
 	// the um split queries (qmerge+2..+4) — i.e. the merge actually
 	// recorded with a paired verdict. Read (one frame delayed, like
@@ -610,6 +610,7 @@ private:
 		float um_apply_gpu_ms = 0;
 		float um_base_ms = 0;
 		float um_merge_ms = 0;
+		float um_verdict_ms = 0;
 		float um_finish_ms = 0;
 		// Frame-phase waits (seconds): fence wait at frame top, GUI,
 		// and render_end submit (end_frame IPC). Names CPU stalls the

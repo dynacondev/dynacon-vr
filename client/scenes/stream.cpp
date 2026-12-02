@@ -3496,7 +3496,7 @@ void scenes::stream::render(const XrFrameState & frame_state)
 				// below only when the merge actually recorded (split queries
 				// live in whichever pool rec_pool aliases this frame).
 				merge_um_split_ready = false;
-				um_merge_ms = um_finish_ms = 0;
+				um_merge_ms = um_verdict_ms = um_finish_ms = 0;
 				// Self-healing reset: a held image here is definitionally
 				// leaked (submit always consumes it), so release before
 				// overwriting rather than dropping the handle.
@@ -3678,8 +3678,14 @@ void scenes::stream::render(const XrFrameState & frame_state)
 										{
 											// Verdict runs ahead of the fold in its own RP
 											// (paired only); the fold below samples it.
+											// Timed separately: tables expand + RP record
+											// is the V-coverage cost (2x2 vs 4x4 lives here).
 											if (virt.valid)
+											{
+												auto um_tv = std::chrono::steady_clock::now();
 												merge_renderer->record_verdict(rec_cmd, virt, &rec_pool, qmerge + 3);
+												um_verdict_ms = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - um_tv).count();
+											}
 											auto um_t2 = std::chrono::steady_clock::now();
 											bool um_finished = merge_renderer->record_finish(rec_cmd, (size_t)merge_idx, merge_ext, virt, &rec_pool, qmerge + 4);
 											um_finish_ms = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - um_t2).count();

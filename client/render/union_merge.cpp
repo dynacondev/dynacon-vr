@@ -339,8 +339,9 @@ bool union_merge_renderer::ensure(xr::instance & inst, xr::session & sess, vk::F
 		                                 });
 	}
 	// Foveation index maps (SSBO pair, host-visible): per-eye packed
-	// index per quarter-res loop pixel, same layout as the shader reads.
-	verdict_tables_bytes = vk::DeviceSize(2 * (merge_extent.width + merge_extent.height)) * sizeof(uint32_t);
+	// index per verdict sub-tap (SUBxSUB per quarter-res loop pixel),
+	// same layout as the shader reads.
+	verdict_tables_bytes = vk::DeviceSize(2 * verdict_sub * (merge_extent.width + merge_extent.height)) * sizeof(uint32_t);
 	for (auto & t: verdict_tables)
 	{
 		t = buffer_allocation(
@@ -1059,9 +1060,9 @@ void union_merge_renderer::init_pipelines(vk::Format format)
 	// Verdict + apply sampler/descriptor state (static 2-slot CIS
 	// layouts for layer/virt, FRAG-only, same Adreno-safe pattern as
 	// the merge): verdict reads layer NEAREST + SBS virt (handle-generation
-	// sampler); apply reads merged NEAREST (exact) + verdict NEAREST
-	// (1:1 — the smooth reveal ramp comes from the quarter-res feather
-	// blur itself).
+	// sampler, LINEAR-at-center is exact); apply reads merged NEAREST
+	// (exact) + verdict NEAREST (fractional coverage is the AA — the
+	// runtime compositor upscale smooths it, no extra filtering).
 	vk::SamplerCreateInfo nearest_info{
 	        .magFilter = vk::Filter::eNearest,
 	        .minFilter = vk::Filter::eNearest,
@@ -1959,13 +1960,19 @@ void union_merge_renderer::record_verdict(vk::raii::CommandBuffer & cmd,
 		// ping-ponged SSBO (depth_overlay UBO discipline: memcpy +
 		// flush, rewritten before the draw that reads them). Merge->render
 		// scale baked in; packed dims from the paired depth frame.
+		// V-only coverage: SUBxSUB sub-taps per loop pixel (single L,
+		// SUB*SUB V). Layout: [x0(SUB*W)] [x1(SUB*W)] [y0(SUB*H)]
+		// [y1(SUB*H)] — shader indexes eye*SUB*W + base_x*SUB + i.
 		auto & tables = verdict_tables[verdict_set_parity ? 1 : 0];
 		{
 			const int W = (int)layer_extent_.width, H = (int)layer_extent_.height;
+			constexpr int SUB = verdict_sub;
+			static_assert(SUB == 2, "verdict coverage grid is 2x2; shader unroll must match");
 			const int render_w = virt_in.render_w, render_h = virt_in.render_h;
 			const int packed_w = virt_in.packed_w, packed_h = virt_in.packed_h;
 			assert(W > 0 and H > 0);
-			verdict_map_scratch.resize((size_t)2 * (W + H));
+			verdict_map_scratch.resize((size_t)2 * SUB * (W + H));
+			assert(verdict_map_scratch.size() * sizeof(uint32_t) == (size_t)verdict_tables_bytes);
 			uint32_t * map = verdict_map_scratch.data();
 			for (int eye = 0; eye < 2; ++eye)
 			{
@@ -1974,8 +1981,38 @@ void union_merge_renderer::record_verdict(vk::raii::CommandBuffer & cmd,
 				// non-foveated fallback emits one element).
 				assert(virt_in.foveation[eye].x.size() % 2 == 1);
 				assert(virt_in.foveation[eye].y.size() % 2 == 1);
-				expand_foveation_axis(virt_in.foveation[eye].x, render_w, W, packed_w, map + eye * W);
-				expand_foveation_axis(virt_in.foveation[eye].y, render_h, H, packed_h, map + 2 * W + eye * H);
+				expand_foveation_axis(virt_in.foveation[eye].x, render_w, W * SUB, packed_w, map + eye * SUB * W);
+				expand_foveation_axis(virt_in.foveation[eye].y, render_h, H * SUB, packed_h, map + 2 * SUB * W + eye * SUB * H);
+			}
+			// Tap-duplication probe (throttled): fraction of loop pixels
+			// whose SUBxSUB taps all land on one packed texel. High dup
+			// => SUB buys nothing there (coarse periphery); low dup =>
+			// finer grid would help (dense fovea). Settles 2x2-vs-4x4.
+			{
+				static int dup_frames = 0;
+				if (++dup_frames % 300 == 0)
+				{
+					size_t dup = 0;
+					size_t n = (size_t)W * H * 2;
+					for (int eye = 0; eye < 2; ++eye)
+					{
+						const uint32_t * xa = map + eye * SUB * W;
+						const uint32_t * ya = map + 2 * SUB * W + eye * SUB * H;
+						for (int y = 0; y < H; ++y)
+							for (int x = 0; x < W; ++x)
+							{
+								bool same = true;
+								uint32_t x0 = xa[(x * SUB) + 0];
+								for (int i = 1; i < SUB and same; ++i)
+									same = xa[(x * SUB) + i] == x0;
+								uint32_t y0 = ya[(y * SUB) + 0];
+								for (int j = 1; j < SUB and same; ++j)
+									same = ya[(y * SUB) + j] == y0;
+								dup += same ? 1 : 0;
+							}
+					}
+					spdlog::info("Verdict subtap dup rate: {:.1f}% ({}/{} px, SUB={})", 100.0 * dup / (double)n, dup, n, SUB);
+				}
 			}
 			std::memcpy(tables.map(), map, verdict_map_scratch.size() * sizeof(uint32_t));
 			tables.unmap();
@@ -2119,8 +2156,8 @@ bool union_merge_renderer::record_finish(vk::raii::CommandBuffer & cmd,
 	cmd.nextSubpass(vk::SubpassContents::eInline);
 
 	// Apply pass into the acquired submit image. Verdict path:
-	// merged (NEAREST) x verdict (NEAREST, 1:1 — the smooth reveal ramp
-	// now comes from the quarter-res feather blur itself). Mask-only path (no verdict
+	// merged (NEAREST) x verdict (NEAREST — fractions are the coverage
+	// AA, the runtime upscale smooths them). Mask-only path (no verdict
 	// pass above): merged straight
 	// through (one tap, pixel-identical to x1). RGB zero; the
 	// submit-time REPLACE preserves dst color.
@@ -2153,11 +2190,13 @@ bool union_merge_renderer::record_finish(vk::raii::CommandBuffer & cmd,
 	// (validation-silent; suspected first-touch bookkeeping for the
 	// newly-written binding) — writing both bindings from the start
 	// avoids that path entirely.
-	// Verdict tap filter: NEAREST (1:1 — layer and verdict share the
-	// pinned quarter-res domain, so no upscale is needed). This samples
-	// the post-decision binary mask exactly (pure alpha blending),
-	// never depths: no halo possible. The full-footprint write pattern
-	// is unchanged.
+	// Verdict tap filter: NEAREST on fractional coverage (V-only
+	// coverage AA: the shader averaged SUBxSUB boolean compares, so the
+	// stored value already is the coverage — no filtering here, the
+	// runtime compositor upscale smooths it). Taps stay on packed
+	// texel centers in the verdict pass (LINEAR-at-center from the
+	// handle-generation sampler is exact there); here the verdict
+	// image itself is plain R8. Full-footprint write pattern unchanged.
 	vk::DescriptorImageInfo apply_verdict_info{
 	        .sampler = *sampler_nearest,
 	        .imageView = *verdict_.view_array,

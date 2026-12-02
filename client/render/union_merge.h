@@ -385,14 +385,17 @@ private:
 	// MAXes contributors here instead of the submit image, so the
 	// verdict apply has a stable input.
 	layer_target merged_;
-	// Binary verdict (R8, pinned quarter res): fused foveated-decode +
-	// compare output, sampled NEAREST 1:1 by the apply (the smooth
-	// reveal ramp comes from the quarter-res feather blur itself).
+	// Fractional verdict (R8, pinned quarter res): fused foveated-decode +
+	// V-only coverage compare output (1 = full passthrough reveal,
+	// 0 = VR wins, fractions = VR covers part of the pixel). Sampled
+	// NEAREST by the apply (runtime compositor upscale is the only
+	// smoothing); viz shows fractions as yellow.
 	layer_target verdict_;
 	// Pinned quarter-res merge + common layer + verdict (all == extent_):
 	// merged target + submit image + layer raster + verdict loop +
 	// verdict target. The layer and verdict are compared texel-to-texel
-	// in this domain; the apply samples both NEAREST (1:1, no upscale).
+	// in this domain; the apply samples both NEAREST (no filtering —
+	// verdict fractions are the AA, the runtime upscale smooths them).
 	// Always even (asserted in ensure: merge dims derive from 64-aligned
 	// full via qw/qh).
 	vk::Extent2D layer_extent_{0, 0};
@@ -450,15 +453,20 @@ private:
 	vk::Rect2D verdict_box_{{0, 0}, {0, 0}};
 	bool verdict_box_empty_ = true;
 	// Foveation index maps (SSBO pair, ping-ponged with the verdict
-	// sets): per-eye packed-texel index per quarter-res loop pixel,
+	// sets): per-eye packed-texel index per verdict sub-tap,
 	// CPU-expanded from the shared foveation runs with the
-	// merge->render scale baked in. Layout: [x0(W)] [x1(W)] [y0(H)]
-	// [y1(H)] uint32s, W/H = merge extent. Host-visible,
+	// merge->render scale baked in. SUBxSUB taps per quarter-res loop
+	// pixel (V-only coverage AA: single layer tap, SUB*SUB virt taps).
+	// Layout: [x0(SUB*W)] [x1(SUB*W)] [y0(SUB*H)] [y1(SUB*H)] uint32s,
+	// W/H = merge extent. Host-visible,
 	// rewritten
 	// every verdict frame (depth_overlay UBO discipline: memcpy +
 	// vmaFlushAllocation under the same waitIdle'd ownership as the
 	// targets); ping-ponged so an inline record never rewrites what
 	// an in-flight async verdict still reads.
+	// SUB lives here so CPU expansion and the shader agree; start 2
+	// (2x2 = 4x coverage), graduate to 4 on measured headroom.
+	static constexpr int verdict_sub = 2;
 	buffer_allocation verdict_tables[2];
 	vk::DeviceSize verdict_tables_bytes = 0;
 	// Expanded index-map scratch (capacity persists after the first

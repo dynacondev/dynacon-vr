@@ -22,8 +22,9 @@
 
 #include "depth_viz_common.glsl.inc"
 
-// Verdict debug view: samples the binary R8 verdict (1 = passthrough
-// reveal, 0 = VR wins) and paints green / red. Geometry-free pixels
+// Verdict debug view: samples the fractional R8 verdict (1 = full
+// passthrough reveal, 0 = VR wins, fractions = partial coverage) and
+// paints green / red (fractions render yellow via the mix). Geometry-free pixels
 // (layer FAR >= 65000: no-window frames, reversed-only cuts, hidden,
 // debug cutouts) read opaque black regardless of the verdict value,
 // so empty frames never read all-green. Far-vs-far reads red (VR wins),
