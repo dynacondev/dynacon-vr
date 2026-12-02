@@ -471,7 +471,7 @@ void depth_overlay_renderer::init_pipelines(vk::Format format)
 	// that don't declare set 1 ignore it legally. Created once: the
 	// shape never changes, so keep the handle stable across rebuilds
 	// (every pipeline layout below references it).
-	if (not viz_fovea_layout)
+	if (not *viz_fovea_layout)
 	{
 		vk::DescriptorSetLayoutBinding fovea_binding{
 		        .binding = 0,
@@ -1008,7 +1008,7 @@ void depth_overlay_renderer::record(vk::raii::CommandBuffer & cmd, size_t image_
 
 void depth_overlay_renderer::draw_viz_eyes(vk::raii::CommandBuffer & cmd, vk::PipelineLayout layout, vk::Pipeline pipeline,
                                            vk::DescriptorSet set, const std::array<vk::Extent2D, 2> & extents, size_t image_index,
-                                           const viz_params & params, bool have_data)
+                                           const viz_params & params, bool have_data, vk::DescriptorSet table_set)
 {
 	if (image_index >= targets.size())
 		return;

@@ -118,6 +118,17 @@ public:
 		float opacity = 0.3f;
 	};
 
+	// Unwarp tables input for the VR-depth viz paths (vr_depth +
+	// vr_raster virt tap): per-frame foveation runs plus the render
+	// (warp grid) and packed (per-eye SBS half) dims. Declared up here
+	// so both record_virt and record_vr_raster below can use it.
+	struct virt_unwarp_input
+	{
+		const std::array<wivrn::to_headset::foveation_parameter, 2> * foveation = nullptr;
+		uint16_t render_w = 0, render_h = 0;
+		uint16_t packed_w = 0, packed_h = 0;
+	};
+
 	explicit depth_overlay_renderer(vk::raii::Device & device);
 
 	// (Re)create swapchain + targets + pipelines for format/size.
@@ -273,12 +284,6 @@ public:
 	// CPU-expanded tables (same convention as the verdict, SUB=1);
 	// without unwarp the viz would show the packed domain stretched
 	// linear (warped center).
-	struct virt_unwarp_input
-	{
-		const std::array<wivrn::to_headset::foveation_parameter, 2> * foveation = nullptr;
-		uint16_t render_w = 0, render_h = 0;
-		uint16_t packed_w = 0, packed_h = 0;
-	};
 	void record_virt(vk::raii::CommandBuffer & cmd, size_t image_index,
 	                 const std::array<vk::Extent2D, 2> & extents,
 	                 vk::ImageView virt_view, vk::Sampler virt_sampler,
