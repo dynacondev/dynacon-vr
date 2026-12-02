@@ -34,10 +34,15 @@ layout(location = 0) out vec4 out_color;
 layout(set = 0, binding = 0) uniform sampler2DArray merged_tex;
 layout(set = 0, binding = 1) uniform sampler2DArray verdict_tex;
 
+#define VERDICT_DIAG_BINARY 1 // DIAGNOSTIC for shadow-band investigation: threshold fractional coverage to binary in the submit tap only (viz keeps fractions for A/B). Revert to 0/removed after the test.
+
 void main()
 {
 	vec3 buv = vec3(uv, float(gl_ViewIndex));
 	float a = texture(merged_tex, buv).a;
 	float v = texture(verdict_tex, buv).r;
+#if VERDICT_DIAG_BINARY
+	v = step(0.5, v); // majority vote per quarter pixel: keeps 4x4 edge placement, drops the gray fringe
+#endif
 	out_color = vec4(0.0, 0.0, 0.0, a * v);
 }
