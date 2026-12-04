@@ -562,7 +562,24 @@ configuration::configuration()
 					if (o.type == "3d-passthrough-reversed" or is_boundary or is_hidden)
 						U_LOG_W("passthrough object \"%s\": feather-px is not accepted for %s, ignoring", o.id.c_str(), o.type.c_str());
 					else
+					{
 						o.feather_px = item["feather-px"];
+						if (o.feather_px < 0)
+						{
+							U_LOG_W("passthrough object \"%s\": negative feather-px, clamping to 0", o.id.c_str());
+							o.feather_px = 0;
+						}
+						else if (o.feather_px > 32)
+						{
+							U_LOG_W("passthrough object \"%s\": feather-px %.1f clamped to 32 (quarter-res single-kernel range)", o.id.c_str(), (double)o.feather_px);
+							o.feather_px = 32;
+						}
+					}
+				}
+				else if (is_depth)
+				{
+					// Depth volumes default to 12px (quarter-res) when unconfigured.
+					o.feather_px = 12;
 				}
 				if (item.contains("transition-distance"))
 				{
@@ -662,6 +679,21 @@ configuration::configuration()
 				{
 					U_LOG_W("passthrough-fade-time negative, clamping to 0");
 					passthrough_fade_time_s = 0;
+				}
+			}
+		}
+
+		if (auto it = json.find("startup-fade-time"); it != json.end())
+		{
+			if (not it->is_number())
+				U_LOG_W("startup-fade-time must be a number of seconds, ignoring");
+			else
+			{
+				startup_fade_time_s = it->get<float>();
+				if (startup_fade_time_s < 0)
+				{
+					U_LOG_W("startup-fade-time negative, clamping to 0");
+					startup_fade_time_s = 0;
 				}
 			}
 		}
@@ -770,6 +802,24 @@ configuration::configuration()
 							reprojection.gpu_priority = configuration::reprojection::gpu_priority::realtime;
 						else
 							U_LOG_W("reprojection.gpu-priority must be \"medium\", \"high\" or \"realtime\", ignoring");
+					}
+				}
+				if (auto jt = it->find("mesh-density"); jt != it->end())
+				{
+					if (not jt->is_string())
+						U_LOG_W("reprojection.mesh-density must be a string, ignoring");
+					else
+					{
+						const auto value = jt->get<std::string>();
+						if (value == "full" or value == "half" or value == "quarter" or value == "eighth")
+							reprojection.mesh_density = value;
+						else if (value == "eigth")
+						{
+							U_LOG_W("reprojection.mesh-density \"eigth\" is deprecated, use \"eighth\"");
+							reprojection.mesh_density = "eighth";
+						}
+						else
+							U_LOG_W("reprojection.mesh-density must be \"full\", \"half\", \"quarter\" or \"eighth\", ignoring");
 					}
 				}
 			}

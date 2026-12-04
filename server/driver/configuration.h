@@ -122,9 +122,11 @@ struct configuration
 		float scale = 1;
 		// Passthrough window feather width in screen pixels (render-only,
 		// applied live). Mask stacks group by this value so each object
-		// feathers independently. Not accepted for
-		// 3d-passthrough-reversed, 3d-boundary(-reversed) and
-		// 3d-passthrough-hidden (warned + ignored).
+		// feathers independently. Clamped 0..32 (single quarter-res kernel
+		// range); 0 keeps the AA band with no blur. Not accepted for 3d-passthrough-reversed,
+		// 3d-boundary(-reversed) and 3d-passthrough-hidden (warned +
+		// ignored). 3d-depth-passthrough defaults to 12 (quarter res) when
+		// unconfigured.
 		float feather_px = 24;
 		// Boundary fade width in meters (3d-boundary(-reversed) only):
 		// the scene cross-fades over +/- this distance around the mesh
@@ -180,6 +182,14 @@ struct configuration
 	// Applies to the until-lock transition only, nothing else.
 	float passthrough_fade_time_s = 2.0f;
 
+	// Smoothstep fade from full passthrough to video whenever the video
+	// feed (re)starts after a gap, in seconds (default 2). 0 disables.
+	// Re-arms whenever video has been absent for the kiosk holdoff
+	// (~2s), independent of kiosk-mode. Min-combined with the
+	// boundary veil / until-lock fade, so a starting feed always
+	// wins while fading.
+	float startup_fade_time_s = 2.0f;
+
 	struct reprojection
 	{
 		// Master switch for server-side depth reprojection: every
@@ -205,6 +215,11 @@ struct configuration
 			realtime,
 		};
 		gpu_priority gpu_priority = gpu_priority::high;
+		// Mesh warp density relative to render resolution: mesh quads
+		// per dim = render extent / divisor (full=1, half=2,
+		// quarter=4, eighth=8). Color + encoded-depth targets always
+		// stay full render res; only the vertex sampling rate changes.
+		std::string mesh_density = "half";
 	};
 	reprojection reprojection;
 

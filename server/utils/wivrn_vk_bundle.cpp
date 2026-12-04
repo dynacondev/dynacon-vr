@@ -213,14 +213,19 @@ wivrn::vk_bundle::vk_bundle() :
 	auto queues = physical_device.getQueueFamilyProperties();
 	uint32_t encode_queue_family_index;
 	{
-		queue.family_index = select_queue(queues, vk::QueueFlagBits::eCompute);
+	// The compositor records both compute (squash/foveation/pack)
+	// and graphics (mesh warp) work into the same command buffers, so
+	// this must be a family supporting both — the mesh warp's
+	// dynamic-rendering raster pass cannot record on a compute-only
+	// family. Same minimal-bits tiebreak as before.
+		queue.family_index = select_queue(queues, vk::QueueFlagBits::eGraphics | vk::QueueFlagBits::eCompute);
 		transfer_queue.family_index = select_queue(queues, vk::QueueFlagBits::eTransfer);
 #if WIVRN_USE_VULKAN_ENCODE
 		encode_queue_family_index = select_queue(queues, vk::QueueFlagBits::eVideoEncodeKHR);
 #endif
 		// Technically allowed to have a device with only encode or decode capabilities
 		if (queue.family_index == vk::QueueFamilyIgnored)
-			throw std::runtime_error("GPU does not support vulkan compute");
+			throw std::runtime_error("GPU does not support vulkan graphics+compute");
 	}
 
 	// Create logical device
@@ -434,7 +439,7 @@ wivrn::vk_bundle::vk_bundle() :
 			}
 		}
 		queue.queue = device.getQueue(queue.family_index, queue_index);
-		name(queue.queue, "compute queue");
+		name(queue.queue, "compositor queue");
 		if (transfer_queue_index >= 0)
 		{
 			transfer_queue.queue = device.getQueue(transfer_queue.family_index, transfer_queue_index);

@@ -22,11 +22,12 @@
 
 #include "math/m_space.h"
 
+#include <algorithm>
 #include <cmath>
 #include <cstdint>
 #include <cstring>
 #include <format>
-#include <span>
+#include <vector>
 
 namespace
 {
@@ -34,13 +35,17 @@ namespace
 // nonlinear depth buffer. Column-major (GLSL mat4 order):
 // v[col * 4 + row]. Returns false on degenerate input (caller falls
 // back: no warp recorded).
+//
+// GL internal convention (NDC z in [-1,1], remapped *0.5+0.5 for
+// storage) reproduces exactly the depth values a Vulkan app stores:
+// Vulkan's [0,1] NDC was defined to coincide with the remapped GL
+// values (both are f/(f-n) - nf/((f-n)*d)). So this matrix matches
+// Vulkan-rendered depth buffers; the mesh vertex shader remaps the
+// resulting GL-style target clip to Vulkan (z 0..1) for gl_Position,
+// which keeps this fold — and the packer's linearize — identical to
+// the proven compute warp.
 bool frustum_gl(const xrt_fov & fov, float near_z, float far_z, xrt_matrix_4x4 & out)
 {
-	// GL internal convention (NDC z in [-1,1], remapped *0.5+0.5 for
-	// storage) reproduces exactly the depth values a Vulkan app stores:
-	// Vulkan's [0,1] NDC was defined to coincide with the remapped GL
-	// values (both are f/(f-n) - nf/((f-n)*d)). So this matrix matches
-	// Vulkan-rendered depth buffers; no convention conversion needed.
 	if (not(std::isfinite(near_z) and std::isfinite(far_z)) or near_z <= 0 or far_z <= near_z)
 		return false;
 	float l = near_z * tanf(fov.angle_left);
@@ -78,6 +83,21 @@ bool frustum_gl(const xrt_fov & fov, float near_z, float far_z, xrt_matrix_4x4 &
 	return true;
 }
 
+uint32_t mesh_divisor_for(const std::string & mesh_density)
+{
+	if (mesh_density == "full")
+		return 1;
+	if (mesh_density == "half")
+		return 2;
+	if (mesh_density == "quarter")
+		return 4;
+	if (mesh_density == "eighth")
+		return 8;
+	// Config already validated + normalized (unknown warns and keeps
+	// "half" there); fall through to half here, never throw.
+	return 2;
+}
+
 vk::raii::Sampler make_sampler(wivrn::vk_bundle & vk, vk::Filter filter, const char * name)
 {
 	vk::raii::Sampler res{
@@ -91,7 +111,6 @@ vk::raii::Sampler make_sampler(wivrn::vk_bundle & vk, vk::Filter filter, const c
 	                .addressModeW = vk::SamplerAddressMode::eClampToEdge,
 	                .minLod = 0.0f,
 	                .maxLod = 0.0f,
-	                .borderColor = vk::BorderColor::eFloatOpaqueBlack,
 	        }};
 	vk.name(res, name);
 	return res;
@@ -147,13 +166,47 @@ vk::raii::ImageView make_view(
 	return res;
 }
 
-buffer_allocation make_warp_ubo(vk::raii::Device & device, size_t size, const char * name)
+vk::raii::ImageView make_depth_view(
+        wivrn::vk_bundle & vk,
+        vk::Image image,
+        const char * name)
 {
+	vk::ImageViewUsageCreateInfo view_usage{
+	        .usage = vk::ImageUsageFlagBits::eDepthStencilAttachment,
+	};
+	vk::raii::ImageView res{
+	        vk.device,
+	        vk::ImageViewCreateInfo{
+	                .pNext = &view_usage,
+	                .image = image,
+	                .viewType = vk::ImageViewType::e2D,
+	                .format = vk::Format::eD32Sfloat,
+	                .subresourceRange = {
+	                        .aspectMask = vk::ImageAspectFlagBits::eDepth,
+	                        .levelCount = 1,
+	                        .layerCount = 1,
+	                },
+	        },
+	};
+	vk.name(res, name);
+	return res;
+}
+
+buffer_allocation make_buffer(
+        vk::raii::Device & device,
+        vk::DeviceSize size,
+        vk::BufferUsageFlags usage,
+        const char * name)
+{
+	// Host-visible, device-preferred: written once (mesh topology at
+	// construction, UBOs per warp), read by the GPU every warp. A
+	// device-local + staging upload is the perf follow-up if the warp
+	// ever dominates GPU time.
 	return buffer_allocation{
 	        device,
 	        vk::BufferCreateInfo{
 	                .size = size,
-	                .usage = vk::BufferUsageFlagBits::eUniformBuffer,
+	                .usage = usage,
 	        },
 	        VmaAllocationCreateInfo{
 	                .flags = VMA_ALLOCATION_CREATE_HOST_ACCESS_SEQUENTIAL_WRITE_BIT,
@@ -163,46 +216,221 @@ buffer_allocation make_warp_ubo(vk::raii::Device & device, size_t size, const ch
 }
 
 template <typename T>
-void upload_ubo(buffer_allocation & ubo, const T & data)
+void upload_buffer(buffer_allocation & buf, const T & data)
 {
 	// Maps, copies, flushes if the heap needs it: correct on coherent
 	// and non-coherent memory alike.
-	vmaCopyMemoryToAllocation(vk_allocator::instance(), &data, ubo, 0, sizeof(data));
+	vmaCopyMemoryToAllocation(vk_allocator::instance(), &data, buf, 0, sizeof(data));
 }
 
-vk::raii::DescriptorSetLayout make_ds_layout(
-        wivrn::vk_bundle & vk,
-        std::span<const vk::DescriptorSetLayoutBinding> bindings,
-        const char * name)
+void upload_bytes(buffer_allocation & buf, const void * data, size_t size)
 {
+	vmaCopyMemoryToAllocation(vk_allocator::instance(), data, buf, 0, size);
+}
+
+struct mesh_vert
+{
+	float uv[2];
+};
+
+// Static UV grid mesh, ported from openwarp's BuildMesh: (qw+1)*(qh+1)
+// verts, qw*qh*6 indices. The border ring pushes a half-image past
+// each edge so edge quads stretch outside the frustum and cover
+// outward motion instead of clamping at the screen edge. Border quads
+// are wider than bleed_quad assumes (half-image vs one quad), so the
+// collapse radius effectively shrinks on the outer ring — harmless
+// (clamped, still a valid foreground-min; the ring is motion margin
+// only). Row j maps to grid v=j/qh (v=0 is the image's row 0); with
+// grid v=j/qh (v=0 is the image's row 0); with the y-up clip + positive
+// viewport the output stays GL-ordered, which is what the foveation
+// tables and the packer expect. Winding is irrelevant (CULL_NONE).
+void build_mesh(uint32_t qw, uint32_t qh, std::vector<mesh_vert> & verts, std::vector<uint32_t> & indices)
+{
+	verts.resize(size_t(qw + 1) * (qh + 1));
+	indices.resize(size_t(qw) * qh * 6);
+	for (uint32_t y = 0; y < qh; y++)
+	{
+		for (uint32_t x = 0; x < qw; x++)
+		{
+			const size_t offset = (size_t(y) * qw + x) * 6;
+			indices[offset + 0] = (y + 0) * (qw + 1) + (x + 0);
+			indices[offset + 1] = (y + 1) * (qw + 1) + (x + 0);
+			indices[offset + 2] = (y + 0) * (qw + 1) + (x + 1);
+			indices[offset + 3] = (y + 0) * (qw + 1) + (x + 1);
+			indices[offset + 4] = (y + 1) * (qw + 1) + (x + 0);
+			indices[offset + 5] = (y + 1) * (qw + 1) + (x + 1);
+		}
+	}
+	for (uint32_t j = 0; j < qh + 1; j++)
+	{
+		for (uint32_t i = 0; i < qw + 1; i++)
+		{
+			mesh_vert & v = verts[size_t(j) * (qw + 1) + i];
+			v.uv[0] = float(i) / float(qw);
+			v.uv[1] = float(j) / float(qh);
+			if (i == 0)
+				v.uv[0] = -0.5f;
+			if (i == qw)
+				v.uv[0] = 1.5f;
+			if (j == 0)
+				v.uv[1] = -0.5f;
+			if (j == qh)
+				v.uv[1] = 1.5f;
+		}
+	}
+}
+
+vk::raii::DescriptorSetLayout make_ds_layout(wivrn::vk_bundle & vk)
+{
+	// binding 0: depth sampler (vertex), binding 1: color sampler
+	// (fragment), binding 2: warp UBO (both stages, one shared layout).
+	std::array bindings{
+	        vk::DescriptorSetLayoutBinding{
+	                .binding = 0,
+	                .descriptorType = vk::DescriptorType::eCombinedImageSampler,
+	                .descriptorCount = 1,
+	                .stageFlags = vk::ShaderStageFlagBits::eVertex,
+	        },
+	        vk::DescriptorSetLayoutBinding{
+	                .binding = 1,
+	                .descriptorType = vk::DescriptorType::eCombinedImageSampler,
+	                .descriptorCount = 1,
+	                .stageFlags = vk::ShaderStageFlagBits::eFragment,
+	        },
+	        vk::DescriptorSetLayoutBinding{
+	                .binding = 2,
+	                .descriptorType = vk::DescriptorType::eUniformBuffer,
+	                .descriptorCount = 1,
+	                .stageFlags = vk::ShaderStageFlagBits::eVertex | vk::ShaderStageFlagBits::eFragment,
+	        },
+	};
 	vk::raii::DescriptorSetLayout res{
 	        vk.device,
 	        vk::DescriptorSetLayoutCreateInfo{
-	                .bindingCount = uint32_t(bindings.size()),
+	                .bindingCount = bindings.size(),
 	                .pBindings = bindings.data(),
 	        },
 	};
-	vk.name(*res, name);
+	vk.name(*res, "mesh warp set layout");
 	return res;
 }
 
-vk::raii::Pipeline make_pipeline(
+vk::raii::Pipeline make_graphics_pipeline(
         wivrn::vk_bundle & vk,
         vk::PipelineLayout layout,
-        const char * shader_name,
+        vk::ShaderModule vert,
+        vk::ShaderModule frag,
+        vk::Extent2D extent,
         const char * name)
 {
-	auto shader = vk.load_shader(shader_name);
+	std::array stages{
+	        vk::PipelineShaderStageCreateInfo{
+	                .stage = vk::ShaderStageFlagBits::eVertex,
+	                .module = vert,
+	                .pName = "main",
+	        },
+	        vk::PipelineShaderStageCreateInfo{
+	                .stage = vk::ShaderStageFlagBits::eFragment,
+	                .module = frag,
+	                .pName = "main",
+	        },
+	};
+	vk::VertexInputBindingDescription binding{
+	        .binding = 0,
+	        .stride = sizeof(mesh_vert),
+	        .inputRate = vk::VertexInputRate::eVertex,
+	};
+	vk::VertexInputAttributeDescription attribute{
+	        .location = 0,
+	        .binding = 0,
+	        .format = vk::Format::eR32G32Sfloat,
+	        .offset = 0,
+	};
+	vk::PipelineVertexInputStateCreateInfo vertex_input{
+	        .vertexBindingDescriptionCount = 1,
+	        .pVertexBindingDescriptions = &binding,
+	        .vertexAttributeDescriptionCount = 1,
+	        .pVertexAttributeDescriptions = &attribute,
+	};
+	vk::PipelineInputAssemblyStateCreateInfo input_assembly{
+	        .topology = vk::PrimitiveTopology::eTriangleList,
+	};
+	// Viewport/scissor are baked static: the warp extent is fixed at
+	// construction, so no per-draw dynamic state is needed.
+	vk::Viewport viewport{
+	        .x = 0.0f,
+	        .y = 0.0f,
+	        .width = float(extent.width),
+	        .height = float(extent.height),
+	        .minDepth = 0.0f,
+	        .maxDepth = 1.0f,
+	};
+	vk::Rect2D scissor{{0, 0}, extent};
+	vk::PipelineViewportStateCreateInfo viewport_state{
+	        .viewportCount = 1,
+	        .pViewports = &viewport,
+	        .scissorCount = 1,
+	        .pScissors = &scissor,
+	};
+	vk::PipelineRasterizationStateCreateInfo rasterization{
+	        .polygonMode = vk::PolygonMode::eFill,
+	        .cullMode = vk::CullModeFlagBits::eNone,
+	        .frontFace = vk::FrontFace::eCounterClockwise,
+	        .lineWidth = 1.0f,
+	};
+	vk::PipelineMultisampleStateCreateInfo multisample{
+	        .rasterizationSamples = vk::SampleCountFlagBits::e1,
+	};
+	vk::PipelineDepthStencilStateCreateInfo depth_stencil{
+	        .depthTestEnable = vk::True,
+	        .depthWriteEnable = vk::True,
+	        .depthCompareOp = vk::CompareOp::eLessOrEqual,
+	};
+	std::array blend_attachments{
+	        vk::PipelineColorBlendAttachmentState{
+	                .blendEnable = vk::False,
+	                .colorWriteMask = vk::ColorComponentFlagBits::eR | vk::ColorComponentFlagBits::eG |
+	                vk::ColorComponentFlagBits::eB | vk::ColorComponentFlagBits::eA,
+	        },
+	        vk::PipelineColorBlendAttachmentState{
+	                .blendEnable = vk::False,
+	                .colorWriteMask = vk::ColorComponentFlagBits::eR | vk::ColorComponentFlagBits::eG |
+	                vk::ColorComponentFlagBits::eB | vk::ColorComponentFlagBits::eA,
+	        },
+	};
+	vk::PipelineColorBlendStateCreateInfo color_blend{
+	        .attachmentCount = blend_attachments.size(),
+	        .pAttachments = blend_attachments.data(),
+	};
+	// No dynamic state: viewport/scissor are baked above (extent is
+	// construction-fixed), and nothing else varies per draw.
+	std::array color_formats{
+	        vk::Format::eR8G8B8A8Unorm,
+	        vk::Format::eR32Uint,
+	};
+	vk::PipelineRenderingCreateInfo rendering{
+	        .viewMask = 0,
+	        .colorAttachmentCount = color_formats.size(),
+	        .pColorAttachmentFormats = color_formats.data(),
+	        .depthAttachmentFormat = vk::Format::eD32Sfloat,
+	};
 	vk::raii::Pipeline res{
 	        vk.device,
 	        nullptr,
-	        vk::ComputePipelineCreateInfo{
-	                .stage = {
-	                        .stage = vk::ShaderStageFlagBits::eCompute,
-	                        .module = *shader,
-	                        .pName = "main",
-	                },
+	        vk::GraphicsPipelineCreateInfo{
+	                .pNext = &rendering,
+	                .stageCount = stages.size(),
+	                .pStages = stages.data(),
+	                .pVertexInputState = &vertex_input,
+	                .pInputAssemblyState = &input_assembly,
+	                .pViewportState = &viewport_state,
+	                .pRasterizationState = &rasterization,
+	                .pMultisampleState = &multisample,
+	                .pDepthStencilState = &depth_stencil,
+	                .pColorBlendState = &color_blend,
+	                .pDynamicState = nullptr,
 	                .layout = layout,
+	                .renderPass = nullptr,
 	        },
 	};
 	vk.name(*res, name);
@@ -214,11 +442,13 @@ vk::raii::Pipeline make_pipeline(
 namespace wivrn
 {
 
-depth_reprojector::depth_reprojector(vk_bundle & vk, vk::Extent2D target_size, bool reverse_z) :
+depth_reprojector::depth_reprojector(vk_bundle & vk, vk::Extent2D target_size, bool reverse_z, const std::string & mesh_density) :
         reverse_z(reverse_z),
         extent(target_size),
-        color_sampler(make_sampler(vk, vk::Filter::eLinear, "reproject color sampler")),
-        depth_sampler(make_sampler(vk, vk::Filter::eNearest, "reproject depth sampler"))
+        mesh_quads_w(std::max(2u, target_size.width / mesh_divisor_for(mesh_density))),
+        mesh_quads_h(std::max(2u, target_size.height / mesh_divisor_for(mesh_density))),
+        color_sampler(make_sampler(vk, vk::Filter::eLinear, "mesh warp color sampler")),
+        depth_sampler(make_sampler(vk, vk::Filter::eNearest, "mesh warp depth sampler"))
 {
 	for (size_t slot = 0; slot < num_slots; ++slot)
 	{
@@ -226,159 +456,60 @@ depth_reprojector::depth_reprojector(vk_bundle & vk, vk::Extent2D target_size, b
 		{
 			target[slot][view] = make_target(
 			        vk, target_size, vk::Format::eR8G8B8A8Unorm,
-			        vk::ImageUsageFlagBits::eStorage | vk::ImageUsageFlagBits::eSampled,
-			        std::format("reproject target {}:{}", slot, view).c_str());
+			        vk::ImageUsageFlagBits::eColorAttachment | vk::ImageUsageFlagBits::eSampled,
+			        std::format("mesh warp target {}:{}", slot, view).c_str());
 			target_view[slot][view] = make_view(
 			        vk, target[slot][view], vk::Format::eR8G8B8A8Unorm,
-			        vk::ImageUsageFlagBits::eStorage | vk::ImageUsageFlagBits::eSampled,
-			        std::format("reproject target view {}:{}", slot, view).c_str());
-			splat_depth[slot][view] = make_target(
+			        vk::ImageUsageFlagBits::eColorAttachment | vk::ImageUsageFlagBits::eSampled,
+			        std::format("mesh warp target view {}:{}", slot, view).c_str());
+			enc_depth[slot][view] = make_target(
 			        vk, target_size, vk::Format::eR32Uint,
-			        vk::ImageUsageFlagBits::eStorage | vk::ImageUsageFlagBits::eTransferDst,
-			        std::format("reproject splat {}:{}", slot, view).c_str());
-			splat_view[slot][view] = make_view(
-			        vk, splat_depth[slot][view], vk::Format::eR32Uint,
-			        vk::ImageUsageFlagBits::eStorage,
-			        std::format("reproject splat view {}:{}", slot, view).c_str());
-			bgmax[slot][view] = make_target(
-			        vk, {(target_size.width + 63) / 64, (target_size.height + 63) / 64},
-			        vk::Format::eR32Uint, vk::ImageUsageFlagBits::eStorage,
-			        std::format("reproject bgmax {}:{}", slot, view).c_str());
-			bgmax_view[slot][view] = make_view(
-			        vk, bgmax[slot][view], vk::Format::eR32Uint,
-			        vk::ImageUsageFlagBits::eStorage,
-			        std::format("reproject bgmax view {}:{}", slot, view).c_str());
-			splat_ubo[slot][view] = make_warp_ubo(vk.device, sizeof(reproject_splat_ubo), std::format("reproject splat UBO {}:{}", slot, view).c_str());
-			pull_ubo[slot][view] = make_warp_ubo(vk.device, sizeof(reproject_pull_ubo), std::format("reproject pull UBO {}:{}", slot, view).c_str());
+			        vk::ImageUsageFlagBits::eColorAttachment | vk::ImageUsageFlagBits::eStorage,
+			        std::format("mesh warp enc depth {}:{}", slot, view).c_str());
+			enc_view[slot][view] = make_view(
+			        vk, enc_depth[slot][view], vk::Format::eR32Uint,
+			        vk::ImageUsageFlagBits::eColorAttachment | vk::ImageUsageFlagBits::eStorage,
+			        std::format("mesh warp enc depth view {}:{}", slot, view).c_str());
+			transient_depth[slot][view] = make_target(
+			        vk, target_size, vk::Format::eD32Sfloat,
+			        vk::ImageUsageFlagBits::eDepthStencilAttachment | vk::ImageUsageFlagBits::eTransientAttachment,
+			        std::format("mesh warp transient depth {}:{}", slot, view).c_str());
+			transient_view[slot][view] = make_depth_view(
+			        vk, transient_depth[slot][view],
+			        std::format("mesh warp transient depth view {}:{}", slot, view).c_str());
+			ubo[slot][view] = make_buffer(
+			        vk.device, sizeof(mesh_warp_ubo), vk::BufferUsageFlagBits::eUniformBuffer,
+			        std::format("mesh warp UBO {}:{}", slot, view).c_str());
 		}
 	}
-	std::array splat_bindings{
-	        vk::DescriptorSetLayoutBinding{
-	                .binding = 0,
-	                .descriptorType = vk::DescriptorType::eCombinedImageSampler,
-	                .descriptorCount = 1,
-	                .stageFlags = vk::ShaderStageFlagBits::eCompute,
-	        },
-	        vk::DescriptorSetLayoutBinding{
-	                .binding = 1,
-	                .descriptorType = vk::DescriptorType::eUniformBuffer,
-	                .descriptorCount = 1,
-	                .stageFlags = vk::ShaderStageFlagBits::eCompute,
-	        },
-	        vk::DescriptorSetLayoutBinding{
-	                .binding = 2,
-	                .descriptorType = vk::DescriptorType::eStorageImage,
-	                .descriptorCount = 1,
-	                .stageFlags = vk::ShaderStageFlagBits::eCompute,
-	        },
-	};
-	splat_ds_layout = make_ds_layout(vk, splat_bindings, "reproject splat set layout");
-	splat_layout = vk::raii::PipelineLayout{
+
+	// Shared mesh topology, built once: pure UV grid, per-eye warp
+	// comes from the UBO + per-eye targets.
+	std::vector<mesh_vert> verts;
+	std::vector<uint32_t> indices;
+	build_mesh(mesh_quads_w, mesh_quads_h, verts, indices);
+	mesh_index_count = uint32_t(indices.size());
+	mesh_vertices = make_buffer(
+	        vk.device, verts.size() * sizeof(mesh_vert), vk::BufferUsageFlagBits::eVertexBuffer, "mesh warp vertices");
+	upload_bytes(mesh_vertices, verts.data(), verts.size() * sizeof(mesh_vert));
+	mesh_indices = make_buffer(
+	        vk.device, indices.size() * sizeof(uint32_t), vk::BufferUsageFlagBits::eIndexBuffer, "mesh warp indices");
+	upload_bytes(mesh_indices, indices.data(), indices.size() * sizeof(uint32_t));
+
+	auto vert_module = vk.load_shader("mesh_warp_vert");
+	auto frag_module = vk.load_shader("mesh_warp_frag");
+	ds_layout = make_ds_layout(vk);
+	pipe_layout = vk::raii::PipelineLayout{
 	        vk.device,
 	        vk::PipelineLayoutCreateInfo{
 	                .setLayoutCount = 1,
-	                .pSetLayouts = &*splat_ds_layout,
+	                .pSetLayouts = &*ds_layout,
 	        },
 	};
-	vk.name(*splat_layout, "reproject splat pipeline layout");
-	splat_pipeline = make_pipeline(vk, *splat_layout, "reproject_splat", "reproject splat pipeline");
+	vk.name(*pipe_layout, "mesh warp pipeline layout");
+	pipeline = make_graphics_pipeline(vk, *pipe_layout, *vert_module, *frag_module, target_size, "mesh warp pipeline");
 
-	std::array pull_bindings{
-	        vk::DescriptorSetLayoutBinding{
-	                .binding = 0,
-	                .descriptorType = vk::DescriptorType::eCombinedImageSampler,
-	                .descriptorCount = 1,
-	                .stageFlags = vk::ShaderStageFlagBits::eCompute,
-	        },
-	        vk::DescriptorSetLayoutBinding{
-	                .binding = 1,
-	                .descriptorType = vk::DescriptorType::eUniformBuffer,
-	                .descriptorCount = 1,
-	                .stageFlags = vk::ShaderStageFlagBits::eCompute,
-	        },
-	        vk::DescriptorSetLayoutBinding{
-	                .binding = 2,
-	                .descriptorType = vk::DescriptorType::eStorageImage,
-	                .descriptorCount = 1,
-	                .stageFlags = vk::ShaderStageFlagBits::eCompute,
-	        },
-	        vk::DescriptorSetLayoutBinding{
-	                .binding = 3,
-	                .descriptorType = vk::DescriptorType::eStorageImage,
-	                .descriptorCount = 1,
-	                .stageFlags = vk::ShaderStageFlagBits::eCompute,
-	        },
-	};
-	pull_ds_layout = make_ds_layout(vk, pull_bindings, "reproject pull set layout");
-	pull_layout = vk::raii::PipelineLayout{
-	        vk.device,
-	        vk::PipelineLayoutCreateInfo{
-	                .setLayoutCount = 1,
-	                .pSetLayouts = &*pull_ds_layout,
-	        },
-	};
-	vk.name(*pull_layout, "reproject pull pipeline layout");
-	pull_pipeline = make_pipeline(vk, *pull_layout, "reproject_pull", "reproject pull pipeline");
-
-	std::array bgmax_bindings{
-	        vk::DescriptorSetLayoutBinding{
-	                .binding = 0,
-	                .descriptorType = vk::DescriptorType::eStorageImage,
-	                .descriptorCount = 1,
-	                .stageFlags = vk::ShaderStageFlagBits::eCompute,
-	        },
-	        vk::DescriptorSetLayoutBinding{
-	                .binding = 1,
-	                .descriptorType = vk::DescriptorType::eStorageImage,
-	                .descriptorCount = 1,
-	                .stageFlags = vk::ShaderStageFlagBits::eCompute,
-	        },
-	};
-	bgmax_ds_layout = make_ds_layout(vk, bgmax_bindings, "reproject bgmax set layout");
-	bgmax_layout = vk::raii::PipelineLayout{
-	        vk.device,
-	        vk::PipelineLayoutCreateInfo{
-	                .setLayoutCount = 1,
-	                .pSetLayouts = &*bgmax_ds_layout,
-	        },
-	};
-	vk.name(*bgmax_layout, "reproject bgmax pipeline layout");
-	bgmax_pipeline = make_pipeline(vk, *bgmax_layout, "reproject_bgmax", "reproject bgmax pipeline");
-
-	std::array fill_bindings{
-	        vk::DescriptorSetLayoutBinding{
-	                .binding = 0,
-	                .descriptorType = vk::DescriptorType::eStorageImage,
-	                .descriptorCount = 1,
-	                .stageFlags = vk::ShaderStageFlagBits::eCompute,
-	        },
-	        vk::DescriptorSetLayoutBinding{
-	                .binding = 1,
-	                .descriptorType = vk::DescriptorType::eStorageImage,
-	                .descriptorCount = 1,
-	                .stageFlags = vk::ShaderStageFlagBits::eCompute,
-	        },
-	        vk::DescriptorSetLayoutBinding{
-	                .binding = 2,
-	                .descriptorType = vk::DescriptorType::eStorageImage,
-	                .descriptorCount = 1,
-	                .stageFlags = vk::ShaderStageFlagBits::eCompute,
-	        },
-	};
-	fill_ds_layout = make_ds_layout(vk, fill_bindings, "reproject fill set layout");
-	fill_layout = vk::raii::PipelineLayout{
-	        vk.device,
-	        vk::PipelineLayoutCreateInfo{
-	                .setLayoutCount = 1,
-	                .pSetLayouts = &*fill_ds_layout,
-	        },
-	};
-	vk.name(*fill_layout, "reproject fill pipeline layout");
-	fill_pipeline = make_pipeline(vk, *fill_layout, "reproject_fill", "reproject fill pipeline");
-
-	// Per (slot, eye): splat takes 1 combined + 1 uniform + 1 storage,
-	// pull takes 1 combined + 1 uniform + 2 storage, bgmax takes
-	// 2 storage, fill takes 3 storage; 4 pairs total.
+	// Per (slot, eye): depth sampler + color sampler + UBO.
 	std::array pool_sizes{
 	        vk::DescriptorPoolSize{
 	                .type = vk::DescriptorType::eCombinedImageSampler,
@@ -386,125 +517,31 @@ depth_reprojector::depth_reprojector(vk_bundle & vk, vk::Extent2D target_size, b
 	        },
 	        vk::DescriptorPoolSize{
 	                .type = vk::DescriptorType::eUniformBuffer,
-	                .descriptorCount = num_slots * 4,
-	        },
-	        vk::DescriptorPoolSize{
-	                .type = vk::DescriptorType::eStorageImage,
-	                .descriptorCount = num_slots * 16,
+	                .descriptorCount = num_slots * 2,
 	        },
 	};
 	pool = vk::raii::DescriptorPool{
 	        vk.device,
 	        vk::DescriptorPoolCreateInfo{
-	                .maxSets = num_slots * 8,
+	                .maxSets = num_slots * 2,
 	                .poolSizeCount = pool_sizes.size(),
 	                .pPoolSizes = pool_sizes.data(),
 	        },
 	};
-	vk.name(*pool, "reproject descriptor pool");
-
-	std::array<vk::DescriptorSetLayout, num_slots * 2> splat_layouts;
-	splat_layouts.fill(*splat_ds_layout);
-	auto splat_alloc = vk.device.allocateDescriptorSets(vk::DescriptorSetAllocateInfo{
+	vk.name(*pool, "mesh warp descriptor pool");
+	std::array<vk::DescriptorSetLayout, num_slots * 2> layouts;
+	layouts.fill(*ds_layout);
+	auto alloc = vk.device.allocateDescriptorSets(vk::DescriptorSetAllocateInfo{
 	        .descriptorPool = *pool,
-	        .descriptorSetCount = splat_layouts.size(),
-	        .pSetLayouts = splat_layouts.data(),
-	});
-	std::array<vk::DescriptorSetLayout, num_slots * 2> pull_layouts;
-	pull_layouts.fill(*pull_ds_layout);
-	auto pull_alloc = vk.device.allocateDescriptorSets(vk::DescriptorSetAllocateInfo{
-	        .descriptorPool = *pool,
-	        .descriptorSetCount = pull_layouts.size(),
-	        .pSetLayouts = pull_layouts.data(),
-	});
-	std::array<vk::DescriptorSetLayout, num_slots * 2> bgmax_layouts;
-	bgmax_layouts.fill(*bgmax_ds_layout);
-	auto bgmax_alloc = vk.device.allocateDescriptorSets(vk::DescriptorSetAllocateInfo{
-	        .descriptorPool = *pool,
-	        .descriptorSetCount = bgmax_layouts.size(),
-	        .pSetLayouts = bgmax_layouts.data(),
-	});
-	std::array<vk::DescriptorSetLayout, num_slots * 2> fill_layouts;
-	fill_layouts.fill(*fill_ds_layout);
-	auto fill_alloc = vk.device.allocateDescriptorSets(vk::DescriptorSetAllocateInfo{
-	        .descriptorPool = *pool,
-	        .descriptorSetCount = fill_layouts.size(),
-	        .pSetLayouts = fill_layouts.data(),
+	        .descriptorSetCount = layouts.size(),
+	        .pSetLayouts = layouts.data(),
 	});
 	for (size_t slot = 0; slot < num_slots; ++slot)
 	{
 		for (int view = 0; view < 2; ++view)
 		{
-			splat_sets[slot][view] = splat_alloc[slot * 2 + view].release();
-			pull_sets[slot][view] = pull_alloc[slot * 2 + view].release();
-			vk.name(splat_sets[slot][view], std::format("reproject splat set {}:{}", slot, view));
-			vk.name(pull_sets[slot][view], std::format("reproject pull set {}:{}", slot, view));
-
-			// Bgmax/fill sets reference only owned images: written
-			// once here, never per warp (unlike splat/pull, whose
-			// source views change per app frame).
-			bgmax_sets[slot][view] = bgmax_alloc[slot * 2 + view].release();
-			fill_sets[slot][view] = fill_alloc[slot * 2 + view].release();
-			vk.name(bgmax_sets[slot][view], std::format("reproject bgmax set {}:{}", slot, view));
-			vk.name(fill_sets[slot][view], std::format("reproject fill set {}:{}", slot, view));
-			vk::DescriptorImageInfo bgmax_splat_info{
-			        .imageView = *splat_view[slot][view],
-			        .imageLayout = vk::ImageLayout::eGeneral,
-			};
-			vk::DescriptorImageInfo bgmax_out_info{
-			        .imageView = *bgmax_view[slot][view],
-			        .imageLayout = vk::ImageLayout::eGeneral,
-			};
-			vk::DescriptorImageInfo fill_splat_info{
-			        .imageView = *splat_view[slot][view],
-			        .imageLayout = vk::ImageLayout::eGeneral,
-			};
-			vk::DescriptorImageInfo fill_target_info{
-			        .imageView = *target_view[slot][view],
-			        .imageLayout = vk::ImageLayout::eGeneral,
-			};
-			vk::DescriptorImageInfo fill_bgmax_info{
-			        .imageView = *bgmax_view[slot][view],
-			        .imageLayout = vk::ImageLayout::eGeneral,
-			};
-			std::array static_writes{
-			        vk::WriteDescriptorSet{
-			                .dstSet = bgmax_sets[slot][view],
-			                .dstBinding = 0,
-			                .descriptorCount = 1,
-			                .descriptorType = vk::DescriptorType::eStorageImage,
-			                .pImageInfo = &bgmax_splat_info,
-			        },
-			        vk::WriteDescriptorSet{
-			                .dstSet = bgmax_sets[slot][view],
-			                .dstBinding = 1,
-			                .descriptorCount = 1,
-			                .descriptorType = vk::DescriptorType::eStorageImage,
-			                .pImageInfo = &bgmax_out_info,
-			        },
-			        vk::WriteDescriptorSet{
-			                .dstSet = fill_sets[slot][view],
-			                .dstBinding = 0,
-			                .descriptorCount = 1,
-			                .descriptorType = vk::DescriptorType::eStorageImage,
-			                .pImageInfo = &fill_splat_info,
-			        },
-			        vk::WriteDescriptorSet{
-			                .dstSet = fill_sets[slot][view],
-			                .dstBinding = 1,
-			                .descriptorCount = 1,
-			                .descriptorType = vk::DescriptorType::eStorageImage,
-			                .pImageInfo = &fill_target_info,
-			        },
-			        vk::WriteDescriptorSet{
-			                .dstSet = fill_sets[slot][view],
-			                .dstBinding = 2,
-			                .descriptorCount = 1,
-			                .descriptorType = vk::DescriptorType::eStorageImage,
-			                .pImageInfo = &fill_bgmax_info,
-			        },
-			};
-			vk.device.updateDescriptorSets(static_writes, {});
+			sets[slot][view] = alloc[slot * 2 + view].release();
+			vk.name(sets[slot][view], std::format("mesh warp set {}:{}", slot, view));
 		}
 	}
 }
@@ -528,156 +565,105 @@ bool depth_reprojector::reproject(
         const xrt_fov & dst_fov)
 {
 	// Fold the matrix products on the CPU and validate first: nothing
-	// is recorded on degenerate input.
+	// is recorded on degenerate input. Same fold as the former compute
+	// warp (source clip -> world -> target clip); the vertex shader
+	// remaps the GL-style result to Vulkan for gl_Position.
 	xrt_matrix_4x4 src_proj, src_view, dst_proj, dst_view;
-	xrt_matrix_4x4 render_inv_p, render_inv_v, dst_inv_p, dst_inv_v;
+	xrt_matrix_4x4 render_inv_p, render_inv_v, render_inv_vp, warp_vp;
 	if (not frustum_gl(src_fov, src_near_z, src_far_z, src_proj))
 		return false;
 	math_matrix_4x4_view_from_pose(&src_pose, &src_view);
 	math_matrix_4x4_inverse(&src_proj, &render_inv_p);
 	math_matrix_4x4_inverse(&src_view, &render_inv_v);
+	math_matrix_4x4_multiply(&render_inv_v, &render_inv_p, &render_inv_vp);
+	// Same near/far both ends (the packer linearises with the source
+	// pair too).
 	if (not frustum_gl(dst_fov, src_near_z, src_far_z, dst_proj))
 		return false;
+	// Degenerate sub-images carry no content: constant/NaN UVs would
+	// warp garbage with no crash. Stand down like any degenerate input.
+	if (not(color_rect[2] > 0 and color_rect[3] > 0 and depth_rect[2] > 0 and depth_rect[3] > 0))
+		return false;
 	math_matrix_4x4_view_from_pose(&dst_pose, &dst_view);
-	math_matrix_4x4_inverse(&dst_proj, &dst_inv_p);
-	math_matrix_4x4_inverse(&dst_view, &dst_inv_v);
+	math_matrix_4x4_multiply(&dst_proj, &dst_view, &warp_vp);
 
-	reproject_splat_ubo splat_data{};
-	math_matrix_4x4_multiply(&render_inv_v, &render_inv_p, &splat_data.render_inv_vp);
-	math_matrix_4x4_multiply(&dst_proj, &dst_view, &splat_data.warp_vp);
-	std::memcpy(splat_data.depth_rect, depth_rect.data(), sizeof(splat_data.depth_rect));
-	splat_data.depth_flip = flip_depth ? 1.f : 0.f;
-	splat_data.src_reverse_z = reverse_z ? 1.f : 0.f;
-	upload_ubo(splat_ubo[slot][view], splat_data);
+	mesh_warp_ubo data{};
+	math_matrix_4x4_multiply(&warp_vp, &render_inv_vp, &data.clip_to_target);
+	std::memcpy(data.depth_rect, depth_rect.data(), sizeof(data.depth_rect));
+	data.depth_flip = flip_depth ? 1.f : 0.f;
+	data.src_reverse_z = reverse_z ? 1.f : 0.f;
+	std::memcpy(data.color_rect, color_rect.data(), sizeof(data.color_rect));
+	data.color_flip = flip_color ? 1.f : 0.f;
+	data.edge_tolerance = 1e-4f;
+	// One mesh quad in depth-UV units: the bleed taps sit on the
+	// neighboring vertices.
+	data.bleed_quad[0] = depth_rect[2] / float(mesh_quads_w);
+	data.bleed_quad[1] = depth_rect[3] / float(mesh_quads_h);
+	upload_buffer(ubo[slot][view], data);
 
-	reproject_pull_ubo pull_data{};
-	math_matrix_4x4_multiply(&dst_inv_v, &dst_inv_p, &pull_data.dst_inv);
-	math_matrix_4x4_multiply(&src_proj, &src_view, &pull_data.src_vp);
-	std::memcpy(pull_data.color_rect, color_rect.data(), sizeof(pull_data.color_rect));
-	pull_data.color_flip = flip_color ? 1.f : 0.f;
-	upload_ubo(pull_ubo[slot][view], pull_data);
-
-	// The layer views change per app frame, so the sets are rewritten
-	// per warp. Slot-owned: CPU rewrites are unordered by GPU barriers,
-	// and slot i is only touched while image i is held.
-	vk::DescriptorImageInfo splat_depth_info{
+	// The layer views change per app frame, so the set is rewritten
+	// per warp. Slot-owned: CPU rewrites are unordered by GPU
+	// barriers, and slot i is only touched while image i is held.
+	vk::DescriptorImageInfo depth_info{
 	        .sampler = *depth_sampler,
 	        .imageView = src_depth,
 	        .imageLayout = vk::ImageLayout::eShaderReadOnlyOptimal,
 	};
-	vk::DescriptorBufferInfo splat_ubo_info{
-	        .buffer = splat_ubo[slot][view],
+	vk::DescriptorBufferInfo ubo_info{
+	        .buffer = ubo[slot][view],
 	        .range = vk::WholeSize,
 	};
-	vk::DescriptorImageInfo splat_target_info{
-	        .imageView = *splat_view[slot][view],
-	        .imageLayout = vk::ImageLayout::eGeneral,
-	};
-	vk::DescriptorImageInfo pull_color_info{
+	vk::DescriptorImageInfo color_info{
 	        .sampler = *color_sampler,
 	        .imageView = src_color,
 	        .imageLayout = vk::ImageLayout::eShaderReadOnlyOptimal,
 	};
-	vk::DescriptorBufferInfo pull_ubo_info{
-	        .buffer = pull_ubo[slot][view],
-	        .range = vk::WholeSize,
-	};
-	vk::DescriptorImageInfo pull_target_info{
-	        .imageView = *target_view[slot][view],
-	        .imageLayout = vk::ImageLayout::eGeneral,
-	};
 	std::array writes{
 	        vk::WriteDescriptorSet{
-	                .dstSet = splat_sets[slot][view],
+	                .dstSet = sets[slot][view],
 	                .dstBinding = 0,
 	                .descriptorCount = 1,
 	                .descriptorType = vk::DescriptorType::eCombinedImageSampler,
-	                .pImageInfo = &splat_depth_info,
+	                .pImageInfo = &depth_info,
 	        },
 	        vk::WriteDescriptorSet{
-	                .dstSet = splat_sets[slot][view],
+	                .dstSet = sets[slot][view],
 	                .dstBinding = 1,
-	                .descriptorCount = 1,
-	                .descriptorType = vk::DescriptorType::eUniformBuffer,
-	                .pBufferInfo = &splat_ubo_info,
-	        },
-	        vk::WriteDescriptorSet{
-	                .dstSet = splat_sets[slot][view],
-	                .dstBinding = 2,
-	                .descriptorCount = 1,
-	                .descriptorType = vk::DescriptorType::eStorageImage,
-	                .pImageInfo = &splat_target_info,
-	        },
-	        vk::WriteDescriptorSet{
-	                .dstSet = pull_sets[slot][view],
-	                .dstBinding = 0,
 	                .descriptorCount = 1,
 	                .descriptorType = vk::DescriptorType::eCombinedImageSampler,
-	                .pImageInfo = &pull_color_info,
+	                .pImageInfo = &color_info,
 	        },
 	        vk::WriteDescriptorSet{
-	                .dstSet = pull_sets[slot][view],
-	                .dstBinding = 1,
-	                .descriptorCount = 1,
-	                .descriptorType = vk::DescriptorType::eUniformBuffer,
-	                .pBufferInfo = &pull_ubo_info,
-	        },
-	        vk::WriteDescriptorSet{
-	                .dstSet = pull_sets[slot][view],
+	                .dstSet = sets[slot][view],
 	                .dstBinding = 2,
 	                .descriptorCount = 1,
-	                .descriptorType = vk::DescriptorType::eStorageImage,
-	                .pImageInfo = &splat_target_info,
-	        },
-	        vk::WriteDescriptorSet{
-	                .dstSet = pull_sets[slot][view],
-	                .dstBinding = 3,
-	                .descriptorCount = 1,
-	                .descriptorType = vk::DescriptorType::eStorageImage,
-	                .pImageInfo = &pull_target_info,
+	                .descriptorType = vk::DescriptorType::eUniformBuffer,
+	                .pBufferInfo = &ubo_info,
 	        },
 	};
 	device.updateDescriptorSets(writes, {});
 
 	// First warp transitions from Undefined; later warps from the
-	// steady state (splat GENERAL, target SHADER_READ_ONLY, bgmax
-	// GENERAL).
+	// steady state (color SHADER_READ_ONLY, enc depth GENERAL). The
+	// transient depth is DONT_CARE store, so it always starts
+	// Undefined with a CLEAR load.
 	const bool ready = warp_ready[slot][view];
 	warp_ready[slot][view] = true;
 	const auto reuse_stage = ready ? vk::PipelineStageFlagBits2::eComputeShader
 	                               : vk::PipelineStageFlagBits2::eTopOfPipe;
-	vk::AccessFlags2 splat_access = ready ? vk::AccessFlagBits2::eShaderRead | vk::AccessFlagBits2::eShaderWrite
-	                                      : vk::AccessFlags2{};
-	vk::AccessFlags2 target_access = ready ? vk::AccessFlagBits2::eShaderRead | vk::AccessFlagBits2::eShaderWrite
-	                                          : vk::AccessFlags2{};
-	vk::AccessFlags2 bgmax_access = ready ? vk::AccessFlagBits2::eShaderRead | vk::AccessFlagBits2::eShaderWrite
-	                                      : vk::AccessFlags2{};
-	const auto splat_start = ready ? vk::ImageLayout::eGeneral : vk::ImageLayout::eUndefined;
-	const auto target_start = ready ? vk::ImageLayout::eShaderReadOnlyOptimal : vk::ImageLayout::eUndefined;
-	const auto bgmax_start = ready ? vk::ImageLayout::eGeneral : vk::ImageLayout::eUndefined;
+	vk::AccessFlags2 color_access = ready ? vk::AccessFlagBits2::eShaderRead : vk::AccessFlags2{};
+	vk::AccessFlags2 enc_access = ready ? vk::AccessFlagBits2::eShaderRead : vk::AccessFlags2{};
+	const auto color_start = ready ? vk::ImageLayout::eShaderReadOnlyOptimal : vk::ImageLayout::eUndefined;
+	const auto enc_start = ready ? vk::ImageLayout::eGeneral : vk::ImageLayout::eUndefined;
 
 	std::array pre_barriers{
 	        vk::ImageMemoryBarrier2{
 	                .srcStageMask = reuse_stage,
-	                .srcAccessMask = splat_access,
-	                .dstStageMask = vk::PipelineStageFlagBits2::eTransfer,
-	                .dstAccessMask = vk::AccessFlagBits2::eTransferWrite,
-	                .oldLayout = splat_start,
-	                .newLayout = vk::ImageLayout::eTransferDstOptimal,
-	                .image = splat_depth[slot][view],
-	                .subresourceRange = {
-	                        .aspectMask = vk::ImageAspectFlagBits::eColor,
-	                        .levelCount = 1,
-	                        .layerCount = 1,
-	                },
-	        },
-	        vk::ImageMemoryBarrier2{
-	                .srcStageMask = reuse_stage,
-	                .srcAccessMask = target_access,
-	                .dstStageMask = vk::PipelineStageFlagBits2::eComputeShader,
-	                .dstAccessMask = vk::AccessFlagBits2::eShaderWrite,
-	                .oldLayout = target_start,
-	                .newLayout = vk::ImageLayout::eGeneral,
+	                .srcAccessMask = color_access,
+	                .dstStageMask = vk::PipelineStageFlagBits2::eColorAttachmentOutput,
+	                .dstAccessMask = vk::AccessFlagBits2::eColorAttachmentWrite,
+	                .oldLayout = color_start,
+	                .newLayout = vk::ImageLayout::eColorAttachmentOptimal,
 	                .image = target[slot][view],
 	                .subresourceRange = {
 	                        .aspectMask = vk::ImageAspectFlagBits::eColor,
@@ -687,14 +673,27 @@ bool depth_reprojector::reproject(
 	        },
 	        vk::ImageMemoryBarrier2{
 	                .srcStageMask = reuse_stage,
-	                .srcAccessMask = bgmax_access,
-	                .dstStageMask = vk::PipelineStageFlagBits2::eComputeShader,
-	                .dstAccessMask = vk::AccessFlagBits2::eShaderWrite,
-	                .oldLayout = bgmax_start,
-	                .newLayout = vk::ImageLayout::eGeneral,
-	                .image = bgmax[slot][view],
+	                .srcAccessMask = enc_access,
+	                .dstStageMask = vk::PipelineStageFlagBits2::eColorAttachmentOutput,
+	                .dstAccessMask = vk::AccessFlagBits2::eColorAttachmentWrite,
+	                .oldLayout = enc_start,
+	                .newLayout = vk::ImageLayout::eColorAttachmentOptimal,
+	                .image = enc_depth[slot][view],
 	                .subresourceRange = {
 	                        .aspectMask = vk::ImageAspectFlagBits::eColor,
+	                        .levelCount = 1,
+	                        .layerCount = 1,
+	                },
+	        },
+	        vk::ImageMemoryBarrier2{
+	                .srcStageMask = vk::PipelineStageFlagBits2::eTopOfPipe,
+	                .dstStageMask = vk::PipelineStageFlagBits2::eEarlyFragmentTests,
+	                .dstAccessMask = vk::AccessFlagBits2::eDepthStencilAttachmentWrite,
+	                .oldLayout = vk::ImageLayout::eUndefined,
+	                .newLayout = vk::ImageLayout::eDepthAttachmentOptimal,
+	                .image = transient_depth[slot][view],
+	                .subresourceRange = {
+	                        .aspectMask = vk::ImageAspectFlagBits::eDepth,
 	                        .levelCount = 1,
 	                        .layerCount = 1,
 	                },
@@ -705,113 +704,91 @@ bool depth_reprojector::reproject(
 	        .pImageMemoryBarriers = pre_barriers.data(),
 	});
 
-	// Sentinel = "no splat here" (above any encodable depth). Staged
-	// through memcpy: C-array union members are not assignable, and
-	// char/bytewise staging is the strict-aliasing-safe pattern.
-	vk::ClearColorValue splat_empty{};
-	const uint32_t empty_bits[4] = {0xffffffffu, 0, 0, 0};
-	std::memcpy(splat_empty.uint32, empty_bits, sizeof(empty_bits));
-	cmd.clearColorImage(
-	        splat_depth[slot][view], vk::ImageLayout::eTransferDstOptimal, splat_empty,
-	        vk::ImageSubresourceRange{
-	                .aspectMask = vk::ImageAspectFlagBits::eColor,
-	                .levelCount = 1,
-	                .layerCount = 1,
-	        });
-
-	std::array clear_barriers{
-	        vk::ImageMemoryBarrier2{
-	                .srcStageMask = vk::PipelineStageFlagBits2::eTransfer,
-	                .srcAccessMask = vk::AccessFlagBits2::eTransferWrite,
-	                .dstStageMask = vk::PipelineStageFlagBits2::eComputeShader,
-	                .dstAccessMask = vk::AccessFlagBits2::eShaderWrite | vk::AccessFlagBits2::eShaderRead,
-	                .oldLayout = vk::ImageLayout::eTransferDstOptimal,
-	                .newLayout = vk::ImageLayout::eGeneral,
-	                .image = splat_depth[slot][view],
-	                .subresourceRange = {
-	                        .aspectMask = vk::ImageAspectFlagBits::eColor,
-	                        .levelCount = 1,
-	                        .layerCount = 1,
-	                },
+	// Dynamic rendering, no render pass object (Vulkan 1.3 core).
+	// MRT0 = warped color (cleared black-opaque: every pixel the mesh
+	// covers is opaque; uncovered clips stay clear), MRT1 =
+	// DEPTH_SCALE-encoded target depth (cleared to the sentinel, so
+	// clipped pixels read FAR in the packer).
+	vk::ClearColorValue clear_color{};
+	clear_color.float32[0] = 0.0f;
+	clear_color.float32[1] = 0.0f;
+	clear_color.float32[2] = 0.0f;
+	clear_color.float32[3] = 1.0f;
+	vk::ClearColorValue clear_enc{};
+	clear_enc.uint32[0] = 0xffffffffu;
+	clear_enc.uint32[1] = 0;
+	clear_enc.uint32[2] = 0;
+	clear_enc.uint32[3] = 0;
+	std::array color_attachments{
+	        vk::RenderingAttachmentInfo{
+	                .imageView = *target_view[slot][view],
+	                .imageLayout = vk::ImageLayout::eColorAttachmentOptimal,
+	                .loadOp = vk::AttachmentLoadOp::eClear,
+	                .storeOp = vk::AttachmentStoreOp::eStore,
+	                .clearValue = clear_color,
+	        },
+	        vk::RenderingAttachmentInfo{
+	                .imageView = *enc_view[slot][view],
+	                .imageLayout = vk::ImageLayout::eColorAttachmentOptimal,
+	                .loadOp = vk::AttachmentLoadOp::eClear,
+	                .storeOp = vk::AttachmentStoreOp::eStore,
+	                .clearValue = clear_enc,
 	        },
 	};
-	cmd.pipelineBarrier2({
-	        .imageMemoryBarrierCount = clear_barriers.size(),
-	        .pImageMemoryBarriers = clear_barriers.data(),
-	});
-
-	const uint32_t groups_x = (extent.width + 7) / 8;
-	const uint32_t groups_y = (extent.height + 7) / 8;
-
-	cmd.bindPipeline(vk::PipelineBindPoint::eCompute, *splat_pipeline);
-	cmd.bindDescriptorSets(vk::PipelineBindPoint::eCompute, *splat_layout, 0, splat_sets[slot][view], {});
-	cmd.dispatch(groups_x, groups_y, 1);
-
-	// Splat atomics must complete before the pull reads.
-	std::array mid_barriers{
-	        vk::ImageMemoryBarrier2{
-	                .srcStageMask = vk::PipelineStageFlagBits2::eComputeShader,
-	                .srcAccessMask = vk::AccessFlagBits2::eShaderWrite,
-	                .dstStageMask = vk::PipelineStageFlagBits2::eComputeShader,
-	                .dstAccessMask = vk::AccessFlagBits2::eShaderRead,
-	                .oldLayout = vk::ImageLayout::eGeneral,
-	                .newLayout = vk::ImageLayout::eGeneral,
-	                .image = splat_depth[slot][view],
-	                .subresourceRange = {
-	                        .aspectMask = vk::ImageAspectFlagBits::eColor,
-	                        .levelCount = 1,
-	                        .layerCount = 1,
-	                },
-	        },
+	vk::ClearValue clear_depth{};
+	clear_depth.depthStencil = vk::ClearDepthStencilValue{1.0f, 0};
+	vk::RenderingAttachmentInfo depth_attachment{
+	        .imageView = *transient_view[slot][view],
+	        .imageLayout = vk::ImageLayout::eDepthAttachmentOptimal,
+	        .loadOp = vk::AttachmentLoadOp::eClear,
+	        .storeOp = vk::AttachmentStoreOp::eDontCare,
+	        .clearValue = clear_depth,
 	};
-	cmd.pipelineBarrier2({
-	        .imageMemoryBarrierCount = mid_barriers.size(),
-	        .pImageMemoryBarriers = mid_barriers.data(),
-	});
-
-	cmd.bindPipeline(vk::PipelineBindPoint::eCompute, *pull_pipeline);
-	cmd.bindDescriptorSets(vk::PipelineBindPoint::eCompute, *pull_layout, 0, pull_sets[slot][view], {});
-	cmd.dispatch(groups_x, groups_y, 1);
-
-	// Smear fill: coarse background reference, then nearest-background
-	// donor copy per hole. Only hole pixels are stored, and holes only
-	// read texels no thread writes (splat is read-only here; valid pull
-	// colors are never stored to), so the in-place target update needs
-	// no second buffer — one visibility barrier before the fill covers
-	// pull writes (target) and bgmax writes (reference).
-	const uint32_t bgmax_x = (extent.width + 63) / 64;
-	const uint32_t bgmax_y = (extent.height + 63) / 64;
-	cmd.bindPipeline(vk::PipelineBindPoint::eCompute, *bgmax_pipeline);
-	cmd.bindDescriptorSets(vk::PipelineBindPoint::eCompute, *bgmax_layout, 0, bgmax_sets[slot][view], {});
-	cmd.dispatch((bgmax_x + 7) / 8, (bgmax_y + 7) / 8, 1);
-
-	std::array fill_ready_barriers{
-	        vk::MemoryBarrier2{
-	                .srcStageMask = vk::PipelineStageFlagBits2::eComputeShader,
-	                .srcAccessMask = vk::AccessFlagBits2::eShaderWrite,
-	                .dstStageMask = vk::PipelineStageFlagBits2::eComputeShader,
-	                .dstAccessMask = vk::AccessFlagBits2::eShaderRead,
-	        },
+	vk::RenderingInfo rendering{
+	        .renderArea = vk::Rect2D{{0, 0}, extent},
+	        .layerCount = 1,
+	        .colorAttachmentCount = color_attachments.size(),
+	        .pColorAttachments = color_attachments.data(),
+	        .pDepthAttachment = &depth_attachment,
 	};
-	cmd.pipelineBarrier2({
-	        .memoryBarrierCount = fill_ready_barriers.size(),
-	        .pMemoryBarriers = fill_ready_barriers.data(),
-	});
+	cmd.beginRendering(rendering);
 
-	cmd.bindPipeline(vk::PipelineBindPoint::eCompute, *fill_pipeline);
-	cmd.bindDescriptorSets(vk::PipelineBindPoint::eCompute, *fill_layout, 0, fill_sets[slot][view], {});
-	cmd.dispatch(groups_x, groups_y, 1);
+	// Viewport/scissor are baked into the pipeline (static, full
+	// extent) — nothing dynamic per draw.
+	cmd.bindPipeline(vk::PipelineBindPoint::eGraphics, *pipeline);
+	cmd.bindDescriptorSets(vk::PipelineBindPoint::eGraphics, *pipe_layout, 0, sets[slot][view], {});
+	vk::Buffer vb = mesh_vertices;
+	vk::Buffer ib = mesh_indices;
+	cmd.bindVertexBuffers(0, vb, {vk::DeviceSize(0)});
+	cmd.bindIndexBuffer(ib, vk::DeviceSize(0), vk::IndexType::eUint32);
+	cmd.drawIndexed(mesh_index_count, 1, 0, 0, 0);
+	cmd.endRendering();
 
-	// Warp output ends SHADER_READ_ONLY, ready to feed foveation.
+	// Warp outputs: color ends SHADER_READ_ONLY, ready to feed
+	// foveation; encoded depth ends GENERAL for the packer.
 	std::array out_barriers{
 	        vk::ImageMemoryBarrier2{
-	                .srcStageMask = vk::PipelineStageFlagBits2::eComputeShader,
-	                .srcAccessMask = vk::AccessFlagBits2::eShaderWrite,
+	                .srcStageMask = vk::PipelineStageFlagBits2::eColorAttachmentOutput,
+	                .srcAccessMask = vk::AccessFlagBits2::eColorAttachmentWrite,
 	                .dstStageMask = vk::PipelineStageFlagBits2::eComputeShader,
 	                .dstAccessMask = vk::AccessFlagBits2::eShaderRead,
-	                .oldLayout = vk::ImageLayout::eGeneral,
+	                .oldLayout = vk::ImageLayout::eColorAttachmentOptimal,
 	                .newLayout = vk::ImageLayout::eShaderReadOnlyOptimal,
 	                .image = target[slot][view],
+	                .subresourceRange = {
+	                        .aspectMask = vk::ImageAspectFlagBits::eColor,
+	                        .levelCount = 1,
+	                        .layerCount = 1,
+	                },
+	        },
+	        vk::ImageMemoryBarrier2{
+	                .srcStageMask = vk::PipelineStageFlagBits2::eColorAttachmentOutput,
+	                .srcAccessMask = vk::AccessFlagBits2::eColorAttachmentWrite,
+	                .dstStageMask = vk::PipelineStageFlagBits2::eComputeShader,
+	                .dstAccessMask = vk::AccessFlagBits2::eShaderRead,
+	                .oldLayout = vk::ImageLayout::eColorAttachmentOptimal,
+	                .newLayout = vk::ImageLayout::eGeneral,
+	                .image = enc_depth[slot][view],
 	                .subresourceRange = {
 	                        .aspectMask = vk::ImageAspectFlagBits::eColor,
 	                        .levelCount = 1,
@@ -832,9 +809,9 @@ std::array<vk::ImageView, 2> depth_reprojector::get_views(int slot)
 	return {*target_view[slot][0], *target_view[slot][1]};
 }
 
-std::array<vk::ImageView, 2> depth_reprojector::get_splat_views(int slot)
+std::array<vk::ImageView, 2> depth_reprojector::get_depth_views(int slot)
 {
-	return {*splat_view[slot][0], *splat_view[slot][1]};
+	return {*enc_view[slot][0], *enc_view[slot][1]};
 }
 
 } // namespace wivrn

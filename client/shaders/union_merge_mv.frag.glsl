@@ -25,9 +25,9 @@ layout(location = 0) out vec4 out_color;
 
 // Mask merge: per-pixel MAX of up to 8 submitted mask images
 // (feather groups + debug cutout group + hidden group). Every input
-// covers the same FOV, so one shared UV addresses all of them; the
-// linear sampler's bilinear tap IS the upscale for half/quarter-res
-// inputs (same as the compositor stretch it replaces).
+// covers the same FOV, so one shared UV addresses all of them; all
+// inputs share the quarter-res merge size, so the merge LINEAR tap
+// filters 1:1 (same as the compositor stretch it replaces).
 //
 // MAX (any-mask-reveals-wins) preserves the two safety theorems:
 // hidden-wins-reversed (hidden only adds coverage) and over-reveal
