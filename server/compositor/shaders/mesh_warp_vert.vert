@@ -29,10 +29,11 @@
  * no abs(w) fold-over (that would mirror-project them onto the frame).
  *
  * Edge handling mirrors the original openwarp mesh warp: each vertex
- * also takes the min of a textureGather 2x2 block around its tap, and
- * when the center sits further than edge_tolerance behind that min it
- * snaps forward. This collapses stretched quads at silhouettes (less
- * rubber-sheet) without creating holes — the smear IS the fill.
+ * also takes the min over the full 3x3 neighborhood around its tap
+ * (four textureGather 2x2 quadrants), and when the center sits further
+ * than edge_tolerance behind that min it snaps forward. This collapses
+ * stretched quads at silhouettes (less rubber-sheet) without creating
+ * holes — the smear IS the fill.
  *
  * Warp math follows the OpenWarp family (https://github.com/Zee2/openwarp,
  * NCSA-licensed).
@@ -90,16 +91,25 @@ void main()
 		z = 1.0;
 
 	float zn = z * 2.0 - 1.0;
-	// Bleed collapse: min over the gather 2x2 block around the tap,
-	// compared in NDC units exactly like the openwarp original. One
-	// gather (4 texels, 1 issue, sampler-clamped so the overscan
-	// border ring stays defined) replaces 6 offset taps.
-	vec4 grow = textureGather(src_depth, duv, 0);
-	float g0 = REVERSE_Z ? 1.0 - grow.x : grow.x;
-	float g1 = REVERSE_Z ? 1.0 - grow.y : grow.y;
-	float g2 = REVERSE_Z ? 1.0 - grow.z : grow.z;
-	float g3 = REVERSE_Z ? 1.0 - grow.w : grow.w;
-	float outlier = min(min(g0, g1), min(g2, g3));
+	// Bleed collapse: min over the full 3x3 neighborhood around the
+	// tap (four gather 2x2 quadrants: at duv and one texel back in x,
+	// y, and both), compared in NDC units exactly like the openwarp
+	// original. Symmetric in every motion direction (the single-block
+	// gather only covered one side); sampler-clamped so the overscan
+	// border ring stays defined. Five texture ops replace 9 explicit
+	// taps.
+	vec2 texel = 1.0 / vec2(textureSize(src_depth, 0));
+	vec4 g0 = textureGather(src_depth, duv, 0);
+	vec4 g1 = textureGather(src_depth, duv - vec2(texel.x, 0.0), 0);
+	vec4 g2 = textureGather(src_depth, duv - vec2(0.0, texel.y), 0);
+	vec4 g3 = textureGather(src_depth, duv - texel, 0);
+	vec4 c0 = REVERSE_Z ? 1.0 - g0 : g0;
+	vec4 c1 = REVERSE_Z ? 1.0 - g1 : g1;
+	vec4 c2 = REVERSE_Z ? 1.0 - g2 : g2;
+	vec4 c3 = REVERSE_Z ? 1.0 - g3 : g3;
+	float m01 = min(min(min(c0.x, c0.y), min(c0.z, c0.w)), min(min(c1.x, c1.y), min(c1.z, c1.w)));
+	float m23 = min(min(min(c2.x, c2.y), min(c2.z, c2.w)), min(min(c3.x, c3.y), min(c3.z, c3.w)));
+	float outlier = min(m01, m23);
 	float outlier_n = outlier * 2.0 - 1.0;
 	if (zn - outlier_n > push.edge_tolerance)
 		z = outlier;
