@@ -353,6 +353,14 @@ static void fill_param_2d(
 	out.resize(count * 2 - 1);
 }
 
+static void fill_ubo(
+        std::span<uint32_t> ubo,
+        const std::vector<uint16_t> & params,
+        bool flip,
+        size_t offset,
+        size_t size,
+        int count);
+
 namespace wivrn
 {
 

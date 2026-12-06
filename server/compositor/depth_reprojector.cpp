@@ -125,34 +125,6 @@ image_allocation make_target(
 	        name};
 }
 
-vk::raii::ImageView make_view(
-        wivrn::vk_bundle & vk,
-        vk::Image image,
-        vk::Format format,
-        vk::ImageUsageFlags usage,
-        const char * name)
-{
-	vk::ImageViewUsageCreateInfo view_usage{
-	        .usage = usage,
-	};
-	vk::raii::ImageView res{
-	        vk.device,
-	        vk::ImageViewCreateInfo{
-	                .pNext = &view_usage,
-	                .image = image,
-	                .viewType = vk::ImageViewType::e2D,
-	                .format = format,
-	                .subresourceRange = {
-	                        .aspectMask = vk::ImageAspectFlagBits::eColor,
-	                        .levelCount = 1,
-	                        .layerCount = 1,
-	                },
-	        },
-	};
-	vk.name(res, name);
-	return res;
-}
-
 vk::raii::ImageView make_depth_view(
         wivrn::vk_bundle & vk,
         vk::Image image,
@@ -566,10 +538,10 @@ depth_reprojector::depth_reprojector(vk_bundle & vk, vk::Extent2D target_size, v
 	fused_pool = vk::raii::DescriptorPool{
 	        vk.device,
 	        vk::DescriptorPoolCreateInfo{
+	                .flags = vk::DescriptorPoolCreateFlagBits::eFreeDescriptorSet,
 	                .maxSets = num_slots * 2,
 	                .poolSizeCount = fused_pool_sizes.size(),
 	                .pPoolSizes = fused_pool_sizes.data(),
-	                .flags = vk::DescriptorPoolCreateFlagBits::eFreeDescriptorSet,
 	        },
 	};
 	vk.name(*fused_pool, "mesh warp fused descriptor pool");
