@@ -371,11 +371,20 @@ wivrn::vk_bundle::vk_bundle() :
 		std::get<vk::PhysicalDeviceVulkan12Features>(feat).timelineSemaphore = phys_feat12.timelineSemaphore;
 		std::get<vk::PhysicalDeviceVulkan13Features>(feat).synchronization2 = phys_feat13.synchronization2;
 		std::get<vk::PhysicalDeviceVulkan13Features>(feat).dynamicRendering = phys_feat13.dynamicRendering;
+		// Core 1.0 features the compositor needs: pipeline statistics
+		// for the warp triage queries, fragmentStoresAndAtomics for
+		// the fused warp fragment's direct-to-encoder imageStores.
+		std::get<vk::PhysicalDeviceFeatures2>(feat).features.pipelineStatisticsQuery = phys_feat.pipelineStatisticsQuery;
+		std::get<vk::PhysicalDeviceFeatures2>(feat).features.fragmentStoresAndAtomics = phys_feat.fragmentStoresAndAtomics;
 
 		if (not phys_feat13.synchronization2)
 			throw std::runtime_error("GPU does not support Vulkan synchronization2 feature");
 		if (not phys_feat13.dynamicRendering)
 			throw std::runtime_error("GPU does not support Vulkan dynamic rendering feature");
+		if (not phys_feat.pipelineStatisticsQuery)
+			throw std::runtime_error("GPU does not support Vulkan pipeline statistics queries");
+		if (not phys_feat.fragmentStoresAndAtomics)
+			throw std::runtime_error("GPU does not support Vulkan fragment shader storage image writes");
 		if (not phys_feat12.timelineSemaphore)
 			throw std::runtime_error("GPU does not support Vulkan timeline semaphores");
 

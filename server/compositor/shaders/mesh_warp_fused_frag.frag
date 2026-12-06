@@ -18,8 +18,11 @@
 
 layout(set = 0, binding = 1) uniform sampler2D src_color;
 
-layout(set = 0, binding = 2, r16) writeonly uniform image2DArray dst_y;
-layout(set = 0, binding = 3, rg16) writeonly uniform image2DArray dst_cbcr;
+// Unqualified storage image formats (matching foveation.comp): the
+// encoder views are R8 at 8-bit and R16 at 10-bit, and the shader must
+// accept whichever the session negotiated instead of pinning one.
+layout(set = 0, binding = 2) writeonly uniform image2DArray dst_y;
+layout(set = 0, binding = 3) writeonly uniform image2DArray dst_cbcr;
 
 layout(set = 0, binding = 4, std430) readonly buffer Tables
 {

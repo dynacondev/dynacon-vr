@@ -21,12 +21,18 @@
 #include <array>
 #include <cstdint>
 #include <tuple>
+#include <type_traits>
 #include <vulkan/vulkan.hpp>
 
 template <typename... Args>
 class specialization_constants
 {
-	std::tuple<Args...> values;
+	// Decay: callers may pass lvalues (e.g. named float locals), which
+	// would deduce to reference types. Storing references would make
+	// the offset table garbage (address-of-referent minus address-of-
+	// tuple) and hand the driver pointers instead of values — a
+	// release-only driver fault. Values are always what we want.
+	std::tuple<std::decay_t<Args>...> values;
 	std::array<vk::SpecializationMapEntry, sizeof...(Args)> entries;
 	vk::SpecializationInfo info_;
 
