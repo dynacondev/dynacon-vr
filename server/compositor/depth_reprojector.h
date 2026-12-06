@@ -36,17 +36,17 @@
 // reports <144 maxPushConstantsSize; NVIDIA 3060+/Linux is 256).
 struct mesh_warp_push
 {
-	xrt_matrix_4x4 clip_to_target;
-	float depth_rect[4]; // normalized depth sub-image: x, y, w, h
-	float depth_flip; // 1 = mirror rows (Vulkan-ordered source)
-	float density_center[2]; // foveated-density center, grid UV 0..1 (per-eye gaze)
+	xrt_matrix_4x4 clip_to_target; // vert: warp matrix. Frag: unused (lookup is backward-flow).
+	float depth_rect[4]; // normalized depth sub-image: x, y, w, h (vert taps)
+	float depth_flip; // 1 = mirror rows (Vulkan-ordered source, vert taps)
+	float density_center[2]; // foveated-density center, grid UV 0..1 (per-eye gaze, both stages)
 	float pad0;
-	float color_rect[4]; // normalized color sub-image: x, y, w, h
-	float color_flip; // 1 = mirror rows (Vulkan-ordered source)
-	float edge_tolerance; // bleed compare threshold, NDC units (~1e-4)
-	float fov_ab_x[2]; // (a,b) foveation shape, x axis, this eye (0,0 = identity)
-	float fov_ab_y[2]; // (a,b) foveation shape, y axis, this eye
-	uint32_t view_index; // eye index (tables layer + dst layer routing)
+	float color_rect[4]; // normalized color sub-image (retained for layout; frag uses absolute table spans)
+	float color_flip; // retained for layout; frag uses absolute table spans
+	float edge_tolerance; // bleed compare threshold, NDC units (~1e-4, vert only)
+	float fov_ab_x[2]; // (a,b) foveation shape, x axis, this eye (0,0 = identity, both stages)
+	float fov_ab_y[2]; // (a,b) foveation shape, y axis, this eye (both stages)
+	uint32_t view_index; // eye index (tables layer + dst layer routing, frag only)
 	float pad1;
 };
 static_assert(sizeof(mesh_warp_push) == 144);
@@ -57,24 +57,31 @@ struct vk_bundle;
 
 // Server-side 6DoF mesh reprojection: every commit carrying depth warps
 // the layer's own color+depth from its generation pose to the latest
-// predicted pose. No retained sources, no freshness tracking, no gates:
+// predicted pose. No retained sources and no gates on the warp itself:
 // depth always travels paired with its color, so the warp reads the
 // layer images directly and runs at most once per commit.
 //
-// One graphics pass per eye: a foveated-density static UV grid mesh
-// (full-density quads at the per-eye gaze center, ~4px quads in the
-// periphery, plus overscan ring) displaces each vertex by its depth
-// tap (with the openwarp gather-block bleed collapse), the rasterizer
-// + LEQUAL retained depth resolves occlusion, and the fragment writes
-// warped color (single MRT, opaque). Stretched triangles smear
+// One graphics pass per eye: a uniform foveated-space static UV grid
+// mesh (+ overscan ring) displaces each vertex by its depth tap (with
+// the openwarp gather-block bleed collapse), the rasterizer +
+// early-fragment-tested LEQUAL retained depth resolves occlusion, and
+// the fragment imageStores color direct to the encoder image (YCbCr
+// is not renderable, so there are no color attachments). The fragment
+// inverts the unwarped map per texel (backward-flow lookup) and
+// gathers the true foveation-table spans covering the rest position —
+// no analytic centering, no shift arithmetic. Stretched triangles smear
 // foreground over disocclusions — that smear IS the fill, by design:
-// no holes, no hole search. Target-view depth is read back from the
-// retained depth buffer itself (sampled D32F, 1.0 = far) — no encoded
-// R32Uint MRT, no extra resolve target.
+// no holes, no hole search (so the color fill is an fg→bg gradient
+// across stretched triangles, not a hard foreground win — only depth
+// is foreground-biased via the bleed MIN). Target-view depth is read
+// back from the retained depth buffer itself (sampled D32F, 1.0 = far)
+// — no encoded MRT, no extra resolve target.
 //
-// Fixed owned scratch per (slot, eye): warped color + retained depth
-// — not a pool, no acquire/release. The mesh buffers
-// are shared across slots/eyes (raw coarse-grid params, remapped
+// Fixed owned scratch per (slot, eye): foveated retained depth only
+// (no color scratch — direct encoder stores) — not a pool, no
+// acquire/release. First use after (re)creation clears via loadOp;
+// reuse is tracked by fused_ready. The mesh buffers
+// are shared across slots/eyes (raw coarse-grid params, defoveated
 // per-eye in-shader; per-eye warp comes from push constants +
 // per-eye targets). Per-warp descriptor rewrites land in the commit's
 // slot, so overlapping submits never share
@@ -83,7 +90,7 @@ struct vk_bundle;
 class depth_reprojector
 {
 public:
-	depth_reprojector(vk_bundle & vk, vk::Extent2D target_size, vk::Extent2D foveated_size, bool reverse_z);
+	depth_reprojector(vk_bundle & vk, vk::Extent2D target_size, vk::Extent2D foveated_size, bool reverse_z, bool enable_warp);
 
 	void reset_stats_queries(int slot, vk::raii::CommandBuffer & cmd);
 	bool poll_stats(int slot, int view, uint64_t out[4]);
@@ -144,6 +151,11 @@ private:
 	// pipeline as a specialization constant (REVERSE_Z), so the hot
 	// path never touches the config.
 	const bool reverse_z;
+	// False when reprojection is disabled in config: fused depth,
+	// mesh, pipelines and sets are skipped (extents + stats pool are
+	// kept — gates and triage read them unconditionally).
+	// reproject_fused stands down immediately.
+	const bool warp_enabled;
 	const vk::Extent2D extent;
 	const vk::Extent2D foveated_extent;
 

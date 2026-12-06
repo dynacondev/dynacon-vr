@@ -31,6 +31,7 @@
 #include <cmath>
 #include <format>
 #include <ranges>
+#include <stdexcept>
 #include <vulkan/vulkan_raii.hpp>
 #include <vulkan/vulkan_structs.hpp>
 #include <openxr/openxr.h>
@@ -153,21 +154,26 @@ vk::raii::DescriptorPool make_ds_pool(wivrn::vk_bundle & vk)
 	std::array pool_sizes{
 	        vk::DescriptorPoolSize{
 	                .type = vk::DescriptorType::eCombinedImageSampler,
-	                .descriptorCount = 4,
+	                // +1 set of descriptor headroom to match maxSets.
+	                .descriptorCount = 4 + 2,
 	        },
 	        vk::DescriptorPoolSize{
 	                .type = vk::DescriptorType::eStorageImage,
-	                .descriptorCount = 4,
+	                .descriptorCount = 4 + 2,
 	        },
 	        vk::DescriptorPoolSize{
 	                .type = vk::DescriptorType::eStorageBuffer,
-	                .descriptorCount = 2,
+	                .descriptorCount = 2 + 1,
 	        },
 	};
 	vk::raii::DescriptorPool res{
 	        vk.device,
 	        vk::DescriptorPoolCreateInfo{
-	                .maxSets = 2,
+	                // +1 set of headroom: allocate-once today, but any
+	                // future ensure()/rebuild that allocates before
+	                // freeing would throw OutOfPoolMemory on zero
+	                // headroom (same failure as the client defoveator).
+	                .maxSets = 2 + 1,
 	                .poolSizeCount = pool_sizes.size(),
 	                .pPoolSizes = pool_sizes.data(),
 	        },
@@ -498,7 +504,6 @@ foveation::warped_sample foveation::begin_warped_frame(
 			         foveated_size.height);
 		}
 		vmaCopyMemoryToAllocation(vk_allocator::instance(), &ubo, gpu_buffers[slot], 0, sizeof(ubo));
-		std::memcpy(gpu_buffers[slot].data<ubo_data>(), &ubo, sizeof(ubo));
 	}
 
 	return sample;
@@ -557,6 +562,12 @@ foveation::foveation(wivrn::vk_bundle & bundle, vk::Extent3D foveated_size) :
         pipeline(make_pipelines(bundle, layout, foveated_size.width / 2)),
         descriptor_pool(make_ds_pool(bundle))
 {
+	// Table indices are foveated-texel based (W+1 valid entries in a
+	// 4097-wide buffer): anything wider reads OOB. Loud fail, never
+	// silent corruption.
+	if (foveated_size.width > RENDER_FOVEATION_BUFFER_DIMENSIONS - 1 or
+	    foveated_size.height > RENDER_FOVEATION_BUFFER_DIMENSIONS - 1)
+		throw std::runtime_error(std::format("foveated size {}x{} exceeds foveation table capacity 4096", foveated_size.width, foveated_size.height));
 	for (size_t slot = 0; slot < num_slots; ++slot)
 	{
 		gpu_buffers[slot] = buffer_allocation(
@@ -740,7 +751,6 @@ void foveation::update_ubo(
 		         foveated_size.height);
 	}
 	vmaCopyMemoryToAllocation(vk_allocator::instance(), &ubo, gpu_buffers[slot], 0, sizeof(ubo));
-	std::memcpy(gpu_buffers[slot].data<ubo_data>(), &ubo, sizeof(ubo));
 }
 
 std::array<to_headset::foveation_parameter, 2> foveation::foveate(

@@ -124,6 +124,16 @@ Server-side depth reprojection: every frame carrying depth is
 reprojected from its known generation pose to the latest predicted
 pose before encode.
 
+The warp stands down to straight (correct, unreprojected) frames —
+never distorted ones — whenever: the layer stack is not exactly one
+projection/depth layer; prediction failed; the clip math degenerates
+(NaN pose, bad frustum); the app size differs from the warp target
+(dynamic resolution); the layer is not GL-ordered (`flip_y`) or its
+color/depth sub-rects are not full-image; the depth bit depth is not
+the expected 10-bit virtual-depth packing. Stand-down reasons are
+counted in the 5 s `reprojection triage` log (`size`, `config`,
+`degenerate`, `pack_standdown`).
+
 ### `enabled`
 Default value: `true`
 

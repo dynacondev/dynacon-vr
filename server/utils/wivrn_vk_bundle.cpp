@@ -376,6 +376,10 @@ wivrn::vk_bundle::vk_bundle() :
 		// the fused warp fragment's direct-to-encoder imageStores.
 		std::get<vk::PhysicalDeviceFeatures2>(feat).features.pipelineStatisticsQuery = phys_feat.features.pipelineStatisticsQuery;
 		std::get<vk::PhysicalDeviceFeatures2>(feat).features.fragmentStoresAndAtomics = phys_feat.features.fragmentStoresAndAtomics;
+		// Vulkan 1.2: formatless storage-image writes (the fused warp
+		// fragment and foveation declare no image format so one shader
+		// accepts whichever bit depth the session negotiated).
+		std::get<vk::PhysicalDeviceVulkan12Features>(feat).shaderStorageImageWriteWithoutFormat = phys_feat12.shaderStorageImageWriteWithoutFormat;
 
 		if (not phys_feat13.synchronization2)
 			throw std::runtime_error("GPU does not support Vulkan synchronization2 feature");
@@ -385,6 +389,8 @@ wivrn::vk_bundle::vk_bundle() :
 			throw std::runtime_error("GPU does not support Vulkan pipeline statistics queries");
 		if (not phys_feat.features.fragmentStoresAndAtomics)
 			throw std::runtime_error("GPU does not support Vulkan fragment shader storage image writes");
+		if (not phys_feat12.shaderStorageImageWriteWithoutFormat)
+			throw std::runtime_error("GPU does not support Vulkan formatless storage image writes");
 		if (not phys_feat12.timelineSemaphore)
 			throw std::runtime_error("GPU does not support Vulkan timeline semaphores");
 

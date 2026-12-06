@@ -424,14 +424,19 @@ xrt_result_t compositor::layer_commit(xrt_graphics_sync_handle_t sync_handle)
 	// reprojection off; multilayer = squash path (layer_count != 1
 	// or non-projection type); multilayer_depth = subset of those
 	// that carried depth (warp stood down); predict = pose
-	// prediction failed; degenerate = reproject() rejected a view
-	// (non-finite pose or bad frustum).
+	// prediction failed; size = fused/encoder/depth/app size mismatch;
+	// config = layer flip_y or norm_rect the fused gather bakes in;
+	// degenerate = reproject() rejected a view (non-finite pose,
+	// bad frustum, NaN matrix).
 	static std::atomic<uint64_t> triage_straight_no_depth{0};
 	static std::atomic<uint64_t> triage_straight_disabled{0};
 	static std::atomic<uint64_t> triage_straight_multilayer{0};
 	static std::atomic<uint64_t> triage_straight_multilayer_depth{0};
 	static std::atomic<uint64_t> triage_straight_predict{0};
+	static std::atomic<uint64_t> triage_straight_size{0};
+	static std::atomic<uint64_t> triage_straight_config{0};
 	static std::atomic<uint64_t> triage_straight_degenerate{0};
+	static std::atomic<uint64_t> triage_pack_standdown{0};
 	static std::atomic<uint64_t> triage_drop_busy{0};
 	static std::atomic<uint64_t> triage_drop_acquire{0};
 	static std::atomic<uint64_t> triage_gap_over{0};
@@ -482,7 +487,10 @@ xrt_result_t compositor::layer_commit(xrt_graphics_sync_handle_t sync_handle)
 		uint64_t triage_n_straight_multilayer = triage_straight_multilayer.exchange(0, std::memory_order_relaxed);
 		uint64_t triage_n_straight_multilayer_depth = triage_straight_multilayer_depth.exchange(0, std::memory_order_relaxed);
 		uint64_t triage_n_straight_predict = triage_straight_predict.exchange(0, std::memory_order_relaxed);
+		uint64_t triage_n_straight_size = triage_straight_size.exchange(0, std::memory_order_relaxed);
+		uint64_t triage_n_straight_config = triage_straight_config.exchange(0, std::memory_order_relaxed);
 		uint64_t triage_n_straight_degenerate = triage_straight_degenerate.exchange(0, std::memory_order_relaxed);
+		uint64_t triage_n_pack_standdown = triage_pack_standdown.exchange(0, std::memory_order_relaxed);
 		uint64_t triage_n_drop_busy = triage_drop_busy.exchange(0, std::memory_order_relaxed);
 		uint64_t triage_n_drop_acquire = triage_drop_acquire.exchange(0, std::memory_order_relaxed);
 		uint64_t triage_n_gap_over = triage_gap_over.exchange(0, std::memory_order_relaxed);
@@ -539,7 +547,7 @@ xrt_result_t compositor::layer_commit(xrt_graphics_sync_handle_t sync_handle)
 		uint64_t triage_stats_miss = stats_miss_window;
 		stats_vs_sum = stats_iaprim_sum = stats_clip_sum = stats_fs_sum = 0;
 		stats_window_samples = stats_miss_window = 0;
-		U_LOG_I("reprojection triage (5 s): commits %llu warped %llu straight %llu straight_detail no_depth %llu disabled %llu multilayer %llu multilayer_depth %llu predict %llu degenerate %llu drop_busy %llu drop_acquire %llu gap_over %llu gap_worst_ms %.2f warp_cpu_avg_us %.1f warp_cpu_max_us %.1f warp_samples %llu warp_gpu_max_us %.1f drop_present %llu query_miss %llu wedge %llu presented %llu skipped_idr %llu skipped_busy %llu depth_presented %llu depth_idr %llu depth_busy %llu enc_data %llu enc_empty %llu sender_max %llu sender_empty %llu fid_stall %llu",
+		U_LOG_I("reprojection triage (5 s): commits %llu warped %llu straight %llu straight_detail no_depth %llu disabled %llu multilayer %llu multilayer_depth %llu predict %llu size %llu config %llu degenerate %llu pack_standdown %llu drop_busy %llu drop_acquire %llu gap_over %llu gap_worst_ms %.2f warp_cpu_avg_us %.1f warp_cpu_max_us %.1f warp_samples %llu warp_gpu_max_us %.1f drop_present %llu query_miss %llu wedge %llu presented %llu skipped_idr %llu skipped_busy %llu depth_presented %llu depth_idr %llu depth_busy %llu enc_data %llu enc_empty %llu sender_max %llu sender_empty %llu fid_stall %llu",
 		        (unsigned long long)triage_n_commits,
 		        (unsigned long long)triage_n_warped,
 		        (unsigned long long)triage_n_straight,
@@ -548,7 +556,10 @@ xrt_result_t compositor::layer_commit(xrt_graphics_sync_handle_t sync_handle)
 		        (unsigned long long)triage_n_straight_multilayer,
 		        (unsigned long long)triage_n_straight_multilayer_depth,
 		        (unsigned long long)triage_n_straight_predict,
+		        (unsigned long long)triage_n_straight_size,
+		        (unsigned long long)triage_n_straight_config,
 		        (unsigned long long)triage_n_straight_degenerate,
+		        (unsigned long long)triage_n_pack_standdown,
 		        (unsigned long long)triage_n_drop_busy,
 		        (unsigned long long)triage_n_drop_acquire,
 		        (unsigned long long)triage_n_gap_over,
@@ -657,7 +668,13 @@ xrt_result_t compositor::layer_commit(xrt_graphics_sync_handle_t sync_handle)
 			float warp_gpu_us = (ts[2] - ts[1]) * period / 1e3;
 			warp_times.add(warp_gpu_us);
 			float foveate_gpu_us = (ts[3] - ts[2]) * period / 1e3;
-			foveation_times.add(foveate_gpu_us);
+			// Warped frames skip standalone foveate (fused path writes
+			// direct), so their window is ~0 idle: only accumulate
+			// straight frames or the average mixes idle with busy.
+			// warped_frame still describes the measured submit here
+			// (overwritten below when this slot commits again).
+			if (not images[slot].warped_frame)
+				foveation_times.add(foveate_gpu_us);
 			float pack_gpu_us = (ts[4] - ts[3]) * period / 1e3;
 			pack_times.add(pack_gpu_us);
 			// foveation runs every submit; warp draws + pack tail only
@@ -1029,6 +1046,7 @@ xrt_result_t compositor::layer_commit(xrt_graphics_sync_handle_t sync_handle)
 						U_LOG_W("warp standing down to straight: fused %ux%u vs encoder %ux%u",
 						        fused_ext.width, fused_ext.height, enc_ext.width, enc_ext.height);
 					}
+					triage_straight_size.fetch_add(1, std::memory_order_relaxed);
 					fused_ok = false;
 				}
 				if (settings[3].enabled)
@@ -1044,6 +1062,7 @@ xrt_result_t compositor::layer_commit(xrt_graphics_sync_handle_t sync_handle)
 							U_LOG_W("warp standing down to straight: fused per-eye %ux%u vs depth SBS %ux%u",
 							        fused_ext.width, fused_ext.height, depth_ext.width, depth_ext.height);
 						}
+						triage_straight_size.fetch_add(1, std::memory_order_relaxed);
 						fused_ok = false;
 					}
 				}
@@ -1061,6 +1080,7 @@ xrt_result_t compositor::layer_commit(xrt_graphics_sync_handle_t sync_handle)
 							U_LOG_W("warp standing down to straight: app %dx%d vs warp target %ux%u (eye %d)",
 							        app_w, app_h, warp_ext.width, warp_ext.height, view);
 						}
+						triage_straight_size.fetch_add(1, std::memory_order_relaxed);
 						fused_ok = false;
 					}
 				}
@@ -1077,6 +1097,7 @@ xrt_result_t compositor::layer_commit(xrt_graphics_sync_handle_t sync_handle)
 						last_ns.store(now_ns, std::memory_order_relaxed);
 						U_LOG_W("warp standing down to straight: layer flip_y=false, fused needs GL-ordered");
 					}
+					triage_straight_config.fetch_add(1, std::memory_order_relaxed);
 					fused_ok = false;
 				}
 				auto nrect_full = [](const std::array<float, 4> & r) {
@@ -1095,6 +1116,7 @@ xrt_result_t compositor::layer_commit(xrt_graphics_sync_handle_t sync_handle)
 							last_ns.store(now_ns, std::memory_order_relaxed);
 							U_LOG_W("warp standing down to straight: non-full norm_rect (eye %d)", view);
 						}
+						triage_straight_config.fetch_add(1, std::memory_order_relaxed);
 						fused_ok = false;
 					}
 				}
@@ -1284,6 +1306,7 @@ xrt_result_t compositor::layer_commit(xrt_graphics_sync_handle_t sync_handle)
 					U_LOG_W("pack standing down: fused per-eye %ux%u vs depth SBS %ux%u",
 					        fused_ext.width, fused_ext.height, depth_sbs.width, depth_sbs.height);
 				}
+				triage_pack_standdown.fetch_add(1, std::memory_order_relaxed);
 			}
 			else
 			{
@@ -1695,7 +1718,8 @@ compositor::compositor(wivrn_session & session) :
                 vk,
                 warp_extent(session.get_info()),
                 vk::Extent2D{images[0].image.info().extent.width, images[0].image.info().extent.height},
-                cached_reprojection_switches().source_reverse_z),
+                cached_reprojection_switches().source_reverse_z,
+                cached_reprojection_switches().enabled),
         packer(vk),
         depth_reprojection_enabled(cached_reprojection_switches().enabled)
         // depth_images left default-constructed (empty) here and filled

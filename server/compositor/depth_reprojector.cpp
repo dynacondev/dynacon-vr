@@ -48,7 +48,14 @@ namespace
 // the proven compute warp.
 bool frustum_gl(const xrt_fov & fov, float near_z, float far_z, xrt_matrix_4x4 & out)
 {
-	if (not(std::isfinite(near_z) and std::isfinite(far_z)) or near_z <= 0 or far_z <= near_z)
+	if (not(std::isfinite(near_z)) or not(near_z > 0))
+		return false;
+	// Infinite far (typical reverse-Z apps): use the P_inf limit
+	// (fn -> -1, fn2 -> -2n), which matches depth_pack_fused's
+	// f > 1e9 branch (virt = n/(1-d)). Anything else non-finite
+	// (NaN, -inf, far <= near) stands down.
+	bool inf_far = std::isinf(far_z) and far_z > 0;
+	if (not inf_far and (not std::isfinite(far_z) or not(far_z > near_z)))
 		return false;
 	float l = near_z * tanf(fov.angle_left);
 	float r = near_z * tanf(fov.angle_right);
@@ -60,8 +67,8 @@ bool frustum_gl(const xrt_fov & fov, float near_z, float far_z, xrt_matrix_4x4 &
 	float tb = 2 * near_z / (t - b);
 	float rl_mid = (r + l) / (r - l);
 	float tb_mid = (t + b) / (t - b);
-	float fn = -(far_z + near_z) / (far_z - near_z);
-	float fn2 = -2 * far_z * near_z / (far_z - near_z);
+	float fn = inf_far ? -1.0f : -(far_z + near_z) / (far_z - near_z);
+	float fn2 = inf_far ? -2.0f * near_z : -2 * far_z * near_z / (far_z - near_z);
 	// Column 0
 	out.v[0] = rl;
 	out.v[1] = 0;
@@ -414,8 +421,9 @@ vk::raii::Pipeline make_fused_graphics_pipeline(
 namespace wivrn
 {
 
-depth_reprojector::depth_reprojector(vk_bundle & vk, vk::Extent2D target_size, vk::Extent2D foveated_size, bool reverse_z) :
+depth_reprojector::depth_reprojector(vk_bundle & vk, vk::Extent2D target_size, vk::Extent2D foveated_size, bool reverse_z, bool enable_warp) :
         reverse_z(reverse_z),
+        warp_enabled(enable_warp),
         extent(target_size),
         foveated_extent(foveated_size),
         // Nearest: the fused fragment gathers with explicit texelFetch
@@ -447,6 +455,13 @@ depth_reprojector::depth_reprojector(vk_bundle & vk, vk::Extent2D target_size, v
 	        },
 	};
 	vk.name(stats_pool, "mesh warp pipeline statistics");
+
+	// Warp disabled: keep extents (gates read them) and the tiny stats
+	// pool (reset/poll call sites are unconditional), but skip the
+	// fused depth targets + mesh + pipelines (~66 MB). reproject_fused
+	// stands down via warp_enabled below.
+	if (not enable_warp)
+		return;
 
 	// Fused chain: foveated retained depth + fused mesh + pipeline.
 	// Color needs no scratch (direct encoder imageStore).
@@ -522,22 +537,27 @@ depth_reprojector::depth_reprojector(vk_bundle & vk, vk::Extent2D target_size, v
 	std::array fused_pool_sizes{
 	        vk::DescriptorPoolSize{
 	                .type = vk::DescriptorType::eCombinedImageSampler,
-	                .descriptorCount = num_slots * 4,
+	                // +1 set of descriptor headroom to match maxSets.
+	                .descriptorCount = num_slots * 4 + 2,
 	        },
 	        vk::DescriptorPoolSize{
 	                .type = vk::DescriptorType::eStorageImage,
-	                .descriptorCount = num_slots * 4,
+	                .descriptorCount = num_slots * 4 + 2,
 	        },
 	        vk::DescriptorPoolSize{
 	                .type = vk::DescriptorType::eStorageBuffer,
-	                .descriptorCount = num_slots * 2,
+	                .descriptorCount = num_slots * 2 + 1,
 	        },
 	};
 	fused_pool = vk::raii::DescriptorPool{
 	        vk.device,
 	        vk::DescriptorPoolCreateInfo{
+	                // +1 set of headroom: allocate-once today, but any
+	                // future ensure()/rebuild that allocates before
+	                // freeing would throw OutOfPoolMemory on zero
+	                // headroom (same failure as the client defoveator).
 	                .flags = vk::DescriptorPoolCreateFlagBits::eFreeDescriptorSet,
-	                .maxSets = num_slots * 2,
+	                .maxSets = num_slots * 2 + 1,
 	                .poolSizeCount = fused_pool_sizes.size(),
 	                .pPoolSizes = fused_pool_sizes.data(),
 	        },
@@ -589,6 +609,8 @@ bool depth_reprojector::reproject_fused(vk::raii::Device & device,
                                         vk::ImageView dst_cbcr,
                                         int alpha_width)
 {
+	if (not warp_enabled)
+		return false;
 	xrt_matrix_4x4 src_proj, src_view, dst_proj, dst_view;
 	xrt_matrix_4x4 render_inv_p, render_inv_v, render_inv_vp, warp_vp;
 	if (not frustum_gl(src_fov, src_near_z, src_far_z, src_proj))
@@ -601,6 +623,8 @@ bool depth_reprojector::reproject_fused(vk::raii::Device & device,
 		return false;
 	if (not(color_rect[2] > 0 and color_rect[3] > 0 and depth_rect[2] > 0 and depth_rect[3] > 0))
 		return false;
+	if (src_color == vk::ImageView{} or src_depth == vk::ImageView{})
+		return false;
 	// Fused depth target is foveated: the 1:1 pack below requires the
 	// fused per-eye size to match the caller's depth-out per-eye size.
 	// The caller asserts this too; stand down loudly instead of
@@ -610,6 +634,13 @@ bool depth_reprojector::reproject_fused(vk::raii::Device & device,
 
 	mesh_warp_push pc{};
 	math_matrix_4x4_multiply(&warp_vp, &render_inv_vp, &pc.clip_to_target);
+	// A NaN pose (failed prediction that still returned success) would
+	// spray NaNs into gl_Position; stand down to straight instead.
+	for (float v : pc.clip_to_target.v)
+	{
+		if (not std::isfinite(v))
+			return false;
+	}
 	std::memcpy(pc.depth_rect, depth_rect.data(), sizeof(pc.depth_rect));
 	pc.depth_flip = flip_depth ? 1.f : 0.f;
 	pc.density_center[0] = density_center[0];

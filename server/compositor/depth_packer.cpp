@@ -116,17 +116,22 @@ depth_packer::depth_packer(vk_bundle & vk) :
 	std::array fused_pool_sizes{
 	        vk::DescriptorPoolSize{
 	                .type = vk::DescriptorType::eCombinedImageSampler,
-	                .descriptorCount = uint32_t(num_slots * 2),
+	                // +1 set of descriptor headroom to match maxSets.
+	                .descriptorCount = uint32_t(num_slots * 2 + 2),
 	        },
 	        vk::DescriptorPoolSize{
 	                .type = vk::DescriptorType::eStorageImage,
-	                .descriptorCount = uint32_t(num_slots * 2),
+	                .descriptorCount = uint32_t(num_slots * 2 + 2),
 	        },
 	};
 	fused_pool = vk::raii::DescriptorPool{
 	        vk.device,
 	        vk::DescriptorPoolCreateInfo{
-	                .maxSets = uint32_t(num_slots),
+	                // +1 set of headroom: allocate-once today, but any
+	                // future ensure()/rebuild that allocates before
+	                // freeing would throw OutOfPoolMemory on zero
+	                // headroom (same failure as the client defoveator).
+	                .maxSets = uint32_t(num_slots + 1),
 	                .poolSizeCount = fused_pool_sizes.size(),
 	                .pPoolSizes = fused_pool_sizes.data(),
 	        },
