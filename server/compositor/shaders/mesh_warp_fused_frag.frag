@@ -201,18 +201,29 @@ void main()
 	{
 		// Chroma union over the displaced footprint: even-align the
 		// displaced base (the &1 gate above anchors chroma to even
-		// luma texels) and extend to the +3 edge so both displaced
-		// luma footprints are fully covered. At rest the base is this
-		// texel (already even) with the +2 edge, reproducing the
-		// plain union exactly.
-		uint ix2 = min(uint(jx0) + 2u, uint(img_size.x));
-		uint iy2 = min(uint(jy0) + 2u, uint(img_size.y));
+		// luma texels; the displaced base can be odd) and extend to
+		// the +3 edge so both displaced luma footprints are fully
+		// covered. At rest the base is this texel (already even) with
+		// the +2 edge, reproducing the plain union exactly.
+		uint jxe = at_rest ? uint(out_xy.x) : (uint(jx0) & ~1u);
+		uint jye = at_rest ? uint(out_xy.y) : (uint(jy0) & ~1u);
+		uint ix2 = min(jxe + (at_rest ? 2u : 3u), uint(img_size.x));
+		uint iy2 = min(jye + (at_rest ? 2u : 3u), uint(img_size.y));
+		uint ex0 = tables.fx[MAX_DIM * iz + jxe];
+		uint ey0 = tables.fy[MAX_DIM * iz + jye];
 		uint ex2 = tables.fx[MAX_DIM * iz + ix2];
 		uint ey2 = tables.fy[MAX_DIM * iz + iy2];
+		// Union over {luma span, even base edge, +2/+3 edge}: at rest
+		// the luma span is [e_out, e_out+1] and ex0/ex2 are its exact
+		// edges, so min/max are no-ops and the plain union reproduces.
 		uint ux0 = lxmin < ex2 ? lxmin : ex2;
+		ux0 = ux0 < ex0 ? ux0 : ex0;
 		uint ux1 = lxmax > ex2 ? lxmax : ex2;
+		ux1 = ux1 > ex0 ? ux1 : ex0;
 		uint uy0 = lymin < ey2 ? lymin : ey2;
+		uy0 = uy0 < ey0 ? uy0 : ey0;
 		uint uy1 = lymax > ey2 ? lymax : ey2;
+		uy1 = uy1 > ey0 ? uy1 : ey0;
 		uint w2 = ux1 - ux0;
 		uint h2 = uy1 - uy0;
 		// Fresh re-gather with 2x stride cap (not bit-identical to the

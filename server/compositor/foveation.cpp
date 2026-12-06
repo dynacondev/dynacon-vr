@@ -766,7 +766,6 @@ std::array<to_headset::foveation_parameter, 2> foveation::foveate(
         bool alpha)
 {
 	update_ubo(slot, flip_y, src_rect, src_fov);
-	auto ubo = gpu_buffers[slot].data<ubo_data>();
 
 	std::array src_image_info{
 	        vk::DescriptorImageInfo{

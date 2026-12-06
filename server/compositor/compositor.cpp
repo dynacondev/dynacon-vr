@@ -677,13 +677,11 @@ xrt_result_t compositor::layer_commit(xrt_graphics_sync_handle_t sync_handle)
 				foveation_times.add(foveate_gpu_us);
 			float pack_gpu_us = (ts[4] - ts[3]) * period / 1e3;
 			pack_times.add(pack_gpu_us);
-			// foveation runs every submit; warp draws + pack tail only
-			// on warped ones (images[slot] still describes the retired
-			// submit here — the record below overwrites it after).
-			foveate_gpu_window_sum_us += foveate_gpu_us;
-			if (foveate_gpu_us > foveate_gpu_window_max_us)
-				foveate_gpu_window_max_us = foveate_gpu_us;
-			foveate_gpu_window_samples++;
+			// foveation runs on straight submits; warp draws + pack tail
+			// only on warped ones (images[slot] still describes the
+			// retired submit here — the record below overwrites it
+			// after). The warped-frame foveate window is ~0 idle, so
+			// each window only accumulates its own frame kind.
 			if (images[slot].warped_frame)
 			{
 				if (warp_gpu_us > warp_gpu_window_max_us)
@@ -708,6 +706,13 @@ xrt_result_t compositor::layer_commit(xrt_graphics_sync_handle_t sync_handle)
 					else
 						stats_miss_window++;
 				}
+			}
+			else
+			{
+				foveate_gpu_window_sum_us += foveate_gpu_us;
+				if (foveate_gpu_us > foveate_gpu_window_max_us)
+					foveate_gpu_window_max_us = foveate_gpu_us;
+				foveate_gpu_window_samples++;
 			}
 		}
 		else
@@ -974,6 +979,12 @@ xrt_result_t compositor::layer_commit(xrt_graphics_sync_handle_t sync_handle)
 	// the warp output with the dst poses; otherwise the frame flows straight
 	// unchanged.
 	bool warped = false;
+	// Whether the fused pre-gates (sizes, flip, rects) passed, hoisted
+	// for the triage split below: gate failures are already counted as
+	// size/config at their sites, so the terminal else counts only true
+	// reproject() rejects as degenerate. Defaults false so any path
+	// that never reaches the gates cannot pollute degenerate.
+	bool fused_gates_passed = false;
 	std::array<to_headset::foveation_parameter, 2> fused_params{};
 	bool triage_time_warp = has_depth_src and depth_reprojection_enabled;
 	uint64_t triage_warp_start_ns = triage_time_warp ? uint64_t(os_monotonic_get_ns()) : 0;
@@ -1046,7 +1057,10 @@ xrt_result_t compositor::layer_commit(xrt_graphics_sync_handle_t sync_handle)
 						U_LOG_W("warp standing down to straight: fused %ux%u vs encoder %ux%u",
 						        fused_ext.width, fused_ext.height, enc_ext.width, enc_ext.height);
 					}
-					triage_straight_size.fetch_add(1, std::memory_order_relaxed);
+					// First failure wins: several size gates can trip on
+					// one commit, but the commit stands down once.
+					if (fused_ok)
+						triage_straight_size.fetch_add(1, std::memory_order_relaxed);
 					fused_ok = false;
 				}
 				if (settings[3].enabled)
@@ -1062,7 +1076,8 @@ xrt_result_t compositor::layer_commit(xrt_graphics_sync_handle_t sync_handle)
 							U_LOG_W("warp standing down to straight: fused per-eye %ux%u vs depth SBS %ux%u",
 							        fused_ext.width, fused_ext.height, depth_ext.width, depth_ext.height);
 						}
-						triage_straight_size.fetch_add(1, std::memory_order_relaxed);
+						if (fused_ok)
+							triage_straight_size.fetch_add(1, std::memory_order_relaxed);
 						fused_ok = false;
 					}
 				}
@@ -1121,6 +1136,7 @@ xrt_result_t compositor::layer_commit(xrt_graphics_sync_handle_t sync_handle)
 					}
 				}
 			}
+			fused_gates_passed = fused_ok;
 			warped = false;
 			if (fused_ok)
 			{
@@ -1203,6 +1219,12 @@ xrt_result_t compositor::layer_commit(xrt_graphics_sync_handle_t sync_handle)
 			triage_straight_disabled.fetch_add(1, std::memory_order_relaxed);
 		else if (not triage_dst_ok)
 			triage_straight_predict.fetch_add(1, std::memory_order_relaxed);
+		else if (not fused_gates_passed)
+		{
+			// Pre-gate stand-down (sizes, flip, rects): already counted
+			// as size/config at the gate sites above. Degenerate below
+			// is now only true reproject() rejects.
+		}
 		else
 			triage_straight_degenerate.fetch_add(1, std::memory_order_relaxed);
 	}
