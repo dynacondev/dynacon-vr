@@ -118,7 +118,7 @@ void main()
 	vec2 target_ndc = result.xy / max(result.w, 1e-9);
 	vec2 fov_ndc = vec2(
 		foveate_axis(target_ndc.x, push.fov_ab_x.x, push.fov_ab_x.y, LAMBDA_X, cx_ndc),
-		foveate_axis(target_ndc.y, push.fov_ab_y.x, push.fov_ab_y.y, LAMBDA_Y, cy_ndc));
+		-foveate_axis(target_ndc.y, push.fov_ab_y.x, push.fov_ab_y.y, LAMBDA_Y, cy_ndc));
 	// Clamp the fold to the raster range: tan/atan stay finite inside
 	// the solve, but prediction deltas can push target NDC slightly
 	// outside [-1,1]; clamping keeps the overscan ring sealed instead
