@@ -32,7 +32,8 @@
 // across. The clip->clip product is folded on the CPU (one
 // mat4-vector per vertex instead of two). Identical layout in both
 // stages (shared block); reverse-Z rides a pipeline specialization
-// constant, not this block. 120 bytes (fits the 128-byte guarantee).
+// constant, not this block. 144 bytes (loud fail if the device
+// reports <144 maxPushConstantsSize; NVIDIA 3060+/Linux is 256).
 struct mesh_warp_push
 {
 	xrt_matrix_4x4 clip_to_target;
@@ -43,8 +44,12 @@ struct mesh_warp_push
 	float color_rect[4]; // normalized color sub-image: x, y, w, h
 	float color_flip; // 1 = mirror rows (Vulkan-ordered source)
 	float edge_tolerance; // bleed compare threshold, NDC units (~1e-4)
+	float fov_ab_x[2]; // (a,b) foveation shape, x axis, this eye (0,0 = identity)
+	float fov_ab_y[2]; // (a,b) foveation shape, y axis, this eye
+	uint32_t view_index; // eye index (tables layer + dst layer routing)
+	float pad1;
 };
-static_assert(sizeof(mesh_warp_push) == 120);
+static_assert(sizeof(mesh_warp_push) == 144);
 
 namespace wivrn
 {
@@ -78,7 +83,7 @@ struct vk_bundle;
 class depth_reprojector
 {
 public:
-	depth_reprojector(vk_bundle & vk, vk::Extent2D target_size, bool reverse_z);
+	depth_reprojector(vk_bundle & vk, vk::Extent2D target_size, vk::Extent2D foveated_size, bool reverse_z);
 
 	// Warps one eye's layer images (generation pose/params) to
 	// dst_pose/dst_fov, recording into cmd. Slot selects the commit's
@@ -111,7 +116,9 @@ public:
 	               float src_far_z,
 	               const xrt_pose & dst_pose,
 	               const xrt_fov & dst_fov,
-	               const std::array<float, 2> & density_center);
+	               const std::array<float, 2> & density_center,
+	               const std::array<float, 2> & fov_ab_x,
+	               const std::array<float, 2> & fov_ab_y);
 
 	std::array<vk::ImageView, 2> get_views(int slot);
 

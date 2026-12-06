@@ -434,12 +434,19 @@ vk::raii::Pipeline make_graphics_pipeline(
 namespace wivrn
 {
 
-depth_reprojector::depth_reprojector(vk_bundle & vk, vk::Extent2D target_size, bool reverse_z) :
+depth_reprojector::depth_reprojector(vk_bundle & vk, vk::Extent2D target_size, vk::Extent2D foveated_size, bool reverse_z) :
         reverse_z(reverse_z),
         extent(target_size),
         color_sampler(make_sampler(vk, vk::Filter::eLinear, "mesh warp color sampler")),
         depth_sampler(make_sampler(vk, vk::Filter::eNearest, "mesh warp depth sampler"))
 {
+	// Push growth beyond the 128-byte guarantee: loud fail at init,
+	// no fallback (target is NVIDIA 3060+/Linux, 256 bytes).
+	{
+		auto limits = vk.physical_device.getProperties().limits;
+		if (limits.maxPushConstantsSize < sizeof(mesh_warp_push))
+			throw std::runtime_error(std::format("mesh warp push {} bytes exceeds maxPushConstantsSize {}", sizeof(mesh_warp_push), limits.maxPushConstantsSize));
+	}
 	for (size_t slot = 0; slot < num_slots; ++slot)
 	{
 		for (int view = 0; view < 2; ++view)
@@ -529,9 +536,11 @@ depth_reprojector::depth_reprojector(vk_bundle & vk, vk::Extent2D target_size, b
 	        },
 	};
 	vk.name(*pipe_layout, "mesh warp pipeline layout");
-	auto spc_reverse_z = make_specialization_constants(VkBool32(reverse_z ? 1u : 0u));
+	float lambda_x = target_size.width > 0 ? float(foveated_size.width) / float(target_size.width) : 0.5f;
+	float lambda_y = target_size.height > 0 ? float(foveated_size.height) / float(target_size.height) : 0.5f;
+	auto spc = make_specialization_constants(VkBool32(reverse_z ? 1u : 0u), lambda_x, lambda_y);
 	pipeline = make_graphics_pipeline(
-	        vk, *pipe_layout, *vert_module, *frag_module, target_size, spc_reverse_z.info(), "mesh warp pipeline");
+	        vk, *pipe_layout, *vert_module, *frag_module, target_size, spc.info(), "mesh warp pipeline");
 
 	// Per (slot, eye): depth sampler + color sampler.
 	std::array pool_sizes{
@@ -583,7 +592,9 @@ bool depth_reprojector::reproject(
         float src_far_z,
         const xrt_pose & dst_pose,
         const xrt_fov & dst_fov,
-        const std::array<float, 2> & density_center)
+        const std::array<float, 2> & density_center,
+        const std::array<float, 2> & fov_ab_x,
+        const std::array<float, 2> & fov_ab_y)
 {
 	// Fold the matrix products on the CPU and validate first: nothing
 	// is recorded on degenerate input. Same fold as the former compute
@@ -617,6 +628,12 @@ bool depth_reprojector::reproject(
 	// lands on the gaze either way with no CPU pre-flip.
 	pc.density_center[0] = density_center[0];
 	pc.density_center[1] = density_center[1];
+	pc.fov_ab_x[0] = fov_ab_x[0];
+	pc.fov_ab_x[1] = fov_ab_x[1];
+	pc.fov_ab_y[0] = fov_ab_y[0];
+	pc.fov_ab_y[1] = fov_ab_y[1];
+	pc.view_index = uint32_t(view);
+	pc.pad1 = 0.f;
 	std::memcpy(pc.color_rect, color_rect.data(), sizeof(pc.color_rect));
 	pc.color_flip = flip_color ? 1.f : 0.f;
 	pc.edge_tolerance = 1e-4f;

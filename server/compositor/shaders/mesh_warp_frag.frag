@@ -48,6 +48,10 @@ layout(push_constant) uniform WarpPush
 	vec4 color_rect; // normalized color sub-image: x, y, w, h
 	float color_flip; // 1 = mirror rows (Vulkan-ordered source)
 	float edge_tolerance; // vertex use; here for a shared layout
+	vec2 fov_ab_x; // vertex use; here for a shared layout
+	vec2 fov_ab_y; // vertex use; here for a shared layout
+	uint view_index; // vertex use; here for a shared layout
+	float _pad1;
 } push;
 
 layout(location = 0) in vec2 warp_uv;

@@ -995,14 +995,20 @@ xrt_result_t compositor::layer_commit(xrt_graphics_sync_handle_t sync_handle)
 			// frame straight (earlier views' scratch writes are
 			// harmless — scratch only).
 			//
-			// Foveated-density centers from the same gaze snapshot the
-			// foveation tables use below, in source (generation)
-			// frustums — the mesh samples source depth, within one
-			// frame of head motion of the tables' target-space center.
-			const auto density_centers = foveation.uv_centers(src_fov);
+			// Single solve feeding both wire tables and mesh density:
+			// warp-target rects/frustums, GL-ordered. The post-warp
+			// foveate() below then hits its cache (same slot/rects/fovs).
+			const auto warp_ext = reprojector.target_extent();
+			const std::array<xrt_rect, 2> warp_rect_for_tables{
+			        xrt_rect{.offset = {.w = 0, .h = 0}, .extent = {.w = int(warp_ext.width), .h = int(warp_ext.height)}},
+			        xrt_rect{.offset = {.w = 0, .h = 0}, .extent = {.w = int(warp_ext.width), .h = int(warp_ext.height)}},
+			};
+			const auto warped_sample = foveation.begin_warped_frame(slot, warp_rect_for_tables, dst_fov);
 			warped = true;
 			for (int view = 0; view < 2 && warped; ++view)
 			{
+				const std::array<float, 2> ab_x{warped_sample.ab_x[view][0], warped_sample.ab_x[view][1]};
+				const std::array<float, 2> ab_y{warped_sample.ab_y[view][0], warped_sample.ab_y[view][1]};
 				warped = reprojector.reproject(
 				        vk.device,
 				        cmd,
@@ -1020,7 +1026,9 @@ xrt_result_t compositor::layer_commit(xrt_graphics_sync_handle_t sync_handle)
 				        src_far_z[view],
 				        dst_pose[view],
 				        dst_fov[view],
-				        density_centers[view]);
+				        warped_sample.density_centers[view],
+				        ab_x,
+				        ab_y);
 			}
 		}
 	}
@@ -1567,6 +1575,7 @@ compositor::compositor(wivrn_session & session) :
         reprojector(
                 vk,
                 warp_extent(session.get_info()),
+                vk::Extent2D{images[0].image.info().extent.width, images[0].image.info().extent.height},
                 cached_reprojection_switches().source_reverse_z),
         packer(vk),
         depth_reprojection_enabled(cached_reprojection_switches().enabled)

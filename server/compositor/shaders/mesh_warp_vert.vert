@@ -66,46 +66,57 @@ layout(push_constant) uniform WarpPush
 	vec4 depth_rect; // normalized depth sub-image: x, y, w, h
 	float depth_flip; // 1 = mirror rows (Vulkan-ordered source)
 	float density_cx; // foveated-density center x, grid UV 0..1 (gaze)
-	float density_cy; // foveated-density center y, grid UV 0..1 (gaze)
+	float density_cy; // foveated-density center y, grid UV 0..1 (gaze, vertically inverted)
 	float _pad0;
 	vec4 color_rect; // normalized color sub-image (fragment use)
 	float color_flip; // 1 = mirror rows (fragment use)
 	float edge_tolerance; // bleed compare threshold, NDC units (~1e-4)
+	vec2 fov_ab_x; // (a,b) foveation shape, x axis, this eye (0,0 = identity)
+	vec2 fov_ab_y; // (a,b) foveation shape, y axis
+	uint view_index; // eye index (tables layer + dst routing, fused use)
+	float _pad1;
 } push;
 
 // Depth encoding of the submitting app (config source-reverse-z,
 // baked at pipeline creation): true = reverse-Z (1 at near). No
 // in-band signal carries this, so it specializes the pipeline.
 layout(constant_id = 0) const bool REVERSE_Z = true;
+// Session-fixed foveation pixel ratios (foveated/render per axis).
+// Same lambda the CPU solve used (solve_foveation scale).
+layout(constant_id = 1) const float LAMBDA_X = 0.5;
+layout(constant_id = 2) const float LAMBDA_Y = 0.5;
 
 layout(location = 0) out vec2 warp_uv;
 
-// Foveated density remap (separable per axis): G(t) = t*(k + m*t^2)
-// with k = 0.5 and m = k/S, S = (1-c)^3 + c^3, normalized so
-// F(0) = 0 and F(1) = 1. G'(t) = k + 3*m*t^2 > 0 always, so F is
-// strictly monotonic for every center (no foldover, ring stays
-// outside). F'(c) = 1/2, so with a half-linear base grid the center
-// quads are ~1px (exactly 1 for even target widths); the edge stretches
-// to ~4px (centered gaze). s outside [0,1] (overscan ring) extrapolates monotonically.
-float density_map(float s, float c)
+// Foveated-density remap derived from the same family as the color
+// tables (foveation.cpp defoveate): X_src = lambda/a*tan(a*x+b)+c,
+// with x the uniform foveated NDC (s*2-1) and c the gaze center in
+// NDC. Vert density tracks the tables by construction: dense where
+// the tables emit 1:1, coarse where spans widen. a==0 is the
+// no-foveation identity (foveated>=source on that axis).
+// Strictly monotonic (sec^2>0), endpoints pinned by the solve, ring
+// extrapolates monotonically while a*x+b stays off +-pi/2 (CPU
+// guards the bound per commit).
+float defoveate_axis(float x_fov, float a, float b, float lambda, float c)
 {
-	float k = 0.5;
-	float omc = 1.0 - c;
-	float S = omc * omc * omc + c * c * c;
-	float m = k / S;
-	float d = s - c;
-	float G = d * (k + m * d * d);
-	float G0 = (-c) * (k + m * c * c);
-	float G1 = omc * (k + m * omc * omc);
-	return (G - G0) / (G1 - G0);
+	if (abs(a) < 1e-6)
+		return x_fov;
+	return lambda / a * tan(a * x_fov + b) + c;
 }
 
 void main()
 {
-	// Coarse uniform grid param -> foveated UV. The row flip (if any)
-	// applies downstream to the remapped UV, so the density center is
-	// given in unflipped grid space and lands on the gaze either way.
-	vec2 guv = vec2(density_map(in_uv.x, push.density_cx), density_map(in_uv.y, push.density_cy));
+	// Uniform foveated-grid param -> source UV via the table family's
+	// defoveate. c reconstructs from the grid-UV density center (y
+	// carries the vertical inversion: grid v=0 is scene-down while
+	// cy=-1 is scene-up). Row flip applies downstream as before.
+	float cx_ndc = push.density_cx * 2.0 - 1.0;
+	float cy_ndc = 1.0 - push.density_cy * 2.0;
+	vec2 x_fov = in_uv * 2.0 - 1.0;
+	vec2 X_src = vec2(
+		defoveate_axis(x_fov.x, push.fov_ab_x.x, push.fov_ab_x.y, LAMBDA_X, cx_ndc),
+		defoveate_axis(x_fov.y, push.fov_ab_y.x, push.fov_ab_y.y, LAMBDA_Y, cy_ndc));
+	vec2 guv = X_src * 0.5 + 0.5;
 	vec2 dguv = vec2(guv.x, guv.y + push.depth_flip * (1.0 - 2.0 * guv.y));
 	vec2 duv = push.depth_rect.xy + dguv * push.depth_rect.zw;
 
