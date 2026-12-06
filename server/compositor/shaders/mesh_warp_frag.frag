@@ -21,10 +21,10 @@
  *
  * One thread per covered target pixel: taps the layer color through
  * the eye's sub-image rect at the interpolated mesh UV and writes it
- * out opaque, plus the post-depth-test target depth encoded for the
- * virtual-depth packer. The rasterizer + LEQUAL transient depth buffer
- * already resolved occlusion (foreground wins), so no atomics and no
- * depth-consistent gather are needed here. Stretched triangles smear
+ * out opaque. The rasterizer + LEQUAL retained depth buffer already
+ * resolved occlusion (foreground wins), so no atomics and no
+ * depth-consistent gather are needed here; the packer samples that
+ * same depth buffer for virtual depth. Stretched triangles smear
  * foreground over disocclusions — that smear IS the fill, by design.
  *
  * Warp math follows the OpenWarp family (https://github.com/Zee2/openwarp,
@@ -51,9 +51,6 @@ layout(set = 0, binding = 2) uniform WarpUBO
 layout(location = 0) in vec2 warp_uv;
 
 layout(location = 0) out vec4 out_color;
-layout(location = 1) out uint out_depth;
-
-#define DEPTH_SCALE 16777215.0
 
 void main()
 {
@@ -61,9 +58,4 @@ void main()
 	vec2 cuv = ubo.color_rect.xy + cguv * ubo.color_rect.zw;
 	vec3 c = texture(src_color, cuv).rgb;
 	out_color = vec4(c, 1.0);
-
-	// Post-depth-test target-view depth, same 24-bit encoding the
-	// packer MIN-gathers: the HW depth test already picked the
-	// foreground surface, so a plain store orders correctly.
-	out_depth = uint(clamp(gl_FragCoord.z, 0.0, 1.0) * DEPTH_SCALE);
 }

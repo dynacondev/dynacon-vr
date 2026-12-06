@@ -19,21 +19,22 @@
 /*
  * Virtual-depth pack (depth video stream, one dispatch per warped frame).
  *
- * Reads the warp's per-eye dense depth (R32Uint, DEPTH_SCALE-encoded
- * NDC, 0xffffffff sentinel = clipped pixel only) for both eyes at full
- * render size and packs a foveated side-by-side 10-bit image: left eye in
- * x[0..half), right eye in x[half..2*half), each eye at per-eye stream
- * resolution with the SAME foveation tables as color (shared gaze center
- * and source size — the tables live in color's per-slot UBO, read-only
- * here, never re-uploaded).
+ * Reads the warp's per-eye retained depth (sampled D32F NDC, 1.0 = far
+ * for clipped pixels and sky — the mesh warp covers every other pixel)
+ * for both eyes at full render size and packs a foveated side-by-side
+ * 10-bit image: left eye in x[0..half), right eye in x[half..2*half),
+ * each eye at per-eye stream resolution with the SAME foveation tables
+ * as color (shared gaze center and source size — the tables live in
+ * color's per-slot UBO, read-only here, never re-uploaded).
  *
  * Gather is a variable-footprint MIN over the shared table spans
- * (foreground wins, order-independent): bilinear filtering of nonlinear
- * NDC would blend foreground/background into false mid-depths and halo
- * every silhouette. The sentinel is the max uint, so a plain min ignores
- * clipped pixels automatically; all-sentinel windows stay sentinel.
+ * (foreground wins, order-independent) via exact texelFetch: bilinear
+ * filtering of nonlinear NDC would blend foreground/background into
+ * false mid-depths and halo every silhouette. The far clear (1.0) is the
+ * max float, so a plain min keeps clipped/sky pixels far automatically;
+ * all-far windows stay far.
  * No manual row flip: the shared y-tables already encode the
- * GL-ordered warp depth to top-down-wire mapping (same flip color
+ * GL-ordered warp-depth rows to top-down-wire mapping (same flip color
  * foveation bakes in). Re-introducing one would mirror vertically
  * with no validation complaint.
  *
@@ -54,8 +55,8 @@ layout(local_size_x = 8, local_size_y = 8, local_size_z = 1) in;
 // Must match foveation.comp's table layout (same shared buffer).
 #define MAX_DIM 4097
 
-layout(set = 0, binding = 0, r32ui) readonly uniform uimage2D depth_l;
-layout(set = 0, binding = 1, r32ui) readonly uniform uimage2D depth_r;
+layout(set = 0, binding = 0) uniform sampler2D depth_l;
+layout(set = 0, binding = 1) uniform sampler2D depth_r;
 // Y plane of the depth staging image, 2D view on layer 3 (SBS canvas,
 // 10-bit in R16). Geometry derives from the actual image (never
 // hardcoded).
@@ -83,8 +84,7 @@ layout(push_constant) uniform Push
 }
 pc;
 
-#define DEPTH_SCALE 16777215.0
-#define DEPTH_SENTINEL 0xffffffffu
+#define DEPTH_FAR 1.0
 #define LSB_PER_M 500.0
 #define DEPTH_MAX_CODE 1023u
 // Valid codes 0-1020 (0-2.040m); clipped pixels, sky and
@@ -139,42 +139,36 @@ void main()
 	}
 	// Belt-and-braces clamp against the warp depth image: the shared tables always
 	// cover exactly this image (same slot, same commit), but an OOB
-	// imageLoad is silent undefined behavior, never a validation error.
-	ivec2 depth_size = imageSize(depth_l);
+	// texelFetch is silent undefined behavior, never a validation error.
+	ivec2 depth_size = textureSize(depth_l, 0);
 	xmin = min(xmin, uint(depth_size.x));
 	xmax = min(xmax, uint(depth_size.x));
 	ymin = min(ymin, uint(depth_size.y));
 	ymax = min(ymax, uint(depth_size.y));
 
-	uint best = DEPTH_SENTINEL;
+	float best = DEPTH_FAR;
 	for (uint y = ymin; y < ymax; ++y)
 	{
 		for (uint x = xmin; x < xmax; ++x)
 		{
-			uint v = iz == 1 ? imageLoad(depth_r, ivec2(x, y)).x
-			                 : imageLoad(depth_l, ivec2(x, y)).x;
+			float v = iz == 1 ? texelFetch(depth_r, ivec2(x, y), 0).x
+			                  : texelFetch(depth_l, ivec2(x, y), 0).x;
 			best = min(best, v);
 		}
 	}
 
 	float u10;
-	if (best == DEPTH_SENTINEL)
+	if (best >= DEPTH_FAR)
 	{
-		u10 = FAR_CODE; // clipped: far
+		u10 = FAR_CODE; // clipped + sky: far
 	}
 	else
 	{
-		float zt = float(best) / DEPTH_SCALE;
-		if (zt >= 1.0)
-			u10 = FAR_CODE; // sky pinned at far: far
+		float virt_m = linearize(best, iz == 1 ? pc.near_r : pc.near_l, iz == 1 ? pc.far_r : pc.far_l);
+		if (virt_m > VALID_MAX_M)
+			u10 = FAR_CODE; // beyond-range: far
 		else
-		{
-			float virt_m = linearize(zt, iz == 1 ? pc.near_r : pc.near_l, iz == 1 ? pc.far_r : pc.far_l);
-			if (virt_m > VALID_MAX_M)
-				u10 = FAR_CODE; // beyond-range: far
-			else
-				u10 = uint(clamp(virt_m * LSB_PER_M + 0.5, 0.0, float(VALID_MAX_CODE)));
-		}
+			u10 = uint(clamp(virt_m * LSB_PER_M + 0.5, 0.0, float(VALID_MAX_CODE)));
 	}
 
 	imageStore(dst_y, out_xy, vec4(float(u10) / float(DEPTH_MAX_CODE)));

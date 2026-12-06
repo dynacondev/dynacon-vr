@@ -29,12 +29,11 @@ struct vk_bundle;
 
 // Packs warped virtual depth for the depth video stream (stream_idx 3).
 //
-// Input: the warp's per-eye dense depth views (R32Uint,
-// DEPTH_SCALE-encoded NDC, sentinel = clipped pixel only — the mesh warp
-// covers every pixel, no disocclusion holes) at full render size, plus
-// the dst frustum near/far per eye, plus color's per-slot foveation
-// tables (shared gaze center and source size, read-only — never
-// re-uploaded here). Output: the Y plane (2D view on layer 3) of the
+// Input: the warp's per-eye retained depth views (sampled D32F NDC,
+// 1.0 = far for clipped pixels and sky — the mesh warp covers every
+// other pixel) at full render size, plus the dst frustum near/far per
+// eye, plus color's per-slot foveation tables (shared gaze center and
+// source size, read-only — never re-uploaded here). Output: the Y plane (2D view on layer 3) of the
 // SBS staging image — left eye x[0..half), right eye x[half..2*half),
 // 10-bit 2mm/LSB valid codes 0-1020 (0-2.040m); clipped pixels, sky and
 // beyond-range pin to 1023 (far), 1021-1023 = guard band absorbing
@@ -46,8 +45,8 @@ struct vk_bundle;
 // Gather is a variable-footprint MIN over the shared table spans
 // (foreground wins, order-independent): bilinear filtering of nonlinear
 // depth would blend foreground/background into false mid-depths.
-// The sentinel is the max uint, so a plain min ignores clipped pixels
-// automatically; all-sentinel windows stay sentinel. Linearisation +
+// Clipped pixels and sky sample exactly 1.0 (far clear), so a plain min
+// keeps them far automatically; all-far windows stay far. Linearisation +
 // quantize run at depth resolution. See shaders/depth_pack.comp.
 //
 // Slot ownership mirrors depth_reprojector: one descriptor set per commit
@@ -61,9 +60,9 @@ public:
 
 	// Records the pack into cmd. Returns false on degenerate input
 	// (nothing recorded). The caller owns layout/barrier transitions of
-	// dst_y/dst_cbcr (GENERAL on entry); depth inputs must be
-	// visible for shader read. dst_extent sizes the dispatch and must match
-	// the dst_y image.
+	// dst_y/dst_cbcr (GENERAL on entry); depth inputs must be in
+	// SHADER_READ_ONLY_OPTIMAL and visible for shader read.
+	// dst_extent sizes the dispatch and must match the dst_y image.
 	bool pack(vk::raii::Device & device,
 	          vk::raii::CommandBuffer & cmd,
 	          int slot,
@@ -88,6 +87,7 @@ private:
 	static_assert(sizeof(push) == 16);
 
 	static constexpr size_t num_slots = 2;
+	vk::raii::Sampler depth_sampler = nullptr;
 	vk::raii::DescriptorSetLayout set_layout = nullptr;
 	vk::raii::PipelineLayout pipe_layout = nullptr;
 	vk::raii::Pipeline pipeline = nullptr;

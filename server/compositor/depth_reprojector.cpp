@@ -192,6 +192,32 @@ vk::raii::ImageView make_depth_view(
 	return res;
 }
 
+vk::raii::ImageView make_sampled_depth_view(
+        wivrn::vk_bundle & vk,
+        vk::Image image,
+        const char * name)
+{
+	vk::ImageViewUsageCreateInfo view_usage{
+	        .usage = vk::ImageUsageFlagBits::eSampled,
+	};
+	vk::raii::ImageView res{
+	        vk.device,
+	        vk::ImageViewCreateInfo{
+	                .pNext = &view_usage,
+	                .image = image,
+	                .viewType = vk::ImageViewType::e2D,
+	                .format = vk::Format::eD32Sfloat,
+	                .subresourceRange = {
+	                        .aspectMask = vk::ImageAspectFlagBits::eDepth,
+	                        .levelCount = 1,
+	                        .layerCount = 1,
+	                },
+	        },
+	};
+	vk.name(res, name);
+	return res;
+}
+
 buffer_allocation make_buffer(
         vk::raii::Device & device,
         vk::DeviceSize size,
@@ -392,11 +418,6 @@ vk::raii::Pipeline make_graphics_pipeline(
 	                .colorWriteMask = vk::ColorComponentFlagBits::eR | vk::ColorComponentFlagBits::eG |
 	                vk::ColorComponentFlagBits::eB | vk::ColorComponentFlagBits::eA,
 	        },
-	        vk::PipelineColorBlendAttachmentState{
-	                .blendEnable = vk::False,
-	                .colorWriteMask = vk::ColorComponentFlagBits::eR | vk::ColorComponentFlagBits::eG |
-	                vk::ColorComponentFlagBits::eB | vk::ColorComponentFlagBits::eA,
-	        },
 	};
 	vk::PipelineColorBlendStateCreateInfo color_blend{
 	        .attachmentCount = blend_attachments.size(),
@@ -406,7 +427,6 @@ vk::raii::Pipeline make_graphics_pipeline(
 	// construction-fixed), and nothing else varies per draw.
 	std::array color_formats{
 	        vk::Format::eR8G8B8A8Unorm,
-	        vk::Format::eR32Uint,
 	};
 	vk::PipelineRenderingCreateInfo rendering{
 	        .viewMask = 0,
@@ -462,21 +482,16 @@ depth_reprojector::depth_reprojector(vk_bundle & vk, vk::Extent2D target_size, b
 			        vk, target[slot][view], vk::Format::eR8G8B8A8Unorm,
 			        vk::ImageUsageFlagBits::eColorAttachment | vk::ImageUsageFlagBits::eSampled,
 			        std::format("mesh warp target view {}:{}", slot, view).c_str());
-			enc_depth[slot][view] = make_target(
-			        vk, target_size, vk::Format::eR32Uint,
-			        vk::ImageUsageFlagBits::eColorAttachment | vk::ImageUsageFlagBits::eStorage,
-			        std::format("mesh warp enc depth {}:{}", slot, view).c_str());
-			enc_view[slot][view] = make_view(
-			        vk, enc_depth[slot][view], vk::Format::eR32Uint,
-			        vk::ImageUsageFlagBits::eColorAttachment | vk::ImageUsageFlagBits::eStorage,
-			        std::format("mesh warp enc depth view {}:{}", slot, view).c_str());
 			transient_depth[slot][view] = make_target(
 			        vk, target_size, vk::Format::eD32Sfloat,
-			        vk::ImageUsageFlagBits::eDepthStencilAttachment | vk::ImageUsageFlagBits::eTransientAttachment,
-			        std::format("mesh warp transient depth {}:{}", slot, view).c_str());
+			        vk::ImageUsageFlagBits::eDepthStencilAttachment | vk::ImageUsageFlagBits::eSampled,
+			        std::format("mesh warp retained depth {}:{}", slot, view).c_str());
 			transient_view[slot][view] = make_depth_view(
 			        vk, transient_depth[slot][view],
-			        std::format("mesh warp transient depth view {}:{}", slot, view).c_str());
+			        std::format("mesh warp depth attachment view {}:{}", slot, view).c_str());
+			depth_sampled_view[slot][view] = make_sampled_depth_view(
+			        vk, transient_depth[slot][view],
+			        std::format("mesh warp depth sampled view {}:{}", slot, view).c_str());
 			ubo[slot][view] = make_buffer(
 			        vk.device, sizeof(mesh_warp_ubo), vk::BufferUsageFlagBits::eUniformBuffer,
 			        std::format("mesh warp UBO {}:{}", slot, view).c_str());
@@ -644,17 +659,17 @@ bool depth_reprojector::reproject(
 	device.updateDescriptorSets(writes, {});
 
 	// First warp transitions from Undefined; later warps from the
-	// steady state (color SHADER_READ_ONLY, enc depth GENERAL). The
-	// transient depth is DONT_CARE store, so it always starts
-	// Undefined with a CLEAR load.
+	// steady state (color + retained depth both SHADER_READ_ONLY).
+	// Retained depth is STOREd, so every warp after the first carries
+	// a reuse barrier.
 	const bool ready = warp_ready[slot][view];
 	warp_ready[slot][view] = true;
 	const auto reuse_stage = ready ? vk::PipelineStageFlagBits2::eComputeShader
 	                               : vk::PipelineStageFlagBits2::eTopOfPipe;
 	vk::AccessFlags2 color_access = ready ? vk::AccessFlagBits2::eShaderRead : vk::AccessFlags2{};
-	vk::AccessFlags2 enc_access = ready ? vk::AccessFlagBits2::eShaderRead : vk::AccessFlags2{};
+	vk::AccessFlags2 depth_access = ready ? vk::AccessFlagBits2::eShaderRead : vk::AccessFlags2{};
 	const auto color_start = ready ? vk::ImageLayout::eShaderReadOnlyOptimal : vk::ImageLayout::eUndefined;
-	const auto enc_start = ready ? vk::ImageLayout::eGeneral : vk::ImageLayout::eUndefined;
+	const auto depth_start = ready ? vk::ImageLayout::eShaderReadOnlyOptimal : vk::ImageLayout::eUndefined;
 
 	std::array pre_barriers{
 	        vk::ImageMemoryBarrier2{
@@ -673,23 +688,10 @@ bool depth_reprojector::reproject(
 	        },
 	        vk::ImageMemoryBarrier2{
 	                .srcStageMask = reuse_stage,
-	                .srcAccessMask = enc_access,
-	                .dstStageMask = vk::PipelineStageFlagBits2::eColorAttachmentOutput,
-	                .dstAccessMask = vk::AccessFlagBits2::eColorAttachmentWrite,
-	                .oldLayout = enc_start,
-	                .newLayout = vk::ImageLayout::eColorAttachmentOptimal,
-	                .image = enc_depth[slot][view],
-	                .subresourceRange = {
-	                        .aspectMask = vk::ImageAspectFlagBits::eColor,
-	                        .levelCount = 1,
-	                        .layerCount = 1,
-	                },
-	        },
-	        vk::ImageMemoryBarrier2{
-	                .srcStageMask = vk::PipelineStageFlagBits2::eTopOfPipe,
+	                .srcAccessMask = depth_access,
 	                .dstStageMask = vk::PipelineStageFlagBits2::eEarlyFragmentTests,
 	                .dstAccessMask = vk::AccessFlagBits2::eDepthStencilAttachmentWrite,
-	                .oldLayout = vk::ImageLayout::eUndefined,
+	                .oldLayout = depth_start,
 	                .newLayout = vk::ImageLayout::eDepthAttachmentOptimal,
 	                .image = transient_depth[slot][view],
 	                .subresourceRange = {
@@ -705,20 +707,15 @@ bool depth_reprojector::reproject(
 	});
 
 	// Dynamic rendering, no render pass object (Vulkan 1.3 core).
-	// MRT0 = warped color (cleared black-opaque: every pixel the mesh
-	// covers is opaque; uncovered clips stay clear), MRT1 =
-	// DEPTH_SCALE-encoded target depth (cleared to the sentinel, so
-	// clipped pixels read FAR in the packer).
+	// Single MRT = warped color (cleared black-opaque: every pixel the
+	// mesh covers is opaque; uncovered clips stay clear). Depth clears
+	// to 1.0 (far), so clipped pixels and sky both sample FAR in the
+	// packer with no sentinel encoding.
 	vk::ClearColorValue clear_color{};
 	clear_color.float32[0] = 0.0f;
 	clear_color.float32[1] = 0.0f;
 	clear_color.float32[2] = 0.0f;
 	clear_color.float32[3] = 1.0f;
-	vk::ClearColorValue clear_enc{};
-	clear_enc.uint32[0] = 0xffffffffu;
-	clear_enc.uint32[1] = 0;
-	clear_enc.uint32[2] = 0;
-	clear_enc.uint32[3] = 0;
 	std::array color_attachments{
 	        vk::RenderingAttachmentInfo{
 	                .imageView = *target_view[slot][view],
@@ -727,13 +724,6 @@ bool depth_reprojector::reproject(
 	                .storeOp = vk::AttachmentStoreOp::eStore,
 	                .clearValue = clear_color,
 	        },
-	        vk::RenderingAttachmentInfo{
-	                .imageView = *enc_view[slot][view],
-	                .imageLayout = vk::ImageLayout::eColorAttachmentOptimal,
-	                .loadOp = vk::AttachmentLoadOp::eClear,
-	                .storeOp = vk::AttachmentStoreOp::eStore,
-	                .clearValue = clear_enc,
-	        },
 	};
 	vk::ClearValue clear_depth{};
 	clear_depth.depthStencil = vk::ClearDepthStencilValue{1.0f, 0};
@@ -741,7 +731,7 @@ bool depth_reprojector::reproject(
 	        .imageView = *transient_view[slot][view],
 	        .imageLayout = vk::ImageLayout::eDepthAttachmentOptimal,
 	        .loadOp = vk::AttachmentLoadOp::eClear,
-	        .storeOp = vk::AttachmentStoreOp::eDontCare,
+	        .storeOp = vk::AttachmentStoreOp::eStore,
 	        .clearValue = clear_depth,
 	};
 	vk::RenderingInfo rendering{
@@ -764,8 +754,8 @@ bool depth_reprojector::reproject(
 	cmd.drawIndexed(mesh_index_count, 1, 0, 0, 0);
 	cmd.endRendering();
 
-	// Warp outputs: color ends SHADER_READ_ONLY, ready to feed
-	// foveation; encoded depth ends GENERAL for the packer.
+	// Warp outputs: color + retained depth both end SHADER_READ_ONLY,
+	// ready to feed foveation (color) and the packer (sampled depth).
 	std::array out_barriers{
 	        vk::ImageMemoryBarrier2{
 	                .srcStageMask = vk::PipelineStageFlagBits2::eColorAttachmentOutput,
@@ -782,15 +772,15 @@ bool depth_reprojector::reproject(
 	                },
 	        },
 	        vk::ImageMemoryBarrier2{
-	                .srcStageMask = vk::PipelineStageFlagBits2::eColorAttachmentOutput,
-	                .srcAccessMask = vk::AccessFlagBits2::eColorAttachmentWrite,
+	                .srcStageMask = vk::PipelineStageFlagBits2::eLateFragmentTests,
+	                .srcAccessMask = vk::AccessFlagBits2::eDepthStencilAttachmentWrite,
 	                .dstStageMask = vk::PipelineStageFlagBits2::eComputeShader,
 	                .dstAccessMask = vk::AccessFlagBits2::eShaderRead,
-	                .oldLayout = vk::ImageLayout::eColorAttachmentOptimal,
-	                .newLayout = vk::ImageLayout::eGeneral,
-	                .image = enc_depth[slot][view],
+	                .oldLayout = vk::ImageLayout::eDepthAttachmentOptimal,
+	                .newLayout = vk::ImageLayout::eShaderReadOnlyOptimal,
+	                .image = transient_depth[slot][view],
 	                .subresourceRange = {
-	                        .aspectMask = vk::ImageAspectFlagBits::eColor,
+	                        .aspectMask = vk::ImageAspectFlagBits::eDepth,
 	                        .levelCount = 1,
 	                        .layerCount = 1,
 	                },
@@ -811,7 +801,7 @@ std::array<vk::ImageView, 2> depth_reprojector::get_views(int slot)
 
 std::array<vk::ImageView, 2> depth_reprojector::get_depth_views(int slot)
 {
-	return {*enc_view[slot][0], *enc_view[slot][1]};
+	return {*depth_sampled_view[slot][0], *depth_sampled_view[slot][1]};
 }
 
 } // namespace wivrn

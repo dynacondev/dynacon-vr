@@ -23,18 +23,40 @@
 namespace wivrn
 {
 
-depth_packer::depth_packer(vk_bundle & vk)
+namespace
+{
+vk::raii::Sampler make_depth_sampler(wivrn::vk_bundle & vk)
+{
+	vk::raii::Sampler res{
+	        vk.device,
+	        vk::SamplerCreateInfo{
+	                .magFilter = vk::Filter::eNearest,
+	                .minFilter = vk::Filter::eNearest,
+	                .mipmapMode = vk::SamplerMipmapMode::eNearest,
+	                .addressModeU = vk::SamplerAddressMode::eClampToEdge,
+	                .addressModeV = vk::SamplerAddressMode::eClampToEdge,
+	                .addressModeW = vk::SamplerAddressMode::eClampToEdge,
+	                .minLod = 0.0f,
+	                .maxLod = 0.0f,
+	        }};
+	vk.name(res, "depth pack depth sampler");
+	return res;
+}
+} // namespace
+
+depth_packer::depth_packer(vk_bundle & vk) :
+        depth_sampler(make_depth_sampler(vk))
 {
 	std::array bindings{
 	        vk::DescriptorSetLayoutBinding{
 	                .binding = 0,
-	                .descriptorType = vk::DescriptorType::eStorageImage,
+	                .descriptorType = vk::DescriptorType::eCombinedImageSampler,
 	                .descriptorCount = 1,
 	                .stageFlags = vk::ShaderStageFlagBits::eCompute,
 	        },
 	        vk::DescriptorSetLayoutBinding{
 	                .binding = 1,
-	                .descriptorType = vk::DescriptorType::eStorageImage,
+	                .descriptorType = vk::DescriptorType::eCombinedImageSampler,
 	                .descriptorCount = 1,
 	                .stageFlags = vk::ShaderStageFlagBits::eCompute,
 	        },
@@ -101,8 +123,12 @@ depth_packer::depth_packer(vk_bundle & vk)
 
 	std::array pool_sizes{
 	        vk::DescriptorPoolSize{
+	                .type = vk::DescriptorType::eCombinedImageSampler,
+	                .descriptorCount = uint32_t(num_slots * 2),
+	        },
+	        vk::DescriptorPoolSize{
 	                .type = vk::DescriptorType::eStorageImage,
-	                .descriptorCount = uint32_t(num_slots * 4),
+	                .descriptorCount = uint32_t(num_slots * 2),
 	        },
 	        vk::DescriptorPoolSize{
 	                .type = vk::DescriptorType::eStorageBuffer,
@@ -159,12 +185,14 @@ bool depth_packer::pack(vk::raii::Device & device,
 		return false;
 
 	vk::DescriptorImageInfo depth_l_info{
+	        .sampler = *depth_sampler,
 	        .imageView = depth_l,
-	        .imageLayout = vk::ImageLayout::eGeneral,
+	        .imageLayout = vk::ImageLayout::eShaderReadOnlyOptimal,
 	};
 	vk::DescriptorImageInfo depth_r_info{
+	        .sampler = *depth_sampler,
 	        .imageView = depth_r,
-	        .imageLayout = vk::ImageLayout::eGeneral,
+	        .imageLayout = vk::ImageLayout::eShaderReadOnlyOptimal,
 	};
 	vk::DescriptorImageInfo dst_info{
 	        .imageView = dst_y,
@@ -184,14 +212,14 @@ bool depth_packer::pack(vk::raii::Device & device,
 	                .dstSet = sets[slot],
 	                .dstBinding = 0,
 	                .descriptorCount = 1,
-	                .descriptorType = vk::DescriptorType::eStorageImage,
+	                .descriptorType = vk::DescriptorType::eCombinedImageSampler,
 	                .pImageInfo = &depth_l_info,
 	        },
 	        vk::WriteDescriptorSet{
 	                .dstSet = sets[slot],
 	                .dstBinding = 1,
 	                .descriptorCount = 1,
-	                .descriptorType = vk::DescriptorType::eStorageImage,
+	                .descriptorType = vk::DescriptorType::eCombinedImageSampler,
 	                .pImageInfo = &depth_r_info,
 	        },
 	        vk::WriteDescriptorSet{

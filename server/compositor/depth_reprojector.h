@@ -58,14 +58,15 @@ struct vk_bundle;
 // One graphics pass per eye: a static UV grid mesh (density from
 // reprojection.mesh-density) displaces each vertex by its depth tap
 // (with the openwarp min-neighbor bleed collapse), the rasterizer +
-// LEQUAL transient depth resolves occlusion, and the fragment writes
-// warped color (MRT0, opaque) plus the winning target-view depth
-// (MRT1, DEPTH_SCALE-encoded, 0xffffffff sentinel for clipped pixels).
-// Stretched triangles smear foreground over disocclusions — that smear
-// IS the fill, by design: no holes, no hole search.
+// LEQUAL retained depth resolves occlusion, and the fragment writes
+// warped color (single MRT, opaque). Stretched triangles smear
+// foreground over disocclusions — that smear IS the fill, by design:
+// no holes, no hole search. Target-view depth is read back from the
+// retained depth buffer itself (sampled D32F, 1.0 = far) — no encoded
+// R32Uint MRT, no transient resolve.
 //
-// Fixed owned scratch per (slot, eye): warped color + encoded depth +
-// transient depth — not a pool, no acquire/release. The mesh buffers
+// Fixed owned scratch per (slot, eye): warped color + retained depth
+// — not a pool, no acquire/release. The mesh buffers
 // are shared across slots/eyes (pure UV topology; per-eye warp comes
 // from the UBO + per-eye targets). Per-warp descriptor rewrites and
 // UBO uploads land in the commit's slot, so overlapping submits never
@@ -84,10 +85,11 @@ public:
 	// Vulkan-ordered, top row first). src_color/src_depth must already
 	// be in SHADER_READ_ONLY_OPTIMAL (same convention as the squasher
 	// and foveation inputs — the warp records no source-layout
-	// barrier). Color output ends in SHADER_READ_ONLY_OPTIMAL, ready
-	// to feed foveation (see get_views); depth output ends GENERAL
-	// for the packer. Returns false on degenerate input (caller falls
-	// back: no warp recorded, slot's ready flags untouched).
+	// barrier). Color and retained-depth outputs both end in
+	// SHADER_READ_ONLY_OPTIMAL, ready to feed foveation (see get_views)
+	// and the packer (see get_depth_views). Returns false on degenerate
+	// input (caller falls back: no warp recorded, slot's ready flags
+	// untouched).
 	bool reproject(vk::raii::Device & device,
 	               vk::raii::CommandBuffer & cmd,
 	               int slot,
@@ -107,9 +109,9 @@ public:
 
 	std::array<vk::ImageView, 2> get_views(int slot);
 
-	// Warp scratch: per-eye target-view dense depth (R32Uint,
-	// DEPTH_SCALE-encoded NDC, 0xffffffff for clipped pixels only —
-	// the mesh covers every other pixel), GENERAL layout. Valid only
+	// Warp scratch: per-eye target-view dense depth (sampled D32F,
+	// 1.0 = far for clipped pixels and sky — the mesh covers every
+	// other pixel), SHADER_READ_ONLY_OPTIMAL. Valid only
 	// after a recorded warp in this slot; consumed read-only by the
 	// depth packer. Slot-owned like everything above.
 	std::array<vk::ImageView, 2> get_depth_views(int slot);
@@ -137,10 +139,9 @@ private:
 	vk::raii::Sampler depth_sampler = nullptr;
 
 	// Per-(slot, eye) warped color targets (UNORM, sampled by
-	// foveation) + per-(slot, eye) encoded-depth targets (R32_UINT,
-	// sampled by the packer) + per-(slot, eye) transient occlusion
-	// depth (D32F, DONT_CARE store). Color ends SHADER_READ_ONLY,
-	// encoded depth ends GENERAL, between warps. Slot == compositor
+	// foveation) + per-(slot, eye) retained occlusion/sampling
+	// depth (D32F, STORE, sampled by the packer). Color and depth
+	// both end SHADER_READ_ONLY between warps. Slot == compositor
 	// image index: the commit for images[i] only touches slot i, so a
 	// warp recording into slot i can never race a still-executing
 	// submit that used slot 1-i.
@@ -148,10 +149,9 @@ private:
 	std::array<std::array<bool, 2>, num_slots> warp_ready = {};
 	std::array<std::array<image_allocation, 2>, num_slots> target;
 	std::array<std::array<vk::raii::ImageView, 2>, num_slots> target_view{{{{nullptr, nullptr}}, {{nullptr, nullptr}}}};
-	std::array<std::array<image_allocation, 2>, num_slots> enc_depth;
-	std::array<std::array<vk::raii::ImageView, 2>, num_slots> enc_view{{{{nullptr, nullptr}}, {{nullptr, nullptr}}}};
 	std::array<std::array<image_allocation, 2>, num_slots> transient_depth;
 	std::array<std::array<vk::raii::ImageView, 2>, num_slots> transient_view{{{{nullptr, nullptr}}, {{nullptr, nullptr}}}};
+	std::array<std::array<vk::raii::ImageView, 2>, num_slots> depth_sampled_view{{{{nullptr, nullptr}}, {{nullptr, nullptr}}}};
 
 	// Shared mesh topology: static UV grid (+ overscan border ring),
 	// one copy for all slots/eyes. Host-written once at construction
