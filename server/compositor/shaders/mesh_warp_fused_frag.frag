@@ -104,7 +104,7 @@ void main()
 	span_h = max(span_h, 1u);
 
 	// Warp-aware center: interpolated source sub-image UV with the
-	// layer's rect/flip (uses color_rect/color_flip — the plain path's
+	// layer's rect/flip (uses color_rect/color_flip — the layer sub-image
 	// convention). Any non-full norm_rect or flip_y flow lands here.
 	vec2 cguv = vec2(warp_uv_src.x, warp_uv_src.y + push.color_flip * (1.0 - 2.0 * warp_uv_src.y));
 	vec2 cuv = push.color_rect.xy + cguv * push.color_rect.zw;
