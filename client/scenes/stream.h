@@ -749,8 +749,8 @@ private:
 	// applied live): dilate radius in quarter-res texels (known-occluder
 	// widening, 0 = off) and sensor-compare bias in meters (added to
 	// the whole copy before the test).
-	int depth_dilate_px = 2;
-	float depth_bias_m = 0.f;
+	int depth_dilate_px = 8;
+	float depth_bias_m = -0.01f;
 	// One-shot log when the VR verdict first engages (virt paired).
 	bool vr_occlusion_logged = false;
 	// Passthrough-tab toggle: VR depth testing on/off. Off skips both
