@@ -25,7 +25,7 @@
  * 10-bit image: left eye in x[0..half), right eye in x[half..2*half),
  * each eye at per-eye stream resolution with the SAME foveation tables
  * as color (shared gaze center and source size — the tables live in
- * color's per-slot UBO, read-only here, never re-uploaded).
+ * color's per-slot storage buffer, read-only here, never re-uploaded).
  *
  * Gather is a variable-footprint MIN over the shared table spans
  * (foreground wins, order-independent) via exact texelFetch: bilinear

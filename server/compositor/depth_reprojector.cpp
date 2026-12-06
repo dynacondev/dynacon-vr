@@ -19,6 +19,7 @@
 #include "depth_reprojector.h"
 
 #include "utils/wivrn_vk_bundle.h"
+#include "vk/specialization_constants.h"
 
 #include "math/m_space.h"
 
@@ -81,21 +82,6 @@ bool frustum_gl(const xrt_fov & fov, float near_z, float far_z, xrt_matrix_4x4 &
 	out.v[14] = fn2;
 	out.v[15] = 0;
 	return true;
-}
-
-uint32_t mesh_divisor_for(const std::string & mesh_density)
-{
-	if (mesh_density == "full")
-		return 1;
-	if (mesh_density == "half")
-		return 2;
-	if (mesh_density == "quarter")
-		return 4;
-	if (mesh_density == "eighth")
-		return 8;
-	// Config already validated + normalized (unknown warns and keeps
-	// "half" there); fall through to half here, never throw.
-	return 2;
 }
 
 vk::raii::Sampler make_sampler(wivrn::vk_bundle & vk, vk::Filter filter, const char * name)
@@ -225,9 +211,7 @@ buffer_allocation make_buffer(
         const char * name)
 {
 	// Host-visible, device-preferred: written once (mesh topology at
-	// construction, UBOs per warp), read by the GPU every warp. A
-	// device-local + staging upload is the perf follow-up if the warp
-	// ever dominates GPU time.
+	// construction), read by the GPU every warp.
 	return buffer_allocation{
 	        device,
 	        vk::BufferCreateInfo{
@@ -241,14 +225,6 @@ buffer_allocation make_buffer(
 	        name};
 }
 
-template <typename T>
-void upload_buffer(buffer_allocation & buf, const T & data)
-{
-	// Maps, copies, flushes if the heap needs it: correct on coherent
-	// and non-coherent memory alike.
-	vmaCopyMemoryToAllocation(vk_allocator::instance(), &data, buf, 0, sizeof(data));
-}
-
 void upload_bytes(buffer_allocation & buf, const void * data, size_t size)
 {
 	vmaCopyMemoryToAllocation(vk_allocator::instance(), data, buf, 0, size);
@@ -259,13 +235,14 @@ struct mesh_vert
 	float uv[2];
 };
 
-// Static UV grid mesh, ported from openwarp's BuildMesh: (qw+1)*(qh+1)
-// verts, qw*qh*6 indices. The border ring pushes a half-image past
+// Full-density static UV grid mesh, ported from openwarp's BuildMesh:
+// (qw+1)*(qh+1) verts, qw*qh*6 indices with qw = target width,
+// qh = target height (one quad per target pixel). The border ring pushes a half-image past
 // each edge so edge quads stretch outside the frustum and cover
-// outward motion instead of clamping at the screen edge. Border quads
-// are wider than bleed_quad assumes (half-image vs one quad), so the
-// collapse radius effectively shrinks on the outer ring — harmless
-// (clamped, still a valid foreground-min; the ring is motion margin
+// outward motion instead of clamping at the screen edge. The gather
+// bleed footprint covers the 2x2 block around each tap, so the wider
+// border quads only shrink the collapse radius on the outer ring —
+// harmless (still a valid foreground-min; the ring is motion margin
 // only). Row j maps to grid v=j/qh (v=0 is the image's row 0); with
 // grid v=j/qh (v=0 is the image's row 0); with the y-up clip + positive
 // viewport the output stays GL-ordered, which is what the foveation
@@ -309,7 +286,7 @@ void build_mesh(uint32_t qw, uint32_t qh, std::vector<mesh_vert> & verts, std::v
 vk::raii::DescriptorSetLayout make_ds_layout(wivrn::vk_bundle & vk)
 {
 	// binding 0: depth sampler (vertex), binding 1: color sampler
-	// (fragment), binding 2: warp UBO (both stages, one shared layout).
+	// (fragment). Warp params ride push constants (no UBO).
 	std::array bindings{
 	        vk::DescriptorSetLayoutBinding{
 	                .binding = 0,
@@ -322,12 +299,6 @@ vk::raii::DescriptorSetLayout make_ds_layout(wivrn::vk_bundle & vk)
 	                .descriptorType = vk::DescriptorType::eCombinedImageSampler,
 	                .descriptorCount = 1,
 	                .stageFlags = vk::ShaderStageFlagBits::eFragment,
-	        },
-	        vk::DescriptorSetLayoutBinding{
-	                .binding = 2,
-	                .descriptorType = vk::DescriptorType::eUniformBuffer,
-	                .descriptorCount = 1,
-	                .stageFlags = vk::ShaderStageFlagBits::eVertex | vk::ShaderStageFlagBits::eFragment,
 	        },
 	};
 	vk::raii::DescriptorSetLayout res{
@@ -347,6 +318,7 @@ vk::raii::Pipeline make_graphics_pipeline(
         vk::ShaderModule vert,
         vk::ShaderModule frag,
         vk::Extent2D extent,
+        const vk::SpecializationInfo * vert_spec,
         const char * name)
 {
 	std::array stages{
@@ -354,6 +326,7 @@ vk::raii::Pipeline make_graphics_pipeline(
 	                .stage = vk::ShaderStageFlagBits::eVertex,
 	                .module = vert,
 	                .pName = "main",
+	                .pSpecializationInfo = vert_spec,
 	        },
 	        vk::PipelineShaderStageCreateInfo{
 	                .stage = vk::ShaderStageFlagBits::eFragment,
@@ -462,11 +435,9 @@ vk::raii::Pipeline make_graphics_pipeline(
 namespace wivrn
 {
 
-depth_reprojector::depth_reprojector(vk_bundle & vk, vk::Extent2D target_size, bool reverse_z, const std::string & mesh_density) :
+depth_reprojector::depth_reprojector(vk_bundle & vk, vk::Extent2D target_size, bool reverse_z) :
         reverse_z(reverse_z),
         extent(target_size),
-        mesh_quads_w(std::max(2u, target_size.width / mesh_divisor_for(mesh_density))),
-        mesh_quads_h(std::max(2u, target_size.height / mesh_divisor_for(mesh_density))),
         color_sampler(make_sampler(vk, vk::Filter::eLinear, "mesh warp color sampler")),
         depth_sampler(make_sampler(vk, vk::Filter::eNearest, "mesh warp depth sampler"))
 {
@@ -492,17 +463,17 @@ depth_reprojector::depth_reprojector(vk_bundle & vk, vk::Extent2D target_size, b
 			depth_sampled_view[slot][view] = make_sampled_depth_view(
 			        vk, transient_depth[slot][view],
 			        std::format("mesh warp depth sampled view {}:{}", slot, view).c_str());
-			ubo[slot][view] = make_buffer(
-			        vk.device, sizeof(mesh_warp_ubo), vk::BufferUsageFlagBits::eUniformBuffer,
-			        std::format("mesh warp UBO {}:{}", slot, view).c_str());
 		}
 	}
 
-	// Shared mesh topology, built once: pure UV grid, per-eye warp
-	// comes from the UBO + per-eye targets.
+	// Shared mesh topology, built once: full-density pure UV grid
+	// (one quad per target pixel), per-eye warp comes from push
+	// constants + per-eye targets.
+	const uint32_t quads_w = std::max(2u, target_size.width);
+	const uint32_t quads_h = std::max(2u, target_size.height);
 	std::vector<mesh_vert> verts;
 	std::vector<uint32_t> indices;
-	build_mesh(mesh_quads_w, mesh_quads_h, verts, indices);
+	build_mesh(quads_w, quads_h, verts, indices);
 	mesh_index_count = uint32_t(indices.size());
 	mesh_vertices = make_buffer(
 	        vk.device, verts.size() * sizeof(mesh_vert), vk::BufferUsageFlagBits::eVertexBuffer, "mesh warp vertices");
@@ -514,25 +485,30 @@ depth_reprojector::depth_reprojector(vk_bundle & vk, vk::Extent2D target_size, b
 	auto vert_module = vk.load_shader("mesh_warp_vert");
 	auto frag_module = vk.load_shader("mesh_warp_frag");
 	ds_layout = make_ds_layout(vk);
+	vk::PushConstantRange push_range{
+	        .stageFlags = vk::ShaderStageFlagBits::eVertex | vk::ShaderStageFlagBits::eFragment,
+	        .offset = 0,
+	        .size = sizeof(mesh_warp_push),
+	};
 	pipe_layout = vk::raii::PipelineLayout{
 	        vk.device,
 	        vk::PipelineLayoutCreateInfo{
 	                .setLayoutCount = 1,
 	                .pSetLayouts = &*ds_layout,
+	                .pushConstantRangeCount = 1,
+	                .pPushConstantRanges = &push_range,
 	        },
 	};
 	vk.name(*pipe_layout, "mesh warp pipeline layout");
-	pipeline = make_graphics_pipeline(vk, *pipe_layout, *vert_module, *frag_module, target_size, "mesh warp pipeline");
+	auto spc_reverse_z = make_specialization_constants(VkBool32(reverse_z ? 1u : 0u));
+	pipeline = make_graphics_pipeline(
+	        vk, *pipe_layout, *vert_module, *frag_module, target_size, spc_reverse_z.info(), "mesh warp pipeline");
 
-	// Per (slot, eye): depth sampler + color sampler + UBO.
+	// Per (slot, eye): depth sampler + color sampler.
 	std::array pool_sizes{
 	        vk::DescriptorPoolSize{
 	                .type = vk::DescriptorType::eCombinedImageSampler,
 	                .descriptorCount = num_slots * 4,
-	        },
-	        vk::DescriptorPoolSize{
-	                .type = vk::DescriptorType::eUniformBuffer,
-	                .descriptorCount = num_slots * 2,
 	        },
 	};
 	pool = vk::raii::DescriptorPool{
@@ -602,19 +578,13 @@ bool depth_reprojector::reproject(
 	math_matrix_4x4_view_from_pose(&dst_pose, &dst_view);
 	math_matrix_4x4_multiply(&dst_proj, &dst_view, &warp_vp);
 
-	mesh_warp_ubo data{};
-	math_matrix_4x4_multiply(&warp_vp, &render_inv_vp, &data.clip_to_target);
-	std::memcpy(data.depth_rect, depth_rect.data(), sizeof(data.depth_rect));
-	data.depth_flip = flip_depth ? 1.f : 0.f;
-	data.src_reverse_z = reverse_z ? 1.f : 0.f;
-	std::memcpy(data.color_rect, color_rect.data(), sizeof(data.color_rect));
-	data.color_flip = flip_color ? 1.f : 0.f;
-	data.edge_tolerance = 1e-4f;
-	// One mesh quad in depth-UV units: the bleed taps sit on the
-	// neighboring vertices.
-	data.bleed_quad[0] = depth_rect[2] / float(mesh_quads_w);
-	data.bleed_quad[1] = depth_rect[3] / float(mesh_quads_h);
-	upload_buffer(ubo[slot][view], data);
+	mesh_warp_push pc{};
+	math_matrix_4x4_multiply(&warp_vp, &render_inv_vp, &pc.clip_to_target);
+	std::memcpy(pc.depth_rect, depth_rect.data(), sizeof(pc.depth_rect));
+	pc.depth_flip = flip_depth ? 1.f : 0.f;
+	std::memcpy(pc.color_rect, color_rect.data(), sizeof(pc.color_rect));
+	pc.color_flip = flip_color ? 1.f : 0.f;
+	pc.edge_tolerance = 1e-4f;
 
 	// The layer views change per app frame, so the set is rewritten
 	// per warp. Slot-owned: CPU rewrites are unordered by GPU
@@ -623,10 +593,6 @@ bool depth_reprojector::reproject(
 	        .sampler = *depth_sampler,
 	        .imageView = src_depth,
 	        .imageLayout = vk::ImageLayout::eShaderReadOnlyOptimal,
-	};
-	vk::DescriptorBufferInfo ubo_info{
-	        .buffer = ubo[slot][view],
-	        .range = vk::WholeSize,
 	};
 	vk::DescriptorImageInfo color_info{
 	        .sampler = *color_sampler,
@@ -647,13 +613,6 @@ bool depth_reprojector::reproject(
 	                .descriptorCount = 1,
 	                .descriptorType = vk::DescriptorType::eCombinedImageSampler,
 	                .pImageInfo = &color_info,
-	        },
-	        vk::WriteDescriptorSet{
-	                .dstSet = sets[slot][view],
-	                .dstBinding = 2,
-	                .descriptorCount = 1,
-	                .descriptorType = vk::DescriptorType::eUniformBuffer,
-	                .pBufferInfo = &ubo_info,
 	        },
 	};
 	device.updateDescriptorSets(writes, {});
@@ -744,9 +703,15 @@ bool depth_reprojector::reproject(
 	cmd.beginRendering(rendering);
 
 	// Viewport/scissor are baked into the pipeline (static, full
-	// extent) — nothing dynamic per draw.
+	// extent) — nothing dynamic per draw. Push carries the per-eye
+	// warp params (folded matrices + rects).
 	cmd.bindPipeline(vk::PipelineBindPoint::eGraphics, *pipeline);
 	cmd.bindDescriptorSets(vk::PipelineBindPoint::eGraphics, *pipe_layout, 0, sets[slot][view], {});
+	cmd.pushConstants<mesh_warp_push>(
+	        *pipe_layout,
+	        vk::ShaderStageFlagBits::eVertex | vk::ShaderStageFlagBits::eFragment,
+	        0,
+	        pc);
 	vk::Buffer vb = mesh_vertices;
 	vk::Buffer ib = mesh_indices;
 	cmd.bindVertexBuffers(0, vb, {vk::DeviceSize(0)});

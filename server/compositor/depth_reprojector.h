@@ -23,27 +23,27 @@
 #include "xrt/xrt_defines.h"
 
 #include <array>
-#include <string>
 #include <vulkan/vulkan_raii.hpp>
 
-// UBO mirror of server/compositor/shaders/mesh_warp_{vert,frag}:
-// source clip -> target clip, plus depth/color sampling params and
-// mesh bleed knobs. mat4 arrays are column-major on both sides:
-// xrt_matrix_4x4::v copies straight across. The clip->clip product is
-// folded on the CPU (one mat4-vector per vertex instead of two).
-struct mesh_warp_ubo
+// Push mirror of server/compositor/shaders/mesh_warp_{vert,frag}
+// WarpPush block: source clip -> target clip, plus depth/color
+// sampling params and the mesh bleed knob. mat4 arrays are
+// column-major on both sides: xrt_matrix_4x4::v copies straight
+// across. The clip->clip product is folded on the CPU (one
+// mat4-vector per vertex instead of two). Identical layout in both
+// stages (shared block); reverse-Z rides a pipeline specialization
+// constant, not this block. 120 bytes (fits the 128-byte guarantee).
+struct mesh_warp_push
 {
 	xrt_matrix_4x4 clip_to_target;
 	float depth_rect[4]; // normalized depth sub-image: x, y, w, h
 	float depth_flip; // 1 = mirror rows (Vulkan-ordered source)
-	float src_reverse_z; // 1 = reverse-Z source (convert 1-z)
-	float pad0[2];
+	float pad0[3];
 	float color_rect[4]; // normalized color sub-image: x, y, w, h
 	float color_flip; // 1 = mirror rows (Vulkan-ordered source)
 	float edge_tolerance; // bleed compare threshold, NDC units (~1e-4)
-	float bleed_quad[2]; // min-neighbor tap distance, depth-UV units (one mesh quad)
 };
-static_assert(sizeof(mesh_warp_ubo) == 128);
+static_assert(sizeof(mesh_warp_push) == 120);
 
 namespace wivrn
 {
@@ -55,31 +55,32 @@ struct vk_bundle;
 // depth always travels paired with its color, so the warp reads the
 // layer images directly and runs at most once per commit.
 //
-// One graphics pass per eye: a static UV grid mesh (density from
-// reprojection.mesh-density) displaces each vertex by its depth tap
-// (with the openwarp min-neighbor bleed collapse), the rasterizer +
-// LEQUAL retained depth resolves occlusion, and the fragment writes
-// warped color (single MRT, opaque). Stretched triangles smear
-// foreground over disocclusions — that smear IS the fill, by design:
-// no holes, no hole search. Target-view depth is read back from the
-// retained depth buffer itself (sampled D32F, 1.0 = far) — no encoded
-// R32Uint MRT, no transient resolve.
+// One graphics pass per eye: a full-density static UV grid mesh (one
+// quad per target pixel, plus overscan border ring) displaces each
+// vertex by its depth tap (with the openwarp gather-block bleed
+// collapse), the rasterizer + LEQUAL retained depth resolves
+// occlusion, and the fragment writes warped color (single MRT,
+// opaque). Stretched triangles smear foreground over disocclusions —
+// that smear IS the fill, by design: no holes, no hole search.
+// Target-view depth is read back from the retained depth buffer
+// itself (sampled D32F, 1.0 = far) — no encoded R32Uint MRT, no
+// transient resolve.
 //
 // Fixed owned scratch per (slot, eye): warped color + retained depth
 // — not a pool, no acquire/release. The mesh buffers
-// are shared across slots/eyes (pure UV topology; per-eye warp comes
-// from the UBO + per-eye targets). Per-warp descriptor rewrites and
-// UBO uploads land in the commit's slot, so overlapping submits never
+// are shared across slots/eyes (pure full-density UV topology;
+// per-eye warp comes from push constants + per-eye targets).
+// Per-warp descriptor rewrites land in the commit's slot, so overlapping submits never
 // share CPU-written state (the safety story is slot ownership via
 // image-busy lifetime, not the commit tail).
 class depth_reprojector
 {
 public:
-	depth_reprojector(vk_bundle & vk, vk::Extent2D target_size, bool reverse_z, const std::string & mesh_density);
+	depth_reprojector(vk_bundle & vk, vk::Extent2D target_size, bool reverse_z);
 
 	// Warps one eye's layer images (generation pose/params) to
 	// dst_pose/dst_fov, recording into cmd. Slot selects the commit's
-	// per-slot scratch/UBO/sets (== compositor image index); view
+	// per-slot scratch/sets (== compositor image index); view
 	// selects the eye. Norm-rects map each eye's sub-image; the flip
 	// flags select the per-plane row order (true = caller rows are
 	// Vulkan-ordered, top row first). src_color/src_depth must already
@@ -126,14 +127,11 @@ public:
 
 private:
 	// Depth encoding at construction (config source-reverse-z):
-	// reverse-Z sources are converted in the vertex stage. Read once
-	// here so the hot path never touches the config.
+	// reverse-Z sources convert in the vertex stage, baked into the
+	// pipeline as a specialization constant (REVERSE_Z), so the hot
+	// path never touches the config.
 	const bool reverse_z;
 	const vk::Extent2D extent;
-	// Mesh quads per dim (from mesh-density): the vertex sampling
-	// rate. Targets always stay full render res.
-	const uint32_t mesh_quads_w;
-	const uint32_t mesh_quads_h;
 
 	vk::raii::Sampler color_sampler = nullptr;
 	vk::raii::Sampler depth_sampler = nullptr;
@@ -165,12 +163,10 @@ private:
 	vk::raii::PipelineLayout pipe_layout = nullptr;
 	vk::raii::Pipeline pipeline = nullptr;
 	vk::raii::DescriptorPool pool = nullptr;
-	// Per-(slot, eye): depth sampler + color sampler + UBO. Rewritten
+	// Per-(slot, eye): depth sampler + color sampler. Rewritten
 	// per warp (src views change per app frame). CPU rewrites are
 	// unordered by GPU barriers, so sharing one set across overlapping
 	// submits would race.
 	std::array<std::array<vk::DescriptorSet, 2>, num_slots> sets;
-
-	std::array<std::array<buffer_allocation, 2>, num_slots> ubo;
 };
 } // namespace wivrn

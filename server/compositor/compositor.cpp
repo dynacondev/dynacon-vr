@@ -104,7 +104,6 @@ struct reprojection_switches
 {
 	bool enabled;
 	bool source_reverse_z;
-	std::string mesh_density;
 };
 
 const reprojection_switches & cached_reprojection_switches()
@@ -114,7 +113,6 @@ const reprojection_switches & cached_reprojection_switches()
 		return reprojection_switches{
 		        config.reprojection.enabled,
 		        config.reprojection.source_reverse_z,
-		        config.reprojection.mesh_density,
 		};
 	}();
 	return switches;
@@ -1481,8 +1479,7 @@ compositor::compositor(wivrn_session & session) :
         reprojector(
                 vk,
                 warp_extent(session.get_info()),
-                cached_reprojection_switches().source_reverse_z,
-                cached_reprojection_switches().mesh_density),
+                cached_reprojection_switches().source_reverse_z),
         packer(vk),
         depth_reprojection_enabled(cached_reprojection_switches().enabled)
         // depth_images left default-constructed (empty) here and filled
@@ -1594,10 +1591,9 @@ compositor::compositor(wivrn_session & session) :
 	u_var_add_f32_timing(this, &squasher_times.var, "layers processing");
 	u_var_add_f32_timing(this, &foveation_times.var, "foveation");
 	u_var_add_f32_timing(this, &warp_times.var, "warp");
-	U_LOG_I("depth reprojection %s (source-reverse-z %s, mesh-density %s)",
+	U_LOG_I("depth reprojection %s (source-reverse-z %s)",
 	        depth_reprojection_enabled ? "enabled" : "disabled",
-	        cached_reprojection_switches().source_reverse_z ? "true" : "false",
-	        cached_reprojection_switches().mesh_density.c_str());
+	        cached_reprojection_switches().source_reverse_z ? "true" : "false");
 
 	// Start the thread after everything is initialized
 	encoder_thread = std::jthread{[&](std::stop_token t) { encoder_work(t); }};

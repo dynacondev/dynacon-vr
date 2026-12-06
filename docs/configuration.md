@@ -147,26 +147,13 @@ needs OS privilege (CAP_SYS_NICE) and falls back to high, then
 default, when denied — the won tier is logged at startup. Silently
 default when the driver lacks support.
 
-### `mesh-density`
-Default value: `half`
-
-Mesh warp vertex density relative to render resolution: mesh quads per
-dimension = render extent / divisor (`full` = 1, `half` = 2,
-`quarter` = 4, `eighth` = 8), clamped to at least 2 quads. The warped
-color + depth targets always stay full render res — only the vertex
-sampling rate changes. `half` matches the openwarp default (~1M quads
-per eye at 2K render). `full` at high render res is heavy (~108 MB
-indices per mesh at 2064x2208); drop to `quarter`/`eighth` if the warp
-dominates GPU time.
-
 ### Example
 ```json
 {
 	"reprojection": {
 		"enabled": true,
 		"source-reverse-z": true,
-		"gpu-priority": "high",
-		"mesh-density": "half"
+		"gpu-priority": "high"
 	}
 }
 ```

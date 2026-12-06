@@ -35,18 +35,20 @@
 
 layout(set = 0, binding = 1) uniform sampler2D src_color;
 
-layout(set = 0, binding = 2) uniform WarpUBO
+// Push mirror of mesh_warp_push (depth_reprojector.h): same block as
+// the vertex stage (shared layout); only color_rect/color_flip used.
+layout(push_constant) uniform WarpPush
 {
-	mat4 clip_to_target; // vertex use; here for a shared set layout
-	vec4 depth_rect; // vertex use; here for a shared set layout
-	float depth_flip; // vertex use; here for a shared set layout
-	float src_reverse_z; // vertex use; here for a shared set layout
-	vec2 _pad0;
+	mat4 clip_to_target; // vertex use; here for a shared layout
+	vec4 depth_rect; // vertex use; here for a shared layout
+	float depth_flip; // vertex use; here for a shared layout
+	float _pad0;
+	float _pad1;
+	float _pad2;
 	vec4 color_rect; // normalized color sub-image: x, y, w, h
 	float color_flip; // 1 = mirror rows (Vulkan-ordered source)
-	float edge_tolerance; // vertex use; here for a shared set layout
-	vec2 bleed_quad; // vertex use; here for a shared set layout
-} ubo;
+	float edge_tolerance; // vertex use; here for a shared layout
+} push;
 
 layout(location = 0) in vec2 warp_uv;
 
@@ -54,8 +56,8 @@ layout(location = 0) out vec4 out_color;
 
 void main()
 {
-	vec2 cguv = vec2(warp_uv.x, warp_uv.y + ubo.color_flip * (1.0 - 2.0 * warp_uv.y));
-	vec2 cuv = ubo.color_rect.xy + cguv * ubo.color_rect.zw;
+	vec2 cguv = vec2(warp_uv.x, warp_uv.y + push.color_flip * (1.0 - 2.0 * warp_uv.y));
+	vec2 cuv = push.color_rect.xy + cguv * push.color_rect.zw;
 	vec3 c = texture(src_color, cuv).rgb;
 	out_color = vec4(c, 1.0);
 }
