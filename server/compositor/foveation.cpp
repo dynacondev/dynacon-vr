@@ -392,7 +392,11 @@ std::array<std::array<float, 2>, 2> foveation::uv_centers(const std::array<xrt_f
 			angle_y += angle_offset;
 		}
 		float cy = angles_to_center(-angle_y, fov.angle_up, fov.angle_down);
-		out[i] = {cx * 0.5f + 0.5f, cy * 0.5f + 0.5f};
+		// Grid v=0 is scene-down (clip y=-1, GL-ordered warp target)
+		// but cy=-1 is scene-up (gaze at angle_up), so the vertical
+		// axis inverts: gaze-up must land at v=1. cx needs no flip
+		// (u=0 is scene-left, cx=-1 is angle_left).
+		out[i] = {cx * 0.5f + 0.5f, 1.0f - (cy * 0.5f + 0.5f)};
 	}
 	return out;
 }
