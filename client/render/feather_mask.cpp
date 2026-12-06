@@ -511,11 +511,14 @@ feather_mask_renderer::feather_mask_renderer(vk::raii::Device & device_,
 	};
 	blur_renderpass_mv = vk::raii::RenderPass(device, blur_rp_mv_info);
 
-	// Merged erode-H/erode-V/blur-H triple: one renderpass, 3
+	// PATCH (not root fix): morphological closing hides residual 1px
+	// pinholes without fixing the coverage divorce (triangle-ID + full
+	// closure remain the proper root solution). Fail-safe over-reveal.
+	// Merged dilate/erode/blur chain: one renderpass, 5
 	// subpasses, attachments [src, tmp] (A,B — identical specs, shared
-	// object). src enters live
-	// (LOAD) and is never read after subpass 2; tmp is scratch at
-	// entry (DONT_CARE) and stored for the V upscale after. All refs
+	// object). src enters live (LOAD); tmp is scratch at
+	// entry (DONT_CARE) and stored for the V upscale after (ends in tmp
+	// after 5 passes: A->B->A->B->A->B). All refs
 	// are GENERAL: sampler reads across subpasses need a samplable
 	// layout, and attachments unused in a subpass do NOT transition,
 	// so ATTACH refs would be illegally sampled. Tile residency (not
@@ -547,7 +550,17 @@ feather_mask_renderer::feather_mask_renderer(vk::raii::Device & device_,
 	        .attachment = 1,
 	        .layout = vk::ImageLayout::eGeneral,
 	};
-	vk::SubpassDescription triple_subpasses[3] = {
+	vk::SubpassDescription triple_subpasses[5] = {
+	        {
+	                .pipelineBindPoint = vk::PipelineBindPoint::eGraphics,
+	                .colorAttachmentCount = 1,
+	                .pColorAttachments = &triple_color1,
+	        },
+	        {
+	                .pipelineBindPoint = vk::PipelineBindPoint::eGraphics,
+	                .colorAttachmentCount = 1,
+	                .pColorAttachments = &triple_color0,
+	        },
 	        {
 	                .pipelineBindPoint = vk::PipelineBindPoint::eGraphics,
 	                .colorAttachmentCount = 1,
@@ -564,7 +577,7 @@ feather_mask_renderer::feather_mask_renderer(vk::raii::Device & device_,
 	                .pColorAttachments = &triple_color1,
 	        },
 	};
-	vk::SubpassDependency triple_deps[2] = {
+	vk::SubpassDependency triple_deps[4] = {
 	        {
 	                .srcSubpass = 0,
 	                .dstSubpass = 1,
@@ -581,11 +594,27 @@ feather_mask_renderer::feather_mask_renderer(vk::raii::Device & device_,
 	                .srcAccessMask = vk::AccessFlagBits::eColorAttachmentWrite,
 	                .dstAccessMask = vk::AccessFlagBits::eShaderRead | vk::AccessFlagBits::eColorAttachmentWrite,
 	        },
+	        {
+	                .srcSubpass = 2,
+	                .dstSubpass = 3,
+	                .srcStageMask = vk::PipelineStageFlagBits::eColorAttachmentOutput,
+	                .dstStageMask = vk::PipelineStageFlagBits::eFragmentShader | vk::PipelineStageFlagBits::eColorAttachmentOutput,
+	                .srcAccessMask = vk::AccessFlagBits::eColorAttachmentWrite,
+	                .dstAccessMask = vk::AccessFlagBits::eShaderRead | vk::AccessFlagBits::eColorAttachmentWrite,
+	        },
+	        {
+	                .srcSubpass = 3,
+	                .dstSubpass = 4,
+	                .srcStageMask = vk::PipelineStageFlagBits::eColorAttachmentOutput,
+	                .dstStageMask = vk::PipelineStageFlagBits::eFragmentShader | vk::PipelineStageFlagBits::eColorAttachmentOutput,
+	                .srcAccessMask = vk::AccessFlagBits::eColorAttachmentWrite,
+	                .dstAccessMask = vk::AccessFlagBits::eShaderRead | vk::AccessFlagBits::eColorAttachmentWrite,
+	        },
 	};
-	uint32_t triple_view_masks[3] = {0b11, 0b11, 0b11};
+	uint32_t triple_view_masks[5] = {0b11, 0b11, 0b11, 0b11, 0b11};
 	uint32_t triple_corr_mask = 0b11;
 	vk::RenderPassMultiviewCreateInfo triple_mv{
-	        .subpassCount = 3,
+	        .subpassCount = 5,
 	        .pViewMasks = triple_view_masks,
 	        .correlationMaskCount = 1,
 	        .pCorrelationMasks = &triple_corr_mask,
@@ -594,9 +623,9 @@ feather_mask_renderer::feather_mask_renderer(vk::raii::Device & device_,
 	        .pNext = &triple_mv,
 	        .attachmentCount = 2,
 	        .pAttachments = triple_attachments,
-	        .subpassCount = 3,
+	        .subpassCount = 5,
 	        .pSubpasses = triple_subpasses,
-	        .dependencyCount = 2,
+	        .dependencyCount = 4,
 	        .pDependencies = triple_deps,
 	};
 	triple_rp = vk::raii::RenderPass(device, triple_rp_info);
@@ -691,9 +720,11 @@ feather_mask_renderer::feather_mask_renderer(vk::raii::Device & device_,
 	};
 	blur_pipeline_mv = vk::raii::Pipeline(device, *pipeline_cache(device), blur_pipeline_mv_info);
 
-	// Merged-triple pipes (always multiview; subpass index baked in):
-	// erode in subpasses 0/1, blur-H in 2. Same shaders, layout and
-	// sampler discipline as the standalone passes (nearest for erode).
+	// Merged-dilate-erode-blur pipes (always multiview; subpass index baked in):
+	// dilate in subpasses 0/1 (box-max radius 1: closing half that fills
+	// exactly 1-texel dark holes), erode in 2/3 (box-min radius r+1, net
+	// inset r preserved), blur-H in 4. Same shaders, layout and
+	// sampler discipline as the standalone passes (nearest for dilate/erode).
 	// Built here so warm_pipelines covers them.
 	vk::PipelineVertexInputStateCreateInfo fullscreen_vertex_input{};
 	auto triple_blur_frag = load_shader(device, "blur_mv.frag");
@@ -722,6 +753,19 @@ feather_mask_renderer::feather_mask_renderer(vk::raii::Device & device_,
 	                .pName = "main",
 	        },
 	};
+	auto triple_dilate_frag = load_shader(device, "dilate1d_mv.frag");
+	vk::PipelineShaderStageCreateInfo triple_dilate_stages[2] = {
+	        {
+	                .stage = vk::ShaderStageFlagBits::eVertex,
+	                .module = **blur_vert,
+	                .pName = "main",
+	        },
+	        {
+	                .stage = vk::ShaderStageFlagBits::eFragment,
+	                .module = **triple_dilate_frag,
+	                .pName = "main",
+	        },
+	};
 	auto make_triple_pipe = [&](vk::PipelineShaderStageCreateInfo * triple_stages, uint32_t subpass) {
 		vk::GraphicsPipelineCreateInfo triple_pipe_info{
 		        .stageCount = 2,
@@ -739,9 +783,11 @@ feather_mask_renderer::feather_mask_renderer(vk::raii::Device & device_,
 		};
 		return vk::raii::Pipeline(device, *pipeline_cache(device), triple_pipe_info);
 	};
-	triple_erode_0 = make_triple_pipe(triple_erode_stages, 0);
-	triple_erode_1 = make_triple_pipe(triple_erode_stages, 1);
-	triple_blur_h = make_triple_pipe(triple_blur_stages, 2);
+	triple_erode_0 = make_triple_pipe(triple_erode_stages, 2);
+	triple_erode_1 = make_triple_pipe(triple_erode_stages, 3);
+	triple_blur_h = make_triple_pipe(triple_blur_stages, 4);
+	triple_dilate_0 = make_triple_pipe(triple_dilate_stages, 0);
+	triple_dilate_1 = make_triple_pipe(triple_dilate_stages, 1);
 
 	vk::SamplerCreateInfo sampler_info{
 	        .magFilter = vk::Filter::eLinear,
@@ -2974,8 +3020,12 @@ void feather_mask_renderer::record(vk::raii::CommandBuffer & cmd,
 		};
 		// Internal-only feather (see header): separable box-min erode
 		// at quarter res (the blur input here), so the band below lands
-		// inside the silhouette for any feather width.
-		int erode = erode_radius(spread, 4.f);
+		// inside the silhouette for any feather width. PATCH: closing
+		// (box-max radius 1 first) hides residual exactly-1-texel dark
+		// holes; box-min radius r+1 restores the net inset r. Preserves
+		// straight edges/monotonic AA ramps, fail-safe over-reveal.
+		// Clamped to the shader's tap range (8).
+		int erode = std::min(erode_radius(spread, 4.f) + 1, 8);
 		{
 			section_clock raster_clk(&ms_raster);
 			raster_silhouette_mv({*target_a.raster_fb_mv, *target_a.raster_depth_fb_mv, *raster_r8_pipeline_mv, *raster_r8_depth_pipeline_mv, *raster_r8_reverse_pipeline_mv, *raster_r8_mark_pipeline_mv, *raster_r8_renderpass_mv, *raster_r8_depth_renderpass_mv}, quarter_extent, has_reversed, mark_cover);
@@ -2986,11 +3036,15 @@ void feather_mask_renderer::record(vk::raii::CommandBuffer & cmd,
 		if (reveal)
 			run_reveal((vk::Image)target_a.image, reveal_fb_for((vk::Image)target_a.image, *target_a.view_array, quarter_extent), *reveal_r8_rp, *reveal_r8_pipeline, quarter_extent);
 		make_readable((vk::Image)target_a.image);
-		// Merged triple (one renderpass, subpasses 0/1/2): erode H into
-		// B, erode V back into A, blur H into B — tile-resident, ordered
-		// by subpass dependencies (no explicit barriers inside). Pushes,
-		// sets and sampler discipline identical to the standalone
-		// passes (nearest for erode taps, GENERAL descriptors inside).
+		// Merged chain (one renderpass, subpasses 0..4): dilate H into
+		// B, dilate V back into A, erode H into B, erode V back into A,
+		// blur H into B — tile-resident, ordered by subpass dependencies
+		// (no explicit barriers inside). Pushes, sets and sampler
+		// discipline identical to the standalone passes (nearest for
+		// dilate/erode taps, GENERAL descriptors inside). Closing
+		// (dilate then erode) fills 1-texel holes with net-zero shift
+		// on straight edges/ramps; the +1 on erode preserves the
+		// feather inset.
 		vk::Framebuffer triple_fb = triple_fb_for((vk::Image)target_a.image, (vk::Image)target_b.image, *target_a.view_array, *target_b.view_array, quarter_extent);
 		vk::ClearValue triple_clears[2]{};
 		vk::RenderPassBeginInfo begin_triple{
@@ -3005,6 +3059,22 @@ void feather_mask_renderer::record(vk::raii::CommandBuffer & cmd,
 		cmd.setScissor(0, pass_scissor(quarter_extent));
 		{
 			section_clock erode_clk(&ms_erode);
+			update_source(*target_a.view_array, 5, true, vk::ImageLayout::eGeneral);
+			cmd.bindPipeline(vk::PipelineBindPoint::eGraphics, *triple_dilate_0);
+			std::array<vk::DescriptorSet, 1> sets_d0{*descriptor_sets[5]};
+			cmd.bindDescriptorSets(vk::PipelineBindPoint::eGraphics, *blur_layout, 0, sets_d0, no_offsets);
+			erode_push dpush_h{{1.f / quarter_extent.width, 1.f / quarter_extent.height}, {1, 0}, 1.f, 0};
+			cmd.pushConstants<erode_push>(*blur_layout, vk::ShaderStageFlagBits::eFragment, 0, dpush_h);
+			cmd.draw(3, 1, 0, 0);
+			cmd.nextSubpass(vk::SubpassContents::eInline);
+			update_source(*target_b.view_array, 6, true, vk::ImageLayout::eGeneral);
+			cmd.bindPipeline(vk::PipelineBindPoint::eGraphics, *triple_dilate_1);
+			std::array<vk::DescriptorSet, 1> sets_d1{*descriptor_sets[6]};
+			cmd.bindDescriptorSets(vk::PipelineBindPoint::eGraphics, *blur_layout, 0, sets_d1, no_offsets);
+			erode_push dpush_v{{1.f / quarter_extent.width, 1.f / quarter_extent.height}, {0, 1}, 1.f, 0};
+			cmd.pushConstants<erode_push>(*blur_layout, vk::ShaderStageFlagBits::eFragment, 0, dpush_v);
+			cmd.draw(3, 1, 0, 0);
+			cmd.nextSubpass(vk::SubpassContents::eInline);
 			update_source(*target_a.view_array, 7, true, vk::ImageLayout::eGeneral);
 			cmd.bindPipeline(vk::PipelineBindPoint::eGraphics, *triple_erode_0);
 			std::array<vk::DescriptorSet, 1> sets_e0{*descriptor_sets[7]};

@@ -337,24 +337,42 @@ private:
 	// H/V, blur H) lives inside triple_rp below. Multiview (viewMask =
 	// both eyes): one fullscreen draw broadcasts to both layers.
 	vk::raii::RenderPass blur_renderpass_mv{nullptr};
-	// Merged erode-H/erode-V/blur-H triple (one renderpass, 3
+	// PATCH (not root fix): morphological closing (dilate radius 1 +
+	// erode radius r+1) hides residual exactly-1-texel dark pinholes
+	// (0-in-1) from rasterizer fixed-point vs fp32 edge-equation divorce
+	// and T-junction residuals. It does NOT fix the underlying coverage
+	// divorce — bit-exact ownership (triangle-ID gate + full bake closure)
+	// remains the proper root solution (prototyped, reverted for risk).
+	// Closing is fail-safe (over-reveal, never a hole) and net-zero on
+	// straight edges/monotonic AA ramps; sub-pixel gaps <1px working
+	// fill instead of pinholing (accepted).
+	// Merged dilate/erode/blur chain (one renderpass, 5
 	// subpasses): sampler reads across subpasses keep tile residency
 	// without input attachments (neighborhood taps need real
 	// sampling). Fixed [A,B] pair: same formats, same
 	// load/store/initial/final pattern (loadOp is not
-	// part of renderpass compatibility anyway).
+	// part of renderpass compatibility anyway). Order: dilate H/V
+	// (box-max radius 1: closing half filling exactly 1-texel dark
+	// holes), erode H/V (box-min radius r+1, net feather inset r
+	// preserved), blur-H. All taps land on exact texel centers
+	// (nearest sampler); blur keeps linear for fractional taps.
 	vk::raii::RenderPass triple_rp{nullptr};
 	vk::raii::PipelineLayout blur_layout{nullptr};
 	// Fullscreen pipeline (multiview: one draw broadcasts to both
 	// eyes). The _mv fragment twin reads each view's layer.
 	vk::raii::Pipeline blur_pipeline_mv{nullptr};
 	// Separable box-min erosion for internal-only feathering: two 1D
-	// min passes (H then V, radius = ceil bleed) compose an exact
+	// min passes (H then V, radius = ceil bleed + 1, the +1 restoring
+	// the inset after the closing dilate) compose an exact
 	// (2r+1)^2 box. Same fullscreen vertex shader/layout as blur
-	// (24-byte push). Erode runs only in triple subpasses 0/1 (blur-H in
-	// 2, subpass index baked in).
+	// (24-byte push). Erode runs in triple subpasses 2/3 (dilate in
+	// 0/1, blur-H in 4, subpass index baked in). Dilate is the
+	// closing half: box-max radius 1 (fills 1-texel holes, preserves
+	// straight edges/ramps, fail-safe over-reveal).
 	vk::raii::Pipeline triple_erode_0{nullptr};
 	vk::raii::Pipeline triple_erode_1{nullptr};
+	vk::raii::Pipeline triple_dilate_0{nullptr};
+	vk::raii::Pipeline triple_dilate_1{nullptr};
 	vk::raii::Pipeline triple_blur_h{nullptr};
 	vk::raii::DescriptorSetLayout descriptor_layout{nullptr};
 	vk::raii::DescriptorPool descriptor_pool{nullptr};
@@ -362,17 +380,17 @@ private:
 	// that complete before submit, so every draw would otherwise read the
 	// LAST update (all passes sampling the final image, i.e. unwritten
 	// data). Distinct sets make each binding stable across the frame.
-	// Index: 0 = triple blur-H, 2 = blur-V upscale; 7 = erode-H,
-	// 8 = erode-V. Sets 1, 3-6 are unused (kept so the pool size and
-	// set indices stay stable).
+	// Index: 0 = triple blur-H, 2 = blur-V upscale; 5 = dilate-H,
+	// 6 = dilate-V; 7 = erode-H, 8 = erode-V. Sets 1, 3-4 are unused
+	// (kept so the pool size and set indices stay stable).
 	// One set per pass (not
 	// per eye): the multiview passes sample the array view, so no
-	// per-eye slots exist. Erosion needs two sets because its H and V
-	// passes sample different images in the same command buffer (one
-	// host-side write per set per frame, like the rest).
+	// per-eye slots exist. Dilate/erode need two sets each because
+	// their H and V passes sample different images in the same command
+	// buffer (one host-side write per set per frame, like the rest).
 	std::vector<vk::raii::DescriptorSet> descriptor_sets;
 	vk::raii::Sampler sampler{nullptr};
-	// Point sampler for the erode passes only: erode taps land on exact
+	// Point sampler for the dilate/erode passes only: taps land on exact
 	// texel centers (integer offsets), where LINEAR == NEAREST
 	// mathematically but executes the full bilinear path per tap.
 	// Blur keeps the linear sampler (its fractional taps deliberately
