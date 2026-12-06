@@ -246,7 +246,7 @@ struct mesh_vert
 // tap, so the wider peripheral quads only shrink the collapse radius
 // out there — harmless (still a valid foreground-min; the ring is
 // motion margin only). Interior grid line j maps to s=(j-R)/qw before
-// the density remap; with the y-up clip + positive viewport the output the y-up clip + positive viewport the output stays GL-ordered, which is what the foveation
+// the density remap; with the y-up clip + positive viewport the output stays GL-ordered, which is what the foveation
 // tables and the packer expect. Winding is irrelevant (CULL_NONE).
 void build_mesh(uint32_t qw, uint32_t qh, uint32_t ring, std::vector<mesh_vert> & verts, std::vector<uint32_t> & indices)
 {
