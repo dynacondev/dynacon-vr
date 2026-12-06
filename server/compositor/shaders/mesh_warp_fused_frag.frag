@@ -106,10 +106,11 @@ void main()
 	// that vertex's rest output position in texel units (raster NDC is
 	// wire-ordered: NDC.x = fx, NDC.y = -fy after the vertex Y flip),
 	// then gather the true table spans covering it — the warped frame
-	// resampled from the rest-foveated image. Exact under translation,
-	// stretch, and span crossing (true local spans, never modeled
-	// ones); at rest the deadband below restores this texel exactly
-	// and taps match foveation.comp bit-for-bit.
+	// resampled from the rest-foveated image. Exact under translation
+	// and span crossing (true local spans, never modeled ones; unit
+	// footprint is approximate under stretch); at rest the deadband
+	// below restores this texel exactly and taps match foveation.comp
+	// bit-for-bit.
 	// Compositor gates layer size == warp-target size, so target-pixel
 	// spans are source-texel spans 1:1.
 	ivec2 src_size = textureSize(src_color, 0);
@@ -136,9 +137,13 @@ void main()
 	int jy0 = at_rest ? out_xy.y : int(floor(q_rest.y - 0.5));
 	int jy1 = at_rest ? out_xy.y : int(floor(q_rest.y - 0.5)) + 1;
 	jx0 = clamp(jx0, 0, img_size.x - 1);
-	jx1 = clamp(jx1, 0, img_size.x);
+	// Upper footprint index clamps to the last valid *span*
+	// (not edge): the +1 edge read below must land on index W,
+	// the last valid table entry. Clamping to W would read W+1
+	// (stale fill), exploding the box to near-full-source width.
+	jx1 = clamp(jx1, 0, img_size.x - 1);
 	jy0 = clamp(jy0, 0, img_size.y - 1);
-	jy1 = clamp(jy1, 0, img_size.y);
+	jy1 = clamp(jy1, 0, img_size.y - 1);
 	// Absolute span bounds over j0..j1 (order-normalized: the flip is
 	// absorbed here, no rect/flip math needed — the upload baked it).
 	uint exA = tables.fx[MAX_DIM * iz + uint(jx0)];
