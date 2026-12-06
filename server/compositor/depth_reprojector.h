@@ -38,7 +38,8 @@ struct mesh_warp_push
 	xrt_matrix_4x4 clip_to_target;
 	float depth_rect[4]; // normalized depth sub-image: x, y, w, h
 	float depth_flip; // 1 = mirror rows (Vulkan-ordered source)
-	float pad0[3];
+	float density_center[2]; // foveated-density center, grid UV 0..1 (per-eye gaze)
+	float pad0;
 	float color_rect[4]; // normalized color sub-image: x, y, w, h
 	float color_flip; // 1 = mirror rows (Vulkan-ordered source)
 	float edge_tolerance; // bleed compare threshold, NDC units (~1e-4)
@@ -55,16 +56,16 @@ struct vk_bundle;
 // depth always travels paired with its color, so the warp reads the
 // layer images directly and runs at most once per commit.
 //
-// One graphics pass per eye: a full-density static UV grid mesh (one
-// quad per target pixel, plus overscan border ring) displaces each
-// vertex by its depth tap (with the openwarp gather-block bleed
-// collapse), the rasterizer + LEQUAL retained depth resolves
-// occlusion, and the fragment writes warped color (single MRT,
-// opaque). Stretched triangles smear foreground over disocclusions —
-// that smear IS the fill, by design: no holes, no hole search.
-// Target-view depth is read back from the retained depth buffer
-// itself (sampled D32F, 1.0 = far) — no encoded R32Uint MRT, no extra
-// resolve target.
+// One graphics pass per eye: a foveated-density static UV grid mesh
+// (full-density quads at the per-eye gaze center, ~4px quads in the
+// periphery, plus overscan ring) displaces each vertex by its depth
+// tap (with the openwarp gather-block bleed collapse), the rasterizer
+// + LEQUAL retained depth resolves occlusion, and the fragment writes
+// warped color (single MRT, opaque). Stretched triangles smear
+// foreground over disocclusions — that smear IS the fill, by design:
+// no holes, no hole search. Target-view depth is read back from the
+// retained depth buffer itself (sampled D32F, 1.0 = far) — no encoded
+// R32Uint MRT, no extra resolve target.
 //
 // Fixed owned scratch per (slot, eye): warped color + retained depth
 // — not a pool, no acquire/release. The mesh buffers
@@ -81,8 +82,10 @@ public:
 	// Warps one eye's layer images (generation pose/params) to
 	// dst_pose/dst_fov, recording into cmd. Slot selects the commit's
 	// per-slot scratch/sets (== compositor image index); view
-	// selects the eye. Norm-rects map each eye's sub-image; the flip
-	// flags select the per-plane row order (true = caller rows are
+	// selects the eye. density_center is the foveated-density center
+	// for this eye in grid UV 0..1 (unflipped row order — the row flip
+	// applies downstream of the remap). Norm-rects map each eye's
+	// sub-image; the flip flags select the per-plane row order (true = caller rows are
 	// Vulkan-ordered, top row first). src_color/src_depth must already
 	// be in SHADER_READ_ONLY_OPTIMAL (same convention as the squasher
 	// and foveation inputs — the warp records no source-layout
@@ -106,7 +109,8 @@ public:
 	               float src_near_z,
 	               float src_far_z,
 	               const xrt_pose & dst_pose,
-	               const xrt_fov & dst_fov);
+	               const xrt_fov & dst_fov,
+	               const std::array<float, 2> & density_center);
 
 	std::array<vk::ImageView, 2> get_views(int slot);
 

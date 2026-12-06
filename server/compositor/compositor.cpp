@@ -994,6 +994,12 @@ xrt_result_t compositor::layer_commit(xrt_graphics_sync_handle_t sync_handle)
 			// in, so any single degenerate view serves the whole
 			// frame straight (earlier views' scratch writes are
 			// harmless — scratch only).
+			//
+			// Foveated-density centers from the same gaze snapshot the
+			// foveation tables use below, in source (generation)
+			// frustums — the mesh samples source depth, within one
+			// frame of head motion of the tables' target-space center.
+			const auto density_centers = foveation.uv_centers(src_fov);
 			warped = true;
 			for (int view = 0; view < 2 && warped; ++view)
 			{
@@ -1013,7 +1019,8 @@ xrt_result_t compositor::layer_commit(xrt_graphics_sync_handle_t sync_handle)
 				        src_near_z[view],
 				        src_far_z[view],
 				        dst_pose[view],
-				        dst_fov[view]);
+				        dst_fov[view],
+				        density_centers[view]);
 			}
 		}
 	}

@@ -236,49 +236,47 @@ struct mesh_vert
 	float uv[2];
 };
 
-// Full-density static UV grid mesh, ported from openwarp's BuildMesh:
-// (qw+1)*(qh+1) verts, qw*qh*6 indices with qw = target width,
-// qh = target height (one quad per target pixel). The border ring pushes a half-image past
-// each edge so edge quads stretch outside the frustum and cover
-// outward motion instead of clamping at the screen edge. The gather
+// Foveated-density static grid mesh, ported from openwarp's BuildMesh:
+// (qw+2R+1)*(qh+2R+1) verts, (qw+2R)*(qh+2R)*6 indices. qw/qh are the
+// HALF-linear base counts; the vertex shader remaps raw grid params
+// cells past each edge so edge quads stretch outside the frustum and
+// cover outward motion instead of clamping at the screen edge. The
 // bleed footprint covers the 2x2 block around each tap, so the wider
 // border quads only shrink the collapse radius on the outer ring —
 // harmless (still a valid foreground-min; the ring is motion margin
-// only). Row j maps to grid v=j/qh (v=0 is the image's row 0); with
-// the y-up clip + positive viewport the output stays GL-ordered, which is what the foveation
+// only). Interior grid line j maps to s=j/qw before the density
+// remap; with the y-up clip + positive viewport the output stays GL-ordered, which is what the foveation
 // tables and the packer expect. Winding is irrelevant (CULL_NONE).
-void build_mesh(uint32_t qw, uint32_t qh, std::vector<mesh_vert> & verts, std::vector<uint32_t> & indices)
+void build_mesh(uint32_t qw, uint32_t qh, uint32_t ring, std::vector<mesh_vert> & verts, std::vector<uint32_t> & indices)
 {
-	verts.resize(size_t(qw + 1) * (qh + 1));
-	indices.resize(size_t(qw) * qh * 6);
-	for (uint32_t y = 0; y < qh; y++)
+	const uint32_t gw = qw + 2 * ring;
+	const uint32_t gh = qh + 2 * ring;
+	verts.resize(size_t(gw + 1) * (gh + 1));
+	indices.resize(size_t(gw) * gh * 6);
+	for (uint32_t y = 0; y < gh; y++)
 	{
-		for (uint32_t x = 0; x < qw; x++)
+		for (uint32_t x = 0; x < gw; x++)
 		{
-			const size_t offset = (size_t(y) * qw + x) * 6;
-			indices[offset + 0] = (y + 0) * (qw + 1) + (x + 0);
-			indices[offset + 1] = (y + 1) * (qw + 1) + (x + 0);
-			indices[offset + 2] = (y + 0) * (qw + 1) + (x + 1);
-			indices[offset + 3] = (y + 0) * (qw + 1) + (x + 1);
-			indices[offset + 4] = (y + 1) * (qw + 1) + (x + 0);
-			indices[offset + 5] = (y + 1) * (qw + 1) + (x + 1);
+			const size_t offset = (size_t(y) * gw + x) * 6;
+			indices[offset + 0] = (y + 0) * (gw + 1) + (x + 0);
+			indices[offset + 1] = (y + 1) * (gw + 1) + (x + 0);
+			indices[offset + 2] = (y + 0) * (gw + 1) + (x + 1);
+			indices[offset + 3] = (y + 0) * (gw + 1) + (x + 1);
+			indices[offset + 4] = (y + 1) * (gw + 1) + (x + 0);
+			indices[offset + 5] = (y + 1) * (gw + 1) + (x + 1);
 		}
 	}
-	for (uint32_t j = 0; j < qh + 1; j++)
+	for (uint32_t j = 0; j < gh + 1; j++)
 	{
-		for (uint32_t i = 0; i < qw + 1; i++)
+		for (uint32_t i = 0; i < gw + 1; i++)
 		{
-			mesh_vert & v = verts[size_t(j) * (qw + 1) + i];
-			v.uv[0] = float(i) / float(qw);
-			v.uv[1] = float(j) / float(qh);
-			if (i == 0)
-				v.uv[0] = -0.5f;
-			if (i == qw)
-				v.uv[0] = 1.5f;
-			if (j == 0)
-				v.uv[1] = -0.5f;
-			if (j == qh)
-				v.uv[1] = 1.5f;
+			mesh_vert & v = verts[size_t(j) * (gw + 1) + i];
+			// Raw grid params in s-space: interior spans [0,1], the
+			// ring extends whole coarse cells beyond each edge (the
+			// density remap extrapolates monotonically, so the ring
+			// stays sealed outside the frustum).
+			v.uv[0] = (float(i) - float(ring)) / float(qw);
+			v.uv[1] = (float(j) - float(ring)) / float(qh);
 		}
 	}
 }
@@ -466,14 +464,20 @@ depth_reprojector::depth_reprojector(vk_bundle & vk, vk::Extent2D target_size, b
 		}
 	}
 
-	// Shared mesh topology, built once: full-density pure UV grid
-	// (one quad per target pixel), per-eye warp comes from push
-	// constants + per-eye targets.
-	const uint32_t quads_w = std::max(2u, target_size.width);
-	const uint32_t quads_h = std::max(2u, target_size.height);
+	// Shared mesh topology, built once: half-linear base grid of raw
+	// grid params + overscan ring, one copy for all slots/eyes.
+	// Per-eye warp (density remap around the gaze center, then
+	// displacement) comes from push constants + per-eye targets.
+	// The remap concentrates the base quads at the gaze (~1px quads,
+	// no foveal reprojection aliasing) and spreads them in the
+	// periphery (~4px quads, where the foveated encode crushes detail
+	// far below warp-quad scale anyway): ~1/4 the triangles of full.
+	static constexpr uint32_t ring_cells = 16;
+	const uint32_t quads_w = std::max(2u, target_size.width / 2u);
+	const uint32_t quads_h = std::max(2u, target_size.height / 2u);
 	std::vector<mesh_vert> verts;
 	std::vector<uint32_t> indices;
-	build_mesh(quads_w, quads_h, verts, indices);
+	build_mesh(quads_w, quads_h, ring_cells, verts, indices);
 	mesh_index_count = uint32_t(indices.size());
 	mesh_vertices = make_buffer(
 	        vk.device, verts.size() * sizeof(mesh_vert), vk::BufferUsageFlagBits::eVertexBuffer, "mesh warp vertices");
@@ -484,9 +488,10 @@ depth_reprojector::depth_reprojector(vk_bundle & vk, vk::Extent2D target_size, b
 
 	// One-line static topology/footprint record (logged once): the
 	// throttled per-window stats below are deltas against these.
-	U_LOG_I("mesh warp grid %ux%u quads (%llu verts, %llu tris), image scratch %.1f MB, mesh %.1f MB",
+	U_LOG_I("mesh warp grid %ux%u base quads + %u-cell ring (%llu verts, %llu tris), image scratch %.1f MB, mesh %.1f MB",
 	        quads_w,
 	        quads_h,
+	        ring_cells,
 	        (unsigned long long)verts.size(),
 	        (unsigned long long)indices.size() / 3,
 	        double(target_size.width) * double(target_size.height) * 8.0 * num_slots * 2 / (1024.0 * 1024.0),
@@ -576,7 +581,8 @@ bool depth_reprojector::reproject(
         float src_near_z,
         float src_far_z,
         const xrt_pose & dst_pose,
-        const xrt_fov & dst_fov)
+        const xrt_fov & dst_fov,
+        const std::array<float, 2> & density_center)
 {
 	// Fold the matrix products on the CPU and validate first: nothing
 	// is recorded on degenerate input. Same fold as the former compute
@@ -605,6 +611,11 @@ bool depth_reprojector::reproject(
 	math_matrix_4x4_multiply(&warp_vp, &render_inv_vp, &pc.clip_to_target);
 	std::memcpy(pc.depth_rect, depth_rect.data(), sizeof(pc.depth_rect));
 	pc.depth_flip = flip_depth ? 1.f : 0.f;
+	// Density center in unflipped grid space: the row flip (if any)
+	// applies downstream of the density remap, so the dense region
+	// lands on the gaze either way with no CPU pre-flip.
+	pc.density_center[0] = density_center[0];
+	pc.density_center[1] = density_center[1];
 	std::memcpy(pc.color_rect, color_rect.data(), sizeof(pc.color_rect));
 	pc.color_flip = flip_color ? 1.f : 0.f;
 	pc.edge_tolerance = 1e-4f;

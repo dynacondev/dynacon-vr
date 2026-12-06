@@ -42,9 +42,9 @@ layout(push_constant) uniform WarpPush
 	mat4 clip_to_target; // vertex use; here for a shared layout
 	vec4 depth_rect; // vertex use; here for a shared layout
 	float depth_flip; // vertex use; here for a shared layout
+	float density_cx; // vertex use; here for a shared layout
+	float density_cy; // vertex use; here for a shared layout
 	float _pad0;
-	float _pad1;
-	float _pad2;
 	vec4 color_rect; // normalized color sub-image: x, y, w, h
 	float color_flip; // 1 = mirror rows (Vulkan-ordered source)
 	float edge_tolerance; // vertex use; here for a shared layout

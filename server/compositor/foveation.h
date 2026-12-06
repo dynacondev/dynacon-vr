@@ -96,6 +96,14 @@ public:
 	void update_tracking(const from_headset::tracking &);
 	void update_foveation_center_override(const from_headset::override_foveation_center &);
 
+	// Per-eye gaze center in grid UV 0..1 for the warp's foveated-density
+	// remap, solved from the same gaze snapshot the tables use. fovs is
+	// the source (generation) frustum pair — the mesh lives in source
+	// space, within one frame of head motion of the tables' target-space
+	// center. Mirrors compute_params' center math (manual override,
+	// convergence, natural-gaze offset, NaN fallback); keep in sync.
+	std::array<std::array<float, 2>, 2> uv_centers(const std::array<xrt_fov, 2> & fovs);
+
 	std::array<to_headset::foveation_parameter, 2> foveate(
 	        vk::raii::Device &,
 	        vk::raii::CommandBuffer & cmd,
