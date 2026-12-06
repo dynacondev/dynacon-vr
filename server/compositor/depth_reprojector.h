@@ -69,8 +69,9 @@ struct vk_bundle;
 //
 // Fixed owned scratch per (slot, eye): warped color + retained depth
 // — not a pool, no acquire/release. The mesh buffers
-// are shared across slots/eyes (pure full-density UV topology; per-eye
-// warp comes from push constants + per-eye targets). Per-warp descriptor
+// are shared across slots/eyes (raw coarse-grid params, remapped
+// per-eye in-shader; per-eye warp comes from push constants +
+// per-eye targets). Per-warp descriptor rewrites land in the commit's
 // rewrites land in the commit's slot, so overlapping submits never share
 // CPU-written state (the safety story is slot ownership via
 // image-busy lifetime, not the commit tail).

@@ -239,13 +239,14 @@ struct mesh_vert
 // Foveated-density static grid mesh, ported from openwarp's BuildMesh:
 // (qw+2R+1)*(qh+2R+1) verts, (qw+2R)*(qh+2R)*6 indices. qw/qh are the
 // HALF-linear base counts; the vertex shader remaps raw grid params
-// cells past each edge so edge quads stretch outside the frustum and
-// cover outward motion instead of clamping at the screen edge. The
-// bleed footprint covers the 2x2 block around each tap, so the wider
-// border quads only shrink the collapse radius on the outer ring —
-// harmless (still a valid foreground-min; the ring is motion margin
-// only). Interior grid line j maps to s=j/qw before the density
-// remap; with the y-up clip + positive viewport the output stays GL-ordered, which is what the foveation
+// through the gaze-centered density function. The overscan ring pushes
+// R whole coarse cells past each edge so edge quads stretch outside
+// the frustum and cover outward motion instead of clamping at the
+// screen edge. The bleed footprint covers the 2x2 block around each
+// tap, so the wider peripheral quads only shrink the collapse radius
+// out there — harmless (still a valid foreground-min; the ring is
+// motion margin only). Interior grid line j maps to s=(j-R)/qw before
+// the density remap; with the y-up clip + positive viewport the output the y-up clip + positive viewport the output stays GL-ordered, which is what the foveation
 // tables and the packer expect. Winding is irrelevant (CULL_NONE).
 void build_mesh(uint32_t qw, uint32_t qh, uint32_t ring, std::vector<mesh_vert> & verts, std::vector<uint32_t> & indices)
 {

@@ -84,9 +84,9 @@ layout(location = 0) out vec2 warp_uv;
 // with k = 0.5 and m = k/S, S = (1-c)^3 + c^3, normalized so
 // F(0) = 0 and F(1) = 1. G'(t) = k + 3*m*t^2 > 0 always, so F is
 // strictly monotonic for every center (no foldover, ring stays
-// outside). F'(c) = 1/2 exactly, so with a half-linear base grid the
-// center quads are exactly 1px; the edge stretches to ~4px (centered
-// gaze). s outside [0,1] (overscan ring) extrapolates monotonically.
+// outside). F'(c) = 1/2, so with a half-linear base grid the center
+// quads are ~1px (exactly 1 for even target widths); the edge stretches
+// to ~4px (centered gaze). s outside [0,1] (overscan ring) extrapolates monotonically.
 float density_map(float s, float c)
 {
 	float k = 0.5;
