@@ -353,6 +353,9 @@ static void fill_param_2d(
 	out.resize(count * 2 - 1);
 }
 
+namespace wivrn
+{
+
 static void fill_ubo(
         std::span<uint32_t> ubo,
         const std::vector<uint16_t> & params,
@@ -360,9 +363,6 @@ static void fill_ubo(
         size_t offset,
         size_t size,
         int count);
-
-namespace wivrn
-{
 
 foveation::warped_sample foveation::begin_warped_frame(
         int slot,
