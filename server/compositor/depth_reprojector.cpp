@@ -244,8 +244,7 @@ struct mesh_vert
 // border quads only shrink the collapse radius on the outer ring —
 // harmless (still a valid foreground-min; the ring is motion margin
 // only). Row j maps to grid v=j/qh (v=0 is the image's row 0); with
-// grid v=j/qh (v=0 is the image's row 0); with the y-up clip + positive
-// viewport the output stays GL-ordered, which is what the foveation
+// the y-up clip + positive viewport the output stays GL-ordered, which is what the foveation
 // tables and the packer expect. Winding is irrelevant (CULL_NONE).
 void build_mesh(uint32_t qw, uint32_t qh, std::vector<mesh_vert> & verts, std::vector<uint32_t> & indices)
 {
@@ -453,15 +452,15 @@ depth_reprojector::depth_reprojector(vk_bundle & vk, vk::Extent2D target_size, b
 			        vk, target[slot][view], vk::Format::eR8G8B8A8Unorm,
 			        vk::ImageUsageFlagBits::eColorAttachment | vk::ImageUsageFlagBits::eSampled,
 			        std::format("mesh warp target view {}:{}", slot, view).c_str());
-			transient_depth[slot][view] = make_target(
+			retained_depth[slot][view] = make_target(
 			        vk, target_size, vk::Format::eD32Sfloat,
 			        vk::ImageUsageFlagBits::eDepthStencilAttachment | vk::ImageUsageFlagBits::eSampled,
 			        std::format("mesh warp retained depth {}:{}", slot, view).c_str());
-			transient_view[slot][view] = make_depth_view(
-			        vk, transient_depth[slot][view],
+			retained_view[slot][view] = make_depth_view(
+			        vk, retained_depth[slot][view],
 			        std::format("mesh warp depth attachment view {}:{}", slot, view).c_str());
 			depth_sampled_view[slot][view] = make_sampled_depth_view(
-			        vk, transient_depth[slot][view],
+			        vk, retained_depth[slot][view],
 			        std::format("mesh warp depth sampled view {}:{}", slot, view).c_str());
 		}
 	}
@@ -648,11 +647,11 @@ bool depth_reprojector::reproject(
 	        vk::ImageMemoryBarrier2{
 	                .srcStageMask = reuse_stage,
 	                .srcAccessMask = depth_access,
-	                .dstStageMask = vk::PipelineStageFlagBits2::eEarlyFragmentTests,
+	                .dstStageMask = vk::PipelineStageFlagBits2::eEarlyFragmentTests | vk::PipelineStageFlagBits2::eLateFragmentTests,
 	                .dstAccessMask = vk::AccessFlagBits2::eDepthStencilAttachmentWrite,
 	                .oldLayout = depth_start,
 	                .newLayout = vk::ImageLayout::eDepthAttachmentOptimal,
-	                .image = transient_depth[slot][view],
+	                .image = retained_depth[slot][view],
 	                .subresourceRange = {
 	                        .aspectMask = vk::ImageAspectFlagBits::eDepth,
 	                        .levelCount = 1,
@@ -687,7 +686,7 @@ bool depth_reprojector::reproject(
 	vk::ClearValue clear_depth{};
 	clear_depth.depthStencil = vk::ClearDepthStencilValue{1.0f, 0};
 	vk::RenderingAttachmentInfo depth_attachment{
-	        .imageView = *transient_view[slot][view],
+	        .imageView = *retained_view[slot][view],
 	        .imageLayout = vk::ImageLayout::eDepthAttachmentOptimal,
 	        .loadOp = vk::AttachmentLoadOp::eClear,
 	        .storeOp = vk::AttachmentStoreOp::eStore,
@@ -737,13 +736,13 @@ bool depth_reprojector::reproject(
 	                },
 	        },
 	        vk::ImageMemoryBarrier2{
-	                .srcStageMask = vk::PipelineStageFlagBits2::eLateFragmentTests,
+	                .srcStageMask = vk::PipelineStageFlagBits2::eEarlyFragmentTests | vk::PipelineStageFlagBits2::eLateFragmentTests,
 	                .srcAccessMask = vk::AccessFlagBits2::eDepthStencilAttachmentWrite,
 	                .dstStageMask = vk::PipelineStageFlagBits2::eComputeShader,
 	                .dstAccessMask = vk::AccessFlagBits2::eShaderRead,
 	                .oldLayout = vk::ImageLayout::eDepthAttachmentOptimal,
 	                .newLayout = vk::ImageLayout::eShaderReadOnlyOptimal,
-	                .image = transient_depth[slot][view],
+	                .image = retained_depth[slot][view],
 	                .subresourceRange = {
 	                        .aspectMask = vk::ImageAspectFlagBits::eDepth,
 	                        .levelCount = 1,

@@ -63,15 +63,15 @@ struct vk_bundle;
 // opaque). Stretched triangles smear foreground over disocclusions —
 // that smear IS the fill, by design: no holes, no hole search.
 // Target-view depth is read back from the retained depth buffer
-// itself (sampled D32F, 1.0 = far) — no encoded R32Uint MRT, no
-// transient resolve.
+// itself (sampled D32F, 1.0 = far) — no encoded R32Uint MRT, no extra
+// resolve target.
 //
 // Fixed owned scratch per (slot, eye): warped color + retained depth
 // — not a pool, no acquire/release. The mesh buffers
-// are shared across slots/eyes (pure full-density UV topology;
-// per-eye warp comes from push constants + per-eye targets).
-// Per-warp descriptor rewrites land in the commit's slot, so overlapping submits never
-// share CPU-written state (the safety story is slot ownership via
+// are shared across slots/eyes (pure full-density UV topology; per-eye
+// warp comes from push constants + per-eye targets). Per-warp descriptor
+// rewrites land in the commit's slot, so overlapping submits never share
+// CPU-written state (the safety story is slot ownership via
 // image-busy lifetime, not the commit tail).
 class depth_reprojector
 {
@@ -147,8 +147,8 @@ private:
 	std::array<std::array<bool, 2>, num_slots> warp_ready = {};
 	std::array<std::array<image_allocation, 2>, num_slots> target;
 	std::array<std::array<vk::raii::ImageView, 2>, num_slots> target_view{{{{nullptr, nullptr}}, {{nullptr, nullptr}}}};
-	std::array<std::array<image_allocation, 2>, num_slots> transient_depth;
-	std::array<std::array<vk::raii::ImageView, 2>, num_slots> transient_view{{{{nullptr, nullptr}}, {{nullptr, nullptr}}}};
+	std::array<std::array<image_allocation, 2>, num_slots> retained_depth;
+	std::array<std::array<vk::raii::ImageView, 2>, num_slots> retained_view{{{{nullptr, nullptr}}, {{nullptr, nullptr}}}};
 	std::array<std::array<vk::raii::ImageView, 2>, num_slots> depth_sampled_view{{{{nullptr, nullptr}}, {{nullptr, nullptr}}}};
 
 	// Shared mesh topology: static UV grid (+ overscan border ring),

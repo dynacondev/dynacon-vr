@@ -31,7 +31,7 @@
  * (foreground wins, order-independent) via exact texelFetch: bilinear
  * filtering of nonlinear NDC would blend foreground/background into
  * false mid-depths and halo every silhouette. The far clear (1.0) is the
- * max float, so a plain min keeps clipped/sky pixels far automatically;
+ * max depth value, so a plain min keeps clipped/sky pixels far automatically;
  * all-far windows stay far.
  * No manual row flip: the shared y-tables already encode the
  * GL-ordered warp-depth rows to top-down-wire mapping (same flip color
