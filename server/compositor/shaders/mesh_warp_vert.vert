@@ -95,8 +95,9 @@ layout(location = 0) out vec2 warp_uv;
 // the tables emit 1:1, coarse where spans widen. a==0 is the
 // no-foveation identity (foveated>=source on that axis).
 // Strictly monotonic (sec^2>0), endpoints pinned by the solve, ring
-// extrapolates monotonically while a*x+b stays off +-pi/2 (CPU
-// guards the bound per commit).
+// extrapolates monotonically: the solve keeps a*x+b strictly inside
+// +-pi/2 at x=+-1 (atan outputs), with comfortable margin for the
+// 16-cell overscan at render sizes.
 float defoveate_axis(float x_fov, float a, float b, float lambda, float c)
 {
 	if (abs(a) < 1e-6)

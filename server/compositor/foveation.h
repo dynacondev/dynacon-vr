@@ -99,9 +99,12 @@ public:
 	// Single solve feeding both the wire tables and the warp mesh:
 	// per-eye foveation shape (a,b) per axis, NDC centers, and the
 	// grid-UV density centers (with the vertical inversion baked so
-	// gaze-up lands at v=1). Solved from one gaze snapshot so push and
-	// wire can never skew; tracks foveation strength via the same
-	// solve_foveation/defoveate family the tables use.
+	// gaze-up lands at v=1). Solved from one gaze snapshot so the
+	// recorded push and the published tables agree; a gaze update
+	// landing between this publish and the post-warp foveate() can
+	// still re-solve the wire tables from the new gaze (one frame of
+	// gaze-delta misplacement, benign). Tracks foveation strength via
+	// the same solve_foveation/defoveate family the tables use.
 	struct warped_sample
 	{
 		std::array<to_headset::foveation_parameter, 2> params;
@@ -121,14 +124,6 @@ public:
 	        int slot,
 	        std::array<xrt_rect, 2> src_rect,
 	        std::array<xrt_fov, 2> src_fov);
-
-	// Per-eye gaze center in grid UV 0..1 for the warp's foveated-density
-	// remap, solved from the same gaze snapshot the tables use. fovs is
-	// the source (generation) frustum pair — the mesh lives in source
-	// space, within one frame of head motion of the tables' target-space
-	// center. Mirrors compute_params' center math (manual override,
-	// convergence, natural-gaze offset, NaN fallback); keep in sync.
-	std::array<std::array<float, 2>, 2> uv_centers(const std::array<xrt_fov, 2> & fovs);
 
 	std::array<to_headset::foveation_parameter, 2> foveate(
 	        vk::raii::Device &,
