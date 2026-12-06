@@ -140,6 +140,48 @@ public:
 		return extent;
 	}
 
+	// Fused warp+foveate output size (== encoder per-eye size). The
+	// fused draw rasterizes here; color goes direct to the encoder
+	// image, depth to the foveated retained target below.
+	vk::Extent2D fused_extent() const
+	{
+		return foveated_extent;
+	}
+
+	// Fused warp: same displacement as reproject, but the output fold
+	// lands in foveated NDC and the fragment gathers per-foveated-texel
+	// (replacing standalone foveate). Color writes direct to the
+	// encoder image (dst_y/dst_cbcr 2DArray views); depth resolves to
+	// the foveated retained target. tables is the same per-slot buffer
+	// foveation uploads (read-only). alpha_width mirrors the foveation
+	// pipeline variant (0 or foveated_width/2). Returns false on
+	// degenerate input (caller falls back: plain chain or straight).
+	bool reproject_fused(vk::raii::Device & device,
+	                     vk::raii::CommandBuffer & cmd,
+	                     int slot,
+	                     int view,
+	                     vk::ImageView src_color,
+	                     vk::ImageView src_depth,
+	                     const std::array<float, 4> & color_rect,
+	                     const std::array<float, 4> & depth_rect,
+	                     bool flip_color,
+	                     bool flip_depth,
+	                     const xrt_pose & src_pose,
+	                     const xrt_fov & src_fov,
+	                     float src_near_z,
+	                     float src_far_z,
+	                     const xrt_pose & dst_pose,
+	                     const xrt_fov & dst_fov,
+	                     const std::array<float, 2> & density_center,
+	                     const std::array<float, 2> & fov_ab_x,
+	                     const std::array<float, 2> & fov_ab_y,
+	                     vk::Buffer tables,
+	                     vk::ImageView dst_y,
+	                     vk::ImageView dst_cbcr,
+	                     int alpha_width);
+
+	std::array<vk::ImageView, 2> get_fused_depth_views(int slot);
+
 private:
 	// Depth encoding at construction (config source-reverse-z):
 	// reverse-Z sources convert in the vertex stage, baked into the
@@ -147,6 +189,7 @@ private:
 	// path never touches the config.
 	const bool reverse_z;
 	const vk::Extent2D extent;
+	const vk::Extent2D foveated_extent;
 
 	vk::raii::Sampler color_sampler = nullptr;
 	vk::raii::Sampler depth_sampler = nullptr;
@@ -191,5 +234,27 @@ private:
 	// input-assembly primitives, vertex-shader invocations,
 	// clipping primitives, fragment-shader invocations.
 	vk::raii::QueryPool stats_pool = nullptr;
+
+	// Fused chain (in addition to the plain chain above): foveated
+	// retained depth per (slot, eye) + shared fused mesh (foveated
+	// base grid + ring) + fused pipeline/layout/sets. Color needs no
+	// scratch (direct encoder imageStore). Slot-owned like the plain
+	// targets.
+	std::array<std::array<image_allocation, 2>, num_slots> fused_depth;
+	std::array<std::array<vk::raii::ImageView, 2>, num_slots> fused_view{{{{nullptr, nullptr}}, {{nullptr, nullptr}}}};
+	std::array<std::array<vk::raii::ImageView, 2>, num_slots> fused_sampled_view{{{{nullptr, nullptr}}, {{nullptr, nullptr}}}};
+	std::array<std::array<bool, 2>, num_slots> fused_ready = {};
+	buffer_allocation fused_vertices;
+	buffer_allocation fused_indices;
+	uint32_t fused_index_count = 0;
+	vk::raii::DescriptorSetLayout fused_ds_layout = nullptr;
+	vk::raii::PipelineLayout fused_pipe_layout = nullptr;
+	std::array<vk::raii::Pipeline, 2> fused_pipeline = {{nullptr, nullptr}};
+	vk::raii::DescriptorPool fused_pool = nullptr;
+	// Per-(slot, eye): b0 depth sampler (vert), b1 color sampler
+	// (frag), b2 dst luma storage, b3 dst chroma storage, b4 tables
+	// SSBO (frag). b5 reserved for the future vertex tables read
+	// (multi-scale bleed). Rewritten per fused warp.
+	std::array<std::array<vk::DescriptorSet, 2>, num_slots> fused_sets;
 };
 } // namespace wivrn

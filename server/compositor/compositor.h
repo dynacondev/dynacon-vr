@@ -59,6 +59,12 @@ public:
 		// Set at commit for the encoder size triage (warped content
 		// defeats inter-frame prediction differently than repeats).
 		bool warped_frame = false;
+		// Fused warp+foveate path (color direct to encoder, depth to
+		// the foveated retained target): skips standalone foveate and
+		// uses the simplified pack. Plain warped frames keep the
+		// warp→foveate→pack chain.
+		bool fused_frame = false;
+		bool has_fused = false;
 		// Set when the depth pack + present was attempted for this frame
 		// (warped with valid near/far): the worker must call the depth
 		// encoder even on present skips (skip bookkeeping is per-encoder).
@@ -154,6 +160,7 @@ private:
 
 	// Cached at construction: server config is startup-read.
 	const bool depth_reprojection_enabled;
+	const bool use_fused_warp;
 
 	// Depth staging images (stream 3), one per color slot.
 	std::array<depth_image, num_frame_slots> depth_images;

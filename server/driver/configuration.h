@@ -201,6 +201,11 @@ struct configuration
 		// this, so the default encodes the pipeline assumption;
 		// normal-Z apps set it false explicitly.
 		bool source_reverse_z = true;
+		// Fused warp+foveate: warp directly into foveated targets
+		// (color straight to the encoder image, depth to a foveated
+		// retained target with a simplified pack). Plain warp→foveate
+		// →pack stays built as the fallback and for straight frames.
+		bool fused = true;
 		// Device-global queue priority for our compositor, transfer
 		// and encode queues: high prefers our submits when the app
 		// saturates the GPU. This is the only lever that arbitrates

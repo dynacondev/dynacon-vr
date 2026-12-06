@@ -93,5 +93,29 @@ private:
 	vk::raii::Pipeline pipeline = nullptr;
 	vk::raii::DescriptorPool pool = nullptr;
 	std::array<vk::DescriptorSet, num_slots> sets;
+
+	// Fused pack: per-texel 1:1 linearize+quantize (no tables gather).
+	// Input is the fused warp's foveated retained depth (same variable
+	// rate as color by construction). Output is the same SBS staging.
+	vk::raii::DescriptorSetLayout fused_set_layout = nullptr;
+	vk::raii::PipelineLayout fused_pipe_layout = nullptr;
+	vk::raii::Pipeline fused_pipeline = nullptr;
+	vk::raii::DescriptorPool fused_pool = nullptr;
+	std::array<vk::DescriptorSet, num_slots> fused_sets;
+
+public:
+	// Fused pack (no tables arg): 1:1 per texel from foveated depth.
+	bool pack_fused(vk::raii::Device & device,
+	                vk::raii::CommandBuffer & cmd,
+	                int slot,
+	                vk::ImageView depth_l,
+	                vk::ImageView depth_r,
+	                float near_l,
+	                float far_l,
+	                float near_r,
+	                float far_r,
+	                vk::ImageView dst_y,
+	                vk::ImageView dst_cbcr,
+	                vk::Extent2D dst_extent);
 };
 } // namespace wivrn

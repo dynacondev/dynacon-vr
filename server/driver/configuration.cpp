@@ -787,6 +787,13 @@ configuration::configuration()
 					else
 						U_LOG_W("reprojection.source-reverse-z must be a boolean, ignoring");
 				}
+				if (auto jt = it->find("fused"); jt != it->end())
+				{
+					if (jt->is_boolean())
+						reprojection.fused = jt->get<bool>();
+					else
+						U_LOG_W("reprojection.fused must be a boolean, ignoring");
+				}
 				if (auto jt = it->find("gpu-priority"); jt != it->end())
 				{
 					if (not jt->is_string())

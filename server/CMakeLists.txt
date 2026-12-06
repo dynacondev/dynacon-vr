@@ -277,7 +277,10 @@ if (WIVRN_BUILD_SERVER)
 			"${CMAKE_CURRENT_SOURCE_DIR}/compositor/shaders/foveation.comp"
 			"${CMAKE_CURRENT_SOURCE_DIR}/compositor/shaders/mesh_warp_vert.vert"
 			"${CMAKE_CURRENT_SOURCE_DIR}/compositor/shaders/mesh_warp_frag.frag"
+			"${CMAKE_CURRENT_SOURCE_DIR}/compositor/shaders/mesh_warp_fused_vert.vert"
+			"${CMAKE_CURRENT_SOURCE_DIR}/compositor/shaders/mesh_warp_fused_frag.frag"
 			"${CMAKE_CURRENT_SOURCE_DIR}/compositor/shaders/depth_pack.comp"
+			"${CMAKE_CURRENT_SOURCE_DIR}/compositor/shaders/depth_pack_fused.comp"
 		)
 
 	target_compile_definitions(wivrn-server PRIVATE JSON_DIAGNOSTICS=1)

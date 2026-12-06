@@ -157,6 +157,34 @@ void main()
 	float m01 = min(min(min(c0.x, c0.y), min(c0.z, c0.w)), min(min(c1.x, c1.y), min(c1.z, c1.w)));
 	float m23 = min(min(min(c2.x, c2.y), min(c2.z, c2.w)), min(min(c3.x, c3.y), min(c3.z, c3.w)));
 	float outlier = min(m01, m23);
+	// Multi-scale bleed: wide min over the local source footprint
+	// (derived from the same a,b: sec^2 = 1+tan^2(ax+b) is 1 at the
+	// gaze and grows peripherally, capped at 4 texels for the ~4px
+	// peripheral quads). A silhouette inside a wide quad is invisible
+	// to the 1-texel min above; the wide min snaps the background-side
+	// endpoint forward, converting the streak into fill. Foreground-
+	// biased (safe direction), same snap rule.
+	{
+		float tx = push.fov_ab_x.x * x_fov.x + push.fov_ab_x.y;
+		float ty = push.fov_ab_y.x * x_fov.y + push.fov_ab_y.y;
+		// Identity (a==0) -> sec^2 = 1, narrow only.
+		float sec2x = 1.0 + tan(tx) * tan(tx);
+		float sec2y = 1.0 + tan(ty) * tan(ty);
+		// Clamp the stride: 1 at the gaze, up to 4 peripherally. When
+		// a==0 the tan is tan(b)==0, so this is exactly 1.
+		vec2 wide_step = clamp(vec2(sec2x, sec2y), vec2(1.0), vec2(4.0)) * texel;
+		vec4 w0 = textureGather(src_depth, duv, 0);
+		vec4 w1 = textureGather(src_depth, duv + vec2(wide_step.x, 0.0), 0);
+		vec4 w2 = textureGather(src_depth, duv + vec2(0.0, wide_step.y), 0);
+		vec4 w3 = textureGather(src_depth, duv + wide_step, 0);
+		vec4 wc0 = REVERSE_Z ? 1.0 - w0 : w0;
+		vec4 wc1 = REVERSE_Z ? 1.0 - w1 : w1;
+		vec4 wc2 = REVERSE_Z ? 1.0 - w2 : w2;
+		vec4 wc3 = REVERSE_Z ? 1.0 - w3 : w3;
+		float wm01 = min(min(min(wc0.x, wc0.y), min(wc0.z, wc0.w)), min(min(wc1.x, wc1.y), min(wc1.z, wc1.w)));
+		float wm23 = min(min(min(wc2.x, wc2.y), min(wc2.z, wc2.w)), min(min(wc3.x, wc3.y), min(wc3.z, wc3.w)));
+		outlier = min(outlier, min(wm01, wm23));
+	}
 	float outlier_n = outlier * 2.0 - 1.0;
 	if (zn - outlier_n > push.edge_tolerance)
 		z = outlier;
