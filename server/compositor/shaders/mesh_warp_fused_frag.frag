@@ -113,12 +113,29 @@ void main()
 	span_w = max(span_w, 1u);
 	span_h = max(span_h, 1u);
 
-	// Measured warp displacement, output texels -> source texels. One
-	// output texel covers span_w/h source texels locally, so the
-	// output-space shift scales by the span width.
+	// Measured warp displacement, output texels -> source texels.
+	// Sign: output p is covered by the vertex resting at q = p - d,
+	// so the box shifts by -S'(p)*d where S' is the table direction
+	// (+span where tables increase, -span where they decrease —
+	// warped Y tables decrease under the GL-ordered flip, X
+	// increases). One output texel covers span_w/h source texels
+	// locally, so the output-space shift scales by the span width.
 	ivec2 src_size = textureSize(src_color, 0);
-	vec2 d_out = warp_disp * 0.5 * vec2(float(img_size.x), float(img_size.y));
-	vec2 d_src = vec2(d_out.x * float(span_w), d_out.y * float(span_h));
+	float dir_x = ex1 >= ex0 ? 1.0 : -1.0;
+	float dir_y = ey1 >= ey0 ? 1.0 : -1.0;
+	vec2 shift_out = -warp_disp * 0.5 * vec2(float(img_size.x), float(img_size.y));
+	vec2 d_src = vec2(shift_out.x * dir_x * float(span_w), shift_out.y * dir_y * float(span_h));
+	// Bound the shift before float->int: w<=0-saturated verts can
+	// report ~1e9 NDC, and int() of that is UB. Clamp generously
+	// (anything past the image clamps to an edge smear anyway).
+	vec2 shift_bound = vec2(src_size) + vec2(float(span_w), float(span_h));
+	d_src = clamp(d_src, -shift_bound, shift_bound);
+	// Snap sub-quantization shifts to zero: rest residual is
+	// float noise (~1e-7..1e-3 texels) but floor(int + eps) flips a
+	// full texel for negative eps, which would cost ~half the 1:1
+	// foveal pixels their exact tap. 0.015 is far above the noise
+	// and far below visible motion.
+	d_src = mix(d_src, vec2(0.0), lessThan(abs(d_src), vec2(0.015)));
 	// Box around the shifted absolute span (fractional shift, same
 	// integer lattice foveation.comp walks — count stays span-sized).
 	int x0 = int(floor(float(lxmin) + d_src.x));
@@ -173,7 +190,9 @@ void main()
 		// intentional, same support, negligible cost at half res).
 		w2 = max(w2, 1u);
 		h2 = max(h2, 1u);
-		vec2 d_chr = vec2(d_out.x * float(w2) * 0.5, d_out.y * float(h2) * 0.5);
+		vec2 d_chr = vec2(shift_out.x * dir_x * float(w2) * 0.5, shift_out.y * dir_y * float(h2) * 0.5);
+		d_chr = clamp(d_chr, -shift_bound, shift_bound);
+		d_chr = mix(d_chr, vec2(0.0), lessThan(abs(d_chr), vec2(0.015)));
 		int cx0 = int(floor(float(ux0) + d_chr.x));
 		int cy0 = int(floor(float(uy0) + d_chr.y));
 		uint xs2 = (w2 + uint(MAX_SAMPLES * 2) - 1u) / uint(MAX_SAMPLES * 2);

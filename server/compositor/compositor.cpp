@@ -1064,6 +1064,40 @@ xrt_result_t compositor::layer_commit(xrt_graphics_sync_handle_t sync_handle)
 						fused_ok = false;
 					}
 				}
+				// The fused fragment gathers absolute table spans
+				// (flip_y=true baked upload, full-target rects) with no
+				// per-layer rect/flip remap, so anything else must stand
+				// down loudly instead of rendering misregistered.
+				if (fused_ok and not flip_y)
+				{
+					static std::atomic<uint64_t> last_ns{0};
+					uint64_t now_ns = uint64_t(os_monotonic_get_ns());
+					if (now_ns - last_ns.load(std::memory_order_relaxed) > 5'000'000'000ull)
+					{
+						last_ns.store(now_ns, std::memory_order_relaxed);
+						U_LOG_W("warp standing down to straight: layer flip_y=false, fused needs GL-ordered");
+					}
+					fused_ok = false;
+				}
+				auto nrect_full = [](const std::array<float, 4> & r) {
+					return std::abs(r[0]) < 1e-5f and std::abs(r[1]) < 1e-5f and
+					       std::abs(r[2] - 1.0f) < 1e-5f and std::abs(r[3] - 1.0f) < 1e-5f;
+				};
+				for (int view = 0; view < 2 && fused_ok; ++view)
+				{
+					if (not nrect_full(src_color_nrect[view]) or
+					    (has_depth_src and not nrect_full(src_depth_nrect[view])))
+					{
+						static std::atomic<uint64_t> last_ns{0};
+						uint64_t now_ns = uint64_t(os_monotonic_get_ns());
+						if (now_ns - last_ns.load(std::memory_order_relaxed) > 5'000'000'000ull)
+						{
+							last_ns.store(now_ns, std::memory_order_relaxed);
+							U_LOG_W("warp standing down to straight: non-full norm_rect (eye %d)", view);
+						}
+						fused_ok = false;
+					}
+				}
 			}
 			warped = false;
 			if (fused_ok)

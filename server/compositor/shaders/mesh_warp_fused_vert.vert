@@ -121,10 +121,12 @@ void main()
 		-foveate_axis(target_ndc.y, push.fov_ab_y.x, push.fov_ab_y.y, LAMBDA_Y, cy_ndc));
 	// Measured warp displacement in foveated NDC: actual fold minus the
 	// zero-warp identity (fold∘defoveate is exact at rest — same a,b,c,λ
-	// both ways). The fragment shifts the absolute table spans by this
-	// instead of centering a box on the analytic map, so support stays
-	// ring-exact like the plain foveate path. Pre-clamp: clamping is
-	// raster containment, not displacement.
+	// both ways). The leading minus on Y (here and on -x_fov.y below)
+	// must stay paired with the wire-order flip above: rest is ~0 only
+	// when both sides mirror together. The fragment shifts the absolute
+	// table spans by this instead of centering a box on the analytic
+	// map, so support stays ring-exact like the plain foveate path.
+	// Pre-clamp: clamping is raster containment, not displacement.
 	warp_disp = fov_raw - vec2(x_fov.x, -x_fov.y);
 	vec2 fov_ndc = fov_raw;
 	// Clamp the fold to the raster range: tan/atan stay finite inside
