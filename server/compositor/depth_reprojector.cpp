@@ -22,6 +22,7 @@
 #include "vk/specialization_constants.h"
 
 #include "math/m_space.h"
+#include "util/u_logging.h"
 
 #include <algorithm>
 #include <cmath>
@@ -481,6 +482,28 @@ depth_reprojector::depth_reprojector(vk_bundle & vk, vk::Extent2D target_size, b
 	        vk.device, indices.size() * sizeof(uint32_t), vk::BufferUsageFlagBits::eIndexBuffer, "mesh warp indices");
 	upload_bytes(mesh_indices, indices.data(), indices.size() * sizeof(uint32_t));
 
+	// One-line static topology/footprint record (logged once): the
+	// throttled per-window stats below are deltas against these.
+	U_LOG_I("mesh warp grid %ux%u quads (%llu verts, %llu tris), scratch %.1f MB",
+	        quads_w,
+	        quads_h,
+	        (unsigned long long)verts.size(),
+	        (unsigned long long)indices.size() / 3,
+	        double(target_size.width) * double(target_size.height) * 8.0 * num_slots * 2 / (1024.0 * 1024.0));
+
+	stats_pool = vk::raii::QueryPool{
+	        vk.device,
+	        vk::QueryPoolCreateInfo{
+	                .queryType = vk::QueryType::ePipelineStatistics,
+	                .queryCount = num_slots * 2,
+	                .pipelineStatistics = vk::QueryPipelineStatisticFlagBits::eInputAssemblyPrimitives |
+	                vk::QueryPipelineStatisticFlagBits::eVertexShaderInvocations |
+	                vk::QueryPipelineStatisticFlagBits::eClippingPrimitives |
+	                vk::QueryPipelineStatisticFlagBits::eFragmentShaderInvocations,
+	        },
+	};
+	vk.name(stats_pool, "mesh warp pipeline statistics");
+
 	auto vert_module = vk.load_shader("mesh_warp_vert");
 	auto frag_module = vk.load_shader("mesh_warp_frag");
 	ds_layout = make_ds_layout(vk);
@@ -715,7 +738,9 @@ bool depth_reprojector::reproject(
 	vk::Buffer ib = mesh_indices;
 	cmd.bindVertexBuffers(0, vb, {vk::DeviceSize(0)});
 	cmd.bindIndexBuffer(ib, vk::DeviceSize(0), vk::IndexType::eUint32);
+	cmd.beginQuery(*stats_pool, uint32_t(slot * 2 + view), {});
 	cmd.drawIndexed(mesh_index_count, 1, 0, 0, 0);
+	cmd.endQuery(*stats_pool, uint32_t(slot * 2 + view));
 	cmd.endRendering();
 
 	// Warp outputs: color + retained depth both end SHADER_READ_ONLY,
@@ -766,6 +791,34 @@ std::array<vk::ImageView, 2> depth_reprojector::get_views(int slot)
 std::array<vk::ImageView, 2> depth_reprojector::get_depth_views(int slot)
 {
 	return {*depth_sampled_view[slot][0], *depth_sampled_view[slot][1]};
+}
+
+void depth_reprojector::reset_stats_queries(int slot, vk::raii::CommandBuffer & cmd)
+{
+	// Outside any render pass (resets are illegal inside one): the
+	// compositor calls this at record start, the begin/end pairs land
+	// around each view's draw inside reproject.
+	cmd.resetQueryPool(*stats_pool, uint32_t(slot * 2), 2);
+}
+
+bool depth_reprojector::poll_stats(int slot, int view, uint64_t out[4])
+{
+	// Lazy poll like the timestamp queries: the slot fence polled at
+	// acquire proves the prior submit retired, so a miss means the
+	// GPU is more than a frame behind. Never waits.
+	auto [qres, res] = stats_pool.getResults<uint64_t>(
+	        uint32_t(slot * 2 + view),
+	        1,
+	        4 * sizeof(uint64_t),
+	        4 * sizeof(uint64_t),
+	        vk::QueryResultFlagBits::e64);
+	if (qres != vk::Result::eSuccess)
+		return false;
+	out[0] = res[0];
+	out[1] = res[1];
+	out[2] = res[2];
+	out[3] = res[3];
+	return true;
 }
 
 } // namespace wivrn

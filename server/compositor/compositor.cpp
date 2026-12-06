@@ -513,6 +513,32 @@ xrt_result_t compositor::layer_commit(xrt_graphics_sync_handle_t sync_handle)
 		double triage_warp_avg_us = triage_n_warp_samples ? double(triage_n_warp_ns_sum) / double(triage_n_warp_samples) / 1000.0 : 0.0;
 		float triage_warp_gpu_max_us = warp_gpu_window_max_us;
 		warp_gpu_window_max_us = 0;
+		// GPU stage + pipeline-statistics window (commit thread only,
+		// plain members drained like the max above).
+		double triage_warp_draw_sum = warp_gpu_window_sum_us;
+		uint64_t triage_warp_draw_n = warp_gpu_window_samples;
+		warp_gpu_window_sum_us = 0;
+		warp_gpu_window_samples = 0;
+		double triage_fov_sum = foveate_gpu_window_sum_us;
+		float triage_fov_max = foveate_gpu_window_max_us;
+		uint64_t triage_fov_n = foveate_gpu_window_samples;
+		foveate_gpu_window_sum_us = 0;
+		foveate_gpu_window_max_us = 0;
+		foveate_gpu_window_samples = 0;
+		double triage_pack_sum = pack_gpu_window_sum_us;
+		float triage_pack_max = pack_gpu_window_max_us;
+		uint64_t triage_pack_n = pack_gpu_window_samples;
+		pack_gpu_window_sum_us = 0;
+		pack_gpu_window_max_us = 0;
+		pack_gpu_window_samples = 0;
+		uint64_t triage_vs = stats_vs_sum;
+		uint64_t triage_iaprim = stats_iaprim_sum;
+		uint64_t triage_clip = stats_clip_sum;
+		uint64_t triage_fs = stats_fs_sum;
+		uint64_t triage_stats_n = stats_window_samples;
+		uint64_t triage_stats_miss = stats_miss_window;
+		stats_vs_sum = stats_iaprim_sum = stats_clip_sum = stats_fs_sum = 0;
+		stats_window_samples = stats_miss_window = 0;
 		U_LOG_I("reprojection triage (5 s): commits %llu warped %llu straight %llu straight_detail no_depth %llu disabled %llu multilayer %llu multilayer_depth %llu predict %llu degenerate %llu drop_busy %llu drop_acquire %llu gap_over %llu gap_worst_ms %.2f warp_cpu_avg_us %.1f warp_cpu_max_us %.1f warp_samples %llu warp_gpu_max_us %.1f drop_present %llu query_miss %llu wedge %llu presented %llu skipped_idr %llu skipped_busy %llu depth_presented %llu depth_idr %llu depth_busy %llu enc_data %llu enc_empty %llu sender_max %llu sender_empty %llu fid_stall %llu",
 		        (unsigned long long)triage_n_commits,
 		        (unsigned long long)triage_n_warped,
@@ -551,6 +577,24 @@ xrt_result_t compositor::layer_commit(xrt_graphics_sync_handle_t sync_handle)
 			        (unsigned long long)triage_n_gap_over,
 			        double(triage_n_gap_worst_ns) / 1000000.0);
 		}
+		// Warp GPU + pipeline-statistics breakdown (5 s): per-stage GPU
+		// times split the warp_draw (both eye draws) from the foveation
+		// dispatch and the pack + encoder-barrier tail; the stats are
+		// per-eye-draw invocation counts (vs/fs = vertex/fragment
+		// bound, iaprim = submitted tris, clip = surviving tris).
+		U_LOG_I("warp stats (5 s): warped %llu warp_draw_avg_us %.1f warp_draw_max_us %.1f foveate_avg_us %.1f foveate_max_us %.1f pack_avg_us %.1f pack_max_us %.1f stats_miss %llu vs_avg %.0f iaprim_avg %.0f clip_avg %.0f fs_avg %.0f",
+		        (unsigned long long)triage_warp_draw_n,
+		        triage_warp_draw_n ? triage_warp_draw_sum / double(triage_warp_draw_n) : 0.0,
+		        double(triage_warp_gpu_max_us),
+		        triage_fov_n ? triage_fov_sum / double(triage_fov_n) : 0.0,
+		        double(triage_fov_max),
+		        triage_pack_n ? triage_pack_sum / double(triage_pack_n) : 0.0,
+		        double(triage_pack_max),
+		        (unsigned long long)triage_stats_miss,
+		        triage_stats_n ? double(triage_vs) / double(triage_stats_n) : 0.0,
+		        triage_stats_n ? double(triage_iaprim) / double(triage_stats_n) : 0.0,
+		        triage_stats_n ? double(triage_clip) / double(triage_stats_n) : 0.0,
+		        triage_stats_n ? double(triage_fs) / double(triage_stats_n) : 0.0);
 	}
 
 	// Move waited frame to rendering frame, clear waited.
@@ -602,8 +646,8 @@ xrt_result_t compositor::layer_commit(xrt_graphics_sync_handle_t sync_handle)
 	{
 		auto [qres, ts] = query_pools[slot].getResults<uint64_t>(
 		        0,
-		        4,
-		        4 * sizeof(uint64_t),
+		        5,
+		        5 * sizeof(uint64_t),
 		        sizeof(uint64_t),
 		        vk::QueryResultFlagBits::e64);
 		if (qres == vk::Result::eSuccess)
@@ -612,9 +656,42 @@ xrt_result_t compositor::layer_commit(xrt_graphics_sync_handle_t sync_handle)
 			squasher_times.add((ts[1] - ts[0]) * period / 1e3);
 			float warp_gpu_us = (ts[2] - ts[1]) * period / 1e3;
 			warp_times.add(warp_gpu_us);
+			float foveate_gpu_us = (ts[3] - ts[2]) * period / 1e3;
+			foveation_times.add(foveate_gpu_us);
+			float pack_gpu_us = (ts[4] - ts[3]) * period / 1e3;
+			pack_times.add(pack_gpu_us);
+			// foveation runs every submit; warp draws + pack tail only
+			// on warped ones (images[slot] still describes the retired
+			// submit here — the record below overwrites it after).
+			foveate_gpu_window_sum_us += foveate_gpu_us;
+			if (foveate_gpu_us > foveate_gpu_window_max_us)
+				foveate_gpu_window_max_us = foveate_gpu_us;
+			foveate_gpu_window_samples++;
 			if (warp_gpu_us > warp_gpu_window_max_us)
 				warp_gpu_window_max_us = warp_gpu_us;
-			foveation_times.add((ts[3] - ts[2]) * period / 1e3);
+			if (pack_gpu_us > pack_gpu_window_max_us)
+				pack_gpu_window_max_us = pack_gpu_us;
+			if (images[slot].warped_frame)
+			{
+				warp_gpu_window_sum_us += warp_gpu_us;
+				warp_gpu_window_samples++;
+				pack_gpu_window_sum_us += pack_gpu_us;
+				pack_gpu_window_samples++;
+				for (int view = 0; view < 2; ++view)
+				{
+					uint64_t st[4]{};
+					if (reprojector.poll_stats(slot, view, st))
+					{
+						stats_iaprim_sum += st[0];
+						stats_vs_sum += st[1];
+						stats_clip_sum += st[2];
+						stats_fs_sum += st[3];
+						stats_window_samples++;
+					}
+					else
+						stats_miss_window++;
+				}
+			}
 		}
 		else
 			triage_query_miss.fetch_add(1, std::memory_order_relaxed);
@@ -643,8 +720,11 @@ xrt_result_t compositor::layer_commit(xrt_graphics_sync_handle_t sync_handle)
 	cmd_pools[slot].reset();
 	cmd.begin({.flags = vk::CommandBufferUsageFlagBits::eOneTimeSubmit});
 
-	cmd.resetQueryPool(*query_pool, 0, 4);
+	cmd.resetQueryPool(*query_pool, 0, 5);
 	cmd.writeTimestamp(vk::PipelineStageFlagBits::eTopOfPipe, *query_pool, 0);
+	// Stats-pool reset rides alongside: outside any render pass (the
+	// begin/end pairs land around each view's warp draw).
+	reprojector.reset_stats_queries(slot, cmd);
 
 	bool flip_y = false;
 	std::array<vk::ImageView, 2> src;
@@ -869,9 +949,9 @@ xrt_result_t compositor::layer_commit(xrt_graphics_sync_handle_t sync_handle)
 	// Depth reprojection entry point (mesh warp): a single depth layer
 	// warps from its own generation pose/images to the latest predicted
 	// pose, at most once per commit. Position matters: this records
-	// after q1 so the queries bracket squash / warp / foveation in GPU
-	// order. On a recorded warp the foveation call below reads the warp
-	// output with the dst poses; otherwise the frame flows straight
+	// after q1 so the queries bracket squash / warp / foveation / pack
+	// in GPU order. On a recorded warp the foveation call below reads
+	// the warp output with the dst poses; otherwise the frame flows straight
 	// unchanged.
 	bool warped = false;
 	bool triage_time_warp = has_depth_src and depth_reprojection_enabled;
@@ -1025,6 +1105,7 @@ xrt_result_t compositor::layer_commit(xrt_graphics_sync_handle_t sync_handle)
 		        src_fov,
 		        view_info.alpha);
 	}
+	cmd.writeTimestamp(vk::PipelineStageFlagBits::eBottomOfPipe, *query_pool, 3);
 
 	// Virtual-depth pack (stream 3): foveated MIN-gather over the
 	// warp's dense depth views (shared color tables, same gaze center
@@ -1175,7 +1256,7 @@ xrt_result_t compositor::layer_commit(xrt_graphics_sync_handle_t sync_handle)
 	        .imageMemoryBarrierCount = uint32_t(image_barriers.size()),
 	        .pImageMemoryBarriers = image_barriers.data(),
 	});
-	cmd.writeTimestamp(vk::PipelineStageFlagBits::eBottomOfPipe, *query_pool, 3);
+	cmd.writeTimestamp(vk::PipelineStageFlagBits::eBottomOfPipe, *query_pool, 4);
 
 	cmd.end();
 
@@ -1510,7 +1591,9 @@ compositor::compositor(wivrn_session & session) :
 		        vk.device,
 		        vk::QueryPoolCreateInfo{
 		                .queryType = vk::QueryType::eTimestamp,
-		                .queryCount = 4,
+		                // q0 top, q1 post-squash, q2 post-warp, q3
+		                // post-foveation, q4 submit tail (pack + barriers).
+		                .queryCount = 5,
 		        });
 		vk.name(query_pools[slot], std::format("compositor query pool {}", slot));
 		slot_fences[slot] = vk::raii::Fence(
@@ -1591,6 +1674,7 @@ compositor::compositor(wivrn_session & session) :
 	u_var_add_f32_timing(this, &squasher_times.var, "layers processing");
 	u_var_add_f32_timing(this, &foveation_times.var, "foveation");
 	u_var_add_f32_timing(this, &warp_times.var, "warp");
+	u_var_add_f32_timing(this, &pack_times.var, "pack");
 	U_LOG_I("depth reprojection %s (source-reverse-z %s)",
 	        depth_reprojection_enabled ? "enabled" : "disabled",
 	        cached_reprojection_switches().source_reverse_z ? "true" : "false");

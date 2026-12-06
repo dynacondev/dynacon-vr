@@ -168,5 +168,15 @@ private:
 	// unordered by GPU barriers, so sharing one set across overlapping
 	// submits would race.
 	std::array<std::array<vk::DescriptorSet, 2>, num_slots> sets;
+
+	// Pipeline statistics for throttled perf triage (one query per
+	// (slot, view), reset at record start, begun/ended around the
+	// warp draw inside reproject, polled lazily like the timestamp
+	// queries). Counters, in increasing flag-bit order:
+	// input-assembly primitives, vertex-shader invocations,
+	// clipping primitives, fragment-shader invocations.
+	vk::raii::QueryPool stats_pool = nullptr;
+	void reset_stats_queries(int slot, vk::raii::CommandBuffer & cmd);
+	bool poll_stats(int slot, int view, uint64_t out[4]);
 };
 } // namespace wivrn

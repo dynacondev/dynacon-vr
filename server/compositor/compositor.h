@@ -100,7 +100,28 @@ private:
 	timings squasher_times;
 	timings foveation_times;
 	timings warp_times;
+	timings pack_times;
 	float warp_gpu_window_max_us = 0;
+	// Throttled perf-triage window accumulators (commit thread only:
+	// written in the lazy query poll, drained in the 5 s triage log).
+	// warp_* cover the warp draws (warped submits only); foveate_* the
+	// foveation dispatch (every submit); pack_* the depth pack +
+	// encoder-barrier tail (warped submits only); stats_* the per-eye
+	// pipeline statistics (warped submits only).
+	double warp_gpu_window_sum_us = 0;
+	uint64_t warp_gpu_window_samples = 0;
+	double foveate_gpu_window_sum_us = 0;
+	float foveate_gpu_window_max_us = 0;
+	uint64_t foveate_gpu_window_samples = 0;
+	double pack_gpu_window_sum_us = 0;
+	float pack_gpu_window_max_us = 0;
+	uint64_t pack_gpu_window_samples = 0;
+	uint64_t stats_vs_sum = 0;
+	uint64_t stats_iaprim_sum = 0;
+	uint64_t stats_clip_sum = 0;
+	uint64_t stats_fs_sum = 0;
+	uint64_t stats_window_samples = 0;
+	uint64_t stats_miss_window = 0;
 	wivrn_session & session;
 	vk_bundle vk;
 	static constexpr size_t num_frame_slots = 2;
