@@ -1015,9 +1015,13 @@ xrt_result_t compositor::layer_commit(xrt_graphics_sync_handle_t sync_handle)
 			const auto warped_sample = foveation.begin_warped_frame(slot, warp_rect_for_tables, dst_fov);
 			// Fused warp writes color direct to the encoder image and
 			// depth to the foveated retained target: per-eye foveated
-			// size must match the encoder/depth-out per-eye size.
-			// Mismatch (e.g. a backend clamped encode sizes) falls back
-			// to the plain chain loudly, never silently stretching.
+			// size must match the encoder/depth-out per-eye size, and
+			// the app layer size must match the warp-target size (the
+			// tables spans are warp-target texel units; the fused
+			// gather re-centers them at the warped source location,
+			// which is 1:1 only when layer == target). Mismatch falls
+			// back to the plain chain loudly, never silently stretching
+			// or misaligning.
 			bool want_fused = use_fused_warp;
 			if (want_fused)
 			{
@@ -1036,6 +1040,22 @@ xrt_result_t compositor::layer_commit(xrt_graphics_sync_handle_t sync_handle)
 					{
 						U_LOG_W("fused warp standing down to plain chain: fused per-eye %ux%u vs depth SBS %ux%u",
 						        fused_ext.width, fused_ext.height, depth_ext.width, depth_ext.height);
+						want_fused = false;
+					}
+				}
+				for (int view = 0; view < 2 && want_fused; ++view)
+				{
+					const int app_w = int(view_info.app_w[view]);
+					const int app_h = int(view_info.app_h[view]);
+					// view_info.app_w/h are set from src_rect extents
+					// above (fast path) or the squashed canvas (which
+					// never carries depth, so fused never runs there).
+					// Require exact match; the triage log already
+					// records app vs requested sizes on change.
+					if (app_w != int(warp_ext.width) or app_h != int(warp_ext.height))
+					{
+						U_LOG_W("fused warp standing down to plain chain: app %dx%d vs warp target %ux%u (eye %d)",
+						        app_w, app_h, warp_ext.width, warp_ext.height, view);
 						want_fused = false;
 					}
 				}
@@ -1077,16 +1097,20 @@ xrt_result_t compositor::layer_commit(xrt_graphics_sync_handle_t sync_handle)
 				if (fused_warped)
 				{
 					warped = true;
-					images[slot].fused_frame = true;
 					fused_params = warped_sample.params;
 				}
 				else
 				{
 					// Fused degenerate: fall back to the plain chain
 					// (still warped, just not fused) so a single bad
-					// view never forces a straight frame.
+					// view never forces a straight frame. The fused
+					// draws above already began/ended the shared stats
+					// queries for any succeeded views: reset the slot's
+					// queries before the plain fallback draws (reset is
+					// legal outside any render pass here) so the second
+					// begin is not a validation error.
 					U_LOG_W("fused warp degenerate view, falling back to plain chain");
-					images[slot].fused_frame = false;
+					reprojector.reset_stats_queries(slot, cmd);
 					warped = true;
 					for (int view = 0; view < 2 && warped; ++view)
 					{
@@ -1118,7 +1142,6 @@ xrt_result_t compositor::layer_commit(xrt_graphics_sync_handle_t sync_handle)
 			}
 			else
 			{
-				images[slot].fused_frame = false;
 				for (int view = 0; view < 2 && warped; ++view)
 				{
 					const std::array<float, 2> ab_x{warped_sample.ab_x[view][0], warped_sample.ab_x[view][1]};

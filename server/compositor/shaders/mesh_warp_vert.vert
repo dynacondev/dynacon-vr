@@ -159,12 +159,16 @@ void main()
 	float m23 = min(min(min(c2.x, c2.y), min(c2.z, c2.w)), min(min(c3.x, c3.y), min(c3.z, c3.w)));
 	float outlier = min(m01, m23);
 	// Multi-scale bleed: wide min over the local source footprint
-	// (derived from the same a,b: sec^2 = 1+tan^2(ax+b) is 1 at the
-	// gaze and grows peripherally, capped at 4 texels for the ~4px
-	// peripheral quads). A silhouette inside a wide quad is invisible
-	// to the 1-texel min above; the wide min snaps the background-side
+	// (derived from the same a,b: sec^2 = 1+tan^2(ax+b) is exactly 1
+	// at the gaze — the solve maps gaze to ax+b=0 — and grows
+	// peripherally, capped at 4 texels for the ~4px peripheral
+	// quads). A silhouette inside a wide quad is invisible to the
+	// 1-texel min above; the wide min snaps the background-side
 	// endpoint forward, converting the streak into fill. Foreground-
-	// biased (safe direction), same snap rule.
+	// biased (safe direction), same snap rule. The wide taps sample
+	// a sparse grid (stride up to 4 leaves texels 2-3 between gather
+	// footprints uncovered): deliberate — edges are extended
+	// structures, and a miss only streaks as before, never invents.
 	{
 		float tx = push.fov_ab_x.x * x_fov.x + push.fov_ab_x.y;
 		float ty = push.fov_ab_y.x * x_fov.y + push.fov_ab_y.y;

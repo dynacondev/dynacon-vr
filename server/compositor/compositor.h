@@ -63,7 +63,6 @@ public:
 		// the foveated retained target): skips standalone foveate and
 		// uses the simplified pack. Plain warped frames keep the
 		// warp→foveate→pack chain.
-		bool fused_frame = false;
 		bool has_fused = false;
 		// Set when the depth pack + present was attempted for this frame
 		// (warped with valid near/far): the worker must call the depth

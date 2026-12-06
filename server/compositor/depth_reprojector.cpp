@@ -716,6 +716,10 @@ depth_reprojector::depth_reprojector(vk_bundle & vk, vk::Extent2D target_size, v
 	                .maxSets = num_slots * 2,
 	                .poolSizeCount = pool_sizes.size(),
 	                .pPoolSizes = pool_sizes.data(),
+	                // Matches the fused pool: sets are never freed
+	                // individually today, but the flag keeps teardown-time
+	                // vkFreeDescriptorSets valid on both pools.
+	                .flags = vk::DescriptorPoolCreateFlagBits::eFreeDescriptorSet,
 	        },
 	};
 	vk.name(*pool, "mesh warp descriptor pool");
@@ -1227,6 +1231,11 @@ bool depth_reprojector::reproject_fused(vk::raii::Device & device,
 	};
 	device.updateDescriptorSets(writes, {});
 
+	// No color clear (unlike the plain target): full coverage relies on
+	// the watertight mesh. w<=0-clipped regions (content behind the
+	// target camera on fast rotation) leave UNDEFINED encoder texels
+	// where plain shows black — rare, accepted residual; degenerate
+	// inputs still stand down to plain/straight above.
 	const bool ready = fused_ready[slot][view];
 	fused_ready[slot][view] = true;
 	const auto reuse_stage = ready ? vk::PipelineStageFlagBits2::eComputeShader

@@ -36,7 +36,7 @@ layout(constant_id = 0) const bool REVERSE_Z = true;
 layout(constant_id = 1) const float LAMBDA_X = 0.5;
 layout(constant_id = 2) const float LAMBDA_Y = 0.5;
 
-layout(location = 0) out vec2 warp_uv_fov;
+layout(location = 0) out vec2 warp_uv_src;
 
 float defoveate_axis(float x_fov, float a, float b, float lambda, float c)
 {
@@ -83,6 +83,9 @@ void main()
 	float m01 = min(min(min(c0.x, c0.y), min(c0.z, c0.w)), min(min(c1.x, c1.y), min(c1.z, c1.w)));
 	float m23 = min(min(min(c2.x, c2.y), min(c2.z, c2.w)), min(min(c3.x, c3.y), min(c3.z, c3.w)));
 	float outlier = min(m01, m23);
+	// Multi-scale bleed, same as the plain vert: wide MIN over the
+	// sec^2 footprint (exactly 1 at the gaze, up to 4 peripherally),
+	// sparse by design (misses only streak, never invents).
 	{
 		float tx = push.fov_ab_x.x * x_fov.x + push.fov_ab_x.y;
 		float ty = push.fov_ab_y.x * x_fov.y + push.fov_ab_y.y;
@@ -124,5 +127,8 @@ void main()
 	fov_ndc = clamp(fov_ndc, vec2(-1.05), vec2(1.05));
 
 	gl_Position = vec4(fov_ndc * result.w, (result.z + result.w) * 0.5, result.w);
-	warp_uv_fov = fov_ndc * 0.5 + 0.5;
+	// Source sub-image UV for the warp-aware color gather below.
+	// The fragment centers its tables-sized box here (with rect/flip),
+	// so color follows the same displacement as depth.
+	warp_uv_src = guv;
 }
