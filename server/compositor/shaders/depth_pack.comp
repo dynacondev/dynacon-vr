@@ -27,10 +27,12 @@
  * as color (shared gaze center and source size — the tables live in
  * color's per-slot storage buffer, read-only here, never re-uploaded).
  *
- * Gather is a variable-footprint MIN over the shared table spans
+ * Gather is a capped-stride MIN over the shared table spans
  * (foreground wins, order-independent) via exact texelFetch: bilinear
  * filtering of nonlinear NDC would blend foreground/background into
- * false mid-depths and halo every silhouette. The far clear (1.0) is the
+ * false mid-depths and halo every silhouette. The stride mirrors
+ * foveation.comp (at most 4 taps per axis), so depth support matches
+ * color support texel-for-texel. The far clear (1.0) is the
  * max depth value, so a plain min keeps clipped/sky pixels far automatically;
  * all-far windows stay far.
  * No manual row flip: the shared y-tables already encode the
@@ -86,6 +88,9 @@ pc;
 
 #define DEPTH_FAR 1.0
 #define LSB_PER_M 500.0
+// Matches foveation.comp: at most this many taps per axis per span, so
+// the depth support coincides with the support color averages.
+#define MAX_SAMPLES 4
 #define DEPTH_MAX_CODE 1023u
 // Valid codes 0-1020 (0-2.040m); clipped pixels, sky and
 // beyond-range pin to FAR_CODE.
@@ -147,9 +152,22 @@ void main()
 	ymax = min(ymax, uint(depth_size.y));
 
 	float best = DEPTH_FAR;
-	for (uint y = ymin; y < ymax; ++y)
+	// Capped-stride MIN over the shared-table span: xstep/ystep stride
+	// to at most MAX_SAMPLES taps per axis, the exact mirror of
+	// foveation.comp's color gather. Depth then sees what color sees:
+	// a smear streak color's average dilutes is also missed here,
+	// instead of pinning the whole output texel via a full-span MIN
+	// (which dragged foreground across wide peripheral spans on every
+	// head move). Still a MIN over real samples, so no invented
+	// mid-depths; thin foreground is missed exactly as often as color
+	// misses it, keeping the layers consistent.
+	uint xstep = (xmax > xmin ? (xmax - xmin + uint(MAX_SAMPLES) - 1u) / uint(MAX_SAMPLES) : 1u);
+	uint ystep = (ymax > ymin ? (ymax - ymin + uint(MAX_SAMPLES) - 1u) / uint(MAX_SAMPLES) : 1u);
+	xstep = max(xstep, 1u);
+	ystep = max(ystep, 1u);
+	for (uint y = ymin; y < ymax; y += ystep)
 	{
-		for (uint x = xmin; x < xmax; ++x)
+		for (uint x = xmin; x < xmax; x += xstep)
 		{
 			float v = iz == 1 ? texelFetch(depth_r, ivec2(x, y), 0).x
 			                  : texelFetch(depth_l, ivec2(x, y), 0).x;
