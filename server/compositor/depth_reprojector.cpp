@@ -484,12 +484,13 @@ depth_reprojector::depth_reprojector(vk_bundle & vk, vk::Extent2D target_size, b
 
 	// One-line static topology/footprint record (logged once): the
 	// throttled per-window stats below are deltas against these.
-	U_LOG_I("mesh warp grid %ux%u quads (%llu verts, %llu tris), scratch %.1f MB",
+	U_LOG_I("mesh warp grid %ux%u quads (%llu verts, %llu tris), image scratch %.1f MB, mesh %.1f MB",
 	        quads_w,
 	        quads_h,
 	        (unsigned long long)verts.size(),
 	        (unsigned long long)indices.size() / 3,
-	        double(target_size.width) * double(target_size.height) * 8.0 * num_slots * 2 / (1024.0 * 1024.0));
+	        double(target_size.width) * double(target_size.height) * 8.0 * num_slots * 2 / (1024.0 * 1024.0),
+	        double(verts.size() * sizeof(mesh_vert) + indices.size() * sizeof(uint32_t)) / (1024.0 * 1024.0));
 
 	stats_pool = vk::raii::QueryPool{
 	        vk.device,

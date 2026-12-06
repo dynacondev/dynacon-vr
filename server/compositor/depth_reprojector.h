@@ -117,6 +117,9 @@ public:
 	// depth packer. Slot-owned like everything above.
 	std::array<vk::ImageView, 2> get_depth_views(int slot);
 
+	void reset_stats_queries(int slot, vk::raii::CommandBuffer & cmd);
+	bool poll_stats(int slot, int view, uint64_t out[4]);
+
 	// Warp grid size (== target/encode allocation extent): the foveation
 	// warp_rect and the depth pack src extent must track this, never
 	// the stream staging size.
@@ -176,7 +179,5 @@ private:
 	// input-assembly primitives, vertex-shader invocations,
 	// clipping primitives, fragment-shader invocations.
 	vk::raii::QueryPool stats_pool = nullptr;
-	void reset_stats_queries(int slot, vk::raii::CommandBuffer & cmd);
-	bool poll_stats(int slot, int view, uint64_t out[4]);
 };
 } // namespace wivrn

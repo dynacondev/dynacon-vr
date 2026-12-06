@@ -667,12 +667,12 @@ xrt_result_t compositor::layer_commit(xrt_graphics_sync_handle_t sync_handle)
 			if (foveate_gpu_us > foveate_gpu_window_max_us)
 				foveate_gpu_window_max_us = foveate_gpu_us;
 			foveate_gpu_window_samples++;
-			if (warp_gpu_us > warp_gpu_window_max_us)
-				warp_gpu_window_max_us = warp_gpu_us;
-			if (pack_gpu_us > pack_gpu_window_max_us)
-				pack_gpu_window_max_us = pack_gpu_us;
 			if (images[slot].warped_frame)
 			{
+				if (warp_gpu_us > warp_gpu_window_max_us)
+					warp_gpu_window_max_us = warp_gpu_us;
+				if (pack_gpu_us > pack_gpu_window_max_us)
+					pack_gpu_window_max_us = pack_gpu_us;
 				warp_gpu_window_sum_us += warp_gpu_us;
 				warp_gpu_window_samples++;
 				pack_gpu_window_sum_us += pack_gpu_us;
