@@ -182,9 +182,11 @@ public:
 
 	// Verdict subpass content, own renderpass (R8, CLEAR-to-1 +
 	// content-box draw): fused foveated-decode + per-tap exact compare
-	// averaged to fractional coverage (common layer vs virtual depth).
-	// Empty box skips the update + draw, identical to all-absent. Ends
-	// SHADER_READ_ONLY for the apply tap (own barrier below).
+	// averaged to fractional coverage (common layer vs virtual depth),
+	// then separable gaussian H+V over the full extent (blur-only, fixed
+	// 16px-feather spread; empty box skips draw + blur, identical to
+	// all-absent). Ends SHADER_READ_ONLY for the apply tap (own barriers
+	// below).
 	// No-op (no stamp) unless virt is valid with view + sampler.
 	void record_verdict(vk::raii::CommandBuffer & cmd,
 	                    const virt_input & virt_in,
@@ -388,9 +390,12 @@ private:
 	layer_target merged_;
 	// Fractional verdict (R8, pinned quarter res): fused foveated-decode +
 	// V-only coverage compare output (1 = full passthrough reveal,
-	// 0 = VR wins, fractions = VR covers part of the pixel). Sampled
-	// NEAREST by the apply (runtime compositor upscale is the only
-	// smoothing); viz shows fractions as yellow.
+	// 0 = VR wins, fractions = VR covers part of the pixel), then
+	// separable gaussian H+V (fixed 16px-feather equivalent spread, full
+	// extent, no scissor, blur-only — no erode). Sampled NEAREST by the
+	// apply (fractions are the coverage; the runtime compositor upscale
+	// is the final smoothing); viz shows fractions as yellow and samples
+	// the same blurred image (no raw path).
 	layer_target verdict_;
 	// Pinned quarter-res merge + common layer + verdict (all == extent_):
 	// merged target + submit image + layer raster + verdict loop +
@@ -445,6 +450,27 @@ private:
 	// Verdict pipeline (rebuilt with the layout above, bound to the
 	// standalone verdict RP, subpass 0).
 	vk::raii::Pipeline verdict_pipeline{nullptr};
+	// Verdict gaussian blur (blur-only, no erode): separable H+V over the
+	// full quarter-res verdict (no scissor), fixed spread equivalent to a
+	// 16px feather (spread = 16/48 at quarter res, same mapping as
+	// feather_mask spread_for_feather). Single R8 scratch (ping-ponged
+	// with verdict_: H verdict_->scratch, V scratch->verdict_), one
+	// single-attachment RP (DONT_CARE load, fullscreen overwrite), one
+	// shared pipeline (blur_mv.frag; H/V via push dir), 4 sets ping-ponged
+	// by call parity + pass (async mask CB may still read the other,
+	// merge/dilate precedent). Ends SHADER_READ for the apply/viz tap.
+	// Declaration order: scratch before FBs (FBs die first), RP before
+	// FBs, layout outlives sets (reverse destruction).
+	layer_target verdict_blur_;
+	vk::raii::RenderPass verdict_blur_rp{nullptr};
+	vk::raii::Framebuffer verdict_blur_fb_h{nullptr}; // scratch under blur RP (H target)
+	vk::raii::Framebuffer verdict_blur_fb_v{nullptr}; // verdict under blur RP (V target)
+	vk::raii::DescriptorSetLayout verdict_blur_layout{nullptr};
+	vk::raii::DescriptorPool verdict_blur_pool{nullptr};
+	std::vector<vk::raii::DescriptorSet> verdict_blur_sets;
+	bool verdict_blur_parity = false;
+	vk::raii::PipelineLayout verdict_blur_pipeline_layout{nullptr};
+	vk::raii::Pipeline verdict_blur_pipeline{nullptr};
 	// Verdict content box (opt #A): conservative both-eyes pixel union
 	// of the layer draws, computed in record_base from the same
 	// meshes/MVPs it rasterizes (mirrors the frustum-skip projections

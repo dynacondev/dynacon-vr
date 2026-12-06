@@ -117,10 +117,13 @@ bool union_merge_renderer::ensure(xr::instance & inst, xr::session & sess, vk::F
 	apply_descriptor_sets.clear();
 	dilate_sets.clear();
 	writeback_sets.clear();
+	verdict_blur_sets.clear();
 	layer_load_fb.clear();
 	copy_load_fb.clear();
 	copy_dilate_fb.clear();
 	copy_tmp_dilate_fb.clear();
+	verdict_blur_fb_h.clear();
+	verdict_blur_fb_v.clear();
 	// format_/extent_ commit AFTER the fallible rebuild below: if the
 	// swapchain or pipeline construction throws, the old values stay
 	// and the next active frame retries instead of the early-out
@@ -217,6 +220,31 @@ bool union_merge_renderer::ensure(xr::instance & inst, xr::session & sess, vk::F
 	                     &geom_renderpass);
 	merged_ = make_owned(new_format, new_extent, vk::ImageUsageFlagBits::eColorAttachment | vk::ImageUsageFlagBits::eSampled, nullptr);
 	verdict_ = make_owned(verdict_format, merge_extent, vk::ImageUsageFlagBits::eColorAttachment | vk::ImageUsageFlagBits::eSampled, &verdict_rp);
+	// Verdict blur scratch (R8 quarter res): H target, sampled by V.
+	// No RP framebuffer at creation (FBs below); same usage as verdict_.
+	verdict_blur_ = make_owned(verdict_format, merge_extent,
+	                            vk::ImageUsageFlagBits::eColorAttachment | vk::ImageUsageFlagBits::eSampled,
+	                            nullptr);
+	{
+		vk::ImageView blur_view = *verdict_blur_.view_array;
+		verdict_blur_fb_h = vk::raii::Framebuffer(*device, vk::FramebufferCreateInfo{
+		                                                        .renderPass = *verdict_blur_rp,
+		                                                        .attachmentCount = 1,
+		                                                        .pAttachments = &blur_view,
+		                                                        .width = merge_extent.width,
+		                                                        .height = merge_extent.height,
+		                                                        .layers = 1,
+		                                                });
+		vk::ImageView verdict_view = *verdict_.view_array;
+		verdict_blur_fb_v = vk::raii::Framebuffer(*device, vk::FramebufferCreateInfo{
+		                                                        .renderPass = *verdict_blur_rp,
+		                                                        .attachmentCount = 1,
+		                                                        .pAttachments = &verdict_view,
+		                                                        .width = merge_extent.width,
+		                                                        .height = merge_extent.height,
+		                                                        .layers = 1,
+		                                                });
+	}
 	// Sensor-compare copy + dilate scratch (R16F quarter res): sampled by
 	// the feather compare, written by record_copy below. TRANSFER_SRC
 	// (layer clone) + TRANSFER_DST (copy receive) on top of the
@@ -1010,12 +1038,138 @@ void union_merge_renderer::init_pipelines(vk::Format format)
 	};
 	verdict_rp = vk::raii::RenderPass(*device, verdict_renderpass_info);
 
+	// Verdict blur renderpass (single R8 attachment, multiview): separable
+	// gaussian H+V over the full quarter-res verdict (no scissor).
+	// Fully overwritten every pass (fullscreen triangle), so DONT_CARE
+	// load + UNDEFINED initial; STORE + OPTIMAL final with explicit
+	// barriers to SHADER_READ around each pass (dilate precedent).
+	vk::AttachmentDescription verdict_blur_attachment{
+	        .format = verdict_format,
+	        .samples = vk::SampleCountFlagBits::e1,
+	        .loadOp = vk::AttachmentLoadOp::eDontCare,
+	        .storeOp = vk::AttachmentStoreOp::eStore,
+	        .initialLayout = vk::ImageLayout::eUndefined,
+	        .finalLayout = vk::ImageLayout::eColorAttachmentOptimal,
+	};
+	vk::AttachmentReference verdict_blur_color_ref{
+	        .attachment = 0,
+	        .layout = vk::ImageLayout::eColorAttachmentOptimal,
+	};
+	vk::SubpassDescription verdict_blur_subpass{
+	        .pipelineBindPoint = vk::PipelineBindPoint::eGraphics,
+	        .colorAttachmentCount = 1,
+	        .pColorAttachments = &verdict_blur_color_ref,
+	};
+	uint32_t verdict_blur_view_mask = 0b11, verdict_blur_corr_mask = 0b11;
+	vk::RenderPassMultiviewCreateInfo verdict_blur_mv_info{
+	        .subpassCount = 1,
+	        .pViewMasks = &verdict_blur_view_mask,
+	        .correlationMaskCount = 1,
+	        .pCorrelationMasks = &verdict_blur_corr_mask,
+	};
+	vk::RenderPassCreateInfo verdict_blur_rp_info{
+	        .pNext = &verdict_blur_mv_info,
+	        .attachmentCount = 1,
+	        .pAttachments = &verdict_blur_attachment,
+	        .subpassCount = 1,
+	        .pSubpasses = &verdict_blur_subpass,
+	};
+	verdict_blur_rp = vk::raii::RenderPass(*device, verdict_blur_rp_info);
+	// Blur descriptor/pipeline state (1-slot CIS, FRAG-only 24B push —
+	// same shape as the feather blur/dilate layouts): LINEAR sampling of
+	// the R8 verdict/scratch (the gaussian taps deliberately exploit
+	// hardware bilinear, feather precedent). 4 sets ping-ponged by call
+	// parity + pass (H/V sample different images in the same command
+	// buffer; the async mask CB may still read the other, merge/dilate
+	// precedent). Single pipeline shared by H+V (direction via push).
+	{
+		vk::DescriptorSetLayoutBinding blur_binding{
+		        .binding = 0,
+		        .descriptorType = vk::DescriptorType::eCombinedImageSampler,
+		        .descriptorCount = 1,
+		        .stageFlags = vk::ShaderStageFlagBits::eFragment,
+		};
+		verdict_blur_layout = vk::raii::DescriptorSetLayout(*device, vk::DescriptorSetLayoutCreateInfo{
+		                                                                 .bindingCount = 1,
+		                                                                 .pBindings = &blur_binding,
+		                                                         });
+		vk::DescriptorPoolSize blur_pool_size{
+		        .type = vk::DescriptorType::eCombinedImageSampler,
+		        .descriptorCount = 4,
+		};
+		vk::DescriptorPoolCreateInfo blur_pool_info{
+		        .flags = vk::DescriptorPoolCreateFlagBits::eFreeDescriptorSet,
+		        .maxSets = 4,
+		        .poolSizeCount = 1,
+		        .pPoolSizes = &blur_pool_size,
+		};
+		verdict_blur_pool = vk::raii::DescriptorPool(*device, blur_pool_info);
+		for (int i = 0; i < 4; ++i)
+		{
+			vk::DescriptorSetAllocateInfo blur_set_alloc{
+			        .descriptorPool = *verdict_blur_pool,
+			        .descriptorSetCount = 1,
+			        .pSetLayouts = &*verdict_blur_layout,
+			};
+			verdict_blur_sets.emplace_back(std::move(device->allocateDescriptorSets(blur_set_alloc)[0]));
+		}
+		struct blur_push
+		{
+			float texel[2];
+			float dir[2];
+			float spread = 0;
+			float pad = 0;
+		};
+		static_assert(sizeof(blur_push) == 24);
+		vk::PushConstantRange blur_push_range{
+		        .stageFlags = vk::ShaderStageFlagBits::eFragment,
+		        .offset = 0,
+		        .size = sizeof(blur_push),
+		};
+		vk::PipelineLayoutCreateInfo blur_layout_info{
+		        .setLayoutCount = 1,
+		        .pSetLayouts = &*verdict_blur_layout,
+		        .pushConstantRangeCount = 1,
+		        .pPushConstantRanges = &blur_push_range,
+		};
+		verdict_blur_pipeline_layout = vk::raii::PipelineLayout(*device, blur_layout_info);
+		auto blur_vert = load_shader(*device, "blur.vert");
+		auto blur_frag = load_shader(*device, "blur_mv.frag");
+		vk::PipelineShaderStageCreateInfo blur_stages[2] = {
+		        {
+		                .stage = vk::ShaderStageFlagBits::eVertex,
+		                .module = **blur_vert,
+		                .pName = "main",
+		        },
+		        {
+		                .stage = vk::ShaderStageFlagBits::eFragment,
+		                .module = **blur_frag,
+		                .pName = "main",
+		        },
+		};
+		vk::GraphicsPipelineCreateInfo blur_pipeline_info{
+		        .stageCount = 2,
+		        .pStages = blur_stages,
+		        .pVertexInputState = &vertex_input,
+		        .pInputAssemblyState = &input_assembly,
+		        .pViewportState = &viewport_state,
+		        .pRasterizationState = &rasterization,
+		        .pMultisampleState = &multisample,
+		        .pDepthStencilState = &depth_stencil,
+		        .pColorBlendState = &blend,
+		        .pDynamicState = &dynamic,
+		        .layout = *verdict_blur_pipeline_layout,
+		        .renderPass = *verdict_blur_rp,
+		};
+		verdict_blur_pipeline = vk::raii::Pipeline(*device, *pipe_cache, blur_pipeline_info);
+	}
+
 	// Verdict + apply sampler/descriptor state (static 2-slot CIS
 	// layouts for layer/virt, FRAG-only, same Adreno-safe pattern as
 	// the merge): verdict reads layer NEAREST + SBS virt (handle-generation
 	// sampler, LINEAR-at-center is exact); apply reads merged NEAREST
-	// (exact) + verdict NEAREST (fractional coverage is the AA — the
-	// runtime compositor upscale smooths it, no extra filtering).
+	// (exact) + verdict NEAREST (blurred fractional coverage is the AA —
+	// the runtime compositor upscale is the final smoothing).
 	vk::SamplerCreateInfo nearest_info{
 	        .magFilter = vk::Filter::eNearest,
 	        .minFilter = vk::Filter::eNearest,
@@ -2046,6 +2200,111 @@ void union_merge_renderer::record_verdict(vk::raii::CommandBuffer & cmd,
 	                    {},
 	                    {},
 	                    verdict_barrier);
+	// Verdict gaussian blur (blur-only, no erode): separable H+V over the
+	// full quarter-res verdict, fixed 16px-feather equivalent spread.
+	// Skipped when the box was empty (verdict stays CLEAR-1, blur is a
+	// no-op there). Blurred verdict_ is what the fold apply and all viz
+	// sample — no raw path.
+	if (not verdict_box_empty_ and *verdict_blur_.image and *verdict_blur_fb_h and *verdict_blur_fb_v)
+	{
+		struct blur_push
+		{
+			float texel[2];
+			float dir[2];
+			float spread = 0;
+			float pad = 0;
+		};
+		static_assert(sizeof(blur_push) == 24);
+		// 16px feather equivalent at quarter res (feather spread_for_feather).
+		constexpr float blur_spread = 16.f / 48.f;
+		verdict_blur_parity = !verdict_blur_parity;
+		int blur_base = verdict_blur_parity ? 2 : 0;
+		auto img_barrier = [&](vk::Image img, vk::ImageLayout old_layout, vk::ImageLayout new_layout,
+		                       vk::AccessFlags src_access, vk::AccessFlags dst_access,
+		                       vk::PipelineStageFlags src_stage, vk::PipelineStageFlags dst_stage) {
+			cmd.pipelineBarrier(src_stage, dst_stage, {}, {}, {},
+			                    vk::ImageMemoryBarrier{
+			                            .srcAccessMask = src_access,
+			                            .dstAccessMask = dst_access,
+			                            .oldLayout = old_layout,
+			                            .newLayout = new_layout,
+			                            .srcQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED,
+			                            .dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED,
+			                            .image = img,
+			                            .subresourceRange = {
+			                                    .aspectMask = vk::ImageAspectFlagBits::eColor,
+			                                    .levelCount = 1,
+			                                    .layerCount = 2,
+			                            },
+			                    });
+		};
+		auto blur_pass = [&](bool horizontal) {
+			vk::DescriptorSet set = *verdict_blur_sets[(size_t)blur_base + (horizontal ? 0 : 1)];
+			vk::ImageView src_view = horizontal ? *verdict_.view_array : *verdict_blur_.view_array;
+			vk::DescriptorImageInfo src_info{
+			        .sampler = *sampler,
+			        .imageView = src_view,
+			        .imageLayout = vk::ImageLayout::eShaderReadOnlyOptimal,
+			};
+			std::array<vk::WriteDescriptorSet, 1> blur_write = {{
+			        {
+			                .dstSet = set,
+			                .dstBinding = 0,
+			                .descriptorCount = 1,
+			                .descriptorType = vk::DescriptorType::eCombinedImageSampler,
+			                .pImageInfo = &src_info,
+			        },
+			}};
+			device->updateDescriptorSets(blur_write, {});
+			vk::Framebuffer fb = horizontal ? *verdict_blur_fb_h : *verdict_blur_fb_v;
+			cmd.beginRenderPass(vk::RenderPassBeginInfo{
+			                            .renderPass = *verdict_blur_rp,
+			                            .framebuffer = fb,
+			                            .renderArea = {.offset = {0, 0}, .extent = layer_extent_},
+			                    },
+			                    vk::SubpassContents::eInline);
+			// Full-extent viewport+scissor by design (no content-box
+			// narrowing: the blur must see the CLEAR-1 surround so edges
+			// feather against the exact outside-box value).
+			cmd.setViewport(0, vk::Viewport{
+			                        .x = 0,
+			                        .y = 0,
+			                        .width = (float)layer_extent_.width,
+			                        .height = (float)layer_extent_.height,
+			                        .minDepth = 0,
+			                        .maxDepth = 1,
+			                });
+			cmd.setScissor(0, vk::Rect2D{.offset = {0, 0}, .extent = layer_extent_});
+			cmd.bindPipeline(vk::PipelineBindPoint::eGraphics, *verdict_blur_pipeline);
+			cmd.bindDescriptorSets(vk::PipelineBindPoint::eGraphics, *verdict_blur_pipeline_layout, 0, set, {});
+			blur_push pc{
+			        .texel = {layer_extent_.width ? 1.f / (float)layer_extent_.width : 0.f,
+			                  layer_extent_.height ? 1.f / (float)layer_extent_.height : 0.f},
+			        .dir = {horizontal ? 1.f : 0.f, horizontal ? 0.f : 1.f},
+			        .spread = blur_spread,
+			};
+			cmd.pushConstants<blur_push>(*verdict_blur_pipeline_layout, vk::ShaderStageFlagBits::eFragment, 0, pc);
+			cmd.draw(3, 1, 0, 0);
+			cmd.endRenderPass();
+		};
+		// Scratch starts UNDEFINED/discard (fullscreen overwrite, dilate
+		// precedent uses the UNDEFINED wildcard here for first and later
+		// frames alike).
+		img_barrier(*verdict_blur_.image, vk::ImageLayout::eUndefined, vk::ImageLayout::eColorAttachmentOptimal, {},
+		            vk::AccessFlagBits::eColorAttachmentWrite, vk::PipelineStageFlagBits::eTopOfPipe,
+		            vk::PipelineStageFlagBits::eColorAttachmentOutput);
+		blur_pass(true);
+		img_barrier(*verdict_blur_.image, vk::ImageLayout::eColorAttachmentOptimal, vk::ImageLayout::eShaderReadOnlyOptimal,
+		            vk::AccessFlagBits::eColorAttachmentWrite, vk::AccessFlagBits::eShaderRead,
+		            vk::PipelineStageFlagBits::eColorAttachmentOutput, vk::PipelineStageFlagBits::eFragmentShader);
+		img_barrier(*verdict_.image, vk::ImageLayout::eShaderReadOnlyOptimal, vk::ImageLayout::eColorAttachmentOptimal,
+		            vk::AccessFlagBits::eShaderRead, vk::AccessFlagBits::eColorAttachmentWrite,
+		            vk::PipelineStageFlagBits::eFragmentShader, vk::PipelineStageFlagBits::eColorAttachmentOutput);
+		blur_pass(false);
+		img_barrier(*verdict_.image, vk::ImageLayout::eColorAttachmentOptimal, vk::ImageLayout::eShaderReadOnlyOptimal,
+		            vk::AccessFlagBits::eColorAttachmentWrite, vk::AccessFlagBits::eShaderRead,
+		            vk::PipelineStageFlagBits::eColorAttachmentOutput, vk::PipelineStageFlagBits::eFragmentShader);
+	}
 	if (pool)
 		cmd.writeTimestamp(vk::PipelineStageFlagBits::eTopOfPipe, **pool, qafter);
 }
