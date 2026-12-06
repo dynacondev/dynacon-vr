@@ -370,9 +370,12 @@ wivrn::vk_bundle::vk_bundle() :
 		std::get<vk::PhysicalDeviceVulkan12Features>(feat).descriptorBindingPartiallyBound = phys_feat12.descriptorBindingPartiallyBound;
 		std::get<vk::PhysicalDeviceVulkan12Features>(feat).timelineSemaphore = phys_feat12.timelineSemaphore;
 		std::get<vk::PhysicalDeviceVulkan13Features>(feat).synchronization2 = phys_feat13.synchronization2;
+		std::get<vk::PhysicalDeviceVulkan13Features>(feat).dynamicRendering = phys_feat13.dynamicRendering;
 
 		if (not phys_feat13.synchronization2)
 			throw std::runtime_error("GPU does not support Vulkan synchronization2 feature");
+		if (not phys_feat13.dynamicRendering)
+			throw std::runtime_error("GPU does not support Vulkan dynamic rendering feature");
 		if (not phys_feat12.timelineSemaphore)
 			throw std::runtime_error("GPU does not support Vulkan timeline semaphores");
 
