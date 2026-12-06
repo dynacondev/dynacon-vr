@@ -49,6 +49,8 @@ layout(push_constant) uniform WarpPush
 } push;
 
 layout(constant_id = 0) const int alpha_width = 0;
+layout(constant_id = 1) const float LAMBDA_X = 0.5;
+layout(constant_id = 2) const float LAMBDA_Y = 0.5;
 
 const mat3 color_space = mat3(
 	0.2126, 0.7152, 0.0722,
@@ -76,70 +78,85 @@ vec3 from_linear_to_srgb(vec3 linear_rgb)
 		from_linear_to_srgb_channel(linear_rgb.b));
 }
 
-layout(location = 0) in vec2 warp_disp;
+layout(location = 0) in vec2 warp_guv;
+
+float foveate_axis(float x_src, float a, float b, float lambda, float c)
+{
+	if (abs(a) < 1e-6)
+		return x_src;
+	return (atan(a * (x_src - c) / lambda) - b) / a;
+}
 
 void main()
 {
 	// Foveated output texel from raster position (viewport is baked at
-	// foveated size, origin 0,0). The box is this texel's absolute
-	// table span shifted by the interpolated warp displacement below,
-	// so color follows the same displacement as depth with ring-exact
-	// support (matching foveation.comp at zero warp).
+	// foveated size, origin 0,0). The box is the true table span at
+	// this texel's backward-flow rest position (see below), so color
+	// follows the same displacement as depth with exact local support
+	// (matching foveation.comp bit-for-bit at zero warp).
 	ivec2 out_xy = ivec2(gl_FragCoord.xy - vec2(0.5));
 	uint iz = push.view_index;
 	ivec3 img_size = imageSize(dst_y);
 	if (out_xy.x < 0 || out_xy.y < 0 || out_xy.x >= img_size.x || out_xy.y >= img_size.y)
 		return;
 
-	// Absolute span bounds from the tables — the same source the plain
-	// foveate path gathers (order-normalized, so the upload-time flip
-	// is absorbed here and no rect/flip math is needed). The box is the
-	// absolute span shifted by the measured warp displacement, so
-	// support stays ring-exact like plain foveate instead of bowed like
-	// an analytic-centered box. At zero warp the shift is 0 and taps
-	// match foveation.comp exactly.
+	// Backward-flow span lookup. warp_guv interpolates the mesh's own
+	// inverse map: at this output it holds the unwarped source of the
+	// covering vertex. Invert the unwarped map (foveate) to recover
+	// that vertex's rest output position in texel units (raster NDC is
+	// wire-ordered: NDC.x = fx, NDC.y = -fy after the vertex Y flip),
+	// then gather the true table spans covering it — the warped frame
+	// resampled from the rest-foveated image. Exact under translation,
+	// stretch, and span crossing (true local spans, never modeled
+	// ones); at rest the deadband below restores this texel exactly
+	// and taps match foveation.comp bit-for-bit.
 	// Compositor gates layer size == warp-target size, so target-pixel
 	// spans are source-texel spans 1:1.
-	uint ex0 = tables.fx[MAX_DIM * iz + uint(out_xy.x)];
-	uint ex1 = tables.fx[MAX_DIM * iz + uint(out_xy.x) + 1u];
-	uint ey0 = tables.fy[MAX_DIM * iz + uint(out_xy.y)];
-	uint ey1 = tables.fy[MAX_DIM * iz + uint(out_xy.y) + 1u];
-	uint lxmin = ex0 < ex1 ? ex0 : ex1;
-	uint lxmax = ex0 < ex1 ? ex1 : ex0;
-	uint lymin = ey0 < ey1 ? ey0 : ey1;
-	uint lymax = ey0 < ey1 ? ey1 : ey0;
+	ivec2 src_size = textureSize(src_color, 0);
+	float cx_ndc = push.density_cx * 2.0 - 1.0;
+	float cy_ndc = 1.0 - push.density_cy * 2.0;
+	vec2 Xsrc = warp_guv * 2.0 - 1.0;
+	vec2 xq = vec2(
+		foveate_axis(Xsrc.x, push.fov_ab_x.x, push.fov_ab_x.y, LAMBDA_X, cx_ndc),
+		foveate_axis(Xsrc.y, push.fov_ab_y.x, push.fov_ab_y.y, LAMBDA_Y, cy_ndc));
+	vec2 q_rest = vec2((xq.x + 1.0) * 0.5 * float(img_size.x), (1.0 - xq.y) * 0.5 * float(img_size.y));
+	vec2 p_ctr = vec2(out_xy) + vec2(0.5);
+	vec2 q_err = q_rest - p_ctr;
+	// Snap rest noise to exact: interpolation + atan lib error is
+	// ~1e-3 texels; anything below 0.02 is rest, and must take the
+	// single rest span (not a 2-span union) to match foveation.comp.
+	bool at_rest = abs(q_err.x) < 0.02 && abs(q_err.y) < 0.02;
+	if (at_rest)
+		q_rest = p_ctr;
+	// Texel indices overlapped by the displaced unit footprint
+	// [q-0.5, q+0.5]: up to two spans per axis under motion, exactly
+	// this texel when snapped.
+	int jx0 = at_rest ? out_xy.x : int(floor(q_rest.x - 0.5));
+	int jx1 = at_rest ? out_xy.x : int(floor(q_rest.x - 0.5)) + 1;
+	int jy0 = at_rest ? out_xy.y : int(floor(q_rest.y - 0.5));
+	int jy1 = at_rest ? out_xy.y : int(floor(q_rest.y - 0.5)) + 1;
+	jx0 = clamp(jx0, 0, img_size.x - 1);
+	jx1 = clamp(jx1, 0, img_size.x);
+	jy0 = clamp(jy0, 0, img_size.y - 1);
+	jy1 = clamp(jy1, 0, img_size.y);
+	// Absolute span bounds over j0..j1 (order-normalized: the flip is
+	// absorbed here, no rect/flip math needed — the upload baked it).
+	uint exA = tables.fx[MAX_DIM * iz + uint(jx0)];
+	uint exB = tables.fx[MAX_DIM * iz + uint(jx1) + 1u];
+	uint eyA = tables.fy[MAX_DIM * iz + uint(jy0)];
+	uint eyB = tables.fy[MAX_DIM * iz + uint(jy1) + 1u];
+	uint lxmin = exA < exB ? exA : exB;
+	uint lxmax = exA < exB ? exB : exA;
+	uint lymin = eyA < eyB ? eyA : eyB;
+	uint lymax = eyA < eyB ? eyB : eyA;
 	uint span_w = lxmax - lxmin;
 	uint span_h = lymax - lymin;
 	span_w = max(span_w, 1u);
 	span_h = max(span_h, 1u);
-
-	// Measured warp displacement, output texels -> source texels.
-	// Sign: output p is covered by the vertex resting at q = p - d,
-	// so the box shifts by -S'(p)*d where S' is the table direction
-	// (+span where tables increase, -span where they decrease —
-	// warped Y tables decrease under the GL-ordered flip, X
-	// increases). One output texel covers span_w/h source texels
-	// locally, so the output-space shift scales by the span width.
-	ivec2 src_size = textureSize(src_color, 0);
-	float dir_x = ex1 >= ex0 ? 1.0 : -1.0;
-	float dir_y = ey1 >= ey0 ? 1.0 : -1.0;
-	vec2 shift_out = -warp_disp * 0.5 * vec2(float(img_size.x), float(img_size.y));
-	vec2 d_src = vec2(shift_out.x * dir_x * float(span_w), shift_out.y * dir_y * float(span_h));
-	// Bound the shift before float->int: w<=0-saturated verts can
-	// report ~1e9 NDC, and int() of that is UB. Clamp generously
-	// (anything past the image clamps to an edge smear anyway).
-	vec2 shift_bound = vec2(src_size) + vec2(float(span_w), float(span_h));
-	d_src = clamp(d_src, -shift_bound, shift_bound);
-	// Snap sub-quantization shifts to zero: rest residual is
-	// float noise (~1e-7..1e-3 texels) but floor(int + eps) flips a
-	// full texel for negative eps, which would cost ~half the 1:1
-	// foveal pixels their exact tap. 0.015 is far above the noise
-	// and far below visible motion.
-	d_src = mix(d_src, vec2(0.0), lessThan(abs(d_src), vec2(0.015)));
-	// Box around the shifted absolute span (fractional shift, same
-	// integer lattice foveation.comp walks — count stays span-sized).
-	int x0 = int(floor(float(lxmin) + d_src.x));
-	int y0 = int(floor(float(lymin) + d_src.y));
+	// Same integer lattice foveation.comp walks — count stays
+	// span-sized.
+	int x0 = int(lxmin);
+	int y0 = int(lymin);
 
 	uint xstep = (span_w + uint(MAX_SAMPLES) - 1u) / uint(MAX_SAMPLES);
 	uint ystep = (span_h + uint(MAX_SAMPLES) - 1u) / uint(MAX_SAMPLES);
@@ -169,14 +186,14 @@ void main()
 
 	if ((out_xy.x & 1) == 0 && (out_xy.y & 1) == 0)
 	{
-		// Chroma union width from the neighbour spans: the two spans
-		// share boundary ex1/ey1 (adjacent spans are contiguous
-		// partitions), so the union is [min, max] of the three edges —
-		// exact. Clamp the +2 table index to the foveated width
-		// (tables hold width+1 valid entries). Same warp shift,
-		// scaled by the union width over its 2 output texels.
-		uint ix2 = min(uint(out_xy.x) + 2u, uint(img_size.x));
-		uint iy2 = min(uint(out_xy.y) + 2u, uint(img_size.y));
+		// Chroma union over the displaced base: the neighbour spans
+		// share boundaries (adjacent spans are contiguous partitions),
+		// so the union is [min, max] of the edges — exact. Clamp the
+		// +2 table index to the foveated width (tables hold width+1
+		// valid entries). At rest jx0/jy0 are this texel, reproducing
+		// the plain union exactly.
+		uint ix2 = min(uint(jx0) + 2u, uint(img_size.x));
+		uint iy2 = min(uint(jy0) + 2u, uint(img_size.y));
 		uint ex2 = tables.fx[MAX_DIM * iz + ix2];
 		uint ey2 = tables.fy[MAX_DIM * iz + iy2];
 		uint ux0 = lxmin < ex2 ? lxmin : ex2;
@@ -190,11 +207,8 @@ void main()
 		// intentional, same support, negligible cost at half res).
 		w2 = max(w2, 1u);
 		h2 = max(h2, 1u);
-		vec2 d_chr = vec2(shift_out.x * dir_x * float(w2) * 0.5, shift_out.y * dir_y * float(h2) * 0.5);
-		d_chr = clamp(d_chr, -shift_bound, shift_bound);
-		d_chr = mix(d_chr, vec2(0.0), lessThan(abs(d_chr), vec2(0.015)));
-		int cx0 = int(floor(float(ux0) + d_chr.x));
-		int cy0 = int(floor(float(uy0) + d_chr.y));
+		int cx0 = int(ux0);
+		int cy0 = int(uy0);
 		uint xs2 = (w2 + uint(MAX_SAMPLES * 2) - 1u) / uint(MAX_SAMPLES * 2);
 		uint ys2 = (h2 + uint(MAX_SAMPLES * 2) - 1u) / uint(MAX_SAMPLES * 2);
 		xs2 = max(xs2, 1u);

@@ -508,13 +508,13 @@ depth_reprojector::depth_reprojector(vk_bundle & vk, vk::Extent2D target_size, v
 	vk.name(*fused_pipe_layout, "mesh warp fused pipeline layout");
 	auto fused_spc_vert = make_specialization_constants(VkBool32(reverse_z ? 1u : 0u), lambda_x, lambda_y);
 	{
-		auto spc_alpha0 = make_specialization_constants(int32_t(0));
+		auto spc_alpha0 = make_specialization_constants(int32_t(0), lambda_x, lambda_y);
 		fused_pipeline[0] = make_fused_graphics_pipeline(
 		        vk, *fused_pipe_layout, *fused_vert, *fused_frag, foveated_size, fused_spc_vert.info(), spc_alpha0.info(), "mesh warp fused pipeline");
 	}
 	{
 		int32_t alpha_w = int32_t(foveated_size.width / 2);
-		auto spc_alpha = make_specialization_constants(alpha_w);
+		auto spc_alpha = make_specialization_constants(alpha_w, lambda_x, lambda_y);
 		fused_pipeline[1] = make_fused_graphics_pipeline(
 		        vk, *fused_pipe_layout, *fused_vert, *fused_frag, foveated_size, fused_spc_vert.info(), spc_alpha.info(), "mesh warp fused pipeline+alpha");
 	}
