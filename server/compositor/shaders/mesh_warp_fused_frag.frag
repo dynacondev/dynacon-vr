@@ -76,46 +76,53 @@ vec3 from_linear_to_srgb(vec3 linear_rgb)
 		from_linear_to_srgb_channel(linear_rgb.b));
 }
 
-layout(location = 0) in vec2 warp_uv_src;
+layout(location = 0) in vec2 warp_disp;
 
 void main()
 {
 	// Foveated output texel from raster position (viewport is baked at
-	// foveated size, origin 0,0). Tables give the foveation span for
-	// this texel (in warp-target pixels); the warp displacement comes
-	// from the interpolated source UV below. Color follows the same
-	// displacement as depth: the gather is centered at the warped
-	// source location with the tables-sized support.
+	// foveated size, origin 0,0). The box is this texel's absolute
+	// table span shifted by the interpolated warp displacement below,
+	// so color follows the same displacement as depth with ring-exact
+	// support (matching foveation.comp at zero warp).
 	ivec2 out_xy = ivec2(gl_FragCoord.xy - vec2(0.5));
 	uint iz = push.view_index;
 	ivec3 img_size = imageSize(dst_y);
 	if (out_xy.x < 0 || out_xy.y < 0 || out_xy.x >= img_size.x || out_xy.y >= img_size.y)
 		return;
 
-	// Tables span for this foveated texel (support size only; absolute
-	// coords are post-warp, so only the width/height transfer to the
-	// pre-warp source gather — the center comes from the warp below).
+	// Absolute span bounds from the tables — the same source the plain
+	// foveate path gathers (order-normalized, so the upload-time flip
+	// is absorbed here and no rect/flip math is needed). The box is the
+	// absolute span shifted by the measured warp displacement, so
+	// support stays ring-exact like plain foveate instead of bowed like
+	// an analytic-centered box. At zero warp the shift is 0 and taps
+	// match foveation.comp exactly.
 	// Compositor gates layer size == warp-target size, so target-pixel
 	// spans are source-texel spans 1:1.
-	uint txmin = tables.fx[MAX_DIM * iz + uint(out_xy.x)];
-	uint txmax = tables.fx[MAX_DIM * iz + uint(out_xy.x) + 1u];
-	uint tymin = tables.fy[MAX_DIM * iz + uint(out_xy.y)];
-	uint tymax = tables.fy[MAX_DIM * iz + uint(out_xy.y) + 1u];
-	uint span_w = txmax > txmin ? txmax - txmin : txmin - txmax;
-	uint span_h = tymax > tymin ? tymax - tymin : tymin - tymax;
+	uint ex0 = tables.fx[MAX_DIM * iz + uint(out_xy.x)];
+	uint ex1 = tables.fx[MAX_DIM * iz + uint(out_xy.x) + 1u];
+	uint ey0 = tables.fy[MAX_DIM * iz + uint(out_xy.y)];
+	uint ey1 = tables.fy[MAX_DIM * iz + uint(out_xy.y) + 1u];
+	uint lxmin = ex0 < ex1 ? ex0 : ex1;
+	uint lxmax = ex0 < ex1 ? ex1 : ex0;
+	uint lymin = ey0 < ey1 ? ey0 : ey1;
+	uint lymax = ey0 < ey1 ? ey1 : ey0;
+	uint span_w = lxmax - lxmin;
+	uint span_h = lymax - lymin;
 	span_w = max(span_w, 1u);
 	span_h = max(span_h, 1u);
 
-	// Warp-aware center: interpolated source sub-image UV with the
-	// layer's rect/flip (uses color_rect/color_flip — the layer sub-image
-	// convention). Any non-full norm_rect or flip_y flow lands here.
-	vec2 cguv = vec2(warp_uv_src.x, warp_uv_src.y + push.color_flip * (1.0 - 2.0 * warp_uv_src.y));
-	vec2 cuv = push.color_rect.xy + cguv * push.color_rect.zw;
+	// Measured warp displacement, output texels -> source texels. One
+	// output texel covers span_w/h source texels locally, so the
+	// output-space shift scales by the span width.
 	ivec2 src_size = textureSize(src_color, 0);
-	vec2 center_f = cuv * vec2(src_size);
-	// Box around the warped center with the tables-sized support.
-	int x0 = int(floor(center_f.x - float(span_w) * 0.5));
-	int y0 = int(floor(center_f.y - float(span_h) * 0.5));
+	vec2 d_out = warp_disp * 0.5 * vec2(float(img_size.x), float(img_size.y));
+	vec2 d_src = vec2(d_out.x * float(span_w), d_out.y * float(span_h));
+	// Box around the shifted absolute span (fractional shift, same
+	// integer lattice foveation.comp walks — count stays span-sized).
+	int x0 = int(floor(float(lxmin) + d_src.x));
+	int y0 = int(floor(float(lymin) + d_src.y));
 
 	uint xstep = (span_w + uint(MAX_SAMPLES) - 1u) / uint(MAX_SAMPLES);
 	uint ystep = (span_h + uint(MAX_SAMPLES) - 1u) / uint(MAX_SAMPLES);
@@ -145,23 +152,30 @@ void main()
 
 	if ((out_xy.x & 1) == 0 && (out_xy.y & 1) == 0)
 	{
-		// Chroma union width from the neighbour spans (same contiguous-
-		// partition exactness as before), centered at the same warped
-		// location. Clamp the +2 table index to the foveated width
-		// (tables hold width+1 valid entries).
+		// Chroma union width from the neighbour spans: the two spans
+		// share boundary ex1/ey1 (adjacent spans are contiguous
+		// partitions), so the union is [min, max] of the three edges —
+		// exact. Clamp the +2 table index to the foveated width
+		// (tables hold width+1 valid entries). Same warp shift,
+		// scaled by the union width over its 2 output texels.
 		uint ix2 = min(uint(out_xy.x) + 2u, uint(img_size.x));
 		uint iy2 = min(uint(out_xy.y) + 2u, uint(img_size.y));
-		uint nxmax = tables.fx[MAX_DIM * iz + ix2];
-		uint nymax = tables.fy[MAX_DIM * iz + iy2];
-		uint w2 = span_w + (nxmax > txmax ? nxmax - txmax : txmax - nxmax);
-		uint h2 = span_h + (nymax > tymax ? nymax - tymax : tymax - nymax);
+		uint ex2 = tables.fx[MAX_DIM * iz + ix2];
+		uint ey2 = tables.fy[MAX_DIM * iz + iy2];
+		uint ux0 = lxmin < ex2 ? lxmin : ex2;
+		uint ux1 = lxmax > ex2 ? lxmax : ex2;
+		uint uy0 = lymin < ey2 ? lymin : ey2;
+		uint uy1 = lymax > ey2 ? lymax : ey2;
+		uint w2 = ux1 - ux0;
+		uint h2 = uy1 - uy0;
 		// Fresh re-gather with 2x stride cap (not bit-identical to the
 		// subgroup average in foveation.comp, ~2x chroma taps —
 		// intentional, same support, negligible cost at half res).
 		w2 = max(w2, 1u);
 		h2 = max(h2, 1u);
-		int cx0 = int(floor(center_f.x - float(w2) * 0.5));
-		int cy0 = int(floor(center_f.y - float(h2) * 0.5));
+		vec2 d_chr = vec2(d_out.x * float(w2) * 0.5, d_out.y * float(h2) * 0.5);
+		int cx0 = int(floor(float(ux0) + d_chr.x));
+		int cy0 = int(floor(float(uy0) + d_chr.y));
 		uint xs2 = (w2 + uint(MAX_SAMPLES * 2) - 1u) / uint(MAX_SAMPLES * 2);
 		uint ys2 = (h2 + uint(MAX_SAMPLES * 2) - 1u) / uint(MAX_SAMPLES * 2);
 		xs2 = max(xs2, 1u);

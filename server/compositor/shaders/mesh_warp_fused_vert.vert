@@ -35,7 +35,7 @@ layout(constant_id = 0) const bool REVERSE_Z = true;
 layout(constant_id = 1) const float LAMBDA_X = 0.5;
 layout(constant_id = 2) const float LAMBDA_Y = 0.5;
 
-layout(location = 0) out vec2 warp_uv_src;
+layout(location = 0) out vec2 warp_disp;
 
 float defoveate_axis(float x_fov, float a, float b, float lambda, float c)
 {
@@ -116,9 +116,17 @@ void main()
 	// Target NDC -> foveated NDC fold (analytic inverse of defoveate).
 	// w<=0 still clips (no abs(w) mirror-project).
 	vec2 target_ndc = result.xy / max(result.w, 1e-9);
-	vec2 fov_ndc = vec2(
+	vec2 fov_raw = vec2(
 		foveate_axis(target_ndc.x, push.fov_ab_x.x, push.fov_ab_x.y, LAMBDA_X, cx_ndc),
 		-foveate_axis(target_ndc.y, push.fov_ab_y.x, push.fov_ab_y.y, LAMBDA_Y, cy_ndc));
+	// Measured warp displacement in foveated NDC: actual fold minus the
+	// zero-warp identity (fold∘defoveate is exact at rest — same a,b,c,λ
+	// both ways). The fragment shifts the absolute table spans by this
+	// instead of centering a box on the analytic map, so support stays
+	// ring-exact like the plain foveate path. Pre-clamp: clamping is
+	// raster containment, not displacement.
+	warp_disp = fov_raw - vec2(x_fov.x, -x_fov.y);
+	vec2 fov_ndc = fov_raw;
 	// Clamp the fold to the raster range: tan/atan stay finite inside
 	// the solve, but prediction deltas can push target NDC slightly
 	// outside [-1,1]; clamping keeps the overscan ring sealed instead
@@ -126,8 +134,4 @@ void main()
 	fov_ndc = clamp(fov_ndc, vec2(-1.05), vec2(1.05));
 
 	gl_Position = vec4(fov_ndc * result.w, (result.z + result.w) * 0.5, result.w);
-	// Source sub-image UV for the warp-aware color gather below.
-	// The fragment centers its tables-sized box here (with rect/flip),
-	// so color follows the same displacement as depth.
-	warp_uv_src = guv;
 }
