@@ -92,17 +92,18 @@ void main()
 
 	float zn = z * 2.0 - 1.0;
 	// Bleed collapse: min over the full 3x3 neighborhood around the
-	// tap (four gather 2x2 quadrants: at duv and one texel back in x,
-	// y, and both), compared in NDC units exactly like the openwarp
-	// original. Symmetric in every motion direction (the single-block
-	// gather only covered one side); sampler-clamped so the overscan
-	// border ring stays defined. Five texture ops replace 9 explicit
-	// taps.
+	// tap (four gather 2x2 quadrants: at duv and one texel forward in
+	// x, y, and both — the union is the tap-centered 3x3), compared
+	// in NDC units exactly like the openwarp original. Symmetric in
+	// every motion direction (a single block or backward-only offsets
+	// cover one side and blur the uncovered diagonals); sampler-clamped
+	// so the overscan border ring stays defined. Five texture ops
+	// replace 9 explicit taps.
 	vec2 texel = 1.0 / vec2(textureSize(src_depth, 0));
 	vec4 g0 = textureGather(src_depth, duv, 0);
-	vec4 g1 = textureGather(src_depth, duv - vec2(texel.x, 0.0), 0);
-	vec4 g2 = textureGather(src_depth, duv - vec2(0.0, texel.y), 0);
-	vec4 g3 = textureGather(src_depth, duv - texel, 0);
+	vec4 g1 = textureGather(src_depth, duv + vec2(texel.x, 0.0), 0);
+	vec4 g2 = textureGather(src_depth, duv + vec2(0.0, texel.y), 0);
+	vec4 g3 = textureGather(src_depth, duv + texel, 0);
 	vec4 c0 = REVERSE_Z ? 1.0 - g0 : g0;
 	vec4 c1 = REVERSE_Z ? 1.0 - g1 : g1;
 	vec4 c2 = REVERSE_Z ? 1.0 - g2 : g2;
