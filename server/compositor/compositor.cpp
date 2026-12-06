@@ -1021,8 +1021,14 @@ xrt_result_t compositor::layer_commit(xrt_graphics_sync_handle_t sync_handle)
 				const auto enc_ext = images[slot].image.info().extent;
 				if (fused_ext.width != enc_ext.width or fused_ext.height != enc_ext.height)
 				{
-					U_LOG_W("warp standing down to straight: fused %ux%u vs encoder %ux%u",
-					        fused_ext.width, fused_ext.height, enc_ext.width, enc_ext.height);
+					static std::atomic<uint64_t> last_ns{0};
+					uint64_t now_ns = uint64_t(os_monotonic_get_ns());
+					if (now_ns - last_ns.load(std::memory_order_relaxed) > 5'000'000'000ull)
+					{
+						last_ns.store(now_ns, std::memory_order_relaxed);
+						U_LOG_W("warp standing down to straight: fused %ux%u vs encoder %ux%u",
+						        fused_ext.width, fused_ext.height, enc_ext.width, enc_ext.height);
+					}
 					fused_ok = false;
 				}
 				if (settings[3].enabled)
@@ -1030,8 +1036,14 @@ xrt_result_t compositor::layer_commit(xrt_graphics_sync_handle_t sync_handle)
 					const auto depth_ext = depth_images[0].image.info().extent;
 					if (fused_ext.width * 2 != depth_ext.width or fused_ext.height != depth_ext.height)
 					{
-						U_LOG_W("warp standing down to straight: fused per-eye %ux%u vs depth SBS %ux%u",
-						        fused_ext.width, fused_ext.height, depth_ext.width, depth_ext.height);
+						static std::atomic<uint64_t> last_ns{0};
+						uint64_t now_ns = uint64_t(os_monotonic_get_ns());
+						if (now_ns - last_ns.load(std::memory_order_relaxed) > 5'000'000'000ull)
+						{
+							last_ns.store(now_ns, std::memory_order_relaxed);
+							U_LOG_W("warp standing down to straight: fused per-eye %ux%u vs depth SBS %ux%u",
+							        fused_ext.width, fused_ext.height, depth_ext.width, depth_ext.height);
+						}
 						fused_ok = false;
 					}
 				}
@@ -1041,8 +1053,14 @@ xrt_result_t compositor::layer_commit(xrt_graphics_sync_handle_t sync_handle)
 					const int app_h = int(view_info.app_h[view]);
 					if (app_w != int(warp_ext.width) or app_h != int(warp_ext.height))
 					{
-						U_LOG_W("warp standing down to straight: app %dx%d vs warp target %ux%u (eye %d)",
-						        app_w, app_h, warp_ext.width, warp_ext.height, view);
+						static std::atomic<uint64_t> last_ns{0};
+						uint64_t now_ns = uint64_t(os_monotonic_get_ns());
+						if (now_ns - last_ns.load(std::memory_order_relaxed) > 5'000'000'000ull)
+						{
+							last_ns.store(now_ns, std::memory_order_relaxed);
+							U_LOG_W("warp standing down to straight: app %dx%d vs warp target %ux%u (eye %d)",
+							        app_w, app_h, warp_ext.width, warp_ext.height, view);
+						}
 						fused_ok = false;
 					}
 				}
@@ -1087,7 +1105,13 @@ xrt_result_t compositor::layer_commit(xrt_graphics_sync_handle_t sync_handle)
 				}
 				else
 				{
-					U_LOG_W("fused warp degenerate view, standing down to straight");
+					static std::atomic<uint64_t> last_ns{0};
+					uint64_t now_ns = uint64_t(os_monotonic_get_ns());
+					if (now_ns - last_ns.load(std::memory_order_relaxed) > 5'000'000'000ull)
+					{
+						last_ns.store(now_ns, std::memory_order_relaxed);
+						U_LOG_W("fused warp degenerate view, standing down to straight");
+					}
 					warped = false;
 				}
 			}
@@ -1218,8 +1242,14 @@ xrt_result_t compositor::layer_commit(xrt_graphics_sync_handle_t sync_handle)
 			const auto depth_sbs = vk::Extent2D{depth_images[0].image.info().extent.width, depth_images[0].image.info().extent.height};
 			if (fused_ext.width * 2 != depth_sbs.width or fused_ext.height != depth_sbs.height)
 			{
-				U_LOG_W("pack standing down: fused per-eye %ux%u vs depth SBS %ux%u",
-				        fused_ext.width, fused_ext.height, depth_sbs.width, depth_sbs.height);
+				static std::atomic<uint64_t> last_ns{0};
+				uint64_t now_ns = uint64_t(os_monotonic_get_ns());
+				if (now_ns - last_ns.load(std::memory_order_relaxed) > 5'000'000'000ull)
+				{
+					last_ns.store(now_ns, std::memory_order_relaxed);
+					U_LOG_W("pack standing down: fused per-eye %ux%u vs depth SBS %ux%u",
+					        fused_ext.width, fused_ext.height, depth_sbs.width, depth_sbs.height);
+				}
 			}
 			else
 			{
@@ -1330,7 +1360,10 @@ xrt_result_t compositor::layer_commit(xrt_graphics_sync_handle_t sync_handle)
 	const vk::SemaphoreSubmitInfo sem_info{
 	        .semaphore = *sem,
 	        .value = ++sem_value,
-	        .stageMask = vk::PipelineStageFlagBits2::eComputeShader,
+	        // Fused warp writes color from the fragment stage; the
+	        // encoder wait must order after both fragment and compute
+	        // writes (signal scope, not just in-CB barriers).
+	        .stageMask = vk::PipelineStageFlagBits2::eAllCommands,
 	};
 
 	{

@@ -214,10 +214,11 @@ struct mesh_vert
 // through the gaze-centered density function. The overscan ring pushes
 // R whole coarse cells past each edge so edge quads stretch outside
 // the frustum and cover outward motion instead of clamping at the
-// screen edge. The bleed footprint covers the 2x2 block around each
-// tap, so the wider peripheral quads only shrink the collapse radius
-// out there — harmless (still a valid foreground-min; the ring is
-// motion margin only). Interior grid line j maps to s=(j-R)/qw before
+// screen edge. The bleed footprint covers the 3x3 block around each
+// tap (plus a wide 3x3 at up to 4-texel stride from the sec^2
+// footprint), so the wider peripheral quads still collapse silhouettes
+// out there — foreground-biased fill; the ring is motion margin
+// only). Interior grid line j maps to s=(j-R)/qw before
 // the density remap; with the y-up clip + positive viewport the output stays GL-ordered, which is what the foveation
 // tables and the packer expect. Winding is irrelevant (CULL_NONE).
 void build_mesh(uint32_t qw, uint32_t qh, uint32_t ring, std::vector<mesh_vert> & verts, std::vector<uint32_t> & indices)
@@ -258,7 +259,7 @@ vk::raii::DescriptorSetLayout make_fused_ds_layout(wivrn::vk_bundle & vk)
 {
 	// b0 depth sampler (vert), b1 color sampler (frag), b2 dst luma
 	// storage (frag), b3 dst chroma storage (frag), b4 tables SSBO
-	// (frag), b5 tables SSBO (vert, reserved for multi-scale bleed).
+	// (frag, shared foveation upload).
 	std::array bindings{
 	        vk::DescriptorSetLayoutBinding{
 	                .binding = 0,
@@ -289,12 +290,6 @@ vk::raii::DescriptorSetLayout make_fused_ds_layout(wivrn::vk_bundle & vk)
 	                .descriptorType = vk::DescriptorType::eStorageBuffer,
 	                .descriptorCount = 1,
 	                .stageFlags = vk::ShaderStageFlagBits::eFragment,
-	        },
-	        vk::DescriptorSetLayoutBinding{
-	                .binding = 5,
-	                .descriptorType = vk::DescriptorType::eStorageBuffer,
-	                .descriptorCount = 1,
-	                .stageFlags = vk::ShaderStageFlagBits::eVertex,
 	        },
 	};
 	vk::raii::DescriptorSetLayout res{
@@ -423,7 +418,10 @@ depth_reprojector::depth_reprojector(vk_bundle & vk, vk::Extent2D target_size, v
         reverse_z(reverse_z),
         extent(target_size),
         foveated_extent(foveated_size),
-        color_sampler(make_sampler(vk, vk::Filter::eLinear, "mesh warp color sampler")),
+        // Nearest: the fused fragment gathers with explicit texelFetch
+        // box averages (filter mode is ignored); Nearest avoids implying
+        // filtered taps.
+        color_sampler(make_sampler(vk, vk::Filter::eNearest, "mesh warp color sampler")),
         depth_sampler(make_sampler(vk, vk::Filter::eNearest, "mesh warp depth sampler"))
 {
 	// Push growth beyond the 128-byte guarantee: loud fail at init,
@@ -532,7 +530,7 @@ depth_reprojector::depth_reprojector(vk_bundle & vk, vk::Extent2D target_size, v
 	        },
 	        vk::DescriptorPoolSize{
 	                .type = vk::DescriptorType::eStorageBuffer,
-	                .descriptorCount = num_slots * 4,
+	                .descriptorCount = num_slots * 2,
 	        },
 	};
 	fused_pool = vk::raii::DescriptorPool{
@@ -684,13 +682,6 @@ bool depth_reprojector::reproject_fused(vk::raii::Device & device,
 	                .descriptorType = vk::DescriptorType::eStorageBuffer,
 	                .pBufferInfo = &tables_info,
 	        },
-	        vk::WriteDescriptorSet{
-	                .dstSet = fused_sets[slot][view],
-	                .dstBinding = 5,
-	                .descriptorCount = 1,
-	                .descriptorType = vk::DescriptorType::eStorageBuffer,
-	                .pBufferInfo = &tables_info,
-	        },
 	};
 	device.updateDescriptorSets(writes, {});
 
@@ -788,7 +779,7 @@ void depth_reprojector::reset_stats_queries(int slot, vk::raii::CommandBuffer & 
 {
 	// Outside any render pass (resets are illegal inside one): the
 	// compositor calls this at record start, the begin/end pairs land
-	// around each view's draw inside reproject.
+	// around each view's draw inside reproject_fused.
 	cmd.resetQueryPool(*stats_pool, uint32_t(slot * 2), 2);
 }
 

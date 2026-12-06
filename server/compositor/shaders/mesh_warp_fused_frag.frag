@@ -127,15 +127,15 @@ void main()
 		{
 			ivec2 p = ivec2(x0 + int(xx), y0 + int(yy));
 			p = clamp(p, ivec2(0), src_size - ivec2(1));
-			colour.rgb += texelFetch(src_color, p, 0).rgb;
+			colour += texelFetch(src_color, p, 0);
 			++count;
 		}
 	}
 	colour /= float(max(count, 1u));
-	// Alpha: source has none on this path (opaque-emitting, matching the
-	// plain warped chain); keep the channel at 1 so chroma/alpha packing
-	// below stays identical.
-	colour.a = 1.0;
+	// Alpha is preserved from the source (averaged like color), matching
+	// straight foveate (which carries sum.w). Depth layers are usually
+	// opaque (alpha 1), so this is a no-op there; ALPHA_BLEND + depth
+	// keeps transparency instead of crushing to opaque.
 	colour.rgb = rgb_to_ycbcr(from_linear_to_srgb(colour.rgb));
 
 	imageStore(dst_y, ivec3(out_xy, int(iz)), vec4(colour.x));
@@ -170,19 +170,20 @@ void main()
 			for (uint xx = 0u; xx < w2; xx += xs2)
 			{
 				ivec2 p = clamp(ivec2(cx0 + int(xx), cy0 + int(yy)), ivec2(0), src_size - ivec2(1));
-				vec3 c = texelFetch(src_color, p, 0).rgb;
-				sum.rgb += c;
+				sum += texelFetch(src_color, p, 0);
 				++c2;
 			}
 		}
-		sum.rgb /= float(max(c2, 1u));
+		float inv_c2 = 1.0 / float(max(c2, 1u));
+		sum *= inv_c2;
+		float avg_alpha = sum.a;
 		sum.rgb = rgb_to_ycbcr(from_linear_to_srgb(sum.rgb));
 		imageStore(dst_cbcr, ivec3(out_xy.x / 2, out_xy.y / 2, int(iz)), vec4(sum.y, sum.z, 0, 0));
 
 		if (alpha_width > 0)
 		{
 			int offset = alpha_width * int(iz);
-			imageStore(dst_y, ivec3(offset + out_xy.x / 2, out_xy.y / 2, 2), vec4(1.0, 0, 0, 0));
+			imageStore(dst_y, ivec3(offset + out_xy.x / 2, out_xy.y / 2, 2), vec4(avg_alpha, 0, 0, 0));
 			imageStore(dst_cbcr, ivec3(offset + out_xy.x / 2, out_xy.y / 2, 2), vec4(0.5, 0.5, 0, 0));
 		}
 	}

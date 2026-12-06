@@ -115,11 +115,11 @@ public:
 
 	// Solves + uploads the foveation tables for (src_rect, src_fov,
 	// flip_y) exactly like update_ubo/foveate, and returns the shape
-	// params for the warp mesh. Call BEFORE the warp (replaces
-	// uv_centers on the warped path); the post-warp foveate() call
-	// then hits its cache. Must be called with the warp target's
-	// rects/fovs (full render extents, dst fovs, flip_y=true for the
-	// GL-ordered warp target).
+	// params for the warp mesh (wire tables + push inputs from one
+	// snapshot). Call BEFORE the warp; the warped path consumes the
+	// sample directly and skips standalone foveate. Must be called
+	// with the warp target's rects/fovs (full render extents, dst
+	// fovs, flip_y=true for the GL-ordered warp target).
 	warped_sample begin_warped_frame(
 	        int slot,
 	        std::array<xrt_rect, 2> src_rect,

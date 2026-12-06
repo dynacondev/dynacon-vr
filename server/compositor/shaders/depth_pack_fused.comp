@@ -2,8 +2,7 @@
  * Fused depth pack: per-texel 1:1 linearize+quantize, no tables gather.
  * Input is the fused warp's foveated retained depth (same variable rate
  * as color by construction), so the MIN already mirrors color's
- * footprint upstream. Output is the same SBS Y/CbCr staging as
- * depth_pack.comp.
+ * footprint upstream. Output is the SBS Y/CbCr staging (layer 3).
  */
 
 #version 450

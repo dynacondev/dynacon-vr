@@ -25,7 +25,7 @@
 #include <array>
 #include <vulkan/vulkan_raii.hpp>
 
-// Push mirror of server/compositor/shaders/mesh_warp_{vert,frag}
+// Push mirror of server/compositor/shaders/mesh_warp_fused_{vert,frag}
 // WarpPush block: source clip -> target clip, plus depth/color
 // sampling params and the mesh bleed knob. mat4 arrays are
 // column-major on both sides: xrt_matrix_4x4::v copies straight
@@ -77,7 +77,7 @@ struct vk_bundle;
 // are shared across slots/eyes (raw coarse-grid params, remapped
 // per-eye in-shader; per-eye warp comes from push constants +
 // per-eye targets). Per-warp descriptor rewrites land in the commit's
-// rewrites land in the commit's slot, so overlapping submits never share
+// slot, so overlapping submits never share
 // CPU-written state (the safety story is slot ownership via
 // image-busy lifetime, not the commit tail).
 class depth_reprojector
@@ -179,8 +179,7 @@ private:
 	vk::raii::DescriptorPool fused_pool = nullptr;
 	// Per-(slot, eye): b0 depth sampler (vert), b1 color sampler
 	// (frag), b2 dst luma storage, b3 dst chroma storage, b4 tables
-	// SSBO (frag), b5 tables SSBO (vert, multi-scale bleed).
-	// Rewritten per warp.
+	// SSBO (frag, shared foveation upload). Rewritten per warp.
 	std::array<std::array<vk::DescriptorSet, 2>, num_slots> fused_sets;
 };
 } // namespace wivrn
