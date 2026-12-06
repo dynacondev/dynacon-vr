@@ -136,14 +136,6 @@ Default value: `true`
 Depth encoding of the submitting app: `true` = reverse-Z (X-Plane 12
 Vulkan). Normal-Z apps set `false` explicitly.
 
-### `fused`
-Default value: `true`
-
-Fused warp+foveate: warp directly into foveated targets (color straight
-to the encoder image, depth to a foveated retained target with a
-simplified pack). Plain warp→foveate→pack stays built as the fallback
-and for straight frames.
-
 ### `gpu-priority`
 Default value: `high`
 
@@ -161,7 +153,6 @@ default when the driver lacks support.
 	"reprojection": {
 		"enabled": true,
 		"source-reverse-z": true,
-		"fused": true,
 		"gpu-priority": "high"
 	}
 }

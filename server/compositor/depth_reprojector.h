@@ -85,56 +85,12 @@ class depth_reprojector
 public:
 	depth_reprojector(vk_bundle & vk, vk::Extent2D target_size, vk::Extent2D foveated_size, bool reverse_z);
 
-	// Warps one eye's layer images (generation pose/params) to
-	// dst_pose/dst_fov, recording into cmd. Slot selects the commit's
-	// per-slot scratch/sets (== compositor image index); view
-	// selects the eye. density_center is the foveated-density center
-	// for this eye in grid UV 0..1 (unflipped row order — the row flip
-	// applies downstream of the remap). Norm-rects map each eye's
-	// sub-image; the flip flags select the per-plane row order (true = caller rows are
-	// Vulkan-ordered, top row first). src_color/src_depth must already
-	// be in SHADER_READ_ONLY_OPTIMAL (same convention as the squasher
-	// and foveation inputs — the warp records no source-layout
-	// barrier). Color and retained-depth outputs both end in
-	// SHADER_READ_ONLY_OPTIMAL, ready to feed foveation (see get_views)
-	// and the packer (see get_depth_views). Returns false on degenerate
-	// input (caller falls back: no warp recorded, slot's ready flags
-	// untouched).
-	bool reproject(vk::raii::Device & device,
-	               vk::raii::CommandBuffer & cmd,
-	               int slot,
-	               int view,
-	               vk::ImageView src_color,
-	               vk::ImageView src_depth,
-	               const std::array<float, 4> & color_rect,
-	               const std::array<float, 4> & depth_rect,
-	               bool flip_color,
-	               bool flip_depth,
-	               const xrt_pose & src_pose,
-	               const xrt_fov & src_fov,
-	               float src_near_z,
-	               float src_far_z,
-	               const xrt_pose & dst_pose,
-	               const xrt_fov & dst_fov,
-	               const std::array<float, 2> & density_center,
-	               const std::array<float, 2> & fov_ab_x,
-	               const std::array<float, 2> & fov_ab_y);
-
-	std::array<vk::ImageView, 2> get_views(int slot);
-
-	// Warp scratch: per-eye target-view dense depth (sampled D32F,
-	// 1.0 = far for clipped pixels and sky — the mesh covers every
-	// other pixel), SHADER_READ_ONLY_OPTIMAL. Valid only
-	// after a recorded warp in this slot; consumed read-only by the
-	// depth packer. Slot-owned like everything above.
-	std::array<vk::ImageView, 2> get_depth_views(int slot);
-
 	void reset_stats_queries(int slot, vk::raii::CommandBuffer & cmd);
 	bool poll_stats(int slot, int view, uint64_t out[4]);
 
-	// Warp grid size (== target/encode allocation extent): the foveation
-	// warp_rect and the depth pack src extent must track this, never
-	// the stream staging size.
+	// Render size (solve source size): the foveation warp_rect spans
+	// this (never the stream staging size). The fused draw rasterizes
+	// at fused_extent below.
 	vk::Extent2D target_extent() const
 	{
 		return extent;
@@ -148,14 +104,14 @@ public:
 		return foveated_extent;
 	}
 
-	// Fused warp: same displacement as reproject, but the output fold
+	// Fused warp: displacement from the shared solve, output fold
 	// lands in foveated NDC and the fragment gathers per-foveated-texel
 	// (replacing standalone foveate). Color writes direct to the
 	// encoder image (dst_y/dst_cbcr 2DArray views); depth resolves to
 	// the foveated retained target. tables is the same per-slot buffer
 	// foveation uploads (read-only). alpha_width mirrors the foveation
 	// pipeline variant (0 or foveated_width/2). Returns false on
-	// degenerate input (caller falls back: plain chain or straight).
+	// degenerate input (caller falls back to straight: no warp recorded).
 	bool reproject_fused(vk::raii::Device & device,
 	                     vk::raii::CommandBuffer & cmd,
 	                     int slot,
@@ -194,52 +150,22 @@ private:
 	vk::raii::Sampler color_sampler = nullptr;
 	vk::raii::Sampler depth_sampler = nullptr;
 
-	// Per-(slot, eye) warped color targets (UNORM, sampled by
-	// foveation) + per-(slot, eye) retained occlusion/sampling
-	// depth (D32F, STORE, sampled by the packer). Color and depth
-	// both end SHADER_READ_ONLY between warps. Slot == compositor
-	// image index: the commit for images[i] only touches slot i, so a
-	// warp recording into slot i can never race a still-executing
-	// submit that used slot 1-i.
 	static constexpr size_t num_slots = 2;
-	std::array<std::array<bool, 2>, num_slots> warp_ready = {};
-	std::array<std::array<image_allocation, 2>, num_slots> target;
-	std::array<std::array<vk::raii::ImageView, 2>, num_slots> target_view{{{{nullptr, nullptr}}, {{nullptr, nullptr}}}};
-	std::array<std::array<image_allocation, 2>, num_slots> retained_depth;
-	std::array<std::array<vk::raii::ImageView, 2>, num_slots> retained_view{{{{nullptr, nullptr}}, {{nullptr, nullptr}}}};
-	std::array<std::array<vk::raii::ImageView, 2>, num_slots> depth_sampled_view{{{{nullptr, nullptr}}, {{nullptr, nullptr}}}};
-
-	// Shared mesh topology: static UV grid (+ overscan border ring),
-	// one copy for all slots/eyes. Host-written once at construction
-	// (VMA host-visible, device-preferred — a device-local + staging
-	// upload is the perf follow-up if the warp ever dominates).
-	buffer_allocation mesh_vertices;
-	buffer_allocation mesh_indices;
-	uint32_t mesh_index_count = 0;
-
-	vk::raii::DescriptorSetLayout ds_layout = nullptr;
-	vk::raii::PipelineLayout pipe_layout = nullptr;
-	vk::raii::Pipeline pipeline = nullptr;
-	vk::raii::DescriptorPool pool = nullptr;
-	// Per-(slot, eye): depth sampler + color sampler. Rewritten
-	// per warp (src views change per app frame). CPU rewrites are
-	// unordered by GPU barriers, so sharing one set across overlapping
-	// submits would race.
-	std::array<std::array<vk::DescriptorSet, 2>, num_slots> sets;
 
 	// Pipeline statistics for throttled perf triage (one query per
 	// (slot, view), reset at record start, begun/ended around the
-	// warp draw inside reproject, polled lazily like the timestamp
+	// warp draw inside reproject_fused, polled lazily like the timestamp
 	// queries). Counters, in increasing flag-bit order:
 	// input-assembly primitives, vertex-shader invocations,
 	// clipping primitives, fragment-shader invocations.
 	vk::raii::QueryPool stats_pool = nullptr;
 
-	// Fused chain (in addition to the plain chain above): foveated
-	// retained depth per (slot, eye) + shared fused mesh (foveated
-	// base grid + ring) + fused pipeline/layout/sets. Color needs no
-	// scratch (direct encoder imageStore). Slot-owned like the plain
-	// targets.
+	// Fused warp+foveate: foveated retained depth per (slot, eye) +
+	// shared foveated mesh (base grid + ring) + pipeline/layout/sets.
+	// Color needs no scratch (direct encoder imageStore). Slot-owned:
+	// the commit for images[i] only touches slot i, so a warp
+	// recording into slot i can never race a still-executing submit
+	// that used slot 1-i.
 	std::array<std::array<image_allocation, 2>, num_slots> fused_depth;
 	std::array<std::array<vk::raii::ImageView, 2>, num_slots> fused_view{{{{nullptr, nullptr}}, {{nullptr, nullptr}}}};
 	std::array<std::array<vk::raii::ImageView, 2>, num_slots> fused_sampled_view{{{{nullptr, nullptr}}, {{nullptr, nullptr}}}};
@@ -253,8 +179,8 @@ private:
 	vk::raii::DescriptorPool fused_pool = nullptr;
 	// Per-(slot, eye): b0 depth sampler (vert), b1 color sampler
 	// (frag), b2 dst luma storage, b3 dst chroma storage, b4 tables
-	// SSBO (frag). b5 reserved for the future vertex tables read
-	// (multi-scale bleed). Rewritten per fused warp.
+	// SSBO (frag), b5 tables SSBO (vert, multi-scale bleed).
+	// Rewritten per warp.
 	std::array<std::array<vk::DescriptorSet, 2>, num_slots> fused_sets;
 };
 } // namespace wivrn

@@ -275,11 +275,8 @@ if (WIVRN_BUILD_SERVER)
 		SHADERS
 			"${_monado_src}/src/xrt/auxiliary/render/shaders/layer.comp"
 			"${CMAKE_CURRENT_SOURCE_DIR}/compositor/shaders/foveation.comp"
-			"${CMAKE_CURRENT_SOURCE_DIR}/compositor/shaders/mesh_warp_vert.vert"
-			"${CMAKE_CURRENT_SOURCE_DIR}/compositor/shaders/mesh_warp_frag.frag"
 			"${CMAKE_CURRENT_SOURCE_DIR}/compositor/shaders/mesh_warp_fused_vert.vert"
 			"${CMAKE_CURRENT_SOURCE_DIR}/compositor/shaders/mesh_warp_fused_frag.frag"
-			"${CMAKE_CURRENT_SOURCE_DIR}/compositor/shaders/depth_pack.comp"
 			"${CMAKE_CURRENT_SOURCE_DIR}/compositor/shaders/depth_pack_fused.comp"
 		)
 

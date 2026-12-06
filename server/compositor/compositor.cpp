@@ -104,7 +104,6 @@ struct reprojection_switches
 {
 	bool enabled;
 	bool source_reverse_z;
-	bool fused;
 };
 
 const reprojection_switches & cached_reprojection_switches()
@@ -114,7 +113,6 @@ const reprojection_switches & cached_reprojection_switches()
 		return reprojection_switches{
 		        config.reprojection.enabled,
 		        config.reprojection.source_reverse_z,
-		        config.reprojection.fused,
 		};
 	}();
 	return switches;
@@ -929,7 +927,7 @@ xrt_result_t compositor::layer_commit(xrt_graphics_sync_handle_t sync_handle)
 	image_barriers.push_back(
 	        vk::ImageMemoryBarrier2{
 	                // Fused warp writes the encoder image from the fragment
-	                // stage (imageStore); plain foveate writes from compute.
+	                // stage (imageStore); straight foveate writes from compute.
 	                // One barrier covers both.
 	                .dstStageMask = vk::PipelineStageFlagBits2::eComputeShader | vk::PipelineStageFlagBits2::eFragmentShader,
 	                .dstAccessMask = vk::AccessFlagBits2::eShaderStorageWrite,
@@ -959,7 +957,6 @@ xrt_result_t compositor::layer_commit(xrt_graphics_sync_handle_t sync_handle)
 	// the warp output with the dst poses; otherwise the frame flows straight
 	// unchanged.
 	bool warped = false;
-	bool fused_warped = false;
 	std::array<to_headset::foveation_parameter, 2> fused_params{};
 	bool triage_time_warp = has_depth_src and depth_reprojection_enabled;
 	uint64_t triage_warp_start_ns = triage_time_warp ? uint64_t(os_monotonic_get_ns()) : 0;
@@ -1003,10 +1000,8 @@ xrt_result_t compositor::layer_commit(xrt_graphics_sync_handle_t sync_handle)
 			// harmless — scratch only).
 			//
 			// Single solve feeding both wire tables and mesh density:
-			// warp-target rects/frustums, GL-ordered. The post-warp
-			// foveate() below then hits its cache (same slot/rects/fovs)
-			// on the plain path; the fused path consumes the sample
-			// directly and skips standalone foveate.
+			// warp-target rects/frustums, GL-ordered. Consumed directly
+			// below; no standalone foveate on warped frames.
 			const auto warp_ext = reprojector.target_extent();
 			const std::array<xrt_rect, 2> warp_rect_for_tables{
 			        xrt_rect{.offset = {.w = 0, .h = 0}, .extent = {.w = int(warp_ext.width), .h = int(warp_ext.height)}},
@@ -1014,62 +1009,53 @@ xrt_result_t compositor::layer_commit(xrt_graphics_sync_handle_t sync_handle)
 			};
 			const auto warped_sample = foveation.begin_warped_frame(slot, warp_rect_for_tables, dst_fov);
 			// Fused warp writes color direct to the encoder image and
-			// depth to the foveated retained target: per-eye foveated
-			// size must match the encoder/depth-out per-eye size, and
-			// the app layer size must match the warp-target size (the
-			// tables spans are warp-target texel units; the fused
-			// gather re-centers them at the warped source location,
-			// which is 1:1 only when layer == target). Mismatch falls
-			// back to the plain chain loudly, never silently stretching
-			// or misaligning.
-			bool want_fused = use_fused_warp;
-			if (want_fused)
+			// depth to the foveated retained target. Sizes must match:
+			// per-eye foveated == encoder per-eye, depth SBS == 2x
+			// foveated, and app layer == warp target (tables spans are
+			// warp-target texel units re-centered at the warped source;
+			// 1:1 only when layer == target). Mismatch stands down to
+			// straight loudly, never silently stretching.
+			bool fused_ok = true;
 			{
 				const auto fused_ext = reprojector.fused_extent();
 				const auto enc_ext = images[slot].image.info().extent;
 				if (fused_ext.width != enc_ext.width or fused_ext.height != enc_ext.height)
 				{
-					U_LOG_W("fused warp standing down to plain chain: fused %ux%u vs encoder %ux%u",
+					U_LOG_W("warp standing down to straight: fused %ux%u vs encoder %ux%u",
 					        fused_ext.width, fused_ext.height, enc_ext.width, enc_ext.height);
-					want_fused = false;
+					fused_ok = false;
 				}
 				if (settings[3].enabled)
 				{
 					const auto depth_ext = depth_images[0].image.info().extent;
 					if (fused_ext.width * 2 != depth_ext.width or fused_ext.height != depth_ext.height)
 					{
-						U_LOG_W("fused warp standing down to plain chain: fused per-eye %ux%u vs depth SBS %ux%u",
+						U_LOG_W("warp standing down to straight: fused per-eye %ux%u vs depth SBS %ux%u",
 						        fused_ext.width, fused_ext.height, depth_ext.width, depth_ext.height);
-						want_fused = false;
+						fused_ok = false;
 					}
 				}
-				for (int view = 0; view < 2 && want_fused; ++view)
+				for (int view = 0; view < 2 && fused_ok; ++view)
 				{
 					const int app_w = int(view_info.app_w[view]);
 					const int app_h = int(view_info.app_h[view]);
-					// view_info.app_w/h are set from src_rect extents
-					// above (fast path) or the squashed canvas (which
-					// never carries depth, so fused never runs there).
-					// Require exact match; the triage log already
-					// records app vs requested sizes on change.
 					if (app_w != int(warp_ext.width) or app_h != int(warp_ext.height))
 					{
-						U_LOG_W("fused warp standing down to plain chain: app %dx%d vs warp target %ux%u (eye %d)",
+						U_LOG_W("warp standing down to straight: app %dx%d vs warp target %ux%u (eye %d)",
 						        app_w, app_h, warp_ext.width, warp_ext.height, view);
-						want_fused = false;
+						fused_ok = false;
 					}
 				}
 			}
-			warped = true;
-			fused_warped = false;
-			if (want_fused)
+			warped = false;
+			if (fused_ok)
 			{
-				fused_warped = true;
-				for (int view = 0; view < 2 && fused_warped; ++view)
+				bool ok = true;
+				for (int view = 0; view < 2 && ok; ++view)
 				{
 					const std::array<float, 2> ab_x{warped_sample.ab_x[view][0], warped_sample.ab_x[view][1]};
 					const std::array<float, 2> ab_y{warped_sample.ab_y[view][0], warped_sample.ab_y[view][1]};
-					fused_warped = reprojector.reproject_fused(
+					ok = reprojector.reproject_fused(
 					        vk.device,
 					        cmd,
 					        slot,
@@ -1094,82 +1080,17 @@ xrt_result_t compositor::layer_commit(xrt_graphics_sync_handle_t sync_handle)
 					        images[slot].view_cbcr,
 					        view_info.alpha ? int(reprojector.fused_extent().width / 2) : 0);
 				}
-				if (fused_warped)
+				if (ok)
 				{
 					warped = true;
 					fused_params = warped_sample.params;
 				}
 				else
 				{
-					// Fused degenerate: fall back to the plain chain
-					// (still warped, just not fused) so a single bad
-					// view never forces a straight frame. The fused
-					// draws above already began/ended the shared stats
-					// queries for any succeeded views: reset the slot's
-					// queries before the plain fallback draws (reset is
-					// legal outside any render pass here) so the second
-					// begin is not a validation error.
-					U_LOG_W("fused warp degenerate view, falling back to plain chain");
-					reprojector.reset_stats_queries(slot, cmd);
-					warped = true;
-					for (int view = 0; view < 2 && warped; ++view)
-					{
-						const std::array<float, 2> ab_x{warped_sample.ab_x[view][0], warped_sample.ab_x[view][1]};
-						const std::array<float, 2> ab_y{warped_sample.ab_y[view][0], warped_sample.ab_y[view][1]};
-						warped = reprojector.reproject(
-						        vk.device,
-						        cmd,
-						        slot,
-						        view,
-						        src[view],
-						        src_depth[view],
-						        src_color_nrect[view],
-						        src_depth_nrect[view],
-						        flip_color,
-						        flip_depth,
-						        src_pose[view],
-						        src_fov[view],
-						        src_near_z[view],
-						        src_far_z[view],
-						        dst_pose[view],
-						        dst_fov[view],
-						        warped_sample.density_centers[view],
-						        ab_x,
-						        ab_y);
-					}
-					fused_warped = false;
+					U_LOG_W("fused warp degenerate view, standing down to straight");
+					warped = false;
 				}
 			}
-			else
-			{
-				for (int view = 0; view < 2 && warped; ++view)
-				{
-					const std::array<float, 2> ab_x{warped_sample.ab_x[view][0], warped_sample.ab_x[view][1]};
-					const std::array<float, 2> ab_y{warped_sample.ab_y[view][0], warped_sample.ab_y[view][1]};
-					warped = reprojector.reproject(
-					        vk.device,
-					        cmd,
-					        slot,
-					        view,
-					        src[view],
-					        src_depth[view],
-					        src_color_nrect[view],
-					        src_depth_nrect[view],
-					        flip_color,
-					        flip_depth,
-					        src_pose[view],
-					        src_fov[view],
-					        src_near_z[view],
-					        src_far_z[view],
-					        dst_pose[view],
-					        dst_fov[view],
-					        warped_sample.density_centers[view],
-					        ab_x,
-					        ab_y);
-				}
-				fused_warped = false;
-			}
-			images[slot].has_fused = fused_warped;
 		}
 	}
 	// Remember for the encoder size triage (present path below).
@@ -1215,46 +1136,15 @@ xrt_result_t compositor::layer_commit(xrt_graphics_sync_handle_t sync_handle)
 
 	if (warped)
 	{
-		// The warp output carries this tick's predicted pose: publish
-		// it and foveate from the warp targets (full-eye, GL-ordered
-		// by construction) instead of the layer images. The fused path
-		// already wrote foveated color direct (and uploaded the tables
-		// pre-warp), so it skips standalone foveate and reuses the
-		// single-solve params for the wire.
+		// The fused warp already wrote foveated color direct (and
+		// uploaded the tables pre-warp), so it skips standalone
+		// foveate and reuses the single-solve params for the wire.
 		for (int view = 0; view < 2; ++view)
 		{
 			view_info.pose[view] = xrt_cast(dst_pose[view]);
 			view_info.fov[view] = xrt_cast(dst_fov[view]);
 		}
-		if (images[slot].has_fused)
-		{
-			view_info.foveation = fused_params;
-		}
-		else
-		{
-			const auto warp_rect_extent = reprojector.target_extent();
-			const std::array<xrt_rect, 2> warp_rect{
-			        xrt_rect{
-			                .offset = {.w = 0, .h = 0},
-			                .extent = {.w = int(warp_rect_extent.width), .h = int(warp_rect_extent.height)},
-			        },
-			        xrt_rect{
-			                .offset = {.w = 0, .h = 0},
-			                .extent = {.w = int(warp_rect_extent.width), .h = int(warp_rect_extent.height)},
-			        },
-			};
-			view_info.foveation = foveation.foveate(
-			        vk.device,
-			        cmd,
-			        slot,
-			        images[slot].view_y,
-			        images[slot].view_cbcr,
-			        true,
-			        reprojector.get_views(slot),
-			        warp_rect,
-			        dst_fov,
-			        view_info.alpha);
-		}
+		view_info.foveation = fused_params;
 	}
 	else
 	{
@@ -1272,14 +1162,13 @@ xrt_result_t compositor::layer_commit(xrt_graphics_sync_handle_t sync_handle)
 	}
 	cmd.writeTimestamp(vk::PipelineStageFlagBits::eBottomOfPipe, *query_pool, 3);
 
-	// Virtual-depth pack (stream 3): fused path packs 1:1 from the
-	// foveated retained depth (same variable rate as color); plain path
-	// does the foveated MIN-gather over full-res retained depth with
-	// the shared tables. Both linearise + quantize 2mm/LSB into the
-	// SBS staging image (layer 3). Runs only on warped frames with
-	// valid near/far; otherwise images[slot].has_depth stays false and the
-	// worker never touches the depth encoder (strict pairing: no stale
-	// virtual depth on the client).
+	// Virtual-depth pack (stream 3): per-texel 1:1 from the foveated
+	// retained depth (same variable rate as color). Linearise +
+	// quantize 2mm/LSB into the SBS staging image (layer 3). Runs only
+	// on warped frames with valid near/far; otherwise
+	// images[slot].has_depth stays false and the worker never touches
+	// the depth encoder (strict pairing: no stale virtual depth on
+	// the client).
 	images[slot].has_depth = false;
 	if (warped and settings[3].enabled)
 	{
@@ -1318,12 +1207,9 @@ xrt_result_t compositor::layer_commit(xrt_graphics_sync_handle_t sync_handle)
 		// decoded pixel by +335 codes under 709-full). The pack
 		// dispatch writes neutral 0.5 through the out_cbcr view instead.
 
-		// Fused: per-texel 1:1 from the foveated retained depth (same
-		// variable rate as color by construction), no tables gather.
-		// Plain: MIN-gather over full-res retained depth with the
-		// shared tables (same slot, read-only).
+		// Per-texel 1:1 from the fused retained depth (same variable
+		// rate as color by construction), no tables gather.
 		bool packed = false;
-		if (images[slot].has_fused)
 		{
 			const auto fused_depth_views = reprojector.get_fused_depth_views(slot);
 			// 1:1 correspondence: fused per-eye must match depth-out
@@ -1332,7 +1218,7 @@ xrt_result_t compositor::layer_commit(xrt_graphics_sync_handle_t sync_handle)
 			const auto depth_sbs = vk::Extent2D{depth_images[0].image.info().extent.width, depth_images[0].image.info().extent.height};
 			if (fused_ext.width * 2 != depth_sbs.width or fused_ext.height != depth_sbs.height)
 			{
-				U_LOG_W("fused pack standing down: fused per-eye %ux%u vs depth SBS %ux%u",
+				U_LOG_W("pack standing down: fused per-eye %ux%u vs depth SBS %ux%u",
 				        fused_ext.width, fused_ext.height, depth_sbs.width, depth_sbs.height);
 			}
 			else
@@ -1351,30 +1237,6 @@ xrt_result_t compositor::layer_commit(xrt_graphics_sync_handle_t sync_handle)
 				        *depth.out_cbcr,
 				        depth_sbs);
 			}
-		}
-		else
-		{
-			const auto depth_views = reprojector.get_depth_views(slot);
-			// Warp grid == render size: the pack foveated-gathers from
-			// full warp res down to depth res, using color's per-slot
-			// tables (foveate() ran above this commit — same slot, read-only
-			// here, never re-uploaded).
-			const auto warp_depth_extent = reprojector.target_extent();
-			packed = packer.pack(
-			            vk.device,
-			            cmd,
-			            slot,
-			            depth_views[0],
-			            depth_views[1],
-			            warp_depth_extent,
-			            src_near_z[0],
-			            src_far_z[0],
-			            src_near_z[1],
-			            src_far_z[1],
-			            *depth.out_y,
-			            *depth.out_cbcr,
-			            vk::Extent2D{depth_images[0].image.info().extent.width, depth_images[0].image.info().extent.height},
-			            foveation.tables_buffer(slot));
 		}
 		if (packed)
 		{
@@ -1429,8 +1291,8 @@ xrt_result_t compositor::layer_commit(xrt_graphics_sync_handle_t sync_handle)
 		{
 			image_barriers.push_back(
 			        vk::ImageMemoryBarrier2{
-			                // Fused warp writes from fragment, plain foveate
-			                // from compute: cover both producers.
+			                // Fused warp writes from fragment, straight
+			                // foveate from compute: cover both producers.
 			                .srcStageMask = vk::PipelineStageFlagBits2KHR::eComputeShader | vk::PipelineStageFlagBits2::eFragmentShader,
 			                .srcAccessMask = vk::AccessFlagBits2::eShaderStorageWrite,
 			                .dstStageMask = vk::PipelineStageFlagBits2::eAllCommands,
@@ -1768,8 +1630,7 @@ compositor::compositor(wivrn_session & session) :
                 vk::Extent2D{images[0].image.info().extent.width, images[0].image.info().extent.height},
                 cached_reprojection_switches().source_reverse_z),
         packer(vk),
-        depth_reprojection_enabled(cached_reprojection_switches().enabled),
-        use_fused_warp(cached_reprojection_switches().fused)
+        depth_reprojection_enabled(cached_reprojection_switches().enabled)
         // depth_images left default-constructed (empty) here and filled
         // below only when settings[3].enabled: no Vulkan depth staging
         // when the depth stream is disabled. All depth paths are guarded

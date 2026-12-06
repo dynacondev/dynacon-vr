@@ -2,9 +2,8 @@
  * WiVRn VR streaming
  * Copyright (C) 2026  Patrick Nicolas <patricknicolas@laposte.net>
  *
- * Fused mesh warp vertex stage: identical tap/displace to mesh_warp_vert
- * (defoveate tap from the shared solve, depth bleed, sky rule,
- * reverse-Z), but the output fold maps target clip into foveated NDC
+ * Fused mesh warp vertex stage: defoveate tap from the shared solve,
+ * depth bleed, sky rule, reverse-Z, then output fold to foveated NDC
  * so the rasterizer covers the foveated image directly. The fragment
  * then gathers per-foveated-texel (replacing standalone foveate).
  */
@@ -83,7 +82,7 @@ void main()
 	float m01 = min(min(min(c0.x, c0.y), min(c0.z, c0.w)), min(min(c1.x, c1.y), min(c1.z, c1.w)));
 	float m23 = min(min(min(c2.x, c2.y), min(c2.z, c2.w)), min(min(c3.x, c3.y), min(c3.z, c3.w)));
 	float outlier = min(m01, m23);
-	// Multi-scale bleed, same as the plain vert: wide MIN over the
+	// Multi-scale bleed, same as the vertex bleed: wide MIN over the
 	// sec^2 footprint (exactly 1 at the gaze, up to 4 peripherally),
 	// sparse by design (misses only streak, never invents).
 	{
