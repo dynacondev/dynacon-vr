@@ -91,7 +91,7 @@ void main()
 		float sec2x = 1.0 + tan(tx) * tan(tx);
 		float sec2y = 1.0 + tan(ty) * tan(ty);
 		vec2 wide_step = clamp(vec2(sec2x, sec2y), vec2(1.0), vec2(4.0)) * texel;
-		vec4 w0 = textureGather(src_depth, duv, 0);
+		vec4 w0 = g0; // identical tap (see above), reuse — one gather saved per vertex
 		vec4 w1 = textureGather(src_depth, duv + vec2(wide_step.x, 0.0), 0);
 		vec4 w2 = textureGather(src_depth, duv + vec2(0.0, wide_step.y), 0);
 		vec4 w3 = textureGather(src_depth, duv + wide_step, 0);

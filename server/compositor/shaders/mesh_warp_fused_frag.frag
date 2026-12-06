@@ -13,6 +13,14 @@
 
 #version 450
 
+// Early fragment tests: color leaves via imageStore side effects,
+// which a late depth test cannot roll back. Without this, two warped
+// triangles covering one pixel both store and last-completion wins —
+// depth says foreground while color flickers fg/bg at every fold.
+// Early-z kills occluded fragments before they execute the store, so
+// ROP primitive order makes foreground win deterministically.
+layout(early_fragment_tests) in;
+
 #define MAX_DIM 4097
 #define MAX_SAMPLES 4
 
@@ -191,12 +199,12 @@ void main()
 
 	if ((out_xy.x & 1) == 0 && (out_xy.y & 1) == 0)
 	{
-		// Chroma union over the displaced base: the neighbour spans
-		// share boundaries (adjacent spans are contiguous partitions),
-		// so the union is [min, max] of the edges — exact. Clamp the
-		// +2 table index to the foveated width (tables hold width+1
-		// valid entries). At rest jx0/jy0 are this texel, reproducing
-		// the plain union exactly.
+		// Chroma union over the displaced footprint: even-align the
+		// displaced base (the &1 gate above anchors chroma to even
+		// luma texels) and extend to the +3 edge so both displaced
+		// luma footprints are fully covered. At rest the base is this
+		// texel (already even) with the +2 edge, reproducing the
+		// plain union exactly.
 		uint ix2 = min(uint(jx0) + 2u, uint(img_size.x));
 		uint iy2 = min(uint(jy0) + 2u, uint(img_size.y));
 		uint ex2 = tables.fx[MAX_DIM * iz + ix2];
@@ -231,7 +239,11 @@ void main()
 		}
 		float inv_c2 = 1.0 / float(max(c2, 1u));
 		sum *= inv_c2;
-		float avg_alpha = sum.a;
+		// Alpha averaged over the luma support (colour.a survived the
+		// rgb overwrite above), matching straight foveate's per-span
+		// sum.w — the chroma union below is double-width and would
+		// mistint transparency edges.
+		float avg_alpha = colour.a;
 		sum.rgb = rgb_to_ycbcr(from_linear_to_srgb(sum.rgb));
 		imageStore(dst_cbcr, ivec3(out_xy.x / 2, out_xy.y / 2, int(iz)), vec4(sum.y, sum.z, 0, 0));
 
