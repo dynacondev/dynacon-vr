@@ -75,10 +75,10 @@ void main()
 		z = 1.0;
 
 	// Narrow 3x3 foreground-bias collapse: MIN over the 3x3 texel block
-	// centered on the tap. The four gathers sit at the diagonal
-	// half-texel offsets so their union stays vertex-symmetric at any
-	// sub-texel phase — a corner-anchored union shifts coverage with
-	// phase and drags asymmetrically under motion.
+	// around the tap texel. The four gathers sit at the diagonal
+	// half-texel offsets so their union is phase-invariant (same texels
+	// at every sub-texel phase) — a corner-anchored union shifts
+	// coverage with phase and drags asymmetrically under motion.
 	float zn = z * 2.0 - 1.0;
 	vec2 texel = 1.0 / vec2(textureSize(src_depth, 0));
 	vec2 h = 0.5 * texel;
@@ -93,8 +93,9 @@ void main()
 	float m01 = min(min(min(c0.x, c0.y), min(c0.z, c0.w)), min(min(c1.x, c1.y), min(c1.z, c1.w)));
 	float m23 = min(min(min(c2.x, c2.y), min(c2.z, c2.w)), min(min(c3.x, c3.y), min(c3.z, c3.w)));
 	float outlier = min(m01, m23);
-	// Wide symmetric MIN over the sec^2 footprint (exactly 1 texel at
-	// the gaze, up to 4 peripherally): diagonal quadrants at
+	// Wide symmetric MIN over the sec^2 footprint (~1 texel at the
+	// gaze, up to 4 peripherally; diagonal blocks reach Chebyshev
+	// distance 2 at some phases): diagonal quadrants at
 	// (+/-wx, +/-wy) so coverage is symmetric in all four directions.
 	// Peripheral quads span several source texels, so the narrow tier
 	// alone leaves background-depth verts unwelded and foreground
