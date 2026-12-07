@@ -86,7 +86,11 @@ void main()
 	// in the support votes, nearest wins. At the 1:1 centre the span
 	// is a single texel (exact); peripherally this keeps silhouettes
 	// instead of averaging fg/bg.
-	ivec2 src_size = textureSize(iz == 1 ? warped_depth_r : warped_depth_l, 0);
+	ivec2 src_size;
+	if (iz == 1)
+		src_size = textureSize(warped_depth_r, 0);
+	else
+		src_size = textureSize(warped_depth_l, 0);
 	float best = DEPTH_FAR;
 	for (uint yy = lymin; yy < lymax; ++yy)
 	{
@@ -94,8 +98,11 @@ void main()
 		{
 			ivec2 p = ivec2(int(xx), int(yy));
 			p = clamp(p, ivec2(0), src_size - ivec2(1));
-			float d = iz == 1 ? texelFetch(warped_depth_r, p, 0).x
-			                  : texelFetch(warped_depth_l, p, 0).x;
+			float d;
+			if (iz == 1)
+				d = texelFetch(warped_depth_r, p, 0).x;
+			else
+				d = texelFetch(warped_depth_l, p, 0).x;
 			best = min(best, d);
 		}
 	}
