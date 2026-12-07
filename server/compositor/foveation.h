@@ -96,35 +96,6 @@ public:
 	void update_tracking(const from_headset::tracking &);
 	void update_foveation_center_override(const from_headset::override_foveation_center &);
 
-	// Single solve feeding both the wire tables and the warp mesh:
-	// per-eye foveation shape (a,b) per axis, NDC centers, and the
-	// grid-UV density centers (with the vertical inversion baked so
-	// gaze-up lands at v=1). Solved from one gaze snapshot so the
-	// recorded push and the published tables agree; a gaze update
-	// landing between this publish and the post-warp foveate() can
-	// still re-solve the wire tables from the new gaze (one frame of
-	// gaze-delta misplacement, benign). Tracks foveation strength via
-	// the same solve_foveation/defoveate family the tables use.
-	struct warped_sample
-	{
-		std::array<to_headset::foveation_parameter, 2> params;
-		float ab_x[2][2] = {}; // [eye][0]=a, [1]=b for x axis (0,0 = identity/no-foveation)
-		float ab_y[2][2] = {}; // [eye][0]=a, [1]=b for y axis
-		std::array<std::array<float, 2>, 2> density_centers{};
-	};
-
-	// Solves + uploads the foveation tables for (src_rect, src_fov,
-	// flip_y) exactly like update_ubo/foveate, and returns the shape
-	// params for the warp mesh (wire tables + push inputs from one
-	// snapshot). Call BEFORE the warp; the warped path consumes the
-	// sample directly and skips standalone foveate. Must be called
-	// with the warp target's rects/fovs (full render extents, dst
-	// fovs, flip_y=true for the GL-ordered warp target).
-	warped_sample begin_warped_frame(
-	        int slot,
-	        std::array<xrt_rect, 2> src_rect,
-	        std::array<xrt_fov, 2> src_fov);
-
 	std::array<to_headset::foveation_parameter, 2> foveate(
 	        vk::raii::Device &,
 	        vk::raii::CommandBuffer & cmd,
@@ -136,16 +107,5 @@ public:
 	        std::array<xrt_rect, 2> src_rect,
 	        std::array<xrt_fov, 2> src_fov,
 	        bool alpha);
-
-	// Shared foveation tables for the depth packer: the same per-slot
-	// storage buffer color foveation uploads. Read-only; valid once
-	// foveate() ran this slot this commit (it owns the upload — the
-	// packer must not re-upload, or a gaze update landing between the
-	// two would skew depth against the already-sent color params).
-	vk::Buffer tables_buffer(int slot)
-	{
-		assert(slot >= 0 and slot < int(num_slots));
-		return vk::Buffer(gpu_buffers[slot]); // implicit operator T(), unambiguous
-	}
 };
 } // namespace wivrn
