@@ -29,13 +29,18 @@
 // The clip->clip product is folded on the CPU (one mat4-vector per
 // vertex instead of two). Column-major on both sides:
 // xrt_matrix_4x4::v copies straight across. reverse-Z rides a pipeline
-// specialization constant, not this block. 64 bytes, under the 128-byte
-// Vulkan minimum guarantee.
+// specialization constant, not this block.
+// flip_src_v normalizes orientation: the mesh clip is built in
+// GL-layout (uv.y=0 = frustum-down) while layer images may be stored
+// either way (flip_y). 1 = mirror the V tap so the scratch is always
+// GL-layout and the foveation tail always runs flip_y=true. 68 bytes,
+// under the 128-byte Vulkan minimum guarantee.
 struct warp_push
 {
 	xrt_matrix_4x4 clip_to_target; // vert: warp matrix. Frag: unused.
+	float flip_src_v; // 1 = mirror source V tap (Vulkan-stored source).
 };
-static_assert(sizeof(warp_push) == 64);
+static_assert(sizeof(warp_push) == 68);
 
 namespace wivrn
 {
@@ -74,8 +79,9 @@ public:
 	}
 
 	// Records the warp for one eye into cmd. src_color/src_depth are the
-	// layer images (full-image, any flip_y: the warp is
-	// orientation-agnostic, texel (i,j) -> scratch (i,j) at zero warp).
+	// layer's full images. flip_src_v mirrors the V tap when the layer
+	// is Vulkan-stored (flip_y=false) so the scratch is always GL-layout
+	// (uv.y=0 = frustum-down) and the foveation tail runs flip_y=true.
 	// Returns false on degenerate input (caller falls back to straight:
 	// nothing recorded).
 	bool reproject(vk::raii::Device & device,
@@ -84,6 +90,7 @@ public:
 	               int view,
 	               vk::ImageView src_color,
 	               vk::ImageView src_depth,
+	               bool flip_src_v,
 	               const xrt_pose & src_pose,
 	               const xrt_fov & src_fov,
 	               float src_near_z,

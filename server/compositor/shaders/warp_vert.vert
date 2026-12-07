@@ -18,6 +18,7 @@ layout(set = 0, binding = 0) uniform sampler2D src_depth;
 layout(push_constant) uniform WarpPush
 {
 	mat4 clip_to_target;
+	float flip_src_v;
 }
 push;
 
@@ -27,7 +28,10 @@ layout(location = 0) noperspective out vec2 src_uv;
 
 void main()
 {
-	vec2 duv = in_uv;
+	// GL-layout tap: the mesh clip below maps uv.y=0 to the frustum-down
+	// ray, so GL-stored layers (flip_y, row 0 = scene-down) sample
+	// directly while Vulkan-stored layers mirror V into the same space.
+	vec2 duv = vec2(in_uv.x, mix(in_uv.y, 1.0 - in_uv.y, flip_src_v));
 
 	float zraw = textureLod(src_depth, duv, 0.0).x;
 	float z = REVERSE_Z ? 1.0 - zraw : zraw;

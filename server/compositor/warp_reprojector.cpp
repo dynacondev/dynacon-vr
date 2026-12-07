@@ -517,6 +517,7 @@ bool warp_reprojector::reproject(vk::raii::Device & device,
                                  int view,
                                  vk::ImageView src_color,
                                  vk::ImageView src_depth,
+                                 bool flip_src_v,
                                  const xrt_pose & src_pose,
                                  const xrt_fov & src_fov,
                                  float src_near_z,
@@ -543,6 +544,7 @@ bool warp_reprojector::reproject(vk::raii::Device & device,
 
 	warp_push pc{};
 	math_matrix_4x4_multiply(&warp_vp, &render_inv_vp, &pc.clip_to_target);
+	pc.flip_src_v = flip_src_v ? 1.0f : 0.0f;
 	// A NaN pose (failed prediction that still returned success) would
 	// spray NaNs into gl_Position; stand down to straight instead.
 	for (float v : pc.clip_to_target.v)

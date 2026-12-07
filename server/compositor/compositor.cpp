@@ -400,10 +400,9 @@ xrt_result_t compositor::layer_commit(xrt_graphics_sync_handle_t sync_handle)
 {
 	u_graphics_sync_unref(&sync_handle);
 
-	// Commit triage (logging only, no behavior change): 5 s window
-	// counting commits (straight-only while reprojection is stripped),
-	// silent commit-path drops and inter-commit gaps over ~1.5x the
-	// display period.
+	// Warp triage (logging only, no behavior change): 5 s window
+	// counting commits, warped vs straight frames, silent commit-path
+	// drops and inter-commit gaps over ~1.5x the display period.
 	static std::atomic<uint64_t> triage_win_start_ns{0};
 	static std::atomic<uint64_t> triage_commits{0};
 	static std::atomic<uint64_t> triage_straight{0};
@@ -716,7 +715,7 @@ xrt_result_t compositor::layer_commit(xrt_graphics_sync_handle_t sync_handle)
 			if (now_ns - last_stand_down_ns.load(std::memory_order_relaxed) > 5'000'000'000ull)
 			{
 				last_stand_down_ns.store(now_ns, std::memory_order_relaxed);
-				U_LOG_W("squashing %u layers (no reprojection in stripped build), serving straight",
+				U_LOG_W("squashing %u layers (warp needs a single depth layer), serving straight",
 				        layer_accum.layer_count);
 			}
 		}
@@ -909,6 +908,9 @@ xrt_result_t compositor::layer_commit(xrt_graphics_sync_handle_t sync_handle)
 				triage_straight_alpha.fetch_add(1, std::memory_order_relaxed);
 				ok_gates = false;
 			}
+			// Counted once per commit (not per eye) so window rates
+			// stay comparable to the commit count.
+			bool size_fail = false;
 			for (int view = 0; view < 2 and ok_gates; ++view)
 			{
 				const int app_w = int(view_info.app_w[view]);
@@ -926,14 +928,17 @@ xrt_result_t compositor::layer_commit(xrt_graphics_sync_handle_t sync_handle)
 						U_LOG_W("warp standing down to straight: app %dx%d depth %dx%d vs warp target %ux%u (eye %d)",
 						        app_w, app_h, depth_w, depth_h, warp_ext.width, warp_ext.height, view);
 					}
-					triage_straight_size.fetch_add(1, std::memory_order_relaxed);
+					size_fail = true;
 					ok_gates = false;
 				}
 			}
+			if (size_fail)
+				triage_straight_size.fetch_add(1, std::memory_order_relaxed);
 			auto nrect_full = [](const std::array<float, 4> & r) {
 				return std::abs(r[0]) < 1e-5f and std::abs(r[1]) < 1e-5f and
 				       std::abs(r[2] - 1.0f) < 1e-5f and std::abs(r[3] - 1.0f) < 1e-5f;
 			};
+			bool config_fail = false;
 			for (int view = 0; view < 2 and ok_gates; ++view)
 			{
 				if (not nrect_full(src_color_nrect[view]) or not nrect_full(src_depth_nrect[view]))
@@ -945,10 +950,12 @@ xrt_result_t compositor::layer_commit(xrt_graphics_sync_handle_t sync_handle)
 						last_ns.store(now_ns, std::memory_order_relaxed);
 						U_LOG_W("warp standing down to straight: non-full norm_rect (eye %d)", view);
 					}
-					triage_straight_config.fetch_add(1, std::memory_order_relaxed);
+					config_fail = true;
 					ok_gates = false;
 				}
 			}
+			if (config_fail)
+				triage_straight_config.fetch_add(1, std::memory_order_relaxed);
 			warp_gates_passed = ok_gates;
 			if (ok_gates)
 			{
@@ -966,6 +973,7 @@ xrt_result_t compositor::layer_commit(xrt_graphics_sync_handle_t sync_handle)
 					        view,
 					        src[view],
 					        src_depth[view],
+					        not flip_y,
 					        src_pose[view],
 					        src_fov[view],
 					        src_near_z[view],
@@ -1033,11 +1041,10 @@ xrt_result_t compositor::layer_commit(xrt_graphics_sync_handle_t sync_handle)
 
 	if (warped)
 	{
-		// The warp wrote full-res scratch (color + retained depth); the
-		// existing foveation compute reads the scratch with the dst
-		// frustums (the scratch content lives in dst pose space) and the
-		// same flip_y (the warp preserves orientation: texel (i,j) maps
-		// to scratch (i,j) at zero warp).
+		// The warp wrote full-res GL-layout scratch (color + retained
+		// depth): the V tap mirrors Vulkan-stored sources, so scratch row
+		// 0 is always frustum-down and the tail runs flip_y=true. The
+		// content lives in dst pose space (dst frustums below).
 		const auto warp_ext = warper.extent();
 		const std::array<xrt_rect, 2> warp_rect{
 		        xrt_rect{.offset = {.w = 0, .h = 0}, .extent = {.w = int(warp_ext.width), .h = int(warp_ext.height)}},
@@ -1054,7 +1061,7 @@ xrt_result_t compositor::layer_commit(xrt_graphics_sync_handle_t sync_handle)
 		        slot,
 		        images[slot].view_y,
 		        images[slot].view_cbcr,
-		        flip_y,
+		        true,
 		        warper.warped_color_views(slot),
 		        warp_rect,
 		        dst_fov,
@@ -1117,17 +1124,17 @@ xrt_result_t compositor::layer_commit(xrt_graphics_sync_handle_t sync_handle)
 		// of silently stretching.
 		bool packed = false;
 		{
-			const auto warp_ext = warper.extent();
-			const auto depth_sbs = vk::Extent2D{depth_images[0].image.info().extent.width, depth_images[0].image.info().extent.height};
-			if (warp_ext.width * 2 != depth_sbs.width or warp_ext.height != depth_sbs.height)
+			const auto stream_ext = images[slot].image.info().extent;
+			const auto depth_sbs = vk::Extent2D{depth_images[slot].image.info().extent.width, depth_images[slot].image.info().extent.height};
+			if (stream_ext.width * 2 != depth_sbs.width or stream_ext.height != depth_sbs.height)
 			{
 				static std::atomic<uint64_t> last_ns{0};
 				uint64_t now_ns = uint64_t(os_monotonic_get_ns());
 				if (now_ns - last_ns.load(std::memory_order_relaxed) > 5'000'000'000ull)
 				{
 					last_ns.store(now_ns, std::memory_order_relaxed);
-					U_LOG_W("pack standing down: warp per-eye %ux%u vs depth SBS %ux%u",
-					        warp_ext.width, warp_ext.height, depth_sbs.width, depth_sbs.height);
+					U_LOG_W("pack standing down: stream per-eye %ux%u vs depth SBS %ux%u",
+					        stream_ext.width, stream_ext.height, depth_sbs.width, depth_sbs.height);
 				}
 				triage_pack_standdown.fetch_add(1, std::memory_order_relaxed);
 			}
@@ -1538,7 +1545,7 @@ compositor::compositor(wivrn_session & session) :
         foveation(vk, images[0].image.info().extent),
         warper(
                 vk,
-                vk::Extent2D{images[0].image.info().extent.width, images[0].image.info().extent.height},
+                vk::Extent2D{render_extent(session.get_info()).width, render_extent(session.get_info()).height},
                 cached_warp_switches().source_reverse_z,
                 cached_warp_switches().enabled),
         depth_pack(vk),
