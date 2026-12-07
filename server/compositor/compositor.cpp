@@ -39,7 +39,9 @@
 #include "utils/method.h"
 #include "utils/wivrn_trace.h"
 
+#include <algorithm>
 #include <atomic>
+#include <cmath>
 #include <format>
 #include <string>
 
@@ -421,6 +423,11 @@ xrt_result_t compositor::layer_commit(xrt_graphics_sync_handle_t sync_handle)
 	static std::atomic<uint64_t> triage_straight_predict{0};
 	static std::atomic<uint64_t> triage_straight_degenerate{0};
 	static std::atomic<uint64_t> triage_pack_standdown{0};
+	// Max per-commit warp magnitude (fixed-point): src->dst orientation
+	// delta in millidegrees and position delta in micrometers, max over
+	// both eyes. Lets the triage line discriminate small vs large warps.
+	static std::atomic<uint64_t> triage_warp_dang_mdeg_max{0};
+	static std::atomic<uint64_t> triage_warp_dpos_um_max{0};
 	static std::atomic<uint64_t> triage_drop_busy{0};
 	static std::atomic<uint64_t> triage_drop_acquire{0};
 	static std::atomic<uint64_t> triage_gap_over{0};
@@ -473,6 +480,8 @@ xrt_result_t compositor::layer_commit(xrt_graphics_sync_handle_t sync_handle)
 		uint64_t triage_n_straight_predict = triage_straight_predict.exchange(0, std::memory_order_relaxed);
 		uint64_t triage_n_straight_degenerate = triage_straight_degenerate.exchange(0, std::memory_order_relaxed);
 		uint64_t triage_n_pack_standdown = triage_pack_standdown.exchange(0, std::memory_order_relaxed);
+		uint64_t triage_n_warp_dang_mdeg = triage_warp_dang_mdeg_max.exchange(0, std::memory_order_relaxed);
+		uint64_t triage_n_warp_dpos_um = triage_warp_dpos_um_max.exchange(0, std::memory_order_relaxed);
 		uint64_t triage_n_drop_busy = triage_drop_busy.exchange(0, std::memory_order_relaxed);
 		uint64_t triage_n_drop_acquire = triage_drop_acquire.exchange(0, std::memory_order_relaxed);
 		uint64_t triage_n_gap_over = triage_gap_over.exchange(0, std::memory_order_relaxed);
@@ -497,7 +506,7 @@ xrt_result_t compositor::layer_commit(xrt_graphics_sync_handle_t sync_handle)
 		uint64_t triage_n_sender_max = video_encoder::sender_max_depth.exchange(0, std::memory_order_relaxed);
 		uint64_t triage_n_sender_empty = video_encoder::sender_empty_spans.exchange(0, std::memory_order_relaxed);
 		uint64_t triage_n_wedge = video_encoder::wedge_timeouts.exchange(0, std::memory_order_relaxed);
-		U_LOG_I("warp triage (5 s): commits %llu warped %llu straight %llu no_depth %llu multilayer %llu multilayer_depth %llu alpha %llu disabled %llu size %llu config %llu predict %llu degenerate %llu pack_standdown %llu drop_busy %llu drop_acquire %llu gap_over %llu gap_worst_ms %.2f drop_present %llu query_miss %llu wedge %llu presented %llu skipped_idr %llu skipped_busy %llu depth_presented %llu enc_data %llu enc_empty %llu sender_max %llu sender_empty %llu fid_stall %llu",
+		U_LOG_I("warp triage (5 s): commits %llu warped %llu straight %llu no_depth %llu multilayer %llu multilayer_depth %llu alpha %llu disabled %llu size %llu config %llu predict %llu degenerate %llu pack_standdown %llu drop_busy %llu drop_acquire %llu gap_over %llu gap_worst_ms %.2f drop_present %llu query_miss %llu wedge %llu presented %llu skipped_idr %llu skipped_busy %llu depth_presented %llu enc_data %llu enc_empty %llu sender_max %llu sender_empty %llu fid_stall %llu warp_dang_max_deg %.1f warp_dpos_max_mm %.1f",
 		        (unsigned long long)triage_n_commits,
 		        (unsigned long long)triage_n_warped,
 		        (unsigned long long)triage_n_straight,
@@ -526,7 +535,9 @@ xrt_result_t compositor::layer_commit(xrt_graphics_sync_handle_t sync_handle)
 		        (unsigned long long)triage_n_enc_empty,
 		        (unsigned long long)triage_n_sender_max,
 		        (unsigned long long)triage_n_sender_empty,
-		        (unsigned long long)triage_n_fid_stall);
+		        (unsigned long long)triage_n_fid_stall,
+		        double(triage_n_warp_dang_mdeg) / 1000.0,
+		        double(triage_n_warp_dpos_um) / 1000.0);
 		if (triage_n_gap_over)
 		{
 			U_LOG_W("warp triage: %llu commit gaps over 1.5x period in 5 s window, worst %.2f ms",
@@ -881,6 +892,30 @@ xrt_result_t compositor::layer_commit(xrt_graphics_sync_handle_t sync_handle)
 				m_relation_chain_push_relation(&xrc, &head);
 				m_relation_chain_resolve(&xrc, &rel);
 				dst_pose[view] = rel.pose;
+			}
+
+			// Warp magnitude telemetry (max over eyes, fixed-point).
+			for (int view = 0; view < 2; ++view)
+			{
+				const auto & q0 = src_pose[view].orientation;
+				const auto & q1 = dst_pose[view].orientation;
+				float dot = std::abs(q0.x * q1.x + q0.y * q1.y + q0.z * q1.z + q0.w * q1.w);
+				float ang_rad = 2.0f * std::acos(std::min(dot, 1.0f));
+				uint64_t mdeg = uint64_t(ang_rad * float(180000.0 / M_PI));
+				uint64_t prev_ang = triage_warp_dang_mdeg_max.load(std::memory_order_relaxed);
+				while (mdeg > prev_ang and
+				       not triage_warp_dang_mdeg_max.compare_exchange_weak(prev_ang, mdeg, std::memory_order_relaxed))
+				{
+				}
+				const auto & p0 = src_pose[view].position;
+				const auto & p1 = dst_pose[view].position;
+				float dx = p1.x - p0.x, dy = p1.y - p0.y, dz = p1.z - p0.z;
+				uint64_t um = uint64_t(std::sqrt(dx * dx + dy * dy + dz * dz) * 1e6f);
+				uint64_t prev_pos = triage_warp_dpos_um_max.load(std::memory_order_relaxed);
+				while (um > prev_pos and
+				       not triage_warp_dpos_um_max.compare_exchange_weak(prev_pos, um, std::memory_order_relaxed))
+				{
+				}
 			}
 			// Gate stack (loud stand-down to straight, never distorted):
 			// fast path only (squashed canvases have no depth pairing),

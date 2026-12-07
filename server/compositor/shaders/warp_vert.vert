@@ -70,17 +70,37 @@ void main()
 	// motion smears the edge texel instead of opening a hole. Interior
 	// verts are untouched (clamping them would fold triangles). Exact
 	// float compares are safe: border UVs are exactly 0.0/1.0 from the
-	// grid build. w<=0 still clips (no mirror-project wrap).
+	// grid build. Applied below to the w>0 path only.
 	vec2 ndc = result.xy / max(result.w, 1e-9);
 	if (in_uv.x == 0.0 || in_uv.x == 1.0 || in_uv.y == 0.0 || in_uv.y == 1.0)
 		ndc = clamp(ndc, vec2(-1.0), vec2(1.0));
 
 	// FAR stays FAR: clamp behind-far instead of wrapping.
+	float zc = result.z;
 	if (result.w > 0.0)
-		result.z = min(result.z, result.w);
+		zc = min(result.z, result.w);
+
+	// W<=0 (behind the target camera) has no valid projection: the
+	// divide above mirror-scales interior verts and the unclamped z
+	// sweeps depth through the w=0 singularity, so poisoned triangles
+	// beat LEQUAL in bands. Collapse to a far-depth frustum-edge point
+	// instead: sign-correct Chebyshev direction keeps the exit edge,
+	// far depth loses the retained test so valid content always wins.
+	vec2 clip_xy = ndc * result.w;
+	float clip_z = (zc + result.w) * 0.5;
+	float clip_w = result.w;
+	if (result.w <= 0.0)
+	{
+		vec2 axy = vec2(abs(result.xy.x), abs(result.xy.y));
+		vec2 dir = result.xy / max(max(axy.x, axy.y), 1e-9);
+		dir = clamp(dir, vec2(-1.0), vec2(1.0));
+		clip_xy = dir * 1e-6;
+		clip_z = 1e-6;
+		clip_w = 1e-6;
+	}
 
 	// GL-style clip remapped to Vulkan depth (0..1) for gl_Position;
 	// the frustum fold on the CPU is GL-style to match.
-	gl_Position = vec4(ndc * result.w, (result.z + result.w) * 0.5, result.w);
+	gl_Position = vec4(clip_xy, clip_z, clip_w);
 	src_uv = in_uv;
 }

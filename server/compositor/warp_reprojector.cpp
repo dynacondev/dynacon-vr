@@ -581,8 +581,11 @@ bool warp_reprojector::reproject(vk::raii::Device & device,
 	};
 	device.updateDescriptorSets(writes, {});
 
-	// No color clear: full coverage relies on the watertight mesh +
-	// perimeter pin (color loadOp DONT_CARE). Depth clears to far via
+	// No full-coverage assumption on color: the leading-edge
+	// disocclusion strip and any w<=0 islands have no quads, so loadOp
+	// CLEARs to opaque black — holes read as honest black (which the
+	// foveation tail smears and the encoder spends ~nothing on) instead
+	// of stale previous-frame slot garbage. Depth clears to far via
 	// loadOp — required, not optional: the first LEQUAL test per pixel
 	// needs a defined far value. Both are render-pass loadOps, not
 	// extra clear passes.
@@ -630,11 +633,12 @@ bool warp_reprojector::reproject(vk::raii::Device & device,
 
 	vk::ClearValue clear_depth{};
 	clear_depth.depthStencil = vk::ClearDepthStencilValue{1.0f, 0};
-	vk::ClearValue clear_color{}; // ignored: loadOp DONT_CARE
+	vk::ClearValue clear_color{};
+	clear_color.color = vk::ClearColorValue{std::array<float, 4>{0.0f, 0.0f, 0.0f, 1.0f}};
 	vk::RenderingAttachmentInfo color_attachment{
 	        .imageView = *color_attach_view[slot][view],
 	        .imageLayout = vk::ImageLayout::eColorAttachmentOptimal,
-	        .loadOp = vk::AttachmentLoadOp::eDontCare,
+	        .loadOp = vk::AttachmentLoadOp::eClear,
 	        .storeOp = vk::AttachmentStoreOp::eStore,
 	        .clearValue = clear_color,
 	};
