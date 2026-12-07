@@ -19,6 +19,7 @@
 #pragma once
 
 #include "vk/allocation.h"
+#include "foveation.h"
 
 #include "xrt/xrt_defines.h"
 
@@ -28,31 +29,36 @@
 // Push mirror of server/compositor/shaders/warp_vert.vert.
 // The clip->clip product is folded on the CPU (one mat4-vector per
 // vertex instead of two). Column-major on both sides:
-// xrt_matrix_4x4::v copies straight across. reverse-Z rides a pipeline
-// specialization constant, not this block.
-// flip_src_v normalizes orientation: the mesh clip is built in
-// GL-layout (uv.y=0 = frustum-down) while layer images may be stored
-// either way (flip_y). 1 = mirror the V tap so the scratch is always
-// GL-layout and the foveation tail always runs flip_y=true. 68 bytes,
-// under the 128-byte Vulkan minimum guarantee.
+// xrt_matrix_4x4::v copies straight across. reverse-Z and the density
+// lambdas ride pipeline specialization constants, not this block.
+// (a,b,c) ride the push (per-eye, per-commit): the mesh is a shared
+// uniform grid in foveated s-space, defoveated per-eye in-shader.
+// 96 bytes, under the 128-byte Vulkan minimum guarantee.
 struct warp_push
 {
 	xrt_matrix_4x4 clip_to_target; // vert: warp matrix. Frag: unused.
-	float flip_src_v; // 1 = mirror source V tap (Vulkan-stored source).
+	float density_c[2]; // NDC center (cx, cy), tables-solve convention
+	float fov_ab_x[2]; // (a,b) foveation shape, x axis, this eye (0,0 = identity)
+	float fov_ab_y[2]; // (a,b) foveation shape, y axis, this eye
+	float flip_src_v; // 1 = mirror V tap (Vulkan-stored source)
+	float pad0;
 };
-static_assert(sizeof(warp_push) == 68);
+static_assert(sizeof(warp_push) == 96);
 
 namespace wivrn
 {
 struct vk_bundle;
 
-// Baseline full-res mesh reprojection: every commit carrying depth warps
-// the layer's own color+depth from its generation pose to the latest
-// predicted pose, at full render resolution with a uniform 1-quad-per
-// pixel grid (slow, deliberately: sharpness first). No foveated density,
-// no tables, no bleed varying. One graphics pass per eye into full-res
-// scratch (color RGBA8 + retained D32F); the existing foveation compute
-// runs after on the scratch, unchanged.
+// Baseline mesh reprojection: every commit carrying depth warps the
+// layer's own color+depth from its generation pose to the latest
+// predicted pose, at full render resolution. The mesh is a shared
+// uniform grid in foveated s-space (sized at the stream size, plus an
+// overscan ring), defoveated per-eye in-shader through the same
+// (a,b,lambda,c) the color foveation tables are solved from — 1px
+// centers at the gaze point, sparse periphery. One graphics pass per
+// eye into full-res scratch (color RGBA8 + retained D32F, no output
+// fold); the existing foveation compute runs after on the scratch,
+// unchanged.
 //
 // Per-vertex narrow 3x3 depth MIN (foreground-bias collapse) + LEQUAL
 // retained depth: foreground reprojects exactly, background triangles
@@ -70,20 +76,22 @@ struct vk_bundle;
 class warp_reprojector
 {
 public:
-	warp_reprojector(vk_bundle & vk, vk::Extent2D render_size, bool reverse_z, bool enable_warp);
+	warp_reprojector(vk_bundle & vk, vk::Extent2D render_size, vk::Extent2D foveated_size, bool reverse_z, bool enable_warp);
 
-	// Full-res warp size (== render size, never the stream size).
+	// Full-res warp size (== render size, never the stream size). The
+	// mesh grid is foveated_size (== stream size): uniform in foveated
+	// s-space, defoveated per-eye in-shader to 1px centers.
 	vk::Extent2D extent() const
 	{
 		return extent_;
 	}
 
-	// Records the warp for one eye into cmd. src_color/src_depth are the
-	// layer's full images. flip_src_v mirrors the V tap when the layer
-	// is Vulkan-stored (flip_y=false) so the scratch is always GL-layout
-	// (uv.y=0 = frustum-down) and the foveation tail runs flip_y=true.
-	// Returns false on degenerate input (caller falls back to straight:
-	// nothing recorded).
+	// Records the warp for one eye into cmd. density carries the
+	// per-eye foveated shape (a,b,c) solved for the dst frustums;
+	// flip_src_v mirrors the V tap when the layer is Vulkan-stored so
+	// the scratch is always GL-layout and the foveation tail runs
+	// flip_y=true. Returns false on degenerate input (caller falls back
+	// to straight: nothing recorded).
 	bool reproject(vk::raii::Device & device,
 	               vk::raii::CommandBuffer & cmd,
 	               int slot,
@@ -91,6 +99,7 @@ public:
 	               vk::ImageView src_color,
 	               vk::ImageView src_depth,
 	               bool flip_src_v,
+	               const foveation::eye_density & density,
 	               const xrt_pose & src_pose,
 	               const xrt_fov & src_fov,
 	               float src_near_z,

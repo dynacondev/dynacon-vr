@@ -614,6 +614,59 @@ void foveation::update_ubo(
 	vmaCopyMemoryToAllocation(vk_allocator::instance(), &ubo, gpu_buffers[slot], 0, sizeof(ubo));
 }
 
+foveation::density_sample foveation::solve_density(const std::array<xrt_fov, 2> & fovs, vk::Extent2D src_size)
+{
+	// Snapshot first, solve unlocked: per-commit gaze, no slot state.
+	xrt_quat gaze_snapshot;
+	float eye_x_snapshot[2];
+	from_headset::override_foveation_center manual_snapshot;
+	{
+		std::lock_guard lock(mutex);
+		gaze_snapshot = gaze;
+		eye_x_snapshot[0] = eye_x[0];
+		eye_x_snapshot[1] = eye_x[1];
+		manual_snapshot = manual_foveation;
+	}
+
+	auto e = yaw_pitch(gaze_snapshot);
+	if (manual_snapshot.enabled)
+		e.y = manual_snapshot.pitch;
+
+	density_sample sample{};
+	for (size_t i = 0; i < 2; ++i)
+	{
+		const auto & fov = fovs[i];
+		auto distance = manual_snapshot.enabled ? manual_snapshot.distance : convergence_distance;
+		auto angle_x = convergence_angle(distance, eye_x_snapshot[i], -e.x);
+		float cx = angles_to_center(angle_x, fov.angle_left, fov.angle_right);
+		auto angle_y = -e.y;
+		if (is_zero_quat(gaze_snapshot) and not manual_snapshot.enabled)
+			angle_y += angle_offset;
+		float cy = angles_to_center(-angle_y, fov.angle_up, fov.angle_down);
+
+		sample.eye[i].c[0] = cx;
+		sample.eye[i].c[1] = cy;
+
+		// Same gate as the tail (compute_params): no solve when the
+		// foveated size already covers the source on that axis.
+		if (foveated_size.width < src_size.width)
+		{
+			float scale = float(foveated_size.width) / float(src_size.width);
+			auto [a, b] = solve_foveation(scale, cx);
+			sample.eye[i].ab_x[0] = a;
+			sample.eye[i].ab_x[1] = b;
+		}
+		if (foveated_size.height < src_size.height)
+		{
+			float scale = float(foveated_size.height) / float(src_size.height);
+			auto [a, b] = solve_foveation(scale, cy);
+			sample.eye[i].ab_y[0] = a;
+			sample.eye[i].ab_y[1] = b;
+		}
+	}
+	return sample;
+}
+
 std::array<to_headset::foveation_parameter, 2> foveation::foveate(
         vk::raii::Device & device,
         vk::raii::CommandBuffer & cmd,

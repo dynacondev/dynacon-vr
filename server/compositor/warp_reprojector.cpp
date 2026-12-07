@@ -205,34 +205,40 @@ struct mesh_vert
 	float uv[2];
 };
 
-// Uniform full-res grid: (W+1)*(H+1) verts, W*H*6 indices. 1 quad per
-// source pixel — slow, deliberately: every depth silhouette lands on a
-// real vertex so the narrow MIN collapse is exact. Border UVs are
-// exactly 0.0/1.0 (the vertex shader pins those to the frustum edge).
-void build_mesh(uint32_t w, uint32_t h, std::vector<mesh_vert> & verts, std::vector<uint32_t> & indices)
+// Foveated-density grid in raw s-space: (qw+2R+1)*(qh+2R+1) verts,
+// (qw+2R)*(qh+2R)*6 indices. Interior spans [0,1], the ring extends
+// whole grid cells beyond each edge (the density remap extrapolates
+// monotonically, so the ring stays sealed outside the frustum).
+// Frustum-edge verts are exactly 0.0/1.0, which the vertex perimeter
+// pin tests. Winding is irrelevant (CULL_NONE).
+void build_mesh(uint32_t qw, uint32_t qh, uint32_t ring, std::vector<mesh_vert> & verts, std::vector<uint32_t> & indices)
 {
-	verts.resize(size_t(w + 1) * (h + 1));
-	indices.resize(size_t(w) * h * 6);
-	for (uint32_t y = 0; y < h; y++)
+	const uint32_t gw = qw + 2 * ring;
+	const uint32_t gh = qh + 2 * ring;
+	verts.resize(size_t(gw + 1) * (gh + 1));
+	indices.resize(size_t(gw) * gh * 6);
+	for (uint32_t y = 0; y < gh; y++)
 	{
-		for (uint32_t x = 0; x < w; x++)
+		for (uint32_t x = 0; x < gw; x++)
 		{
-			const size_t offset = (size_t(y) * w + x) * 6;
-			indices[offset + 0] = (y + 0) * (w + 1) + (x + 0);
-			indices[offset + 1] = (y + 1) * (w + 1) + (x + 0);
-			indices[offset + 2] = (y + 0) * (w + 1) + (x + 1);
-			indices[offset + 3] = (y + 0) * (w + 1) + (x + 1);
-			indices[offset + 4] = (y + 1) * (w + 1) + (x + 0);
-			indices[offset + 5] = (y + 1) * (w + 1) + (x + 1);
+			const size_t offset = (size_t(y) * gw + x) * 6;
+			indices[offset + 0] = (y + 0) * (gw + 1) + (x + 0);
+			indices[offset + 1] = (y + 1) * (gw + 1) + (x + 0);
+			indices[offset + 2] = (y + 0) * (gw + 1) + (x + 1);
+			indices[offset + 3] = (y + 0) * (gw + 1) + (x + 1);
+			indices[offset + 4] = (y + 1) * (gw + 1) + (x + 0);
+			indices[offset + 5] = (y + 1) * (gw + 1) + (x + 1);
 		}
 	}
-	for (uint32_t j = 0; j < h + 1; j++)
+	for (uint32_t j = 0; j < gh + 1; j++)
 	{
-		for (uint32_t i = 0; i < w + 1; i++)
+		for (uint32_t i = 0; i < gw + 1; i++)
 		{
-			mesh_vert & v = verts[size_t(j) * (w + 1) + i];
-			v.uv[0] = float(i) / float(w);
-			v.uv[1] = float(j) / float(h);
+			mesh_vert & v = verts[size_t(j) * (gw + 1) + i];
+			// Raw grid params in s-space: interior spans [0,1], the
+			// ring extends whole cells beyond each edge.
+			v.uv[0] = (float(i) - float(ring)) / float(qw);
+			v.uv[1] = (float(j) - float(ring)) / float(qh);
 		}
 	}
 }
@@ -383,7 +389,7 @@ vk::raii::Pipeline make_warp_pipeline(
 namespace wivrn
 {
 
-warp_reprojector::warp_reprojector(vk_bundle & vk, vk::Extent2D render_size, bool reverse_z, bool enable_warp) :
+warp_reprojector::warp_reprojector(vk_bundle & vk, vk::Extent2D render_size, vk::Extent2D foveated_size, bool reverse_z, bool enable_warp) :
         reverse_z(reverse_z),
         warp_enabled(enable_warp),
         extent_(render_size),
@@ -428,9 +434,16 @@ warp_reprojector::warp_reprojector(vk_bundle & vk, vk::Extent2D render_size, boo
 		}
 	}
 	{
+		// Foveated-density grid at stream size: uniform in foveated
+		// s-space, defoveated per-eye in-shader to 1px centers (R5:
+		// Q comes from the same foveated size the tail uses, so the
+		// center-spacing derivation holds exactly). 16-cell overscan
+		// ring for motion margin; any future dynamic-resolution path
+		// must rebuild the mesh alongside the pipeline.
+		static constexpr uint32_t ring_cells = 16;
 		std::vector<mesh_vert> verts;
 		std::vector<uint32_t> indices;
-		build_mesh(render_size.width, render_size.height, verts, indices);
+		build_mesh(foveated_size.width, foveated_size.height, ring_cells, verts, indices);
 		index_count_ = uint32_t(indices.size());
 		vertices_ = make_buffer(
 		        vk.device, verts.size() * sizeof(mesh_vert), vk::BufferUsageFlagBits::eVertexBuffer, "warp vertices");
@@ -438,11 +451,14 @@ warp_reprojector::warp_reprojector(vk_bundle & vk, vk::Extent2D render_size, boo
 		indices_ = make_buffer(
 		        vk.device, indices.size() * sizeof(uint32_t), vk::BufferUsageFlagBits::eIndexBuffer, "warp indices");
 		upload_bytes(indices_, indices.data(), indices.size() * sizeof(uint32_t));
-		U_LOG_I("warp mesh %ux%u quads (%llu verts, %llu tris)",
-		        render_size.width,
-		        render_size.height,
+		U_LOG_I("warp mesh foveated %ux%u base quads + %u-cell ring (%llu verts, %llu tris), scratch %ux%u",
+		        foveated_size.width,
+		        foveated_size.height,
+		        ring_cells,
 		        (unsigned long long)verts.size(),
-		        (unsigned long long)indices.size() / 3);
+		        (unsigned long long)indices.size() / 3,
+		        render_size.width,
+		        render_size.height);
 	}
 
 	auto warp_vert = vk.load_shader("warp_vert");
@@ -463,7 +479,11 @@ warp_reprojector::warp_reprojector(vk_bundle & vk, vk::Extent2D render_size, boo
 	        },
 	};
 	vk.name(*pipe_layout_, "warp pipeline layout");
-	auto vert_spec = make_specialization_constants(VkBool32(reverse_z ? 1u : 0u));
+	// Session-fixed density lambdas (stream/render per axis) bake in as
+	// specialization constants; per-eye (a,b,c) ride the push.
+	float lambda_x = foveated_size.width > 0 and render_size.width > 0 ? float(foveated_size.width) / float(render_size.width) : 0.5f;
+	float lambda_y = foveated_size.height > 0 and render_size.height > 0 ? float(foveated_size.height) / float(render_size.height) : 0.5f;
+	auto vert_spec = make_specialization_constants(VkBool32(reverse_z ? 1u : 0u), lambda_x, lambda_y);
 	pipeline_ = make_warp_pipeline(
 	        vk, *pipe_layout_, *warp_vert, *warp_frag, render_size, vert_spec.info(), "warp pipeline");
 
@@ -518,6 +538,7 @@ bool warp_reprojector::reproject(vk::raii::Device & device,
                                  vk::ImageView src_color,
                                  vk::ImageView src_depth,
                                  bool flip_src_v,
+                                 const foveation::eye_density & density,
                                  const xrt_pose & src_pose,
                                  const xrt_fov & src_fov,
                                  float src_near_z,
@@ -544,7 +565,11 @@ bool warp_reprojector::reproject(vk::raii::Device & device,
 
 	warp_push pc{};
 	math_matrix_4x4_multiply(&warp_vp, &render_inv_vp, &pc.clip_to_target);
+	std::memcpy(pc.density_c, density.c, sizeof(pc.density_c));
+	std::memcpy(pc.fov_ab_x, density.ab_x, sizeof(pc.fov_ab_x));
+	std::memcpy(pc.fov_ab_y, density.ab_y, sizeof(pc.fov_ab_y));
 	pc.flip_src_v = flip_src_v ? 1.0f : 0.0f;
+	pc.pad0 = 0.0f;
 	// A NaN pose (failed prediction that still returned success) would
 	// spray NaNs into gl_Position; stand down to straight instead.
 	for (float v : pc.clip_to_target.v)

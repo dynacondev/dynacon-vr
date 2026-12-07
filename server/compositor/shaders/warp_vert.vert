@@ -2,11 +2,17 @@
  * WiVRn VR streaming
  * Copyright (C) 2026  Patrick Nicolas <patricknicolas@laposte.net>
  *
- * Baseline full-res mesh warp, vertex stage: per-vertex depth tap with
- * narrow 3x3 foreground-bias collapse, then a single clip->clip warp.
- * No foveation density, no tables, no bleed varying: the fragment just
- * bilinear-samples the source at the interpolated UV and the existing
- * foveation compute runs after this pass.
+ * Baseline mesh warp, vertex stage: foveated-density grid lookup with
+ * narrow + wide foreground-bias collapse, then a single clip->clip warp.
+ *
+ * in_uv is a uniform grid in foveated s-space (interior [0,1], overscan
+ * ring extending whole cells beyond each edge — never renormalized, so
+ * the frustum edge stays exactly 0.0/1.0 and the perimeter pin below
+ * keeps testing the right verts). It is mapped through the SAME
+ * defoveate(a,b,lambda,c) the color foveation tables are solved from
+ * (per-commit push, per-eye), so mesh breakpoints match color
+ * foveation by construction. Output is full-res: no foveated fold —
+ * the foveation compute runs after this pass.
  */
 
 #version 450
@@ -18,20 +24,49 @@ layout(set = 0, binding = 0) uniform sampler2D src_depth;
 layout(push_constant) uniform WarpPush
 {
 	mat4 clip_to_target;
-	float flip_src_v;
+	vec2 density_c; // NDC center (cx, cy), same convention as the tables solve
+	vec2 fov_ab_x; // (a,b) foveation shape, x axis, this eye
+	vec2 fov_ab_y; // (a,b) foveation shape, y axis, this eye
+	float flip_src_v; // 1 = mirror V tap (Vulkan-stored source)
+	float _pad;
 }
 push;
 
 layout(constant_id = 0) const bool REVERSE_Z = true;
+layout(constant_id = 1) const float LAMBDA_X = 0.5;
+layout(constant_id = 2) const float LAMBDA_Y = 0.5;
 
 layout(location = 0) noperspective out vec2 src_uv;
 
+float defoveate_axis(float x_fov, float a, float b, float lambda, float c)
+{
+	if (abs(a) < 1e-6)
+		return x_fov;
+	return lambda / a * tan(a * x_fov + b) + c;
+}
+
 void main()
 {
-	// GL-layout tap: the mesh clip below maps uv.y=0 to the frustum-down
-	// ray, so GL-stored layers (flip_y, row 0 = scene-down) sample
-	// directly while Vulkan-stored layers mirror V into the same space.
-	vec2 duv = vec2(in_uv.x, mix(in_uv.y, 1.0 - in_uv.y, push.flip_src_v));
+	// Grid UV -> foveated NDC -> defoveated source NDC. Edge-pinned by
+	// the solve (f(-1)=-1, f(1)=1); identity when a=b=0 (foveated size
+	// covers the source on that axis).
+	vec2 x_fov = in_uv * 2.0 - 1.0;
+	vec2 X_src = vec2(
+		defoveate_axis(x_fov.x, push.fov_ab_x.x, push.fov_ab_x.y, LAMBDA_X, push.density_c.x),
+		defoveate_axis(x_fov.y, push.fov_ab_y.x, push.fov_ab_y.y, LAMBDA_Y, push.density_c.y));
+	// Pole seal: the solve only covers x in [-1,1]; ring verts evaluate
+	// outside, and at edge gaze the far edge nears the tan pole. Clamp
+	// keeps the ring sealed (interior never touches it). Do NOT
+	// renormalize the ring into [0,1]: the frustum edge must stay
+	// exactly 0.0/1.0 for the perimeter pin below.
+	X_src = clamp(X_src, vec2(-1.1), vec2(1.1));
+	vec2 guv = X_src * 0.5 + 0.5;
+	// GL-layout tap: the mesh clip below maps guv.y=0 to the
+	// frustum-down ray, so GL-stored layers sample directly while
+	// Vulkan-stored layers mirror V into the same space. src_uv carries
+	// the SAME flipped coordinate to the fragment: color and depth must
+	// sample one location, or color smears mirrored against geometry.
+	vec2 duv = vec2(guv.x, mix(guv.y, 1.0 - guv.y, push.flip_src_v));
 
 	float zraw = textureLod(src_depth, duv, 0.0).x;
 	float z = REVERSE_Z ? 1.0 - zraw : zraw;
@@ -40,12 +75,7 @@ void main()
 		z = 1.0;
 
 	// Narrow 3x3 foreground-bias collapse: MIN over the tap's own 2x2
-	// block plus the 3 neighbours covering the 3x3 footprint. Stretched
-	// background quads collapse onto the foreground depth so the
-	// retained-depth LEQUAL test keeps foreground sharp and lets
-	// background stretch behind it (the fill). No wide sec^2 tier in
-	// the baseline: with 1-quad-per-pixel density the narrow footprint
-	// covers every silhouette the mesh can resolve.
+	// block plus the 3 neighbours covering the 3x3 footprint.
 	float zn = z * 2.0 - 1.0;
 	vec2 texel = 1.0 / vec2(textureSize(src_depth, 0));
 	vec4 g0 = textureGather(src_depth, duv, 0);
@@ -59,18 +89,41 @@ void main()
 	float m01 = min(min(min(c0.x, c0.y), min(c0.z, c0.w)), min(min(c1.x, c1.y), min(c1.z, c1.w)));
 	float m23 = min(min(min(c2.x, c2.y), min(c2.z, c2.w)), min(min(c3.x, c3.y), min(c3.z, c3.w)));
 	float outlier = min(m01, m23);
+	// Wide multi-scale MIN over the sec^2 footprint (exactly 1 texel at
+	// the gaze, up to 4 peripherally): peripheral quads span several
+	// source texels, so the narrow tier alone leaves background-depth
+	// verts unwelded and foreground tears. Same pair as the old fused
+	// warp (narrow + wide are a pair — removing either reopens tears
+	// or invents foreground). g0 is reused (identical tap), saving one
+	// gather per vertex.
+	{
+		float tx = push.fov_ab_x.x * x_fov.x + push.fov_ab_x.y;
+		float ty = push.fov_ab_y.x * x_fov.y + push.fov_ab_y.y;
+		float sec2x = 1.0 + tan(tx) * tan(tx);
+		float sec2y = 1.0 + tan(ty) * tan(ty);
+		vec2 wide_step = clamp(vec2(sec2x, sec2y), vec2(1.0), vec2(4.0)) * texel;
+		vec4 w1 = textureGather(src_depth, duv + vec2(wide_step.x, 0.0), 0);
+		vec4 w2 = textureGather(src_depth, duv + vec2(0.0, wide_step.y), 0);
+		vec4 w3 = textureGather(src_depth, duv + wide_step, 0);
+		vec4 wc0 = REVERSE_Z ? 1.0 - g0 : g0;
+		vec4 wc1 = REVERSE_Z ? 1.0 - w1 : w1;
+		vec4 wc2 = REVERSE_Z ? 1.0 - w2 : w2;
+		vec4 wc3 = REVERSE_Z ? 1.0 - w3 : w3;
+		float wm01 = min(min(min(wc0.x, wc0.y), min(wc0.z, wc0.w)), min(min(wc1.x, wc1.y), min(wc1.z, wc1.w)));
+		float wm23 = min(min(min(wc2.x, wc2.y), min(wc2.z, wc2.w)), min(min(wc3.x, wc3.y), min(wc3.z, wc3.w)));
+		outlier = min(outlier, min(wm01, wm23));
+	}
 	float outlier_n = outlier * 2.0 - 1.0;
 	if (zn - outlier_n > 1e-4)
 		z = outlier;
 
-	vec4 clip_pos = vec4(in_uv * 2.0 - 1.0, z * 2.0 - 1.0, 1.0);
+	vec4 clip_pos = vec4(X_src, z * 2.0 - 1.0, 1.0);
 	vec4 result = push.clip_to_target * clip_pos;
 
-	// Perimeter pin: border verts clamp to the frustum edge so edge
-	// motion smears the edge texel instead of opening a hole. Interior
-	// verts are untouched (clamping them would fold triangles). Exact
-	// float compares are safe: border UVs are exactly 0.0/1.0 from the
-	// grid build. Applied below to the w>0 path only.
+	// Perimeter pin: frustum-edge verts (in_uv exactly 0.0/1.0 — the
+	// ring lives strictly outside, so this still tests the right verts)
+	// clamp to the frustum edge so edge motion smears the edge texel
+	// instead of opening a hole. Interior verts are untouched.
 	vec2 ndc = result.xy / max(result.w, 1e-9);
 	if (in_uv.x == 0.0 || in_uv.x == 1.0 || in_uv.y == 0.0 || in_uv.y == 1.0)
 		ndc = clamp(ndc, vec2(-1.0), vec2(1.0));
@@ -102,5 +155,5 @@ void main()
 	// GL-style clip remapped to Vulkan depth (0..1) for gl_Position;
 	// the frustum fold on the CPU is GL-style to match.
 	gl_Position = vec4(clip_xy, clip_z, clip_w);
-	src_uv = in_uv;
+	src_uv = duv;
 }

@@ -994,6 +994,12 @@ xrt_result_t compositor::layer_commit(xrt_graphics_sync_handle_t sync_handle)
 			warp_gates_passed = ok_gates;
 			if (ok_gates)
 			{
+				// Single density solve feeding both eyes' meshes: the
+				// same (a,b,c) family as the color tables, sampled from
+				// the current gaze (dst frustums — scratch lives in dst
+				// pose space). Residual gaze skew vs the tail's later
+				// snapshot is accepted (microseconds apart).
+				const auto density = foveation.solve_density(dst_fov, warper.extent());
 				// Preset true: the per-eye loop ANDs each result in, so
 				// any single degenerate view serves the whole frame
 				// straight (earlier views' scratch writes are harmless —
@@ -1009,6 +1015,7 @@ xrt_result_t compositor::layer_commit(xrt_graphics_sync_handle_t sync_handle)
 					        src[view],
 					        src_depth[view],
 					        not flip_y,
+					        density.eye[view],
 					        src_pose[view],
 					        src_fov[view],
 					        src_near_z[view],
@@ -1584,6 +1591,7 @@ compositor::compositor(wivrn_session & session) :
         warper(
                 vk,
                 vk::Extent2D{render_extent(session.get_info()).width, render_extent(session.get_info()).height},
+                vk::Extent2D{images[0].image.info().extent.width, images[0].image.info().extent.height},
                 cached_warp_switches().source_reverse_z,
                 cached_warp_switches().enabled),
         depth_pack(vk),
