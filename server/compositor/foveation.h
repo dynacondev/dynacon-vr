@@ -88,6 +88,7 @@ class foveation
 	        std::array<xrt_rect, 2> src_rect,
 	        std::array<xrt_fov, 2> src_fov);
 
+public:
 	// Per-eye foveated-density shape for the warp mesh: the analytic
 	// (a,b) per axis plus the NDC center c, from the same
 	// solve_foveation/angles_to_center chain as the color tables — so
@@ -96,7 +97,7 @@ class foveation
 	// state or uploading anything. Identity (a=b=0) on any axis where
 	// the foveated size covers the source (mirrors the tail's
 	// foveated<extent gate); the shader's abs(a)<1e-6 guard then falls
-	// through to X_src=x_fov.
+	// through to X_src=x_fov (c is still stored there — shader-inert).
 	struct eye_density
 	{
 		float ab_x[2] = {}; // (a,b) x axis, (0,0) = identity
@@ -109,7 +110,6 @@ class foveation
 	};
 	density_sample solve_density(const std::array<xrt_fov, 2> & fovs, vk::Extent2D src_size);
 
-public:
 	foveation(wivrn::vk_bundle &,
 	          vk::Extent3D foveated_size);
 

@@ -920,9 +920,10 @@ xrt_result_t compositor::layer_commit(xrt_graphics_sync_handle_t sync_handle)
 			// Gate stack (loud stand-down to straight, never distorted):
 			// fast path only (squashed canvases have no depth pairing),
 			// opaque only (baseline has no alpha warp variant), app ==
-			// render size per eye on both planes (the uniform mesh is
-			// built at render size; dynamic resolution stands down),
-			// full norm rects on both planes (uv mapping is full-image).
+			// render size per eye on both planes (the defoveated mesh
+			// spans the full source image; dynamic resolution stands
+			// down), full norm rects on both planes (uv mapping is
+			// full-image).
 			bool ok_gates = true;
 			const auto warp_ext = warper.extent();
 			if (not triage_fast_path)
