@@ -197,7 +197,7 @@ buffer_allocation make_buffer(
 
 void upload_bytes(buffer_allocation & buf, const void * data, size_t size)
 {
-	vmaCopyMemoryToAllocation(vk_allocator::instance(), data, size, buf, 0, size);
+	vmaCopyMemoryToAllocation(vk_allocator::instance(), data, buf, 0, size);
 }
 
 struct mesh_vert
