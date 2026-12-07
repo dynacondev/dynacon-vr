@@ -96,6 +96,12 @@ void main()
 	// warp (narrow + wide are a pair — removing either reopens tears
 	// or invents foreground). g0 is reused (identical tap), saving one
 	// gather per vertex.
+	//
+	// DIAGNOSTIC (narrow-only A/B): the wide tier is compiled out to
+	// isolate whether the right/up foreground-dragging asymmetry lives
+	// in this tier (+x/+y-only extension) or the narrow anchoring.
+	// Re-enable (symmetric) in the fix commit.
+#if 0
 	{
 		float tx = push.fov_ab_x.x * x_fov.x + push.fov_ab_x.y;
 		float ty = push.fov_ab_y.x * x_fov.y + push.fov_ab_y.y;
@@ -113,6 +119,7 @@ void main()
 		float wm23 = min(min(min(wc2.x, wc2.y), min(wc2.z, wc2.w)), min(min(wc3.x, wc3.y), min(wc3.z, wc3.w)));
 		outlier = min(outlier, min(wm01, wm23));
 	}
+#endif
 	float outlier_n = outlier * 2.0 - 1.0;
 	if (zn - outlier_n > 1e-4)
 		z = outlier;

@@ -459,6 +459,7 @@ warp_reprojector::warp_reprojector(vk_bundle & vk, vk::Extent2D render_size, vk:
 		        (unsigned long long)indices.size() / 3,
 		        render_size.width,
 		        render_size.height);
+		U_LOG_I("warp bleed: NARROW-ONLY diagnostic build (wide sec^2 tier compiled out)");
 	}
 
 	auto warp_vert = vk.load_shader("warp_vert");
