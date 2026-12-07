@@ -87,6 +87,7 @@ vec3 from_linear_to_srgb(vec3 linear_rgb)
 }
 
 layout(location = 0) in vec2 warp_guv;
+layout(location = 1) in float warp_bleed;
 
 float foveate_axis(float x_src, float a, float b, float lambda, float c)
 {
@@ -118,7 +119,8 @@ void main()
 	// and span crossing (true local spans, never modeled ones; unit
 	// footprint is approximate under stretch); at rest the deadband
 	// below restores this texel exactly and taps match foveation.comp
-	// bit-for-bit.
+	// bit-for-bit away from depth silhouettes (where bleed erosion
+	// below intentionally narrows support).
 	// Compositor gates layer size == warp-target size, so target-pixel
 	// spans are source-texel spans 1:1.
 	ivec2 src_size = textureSize(src_color, 0);
@@ -166,10 +168,25 @@ void main()
 	uint span_h = lymax - lymin;
 	span_w = max(span_w, 1u);
 	span_h = max(span_h, 1u);
+	// Bleed-driven erosion: where the covering geometry was
+	// foreground-collapsed, the interpolated center mixes fg/bg source
+	// while retained depth claims foreground, so trim the box edges
+	// (typically background) instead of averaging the full span.
+	// warp_bleed == 0 away from silhouettes: keep == 1 exactly, taps
+	// bit-identical to foveation.comp.
+	float keep = 1.0 - 0.5 * warp_bleed;
+	float inset_x = float(span_w) * (1.0 - keep) * 0.5;
+	float inset_y = float(span_h) * (1.0 - keep) * 0.5;
+	uint cut_x = uint(inset_x);
+	uint cut_y = uint(inset_y);
 	// Same integer lattice foveation.comp walks — count stays
 	// span-sized.
-	int x0 = int(lxmin);
-	int y0 = int(lymin);
+	int x0 = int(lxmin) + int(cut_x);
+	int y0 = int(lymin) + int(cut_y);
+	span_w = span_w - 2u * cut_x;
+	span_h = span_h - 2u * cut_y;
+	span_w = max(span_w, 1u);
+	span_h = max(span_h, 1u);
 
 	uint xstep = (span_w + uint(MAX_SAMPLES) - 1u) / uint(MAX_SAMPLES);
 	uint ystep = (span_h + uint(MAX_SAMPLES) - 1u) / uint(MAX_SAMPLES);
@@ -231,8 +248,19 @@ void main()
 		// intentional, same support, negligible cost at half res).
 		w2 = max(w2, 1u);
 		h2 = max(h2, 1u);
-		int cx0 = int(ux0);
-		int cy0 = int(uy0);
+		// Same bleed erosion as luma (keep computed above): the chroma
+		// union is already coarse, so trim it identically rather than
+		// reintroducing background at half rate.
+		float inset_cx = float(w2) * (1.0 - keep) * 0.5;
+		float inset_cy = float(h2) * (1.0 - keep) * 0.5;
+		uint ccut_x = uint(inset_cx);
+		uint ccut_y = uint(inset_cy);
+		int cx0 = int(ux0) + int(ccut_x);
+		int cy0 = int(uy0) + int(ccut_y);
+		w2 = w2 - 2u * ccut_x;
+		h2 = h2 - 2u * ccut_y;
+		w2 = max(w2, 1u);
+		h2 = max(h2, 1u);
 		uint xs2 = (w2 + uint(MAX_SAMPLES * 2) - 1u) / uint(MAX_SAMPLES * 2);
 		uint ys2 = (h2 + uint(MAX_SAMPLES * 2) - 1u) / uint(MAX_SAMPLES * 2);
 		xs2 = max(xs2, 1u);

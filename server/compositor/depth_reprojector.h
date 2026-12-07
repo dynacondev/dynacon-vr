@@ -73,7 +73,9 @@ struct vk_bundle;
 // foreground over disocclusions — that smear IS the fill, by design:
 // no holes, no hole search (so the color fill is an fg→bg gradient
 // across stretched triangles, not a hard foreground win — only depth
-// is foreground-biased via the bleed MIN). Target-view depth is read
+// is foreground-biased via the bleed MIN; the fragment narrows its
+// gather box where the bleed collapsed, which mitigates but does not
+// eliminate the gradient). Target-view depth is read
 // back from the retained depth buffer itself (sampled D32F, 1.0 = far)
 // — no encoded MRT, no extra resolve target.
 //

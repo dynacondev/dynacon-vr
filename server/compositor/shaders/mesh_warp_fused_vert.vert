@@ -36,6 +36,7 @@ layout(constant_id = 1) const float LAMBDA_X = 0.5;
 layout(constant_id = 2) const float LAMBDA_Y = 0.5;
 
 layout(location = 0) out vec2 warp_guv;
+layout(location = 1) out float warp_bleed;
 
 float defoveate_axis(float x_fov, float a, float b, float lambda, float c)
 {
@@ -106,6 +107,15 @@ void main()
 	float outlier_n = outlier * 2.0 - 1.0;
 	if (zn - outlier_n > push.edge_tolerance)
 		z = outlier;
+	// Foreground-bias outcome for the fragment's color support: how far
+	// this vertex's depth was dragged toward the bleed MIN, relative to
+	// the collapse threshold. 0 away from silhouettes (rest taps stay
+	// bit-identical), ramping to 1 across hard depth steps. Interpolated
+	// across the raster, it lets the fragment narrow its gather box
+	// where the interpolated center mixes foreground/background source
+	// while retained depth claims foreground.
+	float bleed_excess = (zn - outlier_n) / max(push.edge_tolerance, 1e-9);
+	warp_bleed = clamp((bleed_excess - 1.0) * 0.25, 0.0, 1.0);
 
 	vec4 clip_pos = vec4(guv * 2.0 - 1.0, z * 2.0 - 1.0, 1.0);
 	vec4 result = push.clip_to_target * clip_pos;
