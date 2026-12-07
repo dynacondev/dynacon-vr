@@ -1119,8 +1119,11 @@ xrt_result_t compositor::layer_commit(xrt_graphics_sync_handle_t sync_handle)
 		        .pImageMemoryBarriers = depth_pre.data(),
 		});
 
-		// Warped per-eye is render-size by construction; depth-out SBS
-		// is 2x render width. Anything else stands down loudly instead
+		// Tables are foveated-size-indexed (foveation was built for the
+		// stream size and uploaded this commit) and depth-out SBS halves
+		// must equal that same stream size for the 1:1 pack below: the
+		// stream extent ties tables<->depth together, so this one check
+		// closes the coupling. Anything else stands down loudly instead
 		// of silently stretching.
 		bool packed = false;
 		{
