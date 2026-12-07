@@ -74,14 +74,18 @@ void main()
 	if (z >= 1.0 - 1e-6)
 		z = 1.0;
 
-	// Narrow 3x3 foreground-bias collapse: MIN over the tap's own 2x2
-	// block plus the 3 neighbours covering the 3x3 footprint.
+	// Narrow 3x3 foreground-bias collapse: MIN over the 3x3 texel block
+	// centered on the tap. The four gathers sit at the diagonal
+	// half-texel offsets so their union stays vertex-symmetric at any
+	// sub-texel phase — a corner-anchored union shifts coverage with
+	// phase and drags asymmetrically under motion.
 	float zn = z * 2.0 - 1.0;
 	vec2 texel = 1.0 / vec2(textureSize(src_depth, 0));
-	vec4 g0 = textureGather(src_depth, duv, 0);
-	vec4 g1 = textureGather(src_depth, duv + vec2(texel.x, 0.0), 0);
-	vec4 g2 = textureGather(src_depth, duv + vec2(0.0, texel.y), 0);
-	vec4 g3 = textureGather(src_depth, duv + texel, 0);
+	vec2 h = 0.5 * texel;
+	vec4 g0 = textureGather(src_depth, duv + vec2(-h.x, -h.y), 0);
+	vec4 g1 = textureGather(src_depth, duv + vec2(+h.x, -h.y), 0);
+	vec4 g2 = textureGather(src_depth, duv + vec2(-h.x, +h.y), 0);
+	vec4 g3 = textureGather(src_depth, duv + vec2(+h.x, +h.y), 0);
 	vec4 c0 = REVERSE_Z ? 1.0 - g0 : g0;
 	vec4 c1 = REVERSE_Z ? 1.0 - g1 : g1;
 	vec4 c2 = REVERSE_Z ? 1.0 - g2 : g2;
@@ -89,29 +93,24 @@ void main()
 	float m01 = min(min(min(c0.x, c0.y), min(c0.z, c0.w)), min(min(c1.x, c1.y), min(c1.z, c1.w)));
 	float m23 = min(min(min(c2.x, c2.y), min(c2.z, c2.w)), min(min(c3.x, c3.y), min(c3.z, c3.w)));
 	float outlier = min(m01, m23);
-	// Wide multi-scale MIN over the sec^2 footprint (exactly 1 texel at
-	// the gaze, up to 4 peripherally): peripheral quads span several
-	// source texels, so the narrow tier alone leaves background-depth
-	// verts unwelded and foreground tears. Same pair as the old fused
-	// warp (narrow + wide are a pair — removing either reopens tears
-	// or invents foreground). g0 is reused (identical tap), saving one
-	// gather per vertex.
-	//
-	// DIAGNOSTIC (narrow-only A/B): the wide tier is compiled out to
-	// isolate whether the right/up foreground-dragging asymmetry lives
-	// in this tier (+x/+y-only extension) or the narrow anchoring.
-	// Re-enable (symmetric) in the fix commit.
-#if 0
+	// Wide symmetric MIN over the sec^2 footprint (exactly 1 texel at
+	// the gaze, up to 4 peripherally): diagonal quadrants at
+	// (+/-wx, +/-wy) so coverage is symmetric in all four directions.
+	// Peripheral quads span several source texels, so the narrow tier
+	// alone leaves background-depth verts unwelded and foreground
+	// tears. Narrow + wide are a symmetric pair — never extend one
+	// quadrant alone (that drags directionally under motion).
 	{
 		float tx = push.fov_ab_x.x * x_fov.x + push.fov_ab_x.y;
 		float ty = push.fov_ab_y.x * x_fov.y + push.fov_ab_y.y;
 		float sec2x = 1.0 + tan(tx) * tan(tx);
 		float sec2y = 1.0 + tan(ty) * tan(ty);
 		vec2 wide_step = clamp(vec2(sec2x, sec2y), vec2(1.0), vec2(4.0)) * texel;
-		vec4 w1 = textureGather(src_depth, duv + vec2(wide_step.x, 0.0), 0);
-		vec4 w2 = textureGather(src_depth, duv + vec2(0.0, wide_step.y), 0);
-		vec4 w3 = textureGather(src_depth, duv + wide_step, 0);
-		vec4 wc0 = REVERSE_Z ? 1.0 - g0 : g0;
+		vec4 w0 = textureGather(src_depth, duv + vec2(-wide_step.x, -wide_step.y), 0);
+		vec4 w1 = textureGather(src_depth, duv + vec2(+wide_step.x, -wide_step.y), 0);
+		vec4 w2 = textureGather(src_depth, duv + vec2(-wide_step.x, +wide_step.y), 0);
+		vec4 w3 = textureGather(src_depth, duv + vec2(+wide_step.x, +wide_step.y), 0);
+		vec4 wc0 = REVERSE_Z ? 1.0 - w0 : w0;
 		vec4 wc1 = REVERSE_Z ? 1.0 - w1 : w1;
 		vec4 wc2 = REVERSE_Z ? 1.0 - w2 : w2;
 		vec4 wc3 = REVERSE_Z ? 1.0 - w3 : w3;
@@ -119,7 +118,6 @@ void main()
 		float wm23 = min(min(min(wc2.x, wc2.y), min(wc2.z, wc2.w)), min(min(wc3.x, wc3.y), min(wc3.z, wc3.w)));
 		outlier = min(outlier, min(wm01, wm23));
 	}
-#endif
 	float outlier_n = outlier * 2.0 - 1.0;
 	if (zn - outlier_n > 1e-4)
 		z = outlier;
