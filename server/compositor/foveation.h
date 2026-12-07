@@ -23,10 +23,9 @@
 #include "wivrn_packets.h"
 #include "xrt/xrt_defines.h"
 
+#include <cassert>
 #include <mutex>
 #include <vulkan/vulkan_raii.hpp>
-
-#include <cassert>
 
 struct render_resources;
 
@@ -107,5 +106,16 @@ public:
 	        std::array<xrt_rect, 2> src_rect,
 	        std::array<xrt_fov, 2> src_fov,
 	        bool alpha);
+
+	// Shared foveation tables for the depth downsample pack: the same
+	// per-slot storage buffer color foveation uploads. Read-only; valid
+	// once foveate() ran this slot this commit (it owns the upload — the
+	// packer must not re-upload, or a gaze update landing between the
+	// two would skew depth against the already-sent color params).
+	vk::Buffer tables_buffer(int slot)
+	{
+		assert(slot >= 0 and slot < int(num_slots));
+		return vk::Buffer(gpu_buffers[slot]); // implicit operator T(), unambiguous
+	}
 };
 } // namespace wivrn

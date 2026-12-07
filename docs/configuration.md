@@ -124,15 +124,22 @@ Server-side depth reprojection: every frame carrying depth is
 reprojected from its known generation pose to the latest predicted
 pose before encode.
 
+Baseline implementation (full-res mesh warp, sharpness first): a
+uniform 1-quad-per-pixel mesh displaces each vertex by its depth tap
+(narrow 3x3 foreground-bias collapse), LEQUAL retained depth keeps
+foreground sharp while background triangles stretch to fill
+disocclusions, then the existing foveation pass runs on the warped
+scratch and the warped depth is downsampled (per-span MIN) into the
+virtual-depth stream.
+
 The warp stands down to straight (correct, unreprojected) frames —
 never distorted ones — whenever: the layer stack is not exactly one
-projection/depth layer; prediction failed; the clip math degenerates
-(NaN pose, bad frustum); the app size differs from the warp target
-(dynamic resolution); the layer is not GL-ordered (`flip_y`) or its
-color/depth sub-rects are not full-image; the depth bit depth is not
-the expected 10-bit virtual-depth packing. Stand-down reasons are
-counted in the 5 s `reprojection triage` log (`size`, `config`,
-`degenerate`, `pack_standdown`).
+opaque projection/depth layer (squash path, or alpha blend which has
+no baseline variant yet); prediction failed; the clip math degenerates
+(NaN pose, bad frustum); the app color/depth size differs from render
+size (dynamic resolution); color/depth sub-rects are not full-image.
+Stand-down reasons are counted in the 5 s `warp triage` log (`size`,
+`config`, `predict`, `degenerate`, `alpha`, `pack_standdown`).
 
 ### `enabled`
 Default value: `true`

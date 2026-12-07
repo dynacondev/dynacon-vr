@@ -1,0 +1,121 @@
+/*
+ * WiVRn VR streaming
+ * Copyright (C) 2026  Patrick Nicolas <patricknicolas@laposte.net>
+ *
+ * Baseline depth downsample+pack: MIN over the foveation-table span of
+ * the full-res warped depth (foreground-preserving, so occlusion edges
+ * stay sharp at the 1:1 centre and keep their silhouette peripherally),
+ * then linearise + quantize to the 10-bit 2mm/LSB virtual-depth SBS
+ * staging image (layer 3). Runs after foveation.compute, which owns the
+ * tables upload — this only reads the shared buffer.
+ */
+
+#version 450
+
+layout(local_size_x = 8, local_size_y = 8, local_size_z = 1) in;
+
+#define MAX_DIM 4097
+
+layout(set = 0, binding = 0) uniform sampler2D warped_depth_l;
+layout(set = 0, binding = 1) uniform sampler2D warped_depth_r;
+
+// Same layout as foveation.comp's Config block: x tables then y tables,
+// 2*MAX_DIM uints each. Read-only here.
+layout(set = 0, binding = 1, std430) readonly buffer Tables
+{
+	uint fx[2 * MAX_DIM];
+	uint fy[2 * MAX_DIM];
+}
+tables;
+
+// Unqualified storage image formats (matching foveation.comp): the
+// depth staging views are R16 at the always-10-bit virtual-depth bit
+// depth, and formatless keeps the shader valid regardless of the
+// negotiated color depth.
+layout(set = 0, binding = 2) writeonly uniform image2D dst_y;
+layout(set = 0, binding = 3) writeonly uniform image2D dst_cbcr;
+
+layout(push_constant) uniform Push
+{
+	float near_l;
+	float far_l;
+	float near_r;
+	float far_r;
+}
+pc;
+
+#define DEPTH_FAR 1.0
+#define LSB_PER_M 500.0
+#define DEPTH_MAX_CODE 1023u
+#define VALID_MAX_CODE 1020u
+#define FAR_CODE 1023u
+#define VALID_MAX_M 2.040
+
+float linearize(float d, float n, float f)
+{
+	if (!(f > n) || f > 1e9)
+	{
+		return n / max(1.0 - d, 1e-6);
+	}
+	return (n * f) / max(f - d * (f - n), 1e-6);
+}
+
+void main()
+{
+	ivec2 out_xy = ivec2(gl_GlobalInvocationID.xy);
+	ivec2 out_size = imageSize(dst_y);
+	if (out_xy.x >= out_size.x || out_xy.y >= out_size.y)
+		return;
+
+	int half_w = out_size.x / 2;
+	int iz = out_xy.x >= half_w ? 1 : 0;
+	ivec2 fov_xy = ivec2(out_xy.x - iz * half_w, out_xy.y);
+
+	// Foveation-table span for this foveated texel (order-normalized:
+	// the upload bakes the flip, so min/max absorbs it).
+	uint xmin = tables.fx[MAX_DIM * iz + uint(fov_xy.x)];
+	uint xmax = tables.fx[MAX_DIM * iz + uint(fov_xy.x) + 1u];
+	uint ymin = tables.fy[MAX_DIM * iz + uint(fov_xy.y)];
+	uint ymax = tables.fy[MAX_DIM * iz + uint(fov_xy.y) + 1u];
+	uint lxmin = xmin < xmax ? xmin : xmax;
+	uint lxmax = xmin < xmax ? xmax : xmin;
+	uint lymin = ymin < ymax ? ymin : ymax;
+	uint lymax = ymin < ymax ? ymax : ymin;
+
+	// Foreground-preserving MIN over the span: every warped-depth tap
+	// in the support votes, nearest wins. At the 1:1 centre the span
+	// is a single texel (exact); peripherally this keeps silhouettes
+	// instead of averaging fg/bg.
+	ivec2 src_size = textureSize(iz == 1 ? warped_depth_r : warped_depth_l, 0);
+	float best = DEPTH_FAR;
+	for (uint yy = lymin; yy < lymax; ++yy)
+	{
+		for (uint xx = lxmin; xx < lxmax; ++xx)
+		{
+			ivec2 p = ivec2(int(xx), int(yy));
+			p = clamp(p, ivec2(0), src_size - ivec2(1));
+			float d = iz == 1 ? texelFetch(warped_depth_r, p, 0).x
+			                  : texelFetch(warped_depth_l, p, 0).x;
+			best = min(best, d);
+		}
+	}
+
+	float u10;
+	if (best >= DEPTH_FAR)
+	{
+		u10 = FAR_CODE;
+	}
+	else
+	{
+		float virt_m = linearize(best, iz == 1 ? pc.near_r : pc.near_l, iz == 1 ? pc.far_r : pc.far_l);
+		if (virt_m > VALID_MAX_M)
+			u10 = FAR_CODE;
+		else
+			u10 = uint(clamp(virt_m * LSB_PER_M + 0.5, 0.0, float(VALID_MAX_CODE)));
+	}
+
+	imageStore(dst_y, out_xy, vec4(float(u10) / float(DEPTH_MAX_CODE)));
+
+	if ((out_xy.x & 1) == 0 && (out_xy.y & 1) == 0)
+		imageStore(dst_cbcr, out_xy / 2, vec4(0.5, 0.5, 0.0, 1.0));
+}

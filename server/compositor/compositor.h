@@ -26,6 +26,7 @@
 
 #include "encoder/encoder_settings.h"
 #include "foveation.h"
+#include "warp_reprojector.h"
 #include "layer_squasher.h"
 #include "pacer.h"
 #include "utils/wivrn_vk_bundle.h"
@@ -97,6 +98,8 @@ private:
 	const u_logging_level log_level;
 	timings squasher_times;
 	timings foveation_times;
+	timings warp_times;
+	timings pack_times;
 	wivrn_session & session;
 	vk_bundle vk;
 	static constexpr size_t num_frame_slots = 2;
@@ -124,6 +127,11 @@ private:
 
 	layer_squasher squasher;
 	wivrn::foveation foveation;
+	warp_reprojector warper;
+	depth_foveate_pack depth_pack;
+
+	// Cached at construction: server config is startup-read.
+	const bool warp_enabled;
 
 	// Depth staging images (stream 3), one per color slot.
 	std::array<depth_image, num_frame_slots> depth_images;

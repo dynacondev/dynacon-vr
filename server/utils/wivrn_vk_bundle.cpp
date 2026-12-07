@@ -371,14 +371,14 @@ wivrn::vk_bundle::vk_bundle() :
 		std::get<vk::PhysicalDeviceVulkan12Features>(feat).timelineSemaphore = phys_feat12.timelineSemaphore;
 		std::get<vk::PhysicalDeviceVulkan13Features>(feat).synchronization2 = phys_feat13.synchronization2;
 		std::get<vk::PhysicalDeviceVulkan13Features>(feat).dynamicRendering = phys_feat13.dynamicRendering;
-		// Core 1.0 features the compositor needs: pipeline statistics
-		// for the warp triage queries, fragmentStoresAndAtomics for
-		// the fused warp fragment's direct-to-encoder imageStores.
+		// Core 1.0 features the compositor asks for: pipelineStatisticsQuery
+		// and fragmentStoresAndAtomics (unused by the baseline warp,
+		// retained: harmless on desktop GPUs).
 		std::get<vk::PhysicalDeviceFeatures2>(feat).features.pipelineStatisticsQuery = phys_feat.features.pipelineStatisticsQuery;
 		std::get<vk::PhysicalDeviceFeatures2>(feat).features.fragmentStoresAndAtomics = phys_feat.features.fragmentStoresAndAtomics;
-		// Core 1.0: formatless storage-image writes (the fused warp
-		// fragment and foveation declare no image format so one shader
-		// accepts whichever bit depth the session negotiated).
+		// Core 1.0: formatless storage-image writes (foveation and the
+		// depth pack declare no image format so one shader accepts
+		// whichever bit depth the session negotiated).
 		std::get<vk::PhysicalDeviceFeatures2>(feat).features.shaderStorageImageWriteWithoutFormat = phys_feat.features.shaderStorageImageWriteWithoutFormat;
 
 		if (not phys_feat13.synchronization2)
