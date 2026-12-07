@@ -1841,7 +1841,7 @@ void scenes::stream::render(const XrFrameState & frame_state)
 				env_depth_probed = true;
 				env_depth_supported = xr::environment_depth::supported(instance, system);
 				if (env_depth_supported)
-					env_depth = std::make_unique<xr::environment_depth>(instance, session, system, device);
+					env_depth = std::make_unique<xr::environment_depth>(instance, session, device);
 				else
 				{
 					spdlog::info("environment depth unsupported on this headset");
@@ -2517,17 +2517,14 @@ void scenes::stream::render(const XrFrameState & frame_state)
 						merge_renderer->record_copy(rec_cmd, copy_occluder_draws, copy_volume_draws, depth_dilate_px);
 					um_base_ms = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - um_t0).count();
 				}
-				// Sensor heightfield for the depth reveal (sync-eye grid,
-				// hands in): splat the sensor capture with the sync warp,
-				// then the CPU-skinned hand soup, into the overlay
-				// transient both feather reveals and the write-back sample
-				// below. Same command buffer (barriers inside order the
-				// readers). The reveal only runs for groups that record
+				// Sensor heightfield for the depth reveal (sync-eye grid):
+				// splat the sensor capture with the sync warp into the
+				// overlay transient both feather reveals and the write-back
+				// sample below. Same command buffer (barriers inside order
+				// the readers). The reveal only runs for groups that record
 				// below; the heightfield is skipped entirely without
 				// placed depth volumes.
 				bool depth_heightfield_filled = false;
-				depth_overlay_renderer::hand_splat depth_hand_soup{};
-				hand_soup_valid = false;
 				bool depth_path_active = vr_depth_test and depth_volume_active and depth_volumes_visible and have_depth_frame and env_depth and (bool)merge_renderer;
 				if (depth_path_active)
 				{
@@ -2556,188 +2553,11 @@ void scenes::stream::render(const XrFrameState & frame_state)
 					                         shared_depth.near_z, shared_depth.far_z, debug_depth_opacity, sync_params);
 					if (have_sync_splat)
 					{
-						// Tracked-hand soup (lobby-quality FB meshes,
-						// CPU-skinned at the video-frame time): the sensor
-						// removal below erases BOTH hands from the map
-						// (runtime-global, no per-hand switch); this puts
-						// tracked hands back sharper than the sensor
-						// resolves. Armed only with a valid soup: with no
-						// tracked hand at all the raw sensor stays
-						// (fail-closed). Mixed (one tracked, one not —
-						// controllers, out of view): the untracked side is
-						// erased without a replacement and reads as FAR
-						// there (closed, but a hole).
-						// No flow correction on the soup (deliberate): flow
-						// models the sensor's ~20ms timestamp lag; hands
-						// are posed fresh at the video-frame time, so the
-						// same shift would move them off truth. Residual
-						// under fast hand motion (capture-vs-sync poses) is
-						// bounded by the frame gap and accepted.
-						if (system.hand_tracking_supported())
-						{
-							if (not left_hand)
-								left_hand = session.create_hand_tracker(XR_HAND_LEFT_EXT);
-							if (not right_hand)
-								right_hand = session.create_hand_tracker(XR_HAND_RIGHT_EXT);
-						}
-						// Persistent scratch (C1: no per-frame heap churn,
-						// verdict_map_scratch precedent).
-						hand_soup_pos_scratch.clear();
-						hand_soup_idx_scratch.clear();
-						auto & soup_pos = hand_soup_pos_scratch;
-						auto & soup_idx = hand_soup_idx_scratch;
-						auto skin_hand = [&](int side, std::optional<xr::hand_tracker> & tracker) {
-							if (not tracker)
-								return;
-							const xr::hand_tracker::mesh_data * mesh = tracker->mesh();
-							if (not mesh or mesh->vertex_positions.empty() or mesh->indices.empty())
-								return;
-							auto located = tracker->locate(application::space(xr::spaces::world), sync_display_time);
-							if (not located)
-								return;
-							const auto & wrist = located->joints[XR_HAND_JOINT_WRIST_EXT].first;
-							if (not(wrist.locationFlags & XR_SPACE_LOCATION_POSITION_VALID_BIT))
-								return;
-							// Invalid fingers fall back to the wrist pose
-							// (B3: never collapse vertices on stale/zero
-							// joints; the mesh degrades around the wrist
-							// instead of spiking).
-							auto & topo = hand_soup_topo[(size_t)side];
-							if (not topo.ready)
-							{
-								topo.bind_positions = mesh->vertex_positions;
-								topo.blend_indices = mesh->vertex_blend_indices;
-								topo.blend_weights = mesh->vertex_blend_weights;
-								topo.indices = mesh->indices;
-								topo.inv_bind.resize(mesh->joint_bind_poses.size());
-								for (size_t j = 0; j < mesh->joint_bind_poses.size(); ++j)
-								{
-									const auto & bp = mesh->joint_bind_poses[j];
-									glm::mat4 bind = glm::translate(glm::mat4(1), glm::vec3(bp.position.x, bp.position.y, bp.position.z)) *
-									                 glm::mat4_cast(glm::quat(bp.orientation.w, bp.orientation.x, bp.orientation.y, bp.orientation.z));
-									topo.inv_bind[j] = glm::inverse(bind);
-								}
-								topo.ready = true;
-							}
-							if (topo.inv_bind.size() != located->joints.size())
-								return;
-							std::array<glm::mat4, XR_HAND_JOINT_COUNT_EXT> skin{};
-							for (size_t j = 0; j < located->joints.size(); ++j)
-							{
-								const auto & jl = located->joints[j].first;
-								const auto & jp = (jl.locationFlags & XR_SPACE_LOCATION_POSITION_VALID_BIT)
-								        ? jl.pose
-								        : wrist.pose;
-								glm::mat4 jw = glm::translate(glm::mat4(1), glm::vec3(jp.position.x, jp.position.y, jp.position.z)) *
-								               glm::mat4_cast(glm::quat(jp.orientation.w, jp.orientation.x, jp.orientation.y, jp.orientation.z));
-								skin[j] = jw * topo.inv_bind[j];
-							}
-							uint32_t base = (uint32_t)soup_pos.size();
-							// FB meshes are ~3k verts both hands; hard-guard
-							// the uint16 index space (C5).
-							assert(base + topo.bind_positions.size() < 65536);
-							for (size_t v = 0; v < topo.bind_positions.size(); ++v)
-							{
-								const auto & bp = topo.bind_positions[v];
-								const auto & bi = topo.blend_indices[v];
-								const auto & bw = topo.blend_weights[v];
-								glm::vec4 p(bp.x, bp.y, bp.z, 1);
-								glm::vec4 sp = skin[(size_t)std::clamp<int>(bi.x, 0, (int)skin.size() - 1)] * p * bw.x +
-								               skin[(size_t)std::clamp<int>(bi.y, 0, (int)skin.size() - 1)] * p * bw.y +
-								               skin[(size_t)std::clamp<int>(bi.z, 0, (int)skin.size() - 1)] * p * bw.z +
-								               skin[(size_t)std::clamp<int>(bi.w, 0, (int)skin.size() - 1)] * p * bw.w;
-								soup_pos.emplace_back(sp.x, sp.y, sp.z);
-							}
-							for (int16_t ix: topo.indices)
-								soup_idx.push_back((uint16_t)(base + ix));
-						};
-						skin_hand(0, left_hand);
-						skin_hand(1, right_hand);
-						const depth_overlay_renderer::hand_splat * hands = nullptr;
-						if (not soup_pos.empty() and not soup_idx.empty() and soup_idx.size() % 3 == 0)
-						{
-							vk::DeviceSize vb = (vk::DeviceSize)soup_pos.size() * sizeof(glm::vec3);
-							if (not hand_soup_verts or hand_soup_vert_cap < (uint32_t)soup_pos.size())
-							{
-								// Replacing a live buffer while a prior
-								// async mask CB may still read it faults the
-								// GPU: idle first (rare path — capacity only
-								// grows, mesh topology is static). Union_merge
-								// set_mesh precedent.
-								if (hand_soup_verts)
-									device.waitIdle();
-								hand_soup_verts = buffer_allocation{
-								        device,
-								        vk::BufferCreateInfo{
-								                .size = vb,
-								                .usage = vk::BufferUsageFlagBits::eVertexBuffer,
-								        },
-								        VmaAllocationCreateInfo{
-								                .flags = VMA_ALLOCATION_CREATE_HOST_ACCESS_SEQUENTIAL_WRITE_BIT,
-								                .usage = VMA_MEMORY_USAGE_AUTO,
-								        },
-								        "depth hand soup verts",
-								};
-								hand_soup_vert_cap = (uint32_t)soup_pos.size();
-							}
-							std::memcpy(hand_soup_verts.map(), soup_pos.data(), (size_t)vb);
-							hand_soup_verts.unmap();
-							// Non-coherent host-visible memory: flush, or
-							// the GPU reads stale verts forever (splat-UBO
-							// idiom; unmap alone does not flush).
-							vmaFlushAllocation(vk_allocator::instance(), hand_soup_verts, 0, vb);
-							if (hand_soup_index_count != (uint32_t)soup_idx.size())
-							{
-								// Same in-flight hazard as the verts above:
-								// idle before replacing a live index buffer.
-								if (hand_soup_indices)
-									device.waitIdle();
-								hand_soup_indices = buffer_allocation{
-								        device,
-								        vk::BufferCreateInfo{
-								                .size = (vk::DeviceSize)soup_idx.size() * sizeof(uint16_t),
-								                .usage = vk::BufferUsageFlagBits::eIndexBuffer,
-								        },
-								        VmaAllocationCreateInfo{
-								                .flags = VMA_ALLOCATION_CREATE_HOST_ACCESS_SEQUENTIAL_WRITE_BIT,
-								                .usage = VMA_MEMORY_USAGE_AUTO,
-								        },
-								        "depth hand soup indices",
-								};
-								hand_soup_index_count = (uint32_t)soup_idx.size();
-							}
-							std::memcpy(hand_soup_indices.map(), soup_idx.data(), soup_idx.size() * sizeof(uint16_t));
-							hand_soup_indices.unmap();
-							vmaFlushAllocation(vk_allocator::instance(), hand_soup_indices, 0, soup_idx.size() * sizeof(uint16_t));
-							for (uint32_t eye = 0; eye < view_count; ++eye)
-							{
-								glm::mat4 view = scene::view_matrix(sync_pose[eye]);
-								std::memcpy(depth_hand_soup.view[eye], &view, sizeof(view));
-								depth_hand_soup.tan[eye][0] = tanf(sync_fov[eye].angleLeft);
-								depth_hand_soup.tan[eye][1] = tanf(sync_fov[eye].angleRight);
-								depth_hand_soup.tan[eye][2] = tanf(sync_fov[eye].angleUp);
-								depth_hand_soup.tan[eye][3] = tanf(sync_fov[eye].angleDown);
-							}
-							depth_hand_soup.near_far[0] = shared_depth.near_z;
-							depth_hand_soup.near_far[1] = shared_depth.far_z;
-							depth_hand_soup.verts = vk::Buffer(hand_soup_verts);
-							depth_hand_soup.indices = vk::Buffer(hand_soup_indices);
-							depth_hand_soup.index_count = (uint32_t)soup_idx.size();
-							hand_soup_valid = true;
-							hands = &depth_hand_soup;
-						}
 						depth_overlay->fill_sync_heightfield(rec_cmd, env_depth->depth_view(shared_depth.swapchain_index),
-						                                    sync_params, sync_sens_w, sync_sens_h, hands);
+						                                    sync_params, sync_sens_w, sync_sens_h);
 						depth_heightfield_filled = true;
-						// Removal is armed only with a valid replacement
-						// soup (fail-closed): raw sensor hands otherwise.
-						env_depth->set_hand_removal(hand_soup_valid);
 					}
-					else if (env_depth)
-						env_depth->set_hand_removal(false);
 				}
-				else if (env_depth)
-					env_depth->set_hand_removal(false);
 				// Debug-only cutout group (no objects): lets the marker
 				// window punch with a fiducials-only config. Claimed
 				// whenever cutouts exist but no group does (real groups

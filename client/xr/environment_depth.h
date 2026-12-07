@@ -70,7 +70,7 @@ public:
 
 	// Construct only when supported() (extension procs load in the
 	// init list and throw when absent, marker_tracker idiom).
-	environment_depth(instance &, session &, system &, vk::raii::Device & device);
+	environment_depth(instance &, session &, vk::raii::Device & device);
 
 	// Extension enabled AND runtime reports supportsEnvironmentDepth.
 	static bool supported(instance &, system &);
@@ -86,22 +86,6 @@ public:
 	bool started() const
 	{
 		return provider_started;
-	}
-
-	// Hand removal (Meta depth API): when enabled the runtime replaces
-	// hand depths with the estimated background behind them, so tracked
-	// hand meshes can carry the occlusion instead (sharper than the
-	// low-res sensor). Requires hand tracking (no effect with
-	// controllers). No-op when unsupported or not ready; sticky state
-	// (redundant sets skipped). Render thread only.
-	void set_hand_removal(bool enabled);
-	bool hand_removal() const
-	{
-		return hand_removal_enabled;
-	}
-	bool supports_hand_removal() const
-	{
-		return supports_hand_removal_;
 	}
 
 	// Lock the latest depth image for this frame. Must be called between
@@ -126,15 +110,10 @@ public:
 private:
 	instance * inst = nullptr;
 	session * sess = nullptr;
-	XrSystemId system_id = XR_NULL_SYSTEM_ID;
 	vk::raii::Device * device = nullptr;
 	uint32_t ext_version = 0;
 	bool logged_unsupported = false;
 	bool provider_started = false;
-	// Hand-removal state (see set_hand_removal): capability probed in
-	// supported(), sticky request (skips redundant runtime sets).
-	bool supports_hand_removal_ = false;
-	bool hand_removal_enabled = false;
 	// Set on start: the runtime needs a frame to spin up, so the first
 	// acquire would transiently fail. The start frame skips acquire
 	// silently instead of logging it.
@@ -150,7 +129,6 @@ private:
 	PFN_xrStartEnvironmentDepthProviderMETA xrStartEnvironmentDepthProviderMETA{};
 	PFN_xrStopEnvironmentDepthProviderMETA xrStopEnvironmentDepthProviderMETA{};
 	PFN_xrAcquireEnvironmentDepthImageMETA xrAcquireEnvironmentDepthImageMETA{};
-	PFN_xrSetEnvironmentDepthHandRemovalMETA xrSetEnvironmentDepthHandRemovalMETA{};
 
 	using provider_handle = utils::handle<XrEnvironmentDepthProviderMETA>;
 	using swapchain_handle = utils::handle<XrEnvironmentDepthSwapchainMETA>;

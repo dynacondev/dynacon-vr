@@ -237,32 +237,15 @@ public:
 	// Sync-eye heightfield fill for 3d-depth-passthrough (no viz
 	// overlay): splat pass 1 only (sensor mesh warped capture->sync
 	// with hardware depth test into the owned R16F transient), ordered
-	// for a same-CB tap. The caller rasters tracked-hand soup into the
-	// same transient next (same depth test), then samples it via
-	// heightfield_view() in the feather reveal and the shared-layer
-	// write-back (callers use their own NEAREST samplers — feather
-	// sampler_nearest, merge sampler_nearest). Requires ensure() first
-	// (the transient lives there); no swapchain acquire needed.
-	// Tracked-hand soup splatted into the same transient (3d-depth-passthrough):
-	// CPU-skinned FB hand meshes (lobby quality) in world space at the
-	// video-frame time, drawn with the same depth test + mapping as the
-	// sensor splat so hands and sensor share one nearest-wins resolve.
-	// Plain floats (no glm dependency): view is column-major 4x4
-	// (world->sync-eye), tan is L,R,U,D, near_far meters.
-	struct hand_splat
-	{
-		vk::Buffer verts = nullptr;   // vec3 positions, world space
-		vk::Buffer indices = nullptr; // uint16 triangle list
-		uint32_t index_count = 0;
-		float view[2][16]{};
-		float tan[2][4]{};
-		float near_far[2]{0.1f, 10.f};
-	};
+	// for a same-CB tap. Sampled via heightfield_view() in the feather
+	// reveal and the shared-layer write-back (callers use their own
+	// NEAREST samplers — feather sampler_nearest, merge
+	// sampler_nearest). Requires ensure() first (the transient lives
+	// there); no swapchain acquire needed.
 	void fill_sync_heightfield(vk::raii::CommandBuffer & cmd,
 	                           vk::ImageView depth_view,
 	                           const splat_warp_params & params,
-	                           int sens_w, int sens_h,
-	                           const hand_splat * hands = nullptr);
+	                           int sens_w, int sens_h);
 	vk::ImageView heightfield_view() const;
 
 	// Raster-vs-sensor with the splatted sensor tap
@@ -355,14 +338,6 @@ private:
 	vk::raii::PipelineLayout splat_pipeline_layout{nullptr};
 	vk::raii::Pipeline splat_pipeline{nullptr};
 	vk::raii::RenderPass splat_renderpass{nullptr};
-	// Tracked-hand draws into the same transient (3d-depth-passthrough):
-	// LOAD twin of the splat RP (same attachments, loadOp not in
-	// compatibility) so the sensor splat survives; position-only vertex
-	// input, push-only layout (96B VERT, inside the Vulkan minimum), same
-	// frag as the sensor splat (flat background depth + discard).
-	vk::raii::RenderPass splat_load_rp{nullptr};
-	vk::raii::PipelineLayout hand_pipeline_layout{nullptr};
-	vk::raii::Pipeline hand_pipeline{nullptr};
 	// Splat transient targets: owned R16F planar-depth image + D16 depth
 	// image (VMA, 2 layers each) at quarter-screen-linear (half the
 	// overlay per axis): still supersampled vs the ~320-class sensor

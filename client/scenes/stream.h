@@ -791,32 +791,6 @@ private:
 	// Capacity survives clear(). Render thread only.
 	std::vector<std::array<glm::mat4, 2>> proximity_spheres;
 	std::vector<std::array<glm::mat4, 2>> proximity_cylinders;
-	// Tracked-hand soup for the sensor heightfield (3d-depth-passthrough):
-	// CPU-skinned FB hand meshes (lobby quality) in world space at the
-	// video-frame time, rastered into the sync-eye splat transient right
-	// after the sensor splat (same LESS test). Static topology per mesh
-	// fetch (indices rebuilt on fetch only); positions re-skinned every
-	// frame into a host-visible vertex buffer (cutout_verts idiom).
-	// Render thread only.
-	struct hand_soup_topology
-	{
-		std::vector<XrVector3f> bind_positions;
-		std::vector<XrVector4sFB> blend_indices;
-		std::vector<XrVector4f> blend_weights;
-		std::vector<int16_t> indices;
-		std::vector<glm::mat4> inv_bind; // inverse(bind pose), static per fetch
-		bool ready = false;
-	};
-	std::array<hand_soup_topology, view_count> hand_soup_topo; // 0 = left, 1 = right
-	buffer_allocation hand_soup_verts;   // host-visible vec3 positions (both hands)
-	buffer_allocation hand_soup_indices; // host-visible uint16 (both hands, static)
-	uint32_t hand_soup_index_count = 0;
-	uint32_t hand_soup_vert_cap = 0; // allocated vertex capacity (verts)
-	bool hand_soup_valid = false;    // at least one hand skinned this frame
-	// Persistent skinning scratch (no per-frame heap churn,
-	// verdict_map_scratch precedent).
-	std::vector<glm::vec3> hand_soup_pos_scratch;
-	std::vector<uint16_t> hand_soup_idx_scratch;
 	// The proximity palms borrow the GUI hand trackers (shared handles,
 	// per-frame positions — never culled): set from hidden_known at
 	// frame top so the GUI pair survives its interactability reset
