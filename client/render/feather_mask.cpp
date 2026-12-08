@@ -530,7 +530,16 @@ feather_mask_renderer::feather_mask_renderer(vk::raii::Device & device_,
 	                .samples = vk::SampleCountFlagBits::e1,
 	                .loadOp = vk::AttachmentLoadOp::eLoad,
 	                .storeOp = vk::AttachmentStoreOp::eDontCare,
-	                .initialLayout = vk::ImageLayout::eShaderReadOnlyOptimal,
+	                // GENERAL: subpass 0 samples src as a texture
+	                // (set 5, GENERAL descriptor) before src first
+	                // becomes an attachment in subpass 1 — the
+	                // automatic transition to the GENERAL subpass
+	                // refs is deferred to first attachment use, so
+	                // an initial SHADER_READ would still be live at
+	                // the subpass-0 draw (VUID-00344). The
+	                // post-raster/band/reveal barrier below delivers
+	                // src in GENERAL to match.
+	                .initialLayout = vk::ImageLayout::eGeneral,
 	                .finalLayout = vk::ImageLayout::eGeneral,
 	        },
 	        {
@@ -2341,11 +2350,15 @@ void feather_mask_renderer::record(vk::raii::CommandBuffer & cmd,
 	};
 	// Post-write: color write out, shader read in. old_layout is the
 	// pass's final layout (OPTIMAL from standalone passes, GENERAL
-	// from the merged triple only); new is always READ_ONLY.
-	auto make_readable = [&](vk::Image img, vk::ImageLayout old_layout = vk::ImageLayout::eColorAttachmentOptimal) {
+	// from the merged triple only); new_layout is READ_ONLY except
+	// ahead of the merged triple, which lives GENERAL throughout
+	// (attachment-0 initial + all subpass refs + in-triple
+	// descriptors are GENERAL).
+	auto make_readable = [&](vk::Image img, vk::ImageLayout old_layout = vk::ImageLayout::eColorAttachmentOptimal,
+	                         vk::ImageLayout new_layout = vk::ImageLayout::eShaderReadOnlyOptimal) {
 		transfer_barrier(img,
 		                 old_layout,
-		                 vk::ImageLayout::eShaderReadOnlyOptimal,
+		                 new_layout,
 		                 vk::AccessFlagBits::eColorAttachmentWrite,
 		                 vk::AccessFlagBits::eShaderRead,
 		                 vk::PipelineStageFlagBits::eColorAttachmentOutput,
@@ -3041,7 +3054,12 @@ void feather_mask_renderer::record(vk::raii::CommandBuffer & cmd,
 		}
 		if (reveal)
 			run_reveal((vk::Image)target_a.image, reveal_fb_for((vk::Image)target_a.image, *target_a.view_array, quarter_extent), *reveal_r8_rp, *reveal_r8_pipeline, quarter_extent);
-		make_readable((vk::Image)target_a.image);
+		// Triple handshake: raster/band/reveal leave A COLOR_ATTACHMENT
+		// (raster always runs ahead of the triple in this branch, even
+		// with empty draws — the early return above and the clear-only
+		// bypass never reach here). Deliver GENERAL to match the
+		// triple's attachment-0 initial + GENERAL descriptors.
+		make_readable((vk::Image)target_a.image, vk::ImageLayout::eColorAttachmentOptimal, vk::ImageLayout::eGeneral);
 		// Merged chain (one renderpass, subpasses 0..4): dilate H into
 		// B, dilate V back into A, erode H into B, erode V back into A,
 		// blur H into B — tile-resident, ordered by subpass dependencies
