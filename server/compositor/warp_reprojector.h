@@ -65,6 +65,12 @@ struct vk_bundle;
 // stretch behind it to fill disocclusions. Perimeter verts pin to the
 // frustum edge so edge motion smears instead of opening holes; FAR
 // stays FAR (min-clamped, never wrapped); w<=0 clips (no mirror).
+// Per-fragment background collapse: stretched interiors (which
+// interpolate a fg->bg ramp the rasterizer cannot step) vote a 3x3
+// source neighborhood around their own tap — uniform regions reproduce
+// the rasterizer depth exactly via the (z/w, 1/w) guide quotient,
+// stretched interiors take the background extreme. Center-keyed, so
+// depth follows the displayed color texel.
 //
 // Fixed owned scratch per (slot, eye) — not a pool, no acquire/release.
 // No color clear: full coverage relies on the watertight mesh (color
@@ -144,7 +150,7 @@ private:
 	vk::raii::PipelineLayout pipe_layout_ = nullptr;
 	vk::raii::Pipeline pipeline_ = nullptr;
 	vk::raii::DescriptorPool pool_ = nullptr;
-	// Per-(slot, eye): b0 depth sampler (vert), b1 color sampler (frag).
+	// Per-(slot, eye): b0 depth sampler (vert + frag), b1 color sampler (frag).
 	// Rewritten per warp.
 	std::array<std::array<vk::DescriptorSet, 2>, num_slots> sets_;
 };

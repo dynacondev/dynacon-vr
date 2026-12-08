@@ -37,6 +37,17 @@ layout(constant_id = 1) const float LAMBDA_X = 0.5;
 layout(constant_id = 2) const float LAMBDA_Y = 0.5;
 
 layout(location = 0) noperspective out vec2 src_uv;
+layout(location = 1) noperspective out vec2 v_depth_nd;
+// v_depth_nd carries the guide-depth pair (clip_z, clip_w), computed post FAR
+// clamp and post w<=0 collapse: the fragment divides noperspective(z) by
+// noperspective(w), which is exactly the rasterizer's linear-clip-divide.
+// Must be noperspective, NOT smooth: smooth/smooth double-divides by w
+// (smooth(z)/smooth(w) = nopersp(z/w)), wrong by the full fg-bg gap on
+// stretch triangles and unbounded on mixed w<=0 triangles. Do NOT
+// pre-divide in the vertex: perspective-correct interpolation of the
+// per-vertex quotient is a different nonlinear mean from the quotient of
+// interpolations (off by clip_w even on constant triangles), and the 1/w
+// reciprocal destroys precision on mixed-collapse triangles.
 
 float defoveate_axis(float x_fov, float a, float b, float lambda, float c)
 {
@@ -160,6 +171,9 @@ void main()
 
 	// GL-style clip remapped to Vulkan depth (0..1) for gl_Position;
 	// the frustum fold on the CPU is GL-style to match.
+	// clip_w > 0 on both paths (normal path guarded by the branch
+	// above, collapse path pinned to 1e-6): the fragment divide is safe.
+	v_depth_nd = vec2(clip_z, clip_w);
 	gl_Position = vec4(clip_xy, clip_z, clip_w);
 	src_uv = duv;
 }

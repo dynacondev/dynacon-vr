@@ -245,13 +245,16 @@ void build_mesh(uint32_t qw, uint32_t qh, uint32_t ring, std::vector<mesh_vert> 
 
 vk::raii::DescriptorSetLayout make_warp_ds_layout(wivrn::vk_bundle & vk)
 {
-	// b0 depth sampler (vert), b1 color sampler (frag).
+	// b0 depth sampler (vert + frag: the vertex weld and the fragment
+	// bg-collapse sample the same views, same layout — read/read across
+	// stages needs no extra sync beyond what the existing vertex + frag
+	// color sampling already requires), b1 color sampler (frag).
 	std::array bindings{
 	        vk::DescriptorSetLayoutBinding{
 	                .binding = 0,
 	                .descriptorType = vk::DescriptorType::eCombinedImageSampler,
 	                .descriptorCount = 1,
-	                .stageFlags = vk::ShaderStageFlagBits::eVertex,
+	                .stageFlags = vk::ShaderStageFlagBits::eVertex | vk::ShaderStageFlagBits::eFragment,
 	        },
 	        vk::DescriptorSetLayoutBinding{
 	                .binding = 1,
@@ -278,6 +281,7 @@ vk::raii::Pipeline make_warp_pipeline(
         vk::ShaderModule frag,
         vk::Extent2D extent,
         const vk::SpecializationInfo * vert_spec,
+        const vk::SpecializationInfo * frag_spec,
         const char * name)
 {
 	std::array stages{
@@ -291,6 +295,7 @@ vk::raii::Pipeline make_warp_pipeline(
 	                .stage = vk::ShaderStageFlagBits::eFragment,
 	                .module = frag,
 	                .pName = "main",
+	                .pSpecializationInfo = frag_spec,
 	        },
 	};
 	vk::VertexInputBindingDescription binding{
@@ -485,8 +490,9 @@ warp_reprojector::warp_reprojector(vk_bundle & vk, vk::Extent2D render_size, vk:
 	float lambda_x = foveated_size.width > 0 and render_size.width > 0 ? float(foveated_size.width) / float(render_size.width) : 0.5f;
 	float lambda_y = foveated_size.height > 0 and render_size.height > 0 ? float(foveated_size.height) / float(render_size.height) : 0.5f;
 	auto vert_spec = make_specialization_constants(VkBool32(reverse_z ? 1u : 0u), lambda_x, lambda_y);
+	auto frag_spec = make_specialization_constants(VkBool32(reverse_z ? 1u : 0u));
 	pipeline_ = make_warp_pipeline(
-	        vk, *pipe_layout_, *warp_vert, *warp_frag, render_size, vert_spec.info(), "warp pipeline");
+	        vk, *pipe_layout_, *warp_vert, *warp_frag, render_size, vert_spec.info(), frag_spec.info(), "warp pipeline");
 
 	std::array pool_sizes{
 	        vk::DescriptorPoolSize{
