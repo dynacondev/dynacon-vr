@@ -1989,7 +1989,10 @@ void feather_mask_renderer::record_hidden(vk::raii::CommandBuffer & cmd,
 	cmd.endRenderPass();
 
 	// Proximity depth → silhouette test hazard (same attachment layout
-	// throughout, write then read).
+	// throughout, write then read). Both aspects (VUID-VkImageMemoryBarrier-
+	// image-03320: separateDepthStencilLayouts is not enabled, so a
+	// barrier on this D24S8 image must name depth AND stencil even
+	// though only depth is read here).
 	vk::ImageMemoryBarrier sph_bar{
 	        .srcAccessMask = vk::AccessFlagBits::eDepthStencilAttachmentWrite,
 	        .dstAccessMask = vk::AccessFlagBits::eDepthStencilAttachmentRead,
@@ -1999,7 +2002,7 @@ void feather_mask_renderer::record_hidden(vk::raii::CommandBuffer & cmd,
 	        .dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED,
 	        .image = sphere_image,
 	        .subresourceRange = {
-	                .aspectMask = vk::ImageAspectFlagBits::eDepth,
+	                .aspectMask = vk::ImageAspectFlagBits::eDepth | vk::ImageAspectFlagBits::eStencil,
 	                .baseMipLevel = 0,
 	                .levelCount = 1,
 	                .baseArrayLayer = 0,
@@ -2797,9 +2800,12 @@ void feather_mask_renderer::record(vk::raii::CommandBuffer & cmd,
 		                 vk::PipelineStageFlagBits::eColorAttachmentOutput,
 		                 vk::PipelineStageFlagBits::eColorAttachmentOutput);
 		// Stencil write→test hazard (hidden-path precedent): Pass 1
-		// marked coverage, the band below tests it. Narrowed to the
-		// stencil aspect (the band never reads depth); layout stays
-		// DEPTH_ATTACHMENT on both sides.
+		// marked coverage, the band below tests it. Both aspects
+		// (VUID-VkImageMemoryBarrier-image-03320:
+		// separateDepthStencilLayouts is not enabled, so a barrier
+		// on this D24S8 image must name depth AND stencil even
+		// though the band never reads depth); layout stays
+		// DEPTH_STENCIL_ATTACHMENT on both sides.
 		cmd.pipelineBarrier(vk::PipelineStageFlagBits::eLateFragmentTests,
 		                    vk::PipelineStageFlagBits::eEarlyFragmentTests, {}, {}, {},
 		                    vk::ImageMemoryBarrier{
@@ -2811,7 +2817,7 @@ void feather_mask_renderer::record(vk::raii::CommandBuffer & cmd,
 		                            .dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED,
 		                            .image = depth_img,
 		                            .subresourceRange = {
-		                                    .aspectMask = vk::ImageAspectFlagBits::eStencil,
+		                                    .aspectMask = vk::ImageAspectFlagBits::eDepth | vk::ImageAspectFlagBits::eStencil,
 		                                    .levelCount = 1,
 		                                    .layerCount = 2,
 		                            },
