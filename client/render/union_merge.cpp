@@ -2363,6 +2363,12 @@ bool union_merge_renderer::record_finish(vk::raii::CommandBuffer & cmd,
 	cmd.draw(3, 1, 0, 0);
 	// No endRenderPass here: the apply subpass below samples merged
 	// tile-local (subpass dependency covers the write→read hazard).
+	// In-RP timestamp (VUID-vkCmdWriteTimestamp-query-00831): this
+	// write consumes qafter_merge AND qafter_merge+1 (fold viewMask
+	// is 0b11 both subpasses), so every pool passed here must have
+	// queryCount >= qafter_merge + 2. Mask pool q7 needs 9; main
+	// pool q9 needs 11 (exactly at the limit — bump both together
+	// if another split tap is ever added).
 	if (pool)
 		cmd.writeTimestamp(vk::PipelineStageFlagBits::eTopOfPipe, **pool, qafter_merge);
 	cmd.nextSubpass(vk::SubpassContents::eInline);

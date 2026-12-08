@@ -492,10 +492,15 @@ std::shared_ptr<scenes::stream> scenes::stream::create(std::unique_ptr<wivrn_ses
 	                // q0 start, q1 after first group, q2 end, q3/q4
 	                // merge bracket (stamped unconditionally,
 	                // zero span when the merge sits out), q5/q6/q7
-	                // merge-split taps (after layer base, merge
-	                // record, verdict pass; guarded by
-	                // merge_um_split_ready).
-	                .queryCount = 8,
+	                // merge-split taps (after layer base, verdict
+	                // pass, after merge subpass; guarded by
+	                // merge_um_split_ready). q7 is written inside
+	                // the fold RP (record_finish, between s0 and s1)
+	                // whose viewMask is 0b11: VUID-vkCmdWriteTimestamp-
+	                // query-00831 charges query + popcount(viewMask),
+	                // so q7 consumes slots 7+8. Count is 9 with slot 8
+	                // included in the reset but otherwise unused (never read).
+	                .queryCount = 9,
 	        });
 
 	self->wifi = application::get_wifi_lock().get_wifi_lock();
@@ -2164,10 +2169,11 @@ void scenes::stream::render(const XrFrameState & frame_state)
 			}
 		};
 		auto record_masks_phase = [&](vk::raii::CommandBuffer & rec_cmd, vk::raii::QueryPool & rec_pool, uint32_t qsplit, uint32_t qmerge) {
-			// q4 splits the mask span after the first recorded group (set
+			// qsplit splits the mask span after the first recorded group (set
 			// below; fallback write after the loop keeps the poll range
 			// valid on group-less frames). Groups record sequentially, so
-			// first = q4-q3 localizes one group's chain, rest = q1-q4.
+			// first = qsplit-q3 localizes one group's chain, rest = q1-qsplit
+			// (inline: q4-q3 / q1-q4; async: q1-q0 / q2-q1).
 			bool mask_split_written = false;
 			if (mask_frame)
 			{
@@ -3580,7 +3586,7 @@ void scenes::stream::render(const XrFrameState & frame_state)
 			mask_command_buffer.begin(vk::CommandBufferBeginInfo{
 			        .flags = vk::CommandBufferUsageFlagBits::eOneTimeSubmit,
 			});
-			mask_command_buffer.resetQueryPool(*mask_query_pool, 0, 8);
+			mask_command_buffer.resetQueryPool(*mask_query_pool, 0, 9);
 			mask_command_buffer.writeTimestamp(vk::PipelineStageFlagBits::eTopOfPipe, *mask_query_pool, 0);
 			record_masks_phase(mask_command_buffer, mask_query_pool, 1, 3);
 			mask_command_buffer.writeTimestamp(vk::PipelineStageFlagBits::eBottomOfPipe, *mask_query_pool, 2);
