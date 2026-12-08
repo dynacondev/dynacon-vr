@@ -154,7 +154,7 @@ public:
 	static_assert(sizeof(pack_push) == 16);
 	std::array<to_headset::foveation_parameter, 2> foveate_and_pack(
 	        vk::raii::Device &,
-	        vk::CommandBuffer & cmd,
+	        vk::raii::CommandBuffer & cmd,
 	        int slot,
 	        vk::ImageView y,
 	        vk::ImageView cbcr,
