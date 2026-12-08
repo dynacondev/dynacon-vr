@@ -434,20 +434,16 @@ warp_reprojector::warp_reprojector(vk_bundle & vk, vk::Extent2D render_size, vk:
 		}
 	}
 	{
-		// Half-density trial: uniform grid in foveated s-space at
-		// (foveated/2) base quads, defoveated per-eye in-shader to ~2px
-		// centers at the gaze (was 1px). Same defoveate(a,b,lambda,c) as
-		// the color tail — breakpoints still match, just sampled 2x
-		// sparser. Scratch stays full render size; narrow/wide MIN
-		// footprints deliberately UNCHANGED for this trial (if thin-fg
-		// aliasing shows, scale them next). 16-cell overscan ring kept
-		// as-is (covers 2x the s-range now — conservative seal).
+		// Foveated-density grid at stream size: uniform in foveated
+		// s-space, defoveated per-eye in-shader to 1px centers (R5:
+		// Q comes from the same foveated size the tail uses, so the
+		// center-spacing derivation holds exactly). 16-cell overscan
+		// ring for motion margin; any future dynamic-resolution path
+		// must rebuild the mesh alongside the pipeline.
 		static constexpr uint32_t ring_cells = 16;
 		std::vector<mesh_vert> verts;
 		std::vector<uint32_t> indices;
-		uint32_t half_w = foveated_size.width / 2 ? foveated_size.width / 2 : 1u;
-		uint32_t half_h = foveated_size.height / 2 ? foveated_size.height / 2 : 1u;
-		build_mesh(half_w, half_h, ring_cells, verts, indices);
+		build_mesh(foveated_size.width, foveated_size.height, ring_cells, verts, indices);
 		index_count_ = uint32_t(indices.size());
 		vertices_ = make_buffer(
 		        vk.device, verts.size() * sizeof(mesh_vert), vk::BufferUsageFlagBits::eVertexBuffer, "warp vertices");
@@ -455,9 +451,9 @@ warp_reprojector::warp_reprojector(vk_bundle & vk, vk::Extent2D render_size, vk:
 		indices_ = make_buffer(
 		        vk.device, indices.size() * sizeof(uint32_t), vk::BufferUsageFlagBits::eIndexBuffer, "warp indices");
 		upload_bytes(indices_, indices.data(), indices.size() * sizeof(uint32_t));
-		U_LOG_I("warp mesh HALF-DENSITY trial: %ux%u base quads (foveated/2) + %u-cell ring (%llu verts, %llu tris), scratch %ux%u",
-		        half_w,
-		        half_h,
+		U_LOG_I("warp mesh foveated %ux%u base quads + %u-cell ring (%llu verts, %llu tris), scratch %ux%u",
+		        foveated_size.width,
+		        foveated_size.height,
 		        ring_cells,
 		        (unsigned long long)verts.size(),
 		        (unsigned long long)indices.size() / 3,
