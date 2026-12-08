@@ -935,7 +935,7 @@ std::array<to_headset::foveation_parameter, 2> foveation::foveate(
 
 std::array<to_headset::foveation_parameter, 2> foveation::foveate_and_pack(
         vk::raii::Device & device,
-        vk::raii::CommandBuffer & cmd,
+        vk::CommandBuffer & cmd,
         int slot,
         vk::ImageView y,
         vk::ImageView cbcr,
