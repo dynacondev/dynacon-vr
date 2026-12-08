@@ -128,6 +128,7 @@ private:
 	layer_squasher squasher;
 	wivrn::foveation foveation;
 	warp_reprojector warper;
+	depth_foveate_pack depth_pack;
 
 	// Cached at construction: server config is startup-read.
 	const bool warp_enabled;

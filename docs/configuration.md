@@ -128,9 +128,9 @@ Baseline implementation (full-res mesh warp, sharpness first): a
 uniform 1-quad-per-pixel mesh displaces each vertex by its depth tap
 (narrow 3x3 foreground-bias collapse), LEQUAL retained depth keeps
 foreground sharp while background triangles stretch to fill
-disocclusions, then the fused foveation+depth-pack pass runs on the
-warped scratch in a single dispatch (color box-filter downsample plus
-per-span MIN into the virtual-depth stream).
+disocclusions, then the existing foveation pass runs on the warped
+scratch and the warped depth is downsampled (per-span MIN) into the
+virtual-depth stream.
 
 The warp stands down to straight (correct, unreprojected) frames —
 never distorted ones — whenever: the layer stack is not exactly one

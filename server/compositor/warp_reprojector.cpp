@@ -736,4 +736,206 @@ bool warp_reprojector::reproject(vk::raii::Device & device,
 	return true;
 }
 
+depth_foveate_pack::depth_foveate_pack(vk_bundle & vk) :
+        depth_sampler_(make_sampler(vk, vk::Filter::eNearest, "depth pack depth sampler"))
+{
+	std::array bindings{
+	        vk::DescriptorSetLayoutBinding{
+	                .binding = 0,
+	                .descriptorType = vk::DescriptorType::eCombinedImageSampler,
+	                .descriptorCount = 1,
+	                .stageFlags = vk::ShaderStageFlagBits::eCompute,
+	        },
+	        vk::DescriptorSetLayoutBinding{
+	                .binding = 1,
+	                .descriptorType = vk::DescriptorType::eCombinedImageSampler,
+	                .descriptorCount = 1,
+	                .stageFlags = vk::ShaderStageFlagBits::eCompute,
+	        },
+	        vk::DescriptorSetLayoutBinding{
+	                .binding = 2,
+	                .descriptorType = vk::DescriptorType::eStorageBuffer,
+	                .descriptorCount = 1,
+	                .stageFlags = vk::ShaderStageFlagBits::eCompute,
+	        },
+	        vk::DescriptorSetLayoutBinding{
+	                .binding = 3,
+	                .descriptorType = vk::DescriptorType::eStorageImage,
+	                .descriptorCount = 1,
+	                .stageFlags = vk::ShaderStageFlagBits::eCompute,
+	        },
+	        vk::DescriptorSetLayoutBinding{
+	                .binding = 4,
+	                .descriptorType = vk::DescriptorType::eStorageImage,
+	                .descriptorCount = 1,
+	                .stageFlags = vk::ShaderStageFlagBits::eCompute,
+	        },
+	};
+	set_layout_ = vk::raii::DescriptorSetLayout{
+	        vk.device,
+	        vk::DescriptorSetLayoutCreateInfo{
+	                .bindingCount = bindings.size(),
+	                .pBindings = bindings.data(),
+	        },
+	};
+	vk.name(*set_layout_, "depth pack set layout");
+	vk::PushConstantRange push_range{
+	        .stageFlags = vk::ShaderStageFlagBits::eCompute,
+	        .offset = 0,
+	        .size = sizeof(push),
+	};
+	pipe_layout_ = vk::raii::PipelineLayout{
+	        vk.device,
+	        vk::PipelineLayoutCreateInfo{
+	                .setLayoutCount = 1,
+	                .pSetLayouts = &*set_layout_,
+	                .pushConstantRangeCount = 1,
+	                .pPushConstantRanges = &push_range,
+	        },
+	};
+	vk.name(*pipe_layout_, "depth pack pipeline layout");
+	auto shader = vk.load_shader("depth_foveate_pack");
+	pipeline_ = vk::raii::Pipeline{
+	        vk.device,
+	        nullptr,
+	        vk::ComputePipelineCreateInfo{
+	                .stage = {
+	                        .stage = vk::ShaderStageFlagBits::eCompute,
+	                        .module = *shader,
+	                        .pName = "main",
+	                },
+	                .layout = *pipe_layout_,
+	        },
+	};
+	vk.name(*pipeline_, "depth pack pipeline");
+	std::array pool_sizes{
+	        vk::DescriptorPoolSize{
+	                .type = vk::DescriptorType::eCombinedImageSampler,
+	                .descriptorCount = num_slots * 2 + 1,
+	        },
+	        vk::DescriptorPoolSize{
+	                .type = vk::DescriptorType::eStorageImage,
+	                .descriptorCount = num_slots * 2 + 1,
+	        },
+	        vk::DescriptorPoolSize{
+	                .type = vk::DescriptorType::eStorageBuffer,
+	                .descriptorCount = num_slots + 1,
+	        },
+	};
+	pool_ = vk::raii::DescriptorPool{
+	        vk.device,
+	        vk::DescriptorPoolCreateInfo{
+	                .flags = vk::DescriptorPoolCreateFlagBits::eFreeDescriptorSet,
+	                .maxSets = num_slots + 1,
+	                .poolSizeCount = pool_sizes.size(),
+	                .pPoolSizes = pool_sizes.data(),
+	        },
+	};
+	vk.name(*pool_, "depth pack descriptor pool");
+	std::array<vk::DescriptorSetLayout, num_slots> layouts;
+	layouts.fill(*set_layout_);
+	auto alloc = vk.device.allocateDescriptorSets(vk::DescriptorSetAllocateInfo{
+	        .descriptorPool = *pool_,
+	        .descriptorSetCount = layouts.size(),
+	        .pSetLayouts = layouts.data(),
+	});
+	for (size_t slot = 0; slot < num_slots; ++slot)
+	{
+		sets_[slot] = alloc[slot].release();
+		vk.name(sets_[slot], std::format("depth pack set {}", slot));
+	}
+}
+
+bool depth_foveate_pack::pack(vk::raii::Device & device,
+                              vk::raii::CommandBuffer & cmd,
+                              int slot,
+                              vk::ImageView depth_l,
+                              vk::ImageView depth_r,
+                              float near_l,
+                              float far_l,
+                              float near_r,
+                              float far_r,
+                              vk::Buffer tables,
+                              vk::ImageView dst_y,
+                              vk::ImageView dst_cbcr,
+                              vk::Extent2D dst_extent)
+{
+	if (depth_l == vk::ImageView{} or depth_r == vk::ImageView{})
+		return false;
+	if (dst_extent.width == 0 or dst_extent.height == 0)
+		return false;
+
+	vk::DescriptorImageInfo depth_info_l{
+	        .sampler = *depth_sampler_,
+	        .imageView = depth_l,
+	        .imageLayout = vk::ImageLayout::eShaderReadOnlyOptimal,
+	};
+	vk::DescriptorImageInfo depth_info_r{
+	        .sampler = *depth_sampler_,
+	        .imageView = depth_r,
+	        .imageLayout = vk::ImageLayout::eShaderReadOnlyOptimal,
+	};
+	vk::DescriptorBufferInfo tables_info{
+	        .buffer = tables,
+	        .range = vk::WholeSize,
+	};
+	vk::DescriptorImageInfo luma_info{
+	        .imageView = dst_y,
+	        .imageLayout = vk::ImageLayout::eGeneral,
+	};
+	vk::DescriptorImageInfo chroma_info{
+	        .imageView = dst_cbcr,
+	        .imageLayout = vk::ImageLayout::eGeneral,
+	};
+	std::array writes{
+	        vk::WriteDescriptorSet{
+	                .dstSet = sets_[slot],
+	                .dstBinding = 0,
+	                .descriptorCount = 1,
+	                .descriptorType = vk::DescriptorType::eCombinedImageSampler,
+	                .pImageInfo = &depth_info_l,
+	        },
+	        vk::WriteDescriptorSet{
+	                .dstSet = sets_[slot],
+	                .dstBinding = 1,
+	                .descriptorCount = 1,
+	                .descriptorType = vk::DescriptorType::eCombinedImageSampler,
+	                .pImageInfo = &depth_info_r,
+	        },
+	        vk::WriteDescriptorSet{
+	                .dstSet = sets_[slot],
+	                .dstBinding = 2,
+	                .descriptorCount = 1,
+	                .descriptorType = vk::DescriptorType::eStorageBuffer,
+	                .pBufferInfo = &tables_info,
+	        },
+	        vk::WriteDescriptorSet{
+	                .dstSet = sets_[slot],
+	                .dstBinding = 3,
+	                .descriptorCount = 1,
+	                .descriptorType = vk::DescriptorType::eStorageImage,
+	                .pImageInfo = &luma_info,
+	        },
+	        vk::WriteDescriptorSet{
+	                .dstSet = sets_[slot],
+	                .dstBinding = 4,
+	                .descriptorCount = 1,
+	                .descriptorType = vk::DescriptorType::eStorageImage,
+	                .pImageInfo = &chroma_info,
+	        },
+	};
+	device.updateDescriptorSets(writes, {});
+
+	push pc{near_l, far_l, near_r, far_r};
+	cmd.bindPipeline(vk::PipelineBindPoint::eCompute, *pipeline_);
+	cmd.bindDescriptorSets(vk::PipelineBindPoint::eCompute, *pipe_layout_, 0, sets_[slot], {});
+	cmd.pushConstants<push>(
+	        *pipe_layout_,
+	        vk::ShaderStageFlagBits::eCompute,
+	        0,
+	        pc);
+	cmd.dispatch((dst_extent.width + 7) / 8, (dst_extent.height + 7) / 8, 1);
+	return true;
+}
+
 } // namespace wivrn
