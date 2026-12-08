@@ -3351,13 +3351,29 @@ void scenes::stream::render(const XrFrameState & frame_state)
 					if (not merge_hard_out)
 					{
 						// Multiview broadcasts one draw to both layers: both
-						// eyes must share the extent — a
-						// mismatch would silently misalign one eye, so the
-						// merge sits out loudly instead (assert for debug).
-						assert(extents[0].width == extents[1].width and extents[0].height == extents[1].height);
+						// eyes must share the extent — a mismatch would
+						// silently misalign one eye, so the merge sits out
+						// loudly instead. No assert: per-eye foveation
+						// levels can split the defoveated sizes (gaze /
+						// dynamic levels differ per eye), so this is a
+						// survivable per-frame condition, not an invariant
+						// — release builds always took this path while
+						// debug aborted here (SIGABRT on first split).
 						bool merge_eyes_match = extents[0].width == extents[1].width and extents[0].height == extents[1].height;
 						if (not merge_eyes_match)
-							spdlog::error("Union merge eye-extent mismatch, dropping merge this frame");
+						{
+							// 1s-throttled (held gaze can hold the split for
+							// many frames): coverage loss must stay visible
+							// in adb without flooding it.
+							static XrTime last_merge_eyes_log = 0;
+							XrTime merge_eyes_now = instance.now();
+							if (merge_eyes_now - last_merge_eyes_log > 1'000'000'000LL)
+							{
+								last_merge_eyes_log = merge_eyes_now;
+								spdlog::error("Union merge eye-extent mismatch ({}x{} vs {}x{}), dropping merge this frame",
+								              extents[0].width, extents[0].height, extents[1].width, extents[1].height);
+							}
+						}
 						// Slot safety: the merge descriptor set
 						// is rewritten per record. When the previous async mask
 						// command buffer is still in flight (inline fallback while
