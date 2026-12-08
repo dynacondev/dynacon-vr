@@ -52,10 +52,10 @@ struct vk_bundle;
 // Baseline mesh reprojection: every commit carrying depth warps the
 // layer's own color+depth from its generation pose to the latest
 // predicted pose, at full render resolution. The mesh is a shared
-// uniform grid in foveated s-space (sized at the stream size, plus an
-// overscan ring), defoveated per-eye in-shader through the same
-// (a,b,lambda,c) the color foveation tables are solved from — 1px
-// centers at the gaze point, sparse periphery. One graphics pass per
+// uniform grid in foveated s-space (half-density trial: base quads
+// at foveated/2, plus an overscan ring), defoveated per-eye in-shader through the same
+// (a,b,lambda,c) the color foveation tables are solved from — ~2px
+// centers at the gaze point (≈1px pre-trial), sparse periphery. One graphics pass per
 // eye into full-res scratch (color RGBA8 + retained D32F, no output
 // fold); the existing foveation compute runs after on the scratch,
 // unchanged.
@@ -79,8 +79,8 @@ public:
 	warp_reprojector(vk_bundle & vk, vk::Extent2D render_size, vk::Extent2D foveated_size, bool reverse_z, bool enable_warp);
 
 	// Full-res warp size (== render size, never the stream size). The
-	// mesh grid is foveated_size (== stream size): uniform in foveated
-	// s-space, defoveated per-eye in-shader to 1px centers.
+	// mesh grid is foveated/2 (half-density trial): uniform in foveated
+	// s-space, defoveated per-eye in-shader to ~2px centers.
 	vk::Extent2D extent() const
 	{
 		return extent_;
