@@ -235,3 +235,20 @@ Lab notebook for coding agents working on this repo. Append lessons that cost re
 - Even hypothetically, the prize is small: the verdict taps virt once
   per surviving pixel already; the conversion-hardware delta on one tap
   is minor next to the pass's read+write bandwidth.
+
+## Fused foveation+pack revert: merging passes can regress perf (server, Dec 2026)
+
+- Fusing the color foveation compute and the depth-pack compute into one
+  dispatch (`foveation_pack.comp`, shared span load) was audit-clean and
+  provably bit-identical — but heavily regressed on-device perf and was
+  reverted (`24ea95dd` + fix `3d33ffc5`, reverts `1301d363`/`48992b30`),
+  tree back to two dispatches. Suspected mechanism (unconfirmed): the
+  fused shader's combined register/shared-memory pressure and divergent
+  depth loop lowered occupancy vs two small specialized dispatches; the
+  "saved" full-res depth read was cheaper than the occupancy lost.
+- Rule: audit-equivalence is not perf-equivalence — a merge that looks
+  like strictly less work can cost occupancy/divergence that dwarfs the
+  saved bandwidth. Device-time the fused prototype before deleting the
+  standalone path; keep the old pass alive behind the flag until numbers
+  land. Same lesson class as verdict opt #7 (predicted win, measured
+  loss).
