@@ -9,13 +9,17 @@
  * end and smears foreground into background. The fragment instead
  * votes a small source-domain neighborhood around its own tap:
  * uniform regions reproduce the rasterizer depth exactly (guide),
- * stretched interiors collapse to the background extreme.
+ * edge neighborhoods collapse to the center texel's side extreme, so
+ * the mixed band becomes a hard step at the source edge instead of
+ * alternating ramp/flat (spotty smear).
  * Center-keyed: the center texel decides its side, so depth follows
- * the displayed color texel — no threshold band, no wire deletion,
- * no contour chatter. (Sub-texel features may still disagree with the
- * blended color by up to half a texel: bilinear color blends up to 4
- * texels while depth keys off trunc(src_uv*size) — deterministic and
- * stable, accepted tradeoff.) Color is untouched (single bilinear tap).
+ * the displayed color texel — no wire deletion, no contour chatter.
+ * Above a small spread gate; sub-gate neighborhoods (smooth surfaces,
+ * sub-mm gaps) keep the rasterizer depth — thin-feature residual, see
+ * below. (Sub-texel features may still disagree with the blended color
+ * by up to half a texel: bilinear color blends up to 4 texels while
+ * depth keys off trunc(src_uv*size) — deterministic and stable,
+ * accepted tradeoff.) Color is untouched (single bilinear tap).
  */
 
 #version 450
@@ -74,13 +78,25 @@ void main()
 		}
 	}
 
-	// Center-keyed collapse: uniform regions (lo == hi) and
-	// foreground-side centers take the guide — identical to the old
-	// rasterizer depth. Background-side centers (stretched interiors)
-	// take the background extreme. The bg value is source-domain
-	// (target-vs-source differs by per-commit motion only — mm-scale
-	// against the meters of ramp removed; classification dominates
-	// precision here). Epsilon biases exact ties to the guide (1e-6 is
-	// well above far-plane ulp, well below any genuine spread).
-	gl_FragDepth = ((dc - lo) <= (hi - dc) + 1e-6) ? guide : hi;
+	// Spread-gated hard step: uniform/smooth regions (spread at or
+	// below 5e-4) take the guide — identical to the old rasterizer
+	// depth. Above threshold the neighborhood genuinely spans an edge:
+	// the center texel decides the side and the pixel takes that side's
+	// extreme (fg-side lo, bg-side hi), so the mixed band is a hard
+	// step instead of alternating ramp/flat. 5e-4 sits above typical
+	// smooth-surface spreads (~1e-4 over the 3x3 support) with margin
+	// for resolution; gaps below ~5e-4*v^2/n (sub-mm at 1 m) stay on
+	// the guide — invisible by construction, and far-field misses pack
+	// to FAR anyway. A misclassified pixel errs by at most its own
+	// spread (in D; ~20 cm @ 1 m only for gate-missed large spreads,
+	// mm-scale for smooth surfaces). Extremes are source-domain
+	// (target differs by per-commit motion only — mm-scale vs meters
+	// of ramp removed). Far guard (1e-4): guide≈far (w<=0-collapse
+	// slivers, far plane) always takes the guide, preserving "far
+	// loses LEQUAL".
+	float spread = hi - lo;
+	float depth_out = guide;
+	if (spread > 5e-4 && guide < 1.0 - 1e-4)
+		depth_out = ((dc - lo) <= (hi - dc)) ? lo : hi;
+	gl_FragDepth = depth_out;
 }
