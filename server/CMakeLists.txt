@@ -276,7 +276,7 @@ if (WIVRN_BUILD_SERVER)
 			"${CMAKE_CURRENT_SOURCE_DIR}/compositor/shaders/foveation.comp"
 			"${CMAKE_CURRENT_SOURCE_DIR}/compositor/shaders/warp_vert.vert"
 			"${CMAKE_CURRENT_SOURCE_DIR}/compositor/shaders/warp_frag.frag"
-			"${CMAKE_CURRENT_SOURCE_DIR}/compositor/shaders/depth_foveate_pack.comp"
+			"${CMAKE_CURRENT_SOURCE_DIR}/compositor/shaders/foveation_pack.comp"
 		)
 
 	target_compile_definitions(wivrn-server PRIVATE JSON_DIAGNOSTICS=1)

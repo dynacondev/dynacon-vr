@@ -609,7 +609,9 @@ xrt_result_t compositor::layer_commit(xrt_graphics_sync_handle_t sync_handle)
 			float tail_gpu_us = (ts[4] - ts[3]) * period / 1e3;
 			// images[slot] still describes the retired submit here (the
 			// record below overwrites it after): only warped submits did
-			// warp + pack work, so only they feed those windows.
+			// warp work, so only they feed the warp window. The depth
+			// pack now rides the fused dispatch in the foveate window;
+			// the tail window is barriers + encoder handoff only.
 			if (images[slot].warped_frame)
 			{
 				warp_times.add(warp_gpu_us);
@@ -1082,6 +1084,10 @@ xrt_result_t compositor::layer_commit(xrt_graphics_sync_handle_t sync_handle)
 	}
 	cmd.writeTimestamp(vk::PipelineStageFlagBits::eBottomOfPipe, *query_pool, 2);
 
+	// Default: no fresh virtual depth (straight frames, or warped
+	// frames where the depth write stood down). The warped branch
+	// below sets true only on a recorded fused pack.
+	images[slot].has_depth = false;
 	if (warped)
 	{
 		// The warp wrote full-res GL-layout scratch (color + retained
@@ -1098,17 +1104,127 @@ xrt_result_t compositor::layer_commit(xrt_graphics_sync_handle_t sync_handle)
 			view_info.pose[view] = xrt_cast(dst_pose[view]);
 			view_info.fov[view] = xrt_cast(dst_fov[view]);
 		}
-		view_info.foveation = foveation.foveate(
-		        vk.device,
-		        cmd,
-		        slot,
-		        images[slot].view_y,
-		        images[slot].view_cbcr,
-		        true,
-		        warper.warped_color_views(slot),
-		        warp_rect,
-		        dst_fov,
-		        view_info.alpha);
+		// Depth-pack coupling: the fused dispatch indexes one tables
+		// upload for both the foveated size and the depth SBS halves,
+		// so the stream extent ties them together — same check the old
+		// standalone pack pass ran. Anything else stands the depth
+		// write down loudly (color still foveates) instead of silently
+		// stretching.
+		bool pack_ok = false;
+		if (settings[3].enabled)
+		{
+			const auto stream_ext = images[slot].image.info().extent;
+			const auto depth_sbs = vk::Extent2D{depth_images[slot].image.info().extent.width, depth_images[slot].image.info().extent.height};
+			if (stream_ext.width * 2 != depth_sbs.width or stream_ext.height != depth_sbs.height)
+			{
+				static std::atomic<uint64_t> last_ns{0};
+				uint64_t now_ns = uint64_t(os_monotonic_get_ns());
+				if (now_ns - last_ns.load(std::memory_order_relaxed) > 5'000'000'000ull)
+				{
+					last_ns.store(now_ns, std::memory_order_relaxed);
+					U_LOG_W("pack standing down: stream per-eye %ux%u vs depth SBS %ux%u",
+					        stream_ext.width, stream_ext.height, depth_sbs.width, depth_sbs.height);
+				}
+				triage_pack_standdown.fetch_add(1, std::memory_order_relaxed);
+			}
+			else
+				pack_ok = true;
+		}
+		if (pack_ok)
+		{
+			auto & depth = depth_images[slot];
+
+			// Same shape as the color top-of-commit barrier: contents are
+			// fully overwritten every packed frame (Y + CbCr both by the
+			// fused dispatch below), so Undefined discards and no first-use
+			// tracking is needed. Single eColor barrier (both planes).
+			std::array depth_pre{
+			        vk::ImageMemoryBarrier2{
+			                .srcStageMask = vk::PipelineStageFlagBits2::eTopOfPipe,
+			                .dstStageMask = vk::PipelineStageFlagBits2::eComputeShader,
+			                .dstAccessMask = vk::AccessFlagBits2::eShaderStorageWrite,
+			                .oldLayout = vk::ImageLayout::eUndefined,
+			                .newLayout = vk::ImageLayout::eGeneral,
+			                .image = depth.image,
+			                .subresourceRange = {
+			                        .aspectMask = vk::ImageAspectFlagBits::eColor,
+			                        .levelCount = 1,
+			                        .baseArrayLayer = 3,
+			                        .layerCount = 1,
+			                },
+			        },
+			};
+			cmd.pipelineBarrier2({
+			        .imageMemoryBarrierCount = depth_pre.size(),
+			        .pImageMemoryBarriers = depth_pre.data(),
+			});
+
+			const auto warped_depth = warper.warped_depth_views(slot);
+			view_info.foveation = foveation.foveate_and_pack(
+			        vk.device,
+			        cmd,
+			        slot,
+			        images[slot].view_y,
+			        images[slot].view_cbcr,
+			        true,
+			        warper.warped_color_views(slot),
+			        warp_rect,
+			        dst_fov,
+			        view_info.alpha,
+			        warped_depth,
+			        src_near_z[0],
+			        src_far_z[0],
+			        src_near_z[1],
+			        src_far_z[1],
+			        *depth.out_y,
+			        *depth.out_cbcr);
+			{
+				auto & depth_enc = encoders[3];
+				// Mirrors the color encoder handoff: single eColor barrier
+				// over the layer the backend reads, so the release range
+				// matches the backend acquire's eColor range.
+				if (depth_enc->need_transfer or depth_enc->target_queue == vk.queue.family_index)
+				{
+					std::array depth_post{
+					        vk::ImageMemoryBarrier2{
+					                .srcStageMask = vk::PipelineStageFlagBits2KHR::eComputeShader,
+					                .srcAccessMask = vk::AccessFlagBits2::eShaderStorageWrite,
+					                .dstStageMask = vk::PipelineStageFlagBits2::eAllCommands,
+					                .dstAccessMask = vk::AccessFlagBits2::eMemoryRead,
+					                .oldLayout = vk::ImageLayout::eGeneral,
+					                .newLayout = depth_enc->target_layout,
+					                .srcQueueFamilyIndex = vk.queue.family_index,
+					                .dstQueueFamilyIndex = depth_enc->target_queue,
+					                .image = depth.image,
+					                .subresourceRange = {.aspectMask = vk::ImageAspectFlagBits::eColor,
+					                                     .baseMipLevel = 0,
+					                                     .levelCount = 1,
+					                                     .baseArrayLayer = 3,
+					                                     .layerCount = 1},
+					        },
+					};
+					cmd.pipelineBarrier2({
+					        .imageMemoryBarrierCount = depth_post.size(),
+					        .pImageMemoryBarriers = depth_post.data(),
+					});
+				}
+				images[slot].has_depth = true;
+			}
+		}
+		else
+		{
+			view_info.foveation = foveation.foveate(
+			        vk.device,
+			        cmd,
+			        slot,
+			        images[slot].view_y,
+			        images[slot].view_cbcr,
+			        true,
+			        warper.warped_color_views(slot),
+			        warp_rect,
+			        dst_fov,
+			        view_info.alpha);
+		}
 	}
 	else
 	{
@@ -1126,117 +1242,11 @@ xrt_result_t compositor::layer_commit(xrt_graphics_sync_handle_t sync_handle)
 	}
 	cmd.writeTimestamp(vk::PipelineStageFlagBits::eBottomOfPipe, *query_pool, 3);
 
-	// Virtual-depth downsample+pack (stream 3): per-foveated-texel MIN
-	// over the full-res warped depth, then 2mm/LSB quantize into the SBS
-	// staging image (layer 3). Runs only on warped frames; otherwise
-	// images[slot].has_depth stays false and the worker never touches
-	// the depth encoder (strict pairing: no stale virtual depth on the
-	// client). Tables are valid: foveate() above owns the upload.
-	images[slot].has_depth = false;
-	if (warped and settings[3].enabled)
-	{
-		auto & depth = depth_images[slot];
-
-		// Same shape as the color top-of-commit barrier: contents are
-		// fully overwritten every packed frame (Y + CbCr both by the
-		// pack dispatch below), so Undefined discards and no first-use
-		// tracking is needed. Single eColor barrier (both planes).
-		std::array depth_pre{
-		        vk::ImageMemoryBarrier2{
-		                .srcStageMask = vk::PipelineStageFlagBits2::eTopOfPipe,
-		                .dstStageMask = vk::PipelineStageFlagBits2::eComputeShader,
-		                .dstAccessMask = vk::AccessFlagBits2::eShaderStorageWrite,
-		                .oldLayout = vk::ImageLayout::eUndefined,
-		                .newLayout = vk::ImageLayout::eGeneral,
-		                .image = depth.image,
-		                .subresourceRange = {
-		                        .aspectMask = vk::ImageAspectFlagBits::eColor,
-		                        .levelCount = 1,
-		                        .baseArrayLayer = 3,
-		                        .layerCount = 1,
-		                },
-		        },
-		};
-		cmd.pipelineBarrier2({
-		        .imageMemoryBarrierCount = depth_pre.size(),
-		        .pImageMemoryBarriers = depth_pre.data(),
-		});
-
-		// Tables are foveated-size-indexed (foveation was built for the
-		// stream size and uploaded this commit) and depth-out SBS halves
-		// must equal that same stream size for the 1:1 pack below: the
-		// stream extent ties tables<->depth together, so this one check
-		// closes the coupling. Anything else stands down loudly instead
-		// of silently stretching.
-		bool packed = false;
-		{
-			const auto stream_ext = images[slot].image.info().extent;
-			const auto depth_sbs = vk::Extent2D{depth_images[slot].image.info().extent.width, depth_images[slot].image.info().extent.height};
-			if (stream_ext.width * 2 != depth_sbs.width or stream_ext.height != depth_sbs.height)
-			{
-				static std::atomic<uint64_t> last_ns{0};
-				uint64_t now_ns = uint64_t(os_monotonic_get_ns());
-				if (now_ns - last_ns.load(std::memory_order_relaxed) > 5'000'000'000ull)
-				{
-					last_ns.store(now_ns, std::memory_order_relaxed);
-					U_LOG_W("pack standing down: stream per-eye %ux%u vs depth SBS %ux%u",
-					        stream_ext.width, stream_ext.height, depth_sbs.width, depth_sbs.height);
-				}
-				triage_pack_standdown.fetch_add(1, std::memory_order_relaxed);
-			}
-			else
-			{
-				const auto warped_depth = warper.warped_depth_views(slot);
-				packed = depth_pack.pack(
-				        vk.device,
-				        cmd,
-				        slot,
-				        warped_depth[0],
-				        warped_depth[1],
-				        src_near_z[0],
-				        src_far_z[0],
-				        src_near_z[1],
-				        src_far_z[1],
-				        foveation.tables_buffer(slot),
-				        *depth.out_y,
-				        *depth.out_cbcr,
-				        depth_sbs);
-			}
-		}
-		if (packed)
-		{
-			auto & depth_enc = encoders[3];
-			// Mirrors the color encoder handoff: single eColor barrier
-			// over the layer the backend reads, so the release range
-			// matches the backend acquire's eColor range.
-			if (depth_enc->need_transfer or depth_enc->target_queue == vk.queue.family_index)
-			{
-				std::array depth_post{
-				        vk::ImageMemoryBarrier2{
-				                .srcStageMask = vk::PipelineStageFlagBits2KHR::eComputeShader,
-				                .srcAccessMask = vk::AccessFlagBits2::eShaderStorageWrite,
-				                .dstStageMask = vk::PipelineStageFlagBits2::eAllCommands,
-				                .dstAccessMask = vk::AccessFlagBits2::eMemoryRead,
-				                .oldLayout = vk::ImageLayout::eGeneral,
-				                .newLayout = depth_enc->target_layout,
-				                .srcQueueFamilyIndex = vk.queue.family_index,
-				                .dstQueueFamilyIndex = depth_enc->target_queue,
-				                .image = depth.image,
-				                .subresourceRange = {.aspectMask = vk::ImageAspectFlagBits::eColor,
-				                                     .baseMipLevel = 0,
-				                                     .levelCount = 1,
-				                                     .baseArrayLayer = 3,
-				                                     .layerCount = 1},
-				        },
-				};
-				cmd.pipelineBarrier2({
-				        .imageMemoryBarrierCount = depth_post.size(),
-				        .pImageMemoryBarriers = depth_post.data(),
-				});
-			}
-			images[slot].has_depth = true;
-		}
-	}
+	// Virtual depth rides the fused foveate+pack dispatch on warped
+	// frames (no standalone pack pass): images[slot].has_depth was set
+	// in the warped branch above, and stays false otherwise, so the
+	// worker never touches the depth encoder without fresh virtual
+	// depth (strict pairing: no stale virtual depth on the client).
 	// Carried on the color frame's view_info (and the depth frame's):
 	// lets the client tell "no depth by design" from "depth expected
 	// but missing" (wire loss or pairing miss).
@@ -1595,7 +1605,6 @@ compositor::compositor(wivrn_session & session) :
                 vk::Extent2D{images[0].image.info().extent.width, images[0].image.info().extent.height},
                 cached_warp_switches().source_reverse_z,
                 cached_warp_switches().enabled),
-        depth_pack(vk),
         warp_enabled(cached_warp_switches().enabled)
         // depth_images left default-constructed (empty) here and filled
         // below only when settings[3].enabled: no Vulkan depth staging
@@ -1626,7 +1635,7 @@ compositor::compositor(wivrn_session & session) :
 		        vk::QueryPoolCreateInfo{
 		                .queryType = vk::QueryType::eTimestamp,
 		                // q0 top, q1 post-squash, q2 post-warp, q3
-		// post-foveation, q4 submit tail (pack + barriers).
+		// post-foveation (fused pack included), q4 submit tail.
 		                .queryCount = 5,
 		        });
 		vk.name(query_pools[slot], std::format("compositor query pool {}", slot));

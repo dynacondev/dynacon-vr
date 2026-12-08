@@ -57,8 +57,8 @@ struct vk_bundle;
 // (a,b,lambda,c) the color foveation tables are solved from — 1px
 // centers at the gaze point, sparse periphery. One graphics pass per
 // eye into full-res scratch (color RGBA8 + retained D32F, no output
-// fold); the existing foveation compute runs after on the scratch,
-// unchanged.
+// fold); the fused foveation+depth-pack compute runs after on the
+// scratch in a single dispatch.
 //
 // Per-vertex narrow 3x3 depth MIN (foreground-bias collapse) + LEQUAL
 // retained depth: foreground reprojects exactly, background triangles
@@ -149,49 +149,6 @@ private:
 	std::array<std::array<vk::DescriptorSet, 2>, num_slots> sets_;
 };
 
-// Downsamples the full-res warped depth to the foveated virtual-depth
-// SBS staging image (stream 3, layer 3): per-foveated-texel MIN over the
-// shared foveation-table span (foreground-preserving), then linearise +
-// quantize 2mm/LSB (0-1020 valid, 1023 = far). Reads the same per-slot
-// tables buffer foveation uploads for color — valid only after foveate()
-// ran this slot this commit (it owns the upload).
-class depth_foveate_pack
-{
-public:
-	depth_foveate_pack(vk_bundle & vk);
-
-	// Records the pack into cmd. Returns false on degenerate input
-	// (nothing recorded). dst_y/dst_cbcr must be GENERAL on entry;
-	// depth inputs must be SHADER_READ_ONLY_OPTIMAL. dst_extent is the
-	// full SBS staging size (per-eye halves) and drives the dispatch.
-	bool pack(vk::raii::Device & device,
-	          vk::raii::CommandBuffer & cmd,
-	          int slot,
-	          vk::ImageView depth_l,
-	          vk::ImageView depth_r,
-	          float near_l,
-	          float far_l,
-	          float near_r,
-	          float far_r,
-	          vk::Buffer tables,
-	          vk::ImageView dst_y,
-	          vk::ImageView dst_cbcr,
-	          vk::Extent2D dst_extent);
-
-private:
-	struct push
-	{
-		float near_l, far_l;
-		float near_r, far_r;
-	};
-	static_assert(sizeof(push) == 16);
-
-	static constexpr size_t num_slots = 2;
-	vk::raii::Sampler depth_sampler_ = nullptr;
-	vk::raii::DescriptorSetLayout set_layout_ = nullptr;
-	vk::raii::PipelineLayout pipe_layout_ = nullptr;
-	vk::raii::Pipeline pipeline_ = nullptr;
-	vk::raii::DescriptorPool pool_ = nullptr;
-	std::array<vk::DescriptorSet, num_slots> sets_;
-};
+// (Fused color foveation + depth pack lives in foveation::foveate_and_pack;
+// the old standalone depth_foveate_pack pass was merged away.)
 } // namespace wivrn

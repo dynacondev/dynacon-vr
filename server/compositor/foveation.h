@@ -65,6 +65,17 @@ class foveation
 	std::array<buffer_allocation, num_slots> gpu_buffers;
 	std::array<vk::DescriptorSet, num_slots> descriptor_sets;
 
+	// Fused warped-frame path (color foveation + depth pack in one
+	// dispatch): separate objects so the straight path above stays
+	// untouched. Extra bindings carry the warped depth inputs, the
+	// depth SBS outputs, and the per-eye near/far push.
+	vk::raii::Sampler pack_depth_sampler = nullptr;
+	vk::raii::DescriptorSetLayout pack_ds_layout = nullptr;
+	vk::raii::PipelineLayout pack_layout = nullptr;
+	std::array<vk::raii::Pipeline, 2> pack_pipeline;
+	vk::raii::DescriptorPool pack_pool = nullptr;
+	std::array<vk::DescriptorSet, num_slots> pack_sets;
+
 	// parameters used for last computation, per slot (a shared cache
 	// would false-skip uploads against another slot's buffer).
 	struct P
@@ -128,15 +139,36 @@ public:
 	        std::array<xrt_fov, 2> src_fov,
 	        bool alpha);
 
-	// Shared foveation tables for the depth downsample pack: the same
-	// per-slot storage buffer color foveation uploads. Read-only; valid
-	// once foveate() ran this slot this commit (it owns the upload — the
-	// packer must not re-upload, or a gaze update landing between the
-	// two would skew depth against the already-sent color params).
-	vk::Buffer tables_buffer(int slot)
+	// Fused warped-frame foveation+pack: same color math as foveate()
+	// (same tables upload, same dispatch, same alpha variant) plus the
+	// depth MIN/linearize/quantize over the identical spans, written
+	// to the depth SBS staging views. Only for warped frames where the
+	// caller verified stream-vs-SBS sizing; straight frames keep using
+	// foveate(). Depth taps read the warp scratch (dst pose space),
+	// already in SHADER_READ_ONLY from the warp out-barriers.
+	struct pack_push
 	{
-		assert(slot >= 0 and slot < int(num_slots));
-		return vk::Buffer(gpu_buffers[slot]); // implicit operator T(), unambiguous
-	}
+		float near_l, far_l;
+		float near_r, far_r;
+	};
+	static_assert(sizeof(pack_push) == 16);
+	std::array<to_headset::foveation_parameter, 2> foveate_and_pack(
+	        vk::raii::Device &,
+	        vk::CommandBuffer & cmd,
+	        int slot,
+	        vk::ImageView y,
+	        vk::ImageView cbcr,
+	        bool flip_y,
+	        std::array<vk::ImageView, 2> src,
+	        std::array<xrt_rect, 2> src_rect,
+	        std::array<xrt_fov, 2> src_fov,
+	        bool alpha,
+	        std::array<vk::ImageView, 2> warped_depth,
+	        float near_l,
+	        float far_l,
+	        float near_r,
+	        float far_r,
+	        vk::ImageView depth_y,
+	        vk::ImageView depth_cbcr);
 };
 } // namespace wivrn
