@@ -246,7 +246,7 @@ Kirigami.ScrollablePage {
                 Layout.fillHeight: true
             }
 
-            // image: Qt.resolvedUrl("wivrn.svg")
+            // image: Qt.resolvedUrl("dynacon-vr.svg")
 
             actions: [
                 Kirigami.Action {

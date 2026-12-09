@@ -2,7 +2,7 @@
 
 [![License: GPL v3](images/License-GPLv3-blue.svg)](https://www.gnu.org/licenses/gpl-3.0) ![CI](https://github.com/WiVRn/WiVRn/workflows/Build/badge.svg) ![Format](https://github.com/WiVRn/WiVRn/workflows/Format/badge.svg)
 
-![WiVRn](images/wivrn.svg)
+![WiVRn](images/dynacon-vr.svg)
 
 Fully FOSS PCVR streamer
 

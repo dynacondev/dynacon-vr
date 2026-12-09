@@ -30,7 +30,7 @@ int main(int argc, char* argv[]) {
 
   aboutData.setHomepage("https://github.com/WiVRn/WiVRn");
   aboutData.setBugAddress("https://github.com/WiVRn/WiVRn/issues");
-  aboutData.setProgramLogo(QIcon(":/qml/wivrn.svg"));
+  aboutData.setProgramLogo(QIcon(":/qml/dynacon-vr.svg"));
 
   aboutData.addComponent(
       QStringLiteral("Monado"),

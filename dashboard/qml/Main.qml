@@ -18,7 +18,7 @@ Kirigami.ApplicationWindow {
     SystemTrayIcon {
         id: systray
         visible: true
-        icon.source: Qt.resolvedUrl("wivrn.svg")
+        icon.source: Qt.resolvedUrl("dynacon-vr.svg")
         onActivated: root.visible = !root.visible
     }
 
@@ -336,7 +336,7 @@ Kirigami.ApplicationWindow {
                 columnSpacing: 0
 
                 Image {
-                    source: Qt.resolvedUrl("wivrn.svg")
+                    source: Qt.resolvedUrl("dynacon-vr.svg")
                     // keep the logo compact so the server form keeps its space
                     sourceSize.width: 240
                     sourceSize.height: 240
