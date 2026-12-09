@@ -169,7 +169,7 @@ if (WIVRN_BUILD_DASHBOARD OR WIVRN_BUILD_SERVER)
 endif()
 
 if (WIVRN_BUILD_DASHBOARD)
-    find_package(Qt6 REQUIRED COMPONENTS Core Quick Test Gui QuickControls2 Widgets Network)
+    find_package(Qt6 REQUIRED COMPONENTS Core Quick Gui QuickControls2 Widgets Network)
 
     if(Qt6_VERSION VERSION_GREATER_EQUAL 6.10.0)
         # QtCoro needs this for Qt 6.10 and (currently) doesn't do this by itself
