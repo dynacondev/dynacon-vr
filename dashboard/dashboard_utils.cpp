@@ -20,12 +20,6 @@
 
 #include <QStandardPaths>
 
-#include "utils/flatpak.h"
-
 QString find_executable(const QString& name) {
-  if (wivrn::is_flatpak())
-    return QStandardPaths::findExecutable(
-        name,
-        QStringList({"/run/host/usr/sbin", "/run/host/usr/bin", "/run/host/sbin", "/run/host/bin"}));
   return QStandardPaths::findExecutable(name);
 }

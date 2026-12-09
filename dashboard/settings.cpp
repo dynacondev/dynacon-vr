@@ -29,7 +29,6 @@
 
 #include "escape_string.h"
 #include "gui_config.h"
-#include "utils/flatpak.h"
 #include "wivrn_config.h"
 #include "wivrn_server.h"
 
@@ -516,10 +515,6 @@ void Settings::restore_defaults() {
   m_jsonSettings.erase("port");
   m_jsonSettings.erase("hostname");
   emitAllChanged();
-}
-
-bool Settings::flatpak() const {
-  return wivrn::is_flatpak();
 }
 
 int Settings::default_port() const {

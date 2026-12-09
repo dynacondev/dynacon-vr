@@ -138,18 +138,6 @@ static bool pressure_vessel_openxr_support() {
   return pv_var and pv_var == std::string_view("1");
 }
 
-// search for the directory in path named needle
-// with d = /a/b/c/d/e and needle = c
-// return /a/b/c
-// if it can't be found, return the full path
-static std::filesystem::path find_dir(const std::filesystem::path& d, const std::filesystem::path& needle) {
-  for (auto copy = d; copy != copy.parent_path(); copy = copy.parent_path()) {
-    if (copy.filename() == needle)
-      return copy;
-  }
-  return d;
-}
-
 static std::string steam_command() {
   std::string command;
 
@@ -165,7 +153,7 @@ static std::string steam_command() {
     if (p.starts_with("/usr"))
       command += "VR_OVERRIDE=/run/host" + p + ' ';
     else if (p.starts_with("/var") and not p.starts_with(home))
-      command += "PRESSURE_VESSEL_FILESYSTEMS_RW=" + find_dir(p, "tech.dynacon.vr").string() + ' ';
+      command += "PRESSURE_VESSEL_FILESYSTEMS_RW=" + p + ' ';
   }
 
   if (not command.empty())

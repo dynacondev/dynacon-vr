@@ -91,22 +91,16 @@ Kirigami.ApplicationWindow {
             return;
         lastOpenedConfigPath = entry.path;
         lastOpenedConfigAt = now;
-        WivrnServer.openConfigLocation(entry.path, entry.status === "used" || entry.status === "invalid", entry.location === "host");
+        WivrnServer.openConfigLocation(entry.path);
     }
     function configEntryLabel(id) {
         switch (id) {
         case "bundle":
             return "Bundled defaults (read-only)";
-        case "host-usr-share":
-            return "Host system data";
-        case "host-etc":
-            return "Host system config";
-        case "host-xdg":
-            return "Host user config";
         case "etc":
-            return Settings.flatpak ? "Sandbox system config (ephemeral)" : "System config";
+            return "System config";
         case "xdg":
-            return Settings.flatpak ? "App config (dashboard)" : "User config";
+            return "User config";
         default:
             return id;
         }
@@ -119,8 +113,6 @@ Kirigami.ApplicationWindow {
             return "Not found";
         case "invalid":
             return "Invalid — see server log";
-        case "skipped":
-            return "Unavailable";
         default:
             return status;
         }
@@ -258,7 +250,7 @@ Kirigami.ApplicationWindow {
 
                     Kirigami.InlineMessage {
                         Layout.fillWidth: true
-                        text: Settings.flatpak ? "Vulkan drivers cannot be found, you may need to run \"flatpak update\"" : "Vulkan drivers cannot be found"
+                        text: "Vulkan drivers cannot be found"
                         type: Kirigami.MessageType.Warning
                         showCloseButton: true
                         visible: DashboardSettings.show_system_checks && (VulkanInfo.type == VulkanInfo.SoftGPU || VulkanInfo.type == VulkanInfo.NoGPU)
@@ -286,20 +278,6 @@ Kirigami.ApplicationWindow {
                         type: Kirigami.MessageType.Warning
                         showCloseButton: true
                         visible: DashboardSettings.show_system_checks && Steam.snap
-                    }
-
-                    Kirigami.InlineMessage {
-                        Layout.fillWidth: true
-                        text: "Steam is installed as a flatpak but does not have sufficient permissions."
-                        type: Kirigami.MessageType.Warning
-                        showCloseButton: true
-                        visible: DashboardSettings.show_system_checks && Steam.flatpakNeedPerm
-                        actions: [
-                            Kirigami.Action {
-                                text: "Fix it"
-                                onTriggered: Steam.fixFlatpakPerm()
-                            }
-                        ]
                     }
 
                     Kirigami.InlineMessage {

@@ -27,14 +27,15 @@
 #include <QTimer>
 #include <QtLogging>
 #include <cassert>
+#include <filesystem>
 #include <memory>
 #include <nlohmann/json.hpp>
+#include <ranges>
 #include <vulkan/vulkan.hpp>
 #include <vulkan/vulkan_raii.hpp>
 
 #include "gui_config.h"
 #include "magic_enum.hpp"
-#include "utils/flatpak.h"
 #include "wivrn_server_dbus.h"
 
 using namespace std::chrono_literals;
@@ -253,35 +254,25 @@ void wivrn_server::open_server_logs() {
   QDesktopServices::openUrl(QUrl::fromLocalFile(path));
 }
 
-void wivrn_server::openConfigLocation(QString filePath, bool fileExists, bool openOnHost) {
+void wivrn_server::openConfigLocation(QString filePath) {
   if (filePath.isEmpty())
     return;
 
-  if (wivrn::is_flatpak() && openOnHost) {
-    // Host paths are invisible from the sandbox, so use pure path math:
-    // the parent directory when the file exists, else the grandparent
-    // (/etc and the host config home always exist on the host).
-    QString parent = QFileInfo(filePath).absolutePath();
-    QString target = fileExists ? parent : QFileInfo(parent).absolutePath();
-    qDebug() << "Opening" << target << "on host";
-    (void)QProcess::startDetached("flatpak-spawn", {"--host", "xdg-open", target});
-  } else {
-    // Locally visible: open the containing directory, or the nearest
-    // existing ancestor when the file (or its parent) is missing.
-    QString target = filePath;
-    if (QFileInfo(target).isFile())
-      target = QFileInfo(target).absolutePath();
-    for (;;) {
-      if (QFileInfo::exists(target))
-        break;
-      QString parent = QFileInfo(target).absolutePath();
-      if (parent == target)
-        return;
-      target = parent;
-    }
-    qDebug() << "Opening" << target;
-    QDesktopServices::openUrl(QUrl::fromLocalFile(target));
+  // Locally visible: open the containing directory, or the nearest
+  // existing ancestor when the file (or its parent) is missing.
+  QString target = filePath;
+  if (QFileInfo(target).isFile())
+    target = QFileInfo(target).absolutePath();
+  for (;;) {
+    if (QFileInfo::exists(target))
+      break;
+    QString parent = QFileInfo(target).absolutePath();
+    if (parent == target)
+      return;
+    target = parent;
   }
+  qDebug() << "Opening" << target;
+  QDesktopServices::openUrl(QUrl::fromLocalFile(target));
 }
 
 void wivrn_server::refresh_server_properties() {
@@ -509,33 +500,7 @@ QString wivrn_server::hostname() {
   return _hostname;
 }
 
-QString wivrn_server::host_path(QString path) {
-  if (not wivrn::is_flatpak())
-    return path;
-
-  QDBusInterface docs("org.freedesktop.portal.Documents", "/org/freedesktop/portal/documents", "org.freedesktop.portal.Documents", QDBusConnection::sessionBus());
-  if (not docs.isValid())
-    return path;
-
-  QString id = QFileInfo(path).dir().dirName();
-  [[maybe_unused]] static auto r = qDBusRegisterMetaType<QMap<QString, QByteArray>>();
-  QDBusReply<QMap<QString, QByteArray>> res = docs.call("GetHostPaths", QStringList(id));
-  if ((not res.isValid()) or res.value().empty())
-    return path;
-
-  path = res.value().first();
-  if (path.endsWith('\0'))
-    path.chop(1);
-  return path;
-}
-
 QList<openVRCompatLib> wivrn_server::openVRCompat() const {
-  if (wivrn::is_flatpak())
-    return {
-        openVRCompatLib(QStringLiteral("xrizer"), "xrizer"),
-        openVRCompatLib(QStringLiteral("Open Composite"), "OpenComposite"),
-    };
-
   QList<openVRCompatLib> result;
   for (auto path : std::ranges::split_view(std::string_view(OVR_COMPAT_SEARCH_PATH), std::string_view(":"))) {
     if (std::filesystem::path fs = std::string_view(path); std::filesystem::exists(fs))

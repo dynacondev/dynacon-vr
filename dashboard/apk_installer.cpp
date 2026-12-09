@@ -23,7 +23,7 @@
 #include <QString>
 #include <nlohmann/json.hpp>
 
-#include "escape_sandbox.h"
+#include "dashboard_utils.h"
 #include "version.h"
 
 using namespace std::chrono_literals;
@@ -184,7 +184,7 @@ QCoro::Task<> apk_installer::doInstallApk(QString serial) {
   cancellableChanged(m_cancellable = false);
   bytesTotalChanged(m_bytesTotal = -1);  // Make the progress bar indeterminate
 
-  auto adb_install = escape_sandbox("adb", "-s", serial, "install", "-r", m_apkFile.fileName());
+  auto adb_install = make_process("adb", "-s", serial, "install", "-r", m_apkFile.fileName());
   adb_install->setProcessChannelMode(QProcess::ForwardedChannels);
 
   auto co_adb_install = qCoro(*adb_install);

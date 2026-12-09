@@ -28,8 +28,6 @@
 #include <iomanip>
 #include <iostream>
 
-#include "utils/flatpak.h"
-
 namespace wivrn {
 
 children_manager::~children_manager() {}
@@ -133,12 +131,7 @@ void forked_children::start_application(const std::vector<std::string>& args, co
   std::vector<char*> argv;
   argv.reserve(args.size() + 3);
 
-  if (wivrn::flatpak_key(wivrn::flatpak::section::session_bus_policy, "org.freedesktop.Flatpak") == "talk") {
-    tmp.push_back("flatpak-spawn");
-    tmp.push_back("--host");
-    if (path)
-      tmp.push_back("--directory=" + *path);
-  } else if (path) {
+  if (path) {
     try {
       std::filesystem::current_path(*path);
     } catch (std::exception& e) {

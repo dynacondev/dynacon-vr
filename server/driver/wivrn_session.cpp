@@ -50,7 +50,6 @@
 #include "server/ipc_server.h"
 #include "target_builder_helpers.h"
 #include "util/u_logging.h"
-#include "utils/flatpak.h"
 #include "utils/load_icon.h"
 #include "utils/method.h"
 #include "utils/scoped_lock.h"
@@ -429,31 +428,14 @@ std::optional<std::vector<std::byte>> read_model_file_direct(const std::string& 
   return data;
 }
 
-// Flatpak fallback: the server runs sandboxed, so a host-absolute
-// model-path from the user's config is invisible to direct reads.
-// Re-read it from outside the sandbox via `flatpak-spawn --host cat`
-// (shared helper, output capped at fiducial_model_max_size).
-std::optional<std::vector<std::byte>> read_model_file_via_host(const std::string& path) {
-  return wivrn::read_file_via_host(path, fiducial_model_max_size);
-}
-
 struct model_file {
   std::vector<std::byte> data;
-  // True when the bytes came from outside the sandbox via
-  // flatpak-spawn --host (log-only, same content semantics).
-  bool via_host = false;
 };
 
 // Reads the whole file, returns nullopt when missing/unreadable/oversize.
-// Inside a flatpak sandbox, falls back to reading the host path via
-// `flatpak-spawn --host cat` so hand-edited host-absolute model-paths keep
-// working without widening sandbox filesystem permissions.
 std::optional<model_file> read_model_file(const std::string& path) {
   if (auto direct = read_model_file_direct(path))
-    return model_file{std::move(*direct), false};
-
-  if (auto host = read_model_file_via_host(path))
-    return model_file{std::move(*host), true};
+    return model_file{std::move(*direct)};
 
   return std::nullopt;
 }
@@ -528,11 +510,10 @@ void wivrn_session::send_fiducial_map() {
       if (auto model = read_model_file(entry.model_path)) {
         o.model_hash = hash_hex(fnv1a64(model->data));
         o.model_size = model->data.size();
-        U_LOG_I("Passthrough object \"%s\" (%s): model %s (%llu bytes) from %s%s",
+        U_LOG_I("Passthrough object \"%s\" (%s): model %s (%llu bytes) from %s",
                 label, o.type.c_str(),
                 o.model_hash.c_str(), (unsigned long long)o.model_size,
-                entry.model_path.c_str(),
-                model->via_host ? " (via host)" : "");
+                entry.model_path.c_str());
       } else {
         U_LOG_W("Passthrough object \"%s\": cannot serve model %s, entry will have no model",
                 label, entry.model_path.c_str());

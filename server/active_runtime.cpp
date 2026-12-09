@@ -26,7 +26,6 @@
 #include <nlohmann/json.hpp>
 
 #include "driver/configuration.h"
-#include "utils/flatpak.h"
 #include "utils/overloaded.h"
 #include "utils/xdg_base_directory.h"
 #include "wivrn_config.h"
@@ -45,9 +44,6 @@ namespace wivrn {
 std::vector<std::filesystem::path> active_runtime::manifest_path() {
   const std::filesystem::path location = "share/openxr/1";
   const std::filesystem::path prefix = "openxr_wivrn";
-  // Check if in a flatpak
-  if (auto path = flatpak_key(flatpak::section::instance, "app-path"))
-    return {*path / location / "openxr_wivrn.json"};
 
   // Check if running from build directory
   auto exe = std::filesystem::read_symlink("/proc/self/exe");
@@ -64,11 +60,6 @@ std::filesystem::path active_runtime::openvr_compat_path() {
       utils::overloaded{
           [](std::monostate) {
             // no user configuration: return default
-            std::optional<std::filesystem::path> flatpak_root = flatpak_key(flatpak::section::instance, "app-path");
-            // flatpak default
-            if (flatpak_root)
-              return *flatpak_root / "xrizer";
-
             for (auto path : std::ranges::split_view(std::string_view(OVR_COMPAT_SEARCH_PATH), std::string_view(":"))) {
               if (std::filesystem::path res = std::string_view(path); std::filesystem::exists(res))
                 return res;
@@ -77,8 +68,7 @@ std::filesystem::path active_runtime::openvr_compat_path() {
           },
           [](const std::string& path) {
             // explicit value, use it
-            std::optional<std::filesystem::path> flatpak_root = flatpak_key(flatpak::section::instance, "app-path");
-            return flatpak_root.value_or("") / path;
+            return std::filesystem::path(path);
           },
           [](std::nullptr_t) {
             // explicit null, don't set any compat path
@@ -163,15 +153,13 @@ active_runtime::active_runtime() : pid(getpid()) {
       std::cerr << "Not setting an OpenVR compatibility library" << std::endl;
     else {
       std::cerr << "Setting the OpenVR compatibility library to " << ovr_compat.native() << std::endl;
-      if (not wivrn::is_flatpak()) {
-        auto vrclient = ovr_compat / "bin"
+      auto vrclient = ovr_compat / "bin"
 #ifdef __x86_64__
                         / "linux64"
 #endif
                         / "vrclient.so";
         if (not std::filesystem::exists(vrclient))
           std::cerr << "Unable to read " << vrclient << " ensure your OpenVR compatibility library is set correctly" << std::endl;
-      }
       std::filesystem::path openvr_manifest = xdg_config_home() / "openvr/openvrpaths.vrpath";
       std::filesystem::create_directories(openvr_manifest.parent_path());
       move_file(openvr_manifest, backup_name(openvr_manifest));

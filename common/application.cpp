@@ -23,7 +23,6 @@
 #include <fstream>
 #include <nlohmann/json.hpp>
 
-#include "utils/flatpak.h"
 #include "utils/steam_info.h"
 #include "utils/xdg_base_directory.h"
 #include "utils/xdg_icon_lookup.h"
@@ -206,11 +205,6 @@ std::unordered_map<std::string, application> list_applications() {
 
   for (auto&& dir : xdg_data_dirs())
     do_data_dir(std::move(dir), res);
-
-  if (wivrn::is_flatpak()) {
-    // Try to guess host data dirs
-    do_data_dir("/run/host/usr/share", res);
-  }
 
   return res;
 }

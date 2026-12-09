@@ -29,7 +29,6 @@ add_library(wivrn-common STATIC EXCLUDE_FROM_ALL
 if (WIVRN_BUILD_DASHBOARD OR WIVRN_BUILD_SERVER)
     add_library(wivrn-common-server STATIC EXCLUDE_FROM_ALL
         application.cpp
-        utils/flatpak.cpp
         utils/load_icon.cpp
         utils/ini.cpp
         utils/steam_info.cpp

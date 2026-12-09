@@ -185,60 +185,6 @@ jobs:
         if-no-files-found: error
         retention-days: 30
 
-  build-server-flatpak:
-    name: Linux server (flatpak)
-    runs-on: ubuntu-24.04
-    if: ${{ vars.APK_ONLY == '' }}
-    container:
-      # Tag matches runtime-version in the manifest.
-      image: ghcr.io/flathub-infra/flatpak-github-actions:kde-6.10
-      options: --privileged
-
-    steps:
-    - uses: actions/checkout@v6
-      with:
-        fetch-depth: 0
-
-    - name: Create the flatpak manifest
-      run: |
-        git config --global --add safe.directory $(pwd)
-        pip install toml aiohttp
-        tools/gen_flatpak_manifest.py --gitlocal --out flatpak
-        cat flatpak/tech.dynacon.vr.yml
-
-    - uses: flatpak/flatpak-github-actions/flatpak-builder@v6.7
-      with:
-        manifest-path: flatpak/tech.dynacon.vr.yml
-        bundle: dynaconvr-server.flatpak
-        # The manifest is regenerated on every commit with the git hash embedded,
-        # so its default (manifest-hash) cache key never hits. Key on the files
-        # that actually define the dependency set instead, so the toolchain
-        # downloads and build cache persist across commits.
-        cache-key: flatpak-builder-${{ hashFiles('flatpak/tech.dynacon.vr.yml.in', 'flatpak/ct-ng-x86_64.config', 'flatpak/ct-ng-aarch64.config', 'monado-rev', 'CMakeLists.txt') }}
-
-    - name: Debug bundle
-      uses: actions/upload-artifact@v7
-      if: failure()
-      with:
-        name: flatpak-debug
-        path: .flatpak-builder
-        include-hidden-files: true
-        retention-days: 1
-
-  nix-test:
-    name: Test Nix package and devshell
-    runs-on: ubuntu-24.04
-    if: ${{ vars.APK_ONLY == '' }}
-
-    steps:
-    - uses: actions/checkout@v6
-      with:
-        fetch-depth: 0
-
-    - uses: cachix/install-nix-action@v31
-    - run: nix flake check
-    - run: nix build --print-build-logs
-
   build-android:
     name: Android
     runs-on: ubuntu-24.04
@@ -470,7 +416,7 @@ jobs:
   release:
     name: Create release
     runs-on: ubuntu-22.04
-    needs: [build-linux, build-android, build-server-flatpak, build-ubuntu]
+    needs: [build-linux, build-android, build-ubuntu]
     if: success() && startsWith(github.ref, 'refs/tags/')
 
     steps:
@@ -479,35 +425,11 @@ jobs:
         fetch-depth: 0
         path: wivrn
 
-    - name: Check for FLATHUB_TOKEN
-      id: flathub-token-check
-      shell: bash
-      run: |
-        if [[ "${{ secrets.FLATHUB_TOKEN}}" != '' ]]; then
-          echo "available=true" >> $GITHUB_OUTPUT;
-        else
-          echo "available=false" >> $GITHUB_OUTPUT;
-        fi
-
-    - uses: actions/checkout@v6
-      if: ${{ steps.flathub-token-check.outputs.available == 'true' }}
-      with:
-        fetch-depth: 0
-        repository: ${{ github.repository_owner }}/tech.dynacon.vr
-        path: flathub
-        token: ${{ secrets.FLATHUB_TOKEN }}
-
     - name: Download artifacts (APK)
       uses: actions/download-artifact@v8
       with:
         name: apk-Release
         path: apk
-
-    - name: Download artifacts (flatpak)
-      uses: actions/download-artifact@v8
-      with:
-        name: dynaconvr-server-x86_64.flatpak
-        path: flatpak
 
     - name: Release
       uses: softprops/action-gh-release@v3
@@ -517,33 +439,6 @@ jobs:
         draft: true
         files: |
           apk/*.apk
-          flatpak/*.flatpak
-
-    - name: Update flatpak manifest for flathub
-      if: ${{ steps.flathub-token-check.outputs.available == 'true' }}
-      run: |
-        WIVRN_TAG=$(echo $GITHUB_REF | sed -E -e "s,refs/[^/]*/v?,,")
-
-        git config --global user.email "41898282+github-actions[bot]@users.noreply.github.com"
-        git config --global user.name "github-actions[bot]"
-
-        sudo apt-get install python3-toml python3-aiohttp
-
-        cd flathub
-        git remote add upstream https://github.com/flathub/tech.dynacon.vr.git
-        git fetch upstream
-        git reset --hard upstream/master
-
-        git config --global --add safe.directory $(pwd)
-        ../wivrn/tools/gen_flatpak_manifest.py --git https://github.com/${{github.repository}}.git
-        cp ../wivrn/flatpak/*.config .
-
-        git checkout -b $WIVRN_TAG
-        git add tech.dynacon.vr.yml xrizer-gen-src.json *.config
-        git commit -m "Version "$WIVRN_TAG
-        git push --set-upstream origin $WIVRN_TAG
-
-        git show
 
   sync_fork_downstream:
     name: Sync fork downstream

@@ -26,7 +26,7 @@
 #include <algorithm>
 #include <vector>
 
-#include "escape_sandbox.h"
+#include "dashboard_utils.h"
 
 using namespace std::chrono_literals;
 
@@ -41,9 +41,9 @@ adb::adb() {
 QCoro::Task<> adb::checkIfAdbIsInstalled() {
   std::unique_ptr<QProcess> which_adb;
   if (m_path == "adb")
-    which_adb = escape_sandbox("which", "adb");
+    which_adb = make_process("which", "adb");
   else
-    which_adb = escape_sandbox("test", "-x", m_path);
+    which_adb = make_process("test", "-x", m_path);
   which_adb->setProcessChannelMode(QProcess::ForwardedErrorChannel);
   auto co_which_adb = qCoro(*which_adb);
 
@@ -72,7 +72,7 @@ QCoro::Task<> adb::checkIfAdbIsInstalled() {
 // BEGIN Poll devices
 QCoro::Task<> adb::on_poll_devices_timeout() {
   if (m_android_devices.empty()) {
-    auto wait_for_usb_device = escape_sandbox(m_path, "wait-for-usb-device");
+    auto wait_for_usb_device = make_process(m_path, "wait-for-usb-device");
     auto co_wait_for_usb_device = qCoro(*wait_for_usb_device);
     QObject::connect(this, &QObject::destroyed, wait_for_usb_device.get(), &QProcess::terminate);
 
@@ -80,7 +80,7 @@ QCoro::Task<> adb::on_poll_devices_timeout() {
     co_await co_wait_for_usb_device.waitForFinished(-1);
   }
 
-  auto adb_devices = escape_sandbox(m_path, "devices");
+  auto adb_devices = make_process(m_path, "devices");
   adb_devices->setProcessChannelMode(QProcess::ForwardedErrorChannel);
   auto co_adb_devices = qCoro(*adb_devices);
 
@@ -141,7 +141,7 @@ QCoro::QmlTask adb::checkIfWivrnIsInstalled(QString serial) {
 QCoro::Task<> adb::add_device(QString serial) {
   device new_dev{.serial = serial};
 
-  auto list_packages = escape_sandbox(m_path, "-s", serial, "shell", "pm", "list", "packages");
+  auto list_packages = make_process(m_path, "-s", serial, "shell", "pm", "list", "packages");
   list_packages->setProcessChannelMode(QProcess::ForwardedErrorChannel);
 
   auto co_list_packages = qCoro(*list_packages);
@@ -163,7 +163,7 @@ QCoro::Task<> adb::add_device(QString serial) {
     }
   }
 
-  auto getprop = escape_sandbox(m_path, "-s", new_dev.serial, "shell", "getprop");
+  auto getprop = make_process(m_path, "-s", new_dev.serial, "shell", "getprop");
   getprop->setProcessChannelMode(QProcess::ForwardedErrorChannel);
 
   auto co_get_prop = qCoro(*getprop);
@@ -274,7 +274,7 @@ QCoro::Task<> adb::doStartUsbConnection(QString serial, QString pin) {
   if (it == m_android_devices.end())
     co_return;
 
-  auto adb_reverse = escape_sandbox(m_path, "-s", serial, "reverse", "tcp:9757", "tcp:9757");
+  auto adb_reverse = make_process(m_path, "-s", serial, "reverse", "tcp:9757", "tcp:9757");
   adb_reverse->setProcessChannelMode(QProcess::ForwardedChannels);
   auto co_process = qCoro(*adb_reverse);
 
@@ -288,7 +288,7 @@ QCoro::Task<> adb::doStartUsbConnection(QString serial, QString pin) {
 
   QString uri = pin == "" ? "wivrn+tcp://127.0.0.1:9757" : "wivrn+tcp://:" + pin + "@127.0.0.1:9757";
 
-  auto adb_start_activity = escape_sandbox(m_path, "-s", serial, "shell", "am", "start", "-a", "android.intent.action.VIEW", "-d", uri, it->app);
+  auto adb_start_activity = make_process(m_path, "-s", serial, "shell", "am", "start", "-a", "android.intent.action.VIEW", "-d", uri, it->app);
   adb_start_activity->setProcessChannelMode(QProcess::ForwardedChannels);
   auto co_adb_start_activity = qCoro(*adb_start_activity);
 

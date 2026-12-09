@@ -27,7 +27,6 @@
 
 #include "ini.h"
 #include "strings.h"
-#include "utils/flatpak.h"
 #include "xdg_base_directory.h"
 
 namespace {
@@ -167,11 +166,6 @@ void find_icon_theme_dirs_helper(const std::vector<std::filesystem::path>& base_
 std::vector<icon_theme_dir> find_icon_theme_dirs(std::vector<std::string> themes) {
   std::vector<icon_theme_dir> dirs;
   std::vector<std::filesystem::path> base_dirs = xdg_data_dirs();
-
-  if (wivrn::is_flatpak()) {
-    // Try to guess host data dirs
-    base_dirs.push_back("/run/host/usr/share");
-  }
 
   for (size_t i = 0; i < themes.size(); ++i)
     find_icon_theme_dirs_helper(base_dirs, dirs, themes, themes[i]);

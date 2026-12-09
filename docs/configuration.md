@@ -9,8 +9,6 @@ Files are read from
 
 Files later in the list replace top-level values from previous ones.
 
-If you installed WiVRn from a flatpack, host files are also searched: `/run/host/usr/share/wivrn/config.json`, `/run/host/etc/wivrn/config.json` and the host `$HOST_XDG_CONFIG_HOME/wivrn/config.json` (usually `~/.config/wivrn/config.json`, read from outside the sandbox, logged with `(via host)`), all before the sandbox files. When the host does not export `XDG_CONFIG_HOME` (the usual default setup), `$HOME/.config` is used instead, since `$HOME` names the same location inside and outside the sandbox. The sandbox per-app config in `$HOME/.var/app/tech.dynacon.vr/config/wivrn/config.json` is read last, so dashboard edits win. The dashboard home page lists every searched location with its status, and opening any entry shows it in the file browser.
-
 All elements are optional and have default values.
 
 ## `bit-depth`
@@ -520,8 +518,7 @@ Each `passthrough` entry has:
   dangling references are dropped with a warning, and an object left
   with none is skipped)
 - `model-path`: path to a `.glb`/`.gltf` file on the server (optional,
-  models larger than 64MB are skipped). May be a host absolute path:
-  under flatpak the server reads it from outside the sandbox. Served
+  models larger than 64MB are skipped). Served
   to the headset on demand and cached by content hash.
 - `position`: `[x, y, z]` fiducial-to-object offset in meters
   (default `[0,0,0]`)

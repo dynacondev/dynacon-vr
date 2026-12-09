@@ -20,8 +20,9 @@
 
 #include <QDBusInterface>
 
+#include <memory>
+
 #include "dashboard_utils.h"
-#include "escape_sandbox.h"
 
 bool avahi::installed() {
   return not find_executable("avahi-daemon").isEmpty();
@@ -37,11 +38,13 @@ bool avahi::canStart() {
 }
 
 void avahi::start() {
-  auto pkexec = escape_sandbox("pkexec",
-                               "systemctl",
-                               "enable",
-                               "--now",
-                               "avahi-daemon.service");
+  auto pkexec = std::make_unique<QProcess>();
+  pkexec->setProgram("pkexec");
+  pkexec->setArguments(QStringList{
+      "systemctl",
+      "enable",
+      "--now",
+      "avahi-daemon.service"});
   pkexec->setProcessChannelMode(QProcess::MergedChannels);
   pkexec->start();
   auto ptr = pkexec.get();

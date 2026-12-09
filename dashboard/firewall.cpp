@@ -24,11 +24,10 @@
 #include <QDebug>
 #include <QProcess>
 #include <filesystem>
+#include <memory>
 #include <string>
 
 #include "dashboard_utils.h"
-#include "escape_sandbox.h"
-#include "utils/flatpak.h"
 #include "wivrn_config.h"
 
 class firewall::Impl : public QObject {
@@ -49,14 +48,16 @@ class ufw : public firewall::Impl {
  public:
   bool need_setup() override {
     return not std::filesystem::exists(
-        (wivrn::is_flatpak() ? "/run/host" : "/") / conf);
+        "/" / conf);
   }
 
   void do_setup() override {
-    pkexec = escape_sandbox("pkexec",
-                            "sh",
-                            "-c",
-                            "printf '[DynaconVR]\\ntitle=DynaconVR Server\ndescription=DynaconVR OpenXR streaming server\nports=" + std::to_string(wivrn::default_port) + "\n' > /" + conf.string() + " && ufw allow wivrn");
+    pkexec = std::make_unique<QProcess>();
+    pkexec->setProgram("pkexec");
+    pkexec->setArguments(QStringList{
+        "sh",
+        "-c",
+        "printf '[DynaconVR]\\ntitle=DynaconVR Server\ndescription=DynaconVR OpenXR streaming server\nports=" + std::to_string(wivrn::default_port) + "\n' > /" + conf.string() + " && ufw allow wivrn"});
     pkexec->setProcessChannelMode(QProcess::MergedChannels);
     pkexec->start();
 

@@ -9,7 +9,6 @@ If using Steam, games will be sandboxed by pressure vessel, which does not passt
 
 By default, WiVRn attempts to automatically find xrizer and OpenComposite in a number of places:
 
-- When WiVRn is shipped as a flatpak, it uses a provided copy of xrizer by default.
 - WiVRn attempts to autodetect xrizer and OpenComposite in a number of places (see `OVR_COMPAT_SEARCH_PATH` in `CMakeLists.txt`).
 - The `openvr-compat-path` configuration may be used for an unexpected install location.
 

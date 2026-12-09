@@ -78,7 +78,6 @@ class Settings : public QObject {
   Q_PROPERTY(int64_t lhMaxExtrapolation READ lhMaxExtrapolation WRITE set_lhMaxExtrapolation NOTIFY lhMaxExtrapolationChanged)
   Q_PROPERTY(float lhStickDeadzone READ lhStickDeadzone WRITE set_lhStickDeadzone NOTIFY lhStickDeadzoneChanged)
 
-  Q_PROPERTY(bool flatpak READ flatpak CONSTANT)
   Q_PROPERTY(int default_port READ default_port CONSTANT)
   Q_PROPERTY(bool hid_forwarding_supported READ hid_forwarding CONSTANT)
   Q_PROPERTY(bool debug_gui_supported READ debug_gui CONSTANT)
@@ -114,7 +113,6 @@ class Settings : public QObject {
   QList<video_codec> allowedCodecs() const;
   bool can10bit() const;
 
-  bool flatpak() const;
   int default_port() const;
   bool debug_gui() const;
   bool steamvr_lh() const;

@@ -165,7 +165,7 @@ class wivrn_server : public QObject {
   Q_INVOKABLE void stop_server();
   Q_INVOKABLE void restart_server();
   Q_INVOKABLE void open_server_logs();
-  Q_INVOKABLE void openConfigLocation(QString filePath, bool fileExists, bool openOnHost);
+  Q_INVOKABLE void openConfigLocation(QString filePath);
 
   // Authentication
   Q_PROPERTY(QString pin READ pin NOTIFY pinChanged)
@@ -195,9 +195,6 @@ class wivrn_server : public QObject {
 
   // hostnamed
   Q_PROPERTY(QString hostname READ hostname CONSTANT)
-
-  // flatpak API
-  Q_INVOKABLE QString host_path(QString path);
 
   // System information
   Q_PROPERTY(QList<openVRCompatLib> openVRCompat READ openVRCompat CONSTANT)

@@ -188,7 +188,7 @@ Kirigami.ScrollablePage {
             Dialogs.FileDialog {
                 id: adb_browse
                 onAccepted: {
-                    adb_location.text = WivrnServer.host_path(new URL(selectedFile).pathname);
+                    adb_location.text = new URL(selectedFile).pathname;
                 }
             }
 
@@ -242,7 +242,7 @@ Kirigami.ScrollablePage {
                 id: openvr_browse
                 onAccepted: {
                     currentFolder = selectedFolder
-                    openvr_text.text = WivrnServer.host_path(new URL(selectedFolder).pathname);
+                    openvr_text.text = new URL(selectedFolder).pathname;
                     openvr_text.text = openvr_text.text.replace(/\/linux64$/, "").replace(/\/bin$/, "")
                 }
             }

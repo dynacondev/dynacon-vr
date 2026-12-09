@@ -29,14 +29,7 @@ class steam : public QObject {
   QML_SINGLETON
 
   Q_PROPERTY(bool snap READ snap CONSTANT)
-  Q_PROPERTY(bool flatpakNeedPerm READ flatpakNeedPerm NOTIFY flatpakNeedPermChanged)
 
  public:
   bool snap() const;
-  bool flatpakNeedPerm() const;
-
-  Q_INVOKABLE void fixFlatpakPerm();
-
- Q_SIGNALS:
-  void flatpakNeedPermChanged();
 };

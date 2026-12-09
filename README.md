@@ -45,14 +45,6 @@ We recommend using native packages if available for your distribution:
 
 For OpenVR and Steam compatibility, you also need a compatibility library such as [xrizer](https://github.com/Supreeeme/xrizer/) or [OpenComposite](https://gitlab.com/znixian/OpenOVR/).
 
-A Flatpak is available on Flathub for all distributions:
-
-[![Flathub](https://flathub.org/api/badge)](https://flathub.org/apps/tech.dynacon.vr)
-
-The Flatpak contains both xrizer and OpenComposite.
-
-Note that due to Flatpak sandboxing, some features such as support for SteamVR tracked (Lighthouse) devices, or virtual gamepad/keyboard/input devices forwarded from the headset, may not be available.
-
 ### Headset Client/App
 
 Follow the wizard in the PC dashboard to install the client on your VR headset.
@@ -115,26 +107,6 @@ When the headset is connected and no XR application is running, it will show an 
 
 You can set an application to be started automatically when your headset is connected, in the dashboard settings or [manually](docs/configuration.md#application).
 
-### Steam Flatpak
-
-Flatpak applications are only able to access the Flatpak version of WiVRn.
-
-If you're using the Steam Flatpak, you'll need to grant read only access to the following paths:
-
-```bash
-flatpak override \
-  --filesystem=xdg-run/wivrn:ro \
-  --filesystem=xdg-data/flatpak/app/tech.dynacon.vr:ro \
-  --filesystem=/var/lib/flatpak/app/tech.dynacon.vr:ro \
-  --filesystem=xdg-config/openxr:ro \
-  --filesystem=xdg-config/openvr:ro \
-  com.valvesoftware.Steam
-```
-
-When using a user installation of flatpak Steam, use `override --user` instead of `override`.
-
-The same overrides should work for other VR applications distributed as Flatpaks.
-
 ## Building
 
 See [building](docs/building.md) for building the [dashboard](docs/building.md#dashboard), [server (PC)](docs/building.md#server-pc), and [client (headset)](docs/building.md#client-headset)
@@ -184,7 +156,6 @@ If the server list is empty in the headset app:
 - Click **Troubleshoot > Open server logs**
 - Or, navigate to `${XDG_STATE_HOME}/wivrn/wivrn-dashboard`
   - In other words, on common setups, the dashboard writes logs to `~/.local/state/wivrn/wivrn-dashboard`
-  - For DynaconVR Flatpak, the dashboard writes logs to `~/.var/app/tech.dynacon.vr/.local/state/wivrn/wivrn-dashboard`
 
 ### My NVIDIA GPU P-State Is Limited to P2 Instead of Reaching the Highest P0 While Using the NVIDIA NVENC Encoder
 

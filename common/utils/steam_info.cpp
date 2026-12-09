@@ -289,8 +289,7 @@ void read_steam_shortcuts(
   read_dict(in, v);
 }
 
-wivrn::steam::steam(std::filesystem::path root, bool flatpak) : root(std::move(root)),
-                                                                flatpak(flatpak),
+wivrn::steam::steam(std::filesystem::path root) : root(std::move(root)),
                                                                 default_userid(guess_steam_userid(this->root)) {
 }
 
@@ -298,10 +297,10 @@ std::vector<wivrn::steam> wivrn::steam::find_installations() {
   std::vector<wivrn::steam> res;
   auto h = home();
 
-  auto try_construct = [&res](std::filesystem::path root, bool flatpak = false) {
+  auto try_construct = [&res](std::filesystem::path root) {
     try {
       if (std::filesystem::exists(root)) {
-        res.push_back(wivrn::steam(std::move(root), flatpak));
+        res.push_back(wivrn::steam(std::move(root)));
         return true;
       }
     } catch (std::exception&) {
@@ -309,14 +308,10 @@ std::vector<wivrn::steam> wivrn::steam::find_installations() {
     return false;
   };
 
-  // Flatpak Steam
-  try_construct(h / ".var/app/com.valvesoftware.Steam/.steam/steam", true);
-
-  // Debian Steam (accessed from flatpak)
+  // Steam installations
   try_construct(h / ".steam/debian-installation")
       // system Steam
       or try_construct(xdg_data_home() / "Steam")
-      // system Steam (accessed from flatpak)
       or try_construct(h / ".local/share/Steam");
 
   return res;
@@ -426,7 +421,5 @@ std::optional<std::filesystem::path> wivrn::steam::get_icon(uint64_t appid) {
 }
 
 std::string wivrn::steam::get_steam_command() const {
-  if (flatpak)
-    return "flatpak run com.valvesoftware.Steam";
   return "steam";
 }
