@@ -39,9 +39,11 @@
 #include "utils/method.h"
 #include "utils/wivrn_trace.h"
 
+#include <algorithm>
 #include <atomic>
-#include <cstring>
+#include <cmath>
 #include <format>
+#include <string>
 
 #include "xrt/xrt_config_build.h" // IWYU pragma: keep
 #ifdef XRT_FEATURE_RENDERDOC
@@ -100,17 +102,17 @@ const comp_swapchain_image & get_layer_depth_image(const comp_layer & layer, uin
 
 // Server config is startup-read: parsed once here, cached in the
 // compositor members at construction.
-struct reprojection_switches
+struct warp_switches
 {
 	bool enabled;
 	bool source_reverse_z;
 };
 
-const reprojection_switches & cached_reprojection_switches()
+const warp_switches & cached_warp_switches()
 {
-	static const reprojection_switches switches = [] {
+	static const warp_switches switches = [] {
 		const auto config = wivrn::configuration();
-		return reprojection_switches{
+		return warp_switches{
 		        config.reprojection.enabled,
 		        config.reprojection.source_reverse_z,
 		};
@@ -243,9 +245,9 @@ std::array<wivrn::compositor::depth_image, 2> make_depth_images(wivrn::vk_bundle
 	                .mipLevels = 1,
 	                .arrayLayers = 4, // depth lives in layer 3
 	                .samples = vk::SampleCountFlagBits::e1,
-	                // STORAGE (pack write) + TRANSFER_DST (chroma clear) +
-	                // TRANSFER_SRC (encoder copy-out, like the color image).
-	                .usage = vk::ImageUsageFlagBits::eStorage | vk::ImageUsageFlagBits::eTransferSrc | vk::ImageUsageFlagBits::eTransferDst,
+	                // STORAGE (pack Y + chroma stores) + TRANSFER_SRC (encoder copy-out,
+	                // like the color image).
+	                .usage = vk::ImageUsageFlagBits::eStorage | vk::ImageUsageFlagBits::eTransferSrc,
 	        },
 	        vk::ImageFormatListCreateInfo{
 	                .viewFormatCount = formats.size(),
@@ -400,28 +402,32 @@ xrt_result_t compositor::layer_commit(xrt_graphics_sync_handle_t sync_handle)
 {
 	u_graphics_sync_unref(&sync_handle);
 
-	// Reprojection triage (logging only, no behavior change): 5 s
-	// window counting commits, warped vs straight frames, silent
-	// commit-path drops, inter-commit gaps over ~1.5x the display
-	// period, and CPU wall time of the warp block below.
+	// Warp triage (logging only, no behavior change): 5 s window
+	// counting commits, warped vs straight frames, silent commit-path
+	// drops and inter-commit gaps over ~1.5x the display period.
 	static std::atomic<uint64_t> triage_win_start_ns{0};
 	static std::atomic<uint64_t> triage_commits{0};
-	static std::atomic<uint64_t> triage_warped{0};
 	static std::atomic<uint64_t> triage_straight{0};
 	// Straight-frame attribution (logging only, no behavior change):
-	// no_depth = color-only fast path, i.e. no depth layer arrived
-	// (the xrizer-plain case); disabled = depth arrived but
-	// reprojection off; multilayer = squash path (layer_count != 1
-	// or non-projection type); multilayer_depth = subset of those
-	// that carried depth (warp stood down); predict = pose
-	// prediction failed; degenerate = reproject() rejected a view
-	// (non-finite pose or bad frustum).
+	// no_depth = color-only fast path; multilayer = squash path
+	// (layer_count != 1 or non-projection type); multilayer_depth =
+	// subset of those that carried a depth layer.
 	static std::atomic<uint64_t> triage_straight_no_depth{0};
-	static std::atomic<uint64_t> triage_straight_disabled{0};
 	static std::atomic<uint64_t> triage_straight_multilayer{0};
 	static std::atomic<uint64_t> triage_straight_multilayer_depth{0};
+	static std::atomic<uint64_t> triage_warped{0};
+	static std::atomic<uint64_t> triage_straight_alpha{0};
+	static std::atomic<uint64_t> triage_straight_disabled{0};
+	static std::atomic<uint64_t> triage_straight_size{0};
+	static std::atomic<uint64_t> triage_straight_config{0};
 	static std::atomic<uint64_t> triage_straight_predict{0};
 	static std::atomic<uint64_t> triage_straight_degenerate{0};
+	static std::atomic<uint64_t> triage_pack_standdown{0};
+	// Max per-commit warp magnitude (fixed-point): src->dst orientation
+	// delta in millidegrees and position delta in micrometers, max over
+	// both eyes. Lets the triage line discriminate small vs large warps.
+	static std::atomic<uint64_t> triage_warp_dang_mdeg_max{0};
+	static std::atomic<uint64_t> triage_warp_dpos_um_max{0};
 	static std::atomic<uint64_t> triage_drop_busy{0};
 	static std::atomic<uint64_t> triage_drop_acquire{0};
 	static std::atomic<uint64_t> triage_gap_over{0};
@@ -436,9 +442,6 @@ xrt_result_t compositor::layer_commit(xrt_graphics_sync_handle_t sync_handle)
 	static std::array<std::atomic<uint64_t>, 4> triage_skipped_busy{{{0}, {0}, {0}, {0}}};
 	static std::atomic<uint64_t> triage_last_frame_id{0};
 	static std::atomic<uint64_t> triage_fid_stall{0};
-	static std::atomic<uint64_t> triage_warp_ns_sum{0};
-	static std::atomic<uint64_t> triage_warp_ns_max{0};
-	static std::atomic<uint64_t> triage_warp_samples{0};
 	static std::atomic<uint64_t> triage_last_commit_ns{0};
 
 	uint64_t triage_now_ns = uint64_t(os_monotonic_get_ns());
@@ -465,14 +468,20 @@ xrt_result_t compositor::layer_commit(xrt_graphics_sync_handle_t sync_handle)
 	    triage_win_start_ns.compare_exchange_strong(triage_start_ns, triage_now_ns, std::memory_order_relaxed))
 	{
 		uint64_t triage_n_commits = triage_commits.exchange(0, std::memory_order_relaxed);
-		uint64_t triage_n_warped = triage_warped.exchange(0, std::memory_order_relaxed);
 		uint64_t triage_n_straight = triage_straight.exchange(0, std::memory_order_relaxed);
 		uint64_t triage_n_straight_no_depth = triage_straight_no_depth.exchange(0, std::memory_order_relaxed);
-		uint64_t triage_n_straight_disabled = triage_straight_disabled.exchange(0, std::memory_order_relaxed);
 		uint64_t triage_n_straight_multilayer = triage_straight_multilayer.exchange(0, std::memory_order_relaxed);
 		uint64_t triage_n_straight_multilayer_depth = triage_straight_multilayer_depth.exchange(0, std::memory_order_relaxed);
+		uint64_t triage_n_warped = triage_warped.exchange(0, std::memory_order_relaxed);
+		uint64_t triage_n_straight_alpha = triage_straight_alpha.exchange(0, std::memory_order_relaxed);
+		uint64_t triage_n_straight_disabled = triage_straight_disabled.exchange(0, std::memory_order_relaxed);
+		uint64_t triage_n_straight_size = triage_straight_size.exchange(0, std::memory_order_relaxed);
+		uint64_t triage_n_straight_config = triage_straight_config.exchange(0, std::memory_order_relaxed);
 		uint64_t triage_n_straight_predict = triage_straight_predict.exchange(0, std::memory_order_relaxed);
 		uint64_t triage_n_straight_degenerate = triage_straight_degenerate.exchange(0, std::memory_order_relaxed);
+		uint64_t triage_n_pack_standdown = triage_pack_standdown.exchange(0, std::memory_order_relaxed);
+		uint64_t triage_n_warp_dang_mdeg = triage_warp_dang_mdeg_max.exchange(0, std::memory_order_relaxed);
+		uint64_t triage_n_warp_dpos_um = triage_warp_dpos_um_max.exchange(0, std::memory_order_relaxed);
 		uint64_t triage_n_drop_busy = triage_drop_busy.exchange(0, std::memory_order_relaxed);
 		uint64_t triage_n_drop_acquire = triage_drop_acquire.exchange(0, std::memory_order_relaxed);
 		uint64_t triage_n_gap_over = triage_gap_over.exchange(0, std::memory_order_relaxed);
@@ -497,30 +506,24 @@ xrt_result_t compositor::layer_commit(xrt_graphics_sync_handle_t sync_handle)
 		uint64_t triage_n_sender_max = video_encoder::sender_max_depth.exchange(0, std::memory_order_relaxed);
 		uint64_t triage_n_sender_empty = video_encoder::sender_empty_spans.exchange(0, std::memory_order_relaxed);
 		uint64_t triage_n_wedge = video_encoder::wedge_timeouts.exchange(0, std::memory_order_relaxed);
-		uint64_t triage_n_warp_ns_sum = triage_warp_ns_sum.exchange(0, std::memory_order_relaxed);
-		uint64_t triage_n_warp_ns_max = triage_warp_ns_max.exchange(0, std::memory_order_relaxed);
-		uint64_t triage_n_warp_samples = triage_warp_samples.exchange(0, std::memory_order_relaxed);
-		double triage_warp_avg_us = triage_n_warp_samples ? double(triage_n_warp_ns_sum) / double(triage_n_warp_samples) / 1000.0 : 0.0;
-		float triage_warp_gpu_max_us = warp_gpu_window_max_us;
-		warp_gpu_window_max_us = 0;
-		U_LOG_I("reprojection triage (5 s): commits %llu warped %llu straight %llu straight_detail no_depth %llu disabled %llu multilayer %llu multilayer_depth %llu predict %llu degenerate %llu drop_busy %llu drop_acquire %llu gap_over %llu gap_worst_ms %.2f warp_cpu_avg_us %.1f warp_cpu_max_us %.1f warp_samples %llu warp_gpu_max_us %.1f drop_present %llu query_miss %llu wedge %llu presented %llu skipped_idr %llu skipped_busy %llu depth_presented %llu depth_idr %llu depth_busy %llu enc_data %llu enc_empty %llu sender_max %llu sender_empty %llu fid_stall %llu",
+		U_LOG_I("warp triage (5 s): commits %llu warped %llu straight %llu no_depth %llu multilayer %llu multilayer_depth %llu alpha %llu disabled %llu size %llu config %llu predict %llu degenerate %llu pack_standdown %llu drop_busy %llu drop_acquire %llu gap_over %llu gap_worst_ms %.2f drop_present %llu query_miss %llu wedge %llu presented %llu skipped_idr %llu skipped_busy %llu depth_presented %llu enc_data %llu enc_empty %llu sender_max %llu sender_empty %llu fid_stall %llu warp_dang_max_deg %.1f warp_dpos_max_mm %.1f",
 		        (unsigned long long)triage_n_commits,
 		        (unsigned long long)triage_n_warped,
 		        (unsigned long long)triage_n_straight,
 		        (unsigned long long)triage_n_straight_no_depth,
-		        (unsigned long long)triage_n_straight_disabled,
 		        (unsigned long long)triage_n_straight_multilayer,
 		        (unsigned long long)triage_n_straight_multilayer_depth,
+		        (unsigned long long)triage_n_straight_alpha,
+		        (unsigned long long)triage_n_straight_disabled,
+		        (unsigned long long)triage_n_straight_size,
+		        (unsigned long long)triage_n_straight_config,
 		        (unsigned long long)triage_n_straight_predict,
 		        (unsigned long long)triage_n_straight_degenerate,
+		        (unsigned long long)triage_n_pack_standdown,
 		        (unsigned long long)triage_n_drop_busy,
 		        (unsigned long long)triage_n_drop_acquire,
 		        (unsigned long long)triage_n_gap_over,
 		        double(triage_n_gap_worst_ns) / 1000000.0,
-		        triage_warp_avg_us,
-		        double(triage_n_warp_ns_max) / 1000.0,
-		        (unsigned long long)triage_n_warp_samples,
-		        double(triage_warp_gpu_max_us),
 		        (unsigned long long)triage_n_drop_present,
 		        (unsigned long long)triage_n_query_miss,
 		        (unsigned long long)triage_n_wedge,
@@ -528,16 +531,16 @@ xrt_result_t compositor::layer_commit(xrt_graphics_sync_handle_t sync_handle)
 		        (unsigned long long)triage_n_skipped_idr,
 		        (unsigned long long)triage_n_skipped_busy,
 		        (unsigned long long)triage_n_stream_presented[3],
-		        (unsigned long long)triage_n_stream_idr[3],
-		        (unsigned long long)triage_n_stream_busy[3],
 		        (unsigned long long)triage_n_enc_data,
 		        (unsigned long long)triage_n_enc_empty,
 		        (unsigned long long)triage_n_sender_max,
 		        (unsigned long long)triage_n_sender_empty,
-		        (unsigned long long)triage_n_fid_stall);
+		        (unsigned long long)triage_n_fid_stall,
+		        double(triage_n_warp_dang_mdeg) / 1000.0,
+		        double(triage_n_warp_dpos_um) / 1000.0);
 		if (triage_n_gap_over)
 		{
-			U_LOG_W("reprojection triage: %llu commit gaps over 1.5x period in 5 s window, worst %.2f ms",
+			U_LOG_W("warp triage: %llu commit gaps over 1.5x period in 5 s window, worst %.2f ms",
 			        (unsigned long long)triage_n_gap_over,
 			        double(triage_n_gap_worst_ns) / 1000000.0);
 		}
@@ -568,9 +571,23 @@ xrt_result_t compositor::layer_commit(xrt_graphics_sync_handle_t sync_handle)
 		return XRT_SUCCESS;
 	}
 
+	// GPU-completion gate for this slot's prior submit: on all-skip
+	// frames no encoder waits on the submit semaphore, so the worker
+	// clears busy with the submit potentially still pending. Never
+	// park the commit thread: drop like a busy slot (the GPU is more
+	// than a frame behind).
+	if (vk.device.waitForFences(*slot_fences[slot], true, 0) != vk::Result::eSuccess)
+	{
+		images[slot].busy = false;
+		triage_drop_acquire.fetch_add(1, std::memory_order_relaxed);
+		comp_frame_clear_locked(&frame.rendering);
+		return XRT_SUCCESS;
+	}
+
 	// Lazy timestamp read for this slot: these queries describe the last
 	// submit that used it, whose completion is implied by image slot
-	// having recycled — so the poll almost always hits and never parks.
+	// having recycled *and* the submit fence below polling signalled —
+	// so the poll almost always hits and never parks.
 	// A miss means the GPU is more than a frame behind: count it (it
 	// doubles as the wedge detector), never wait for it. Polls before
 	// the resetQueryPool below, which would discard the results.
@@ -578,8 +595,8 @@ xrt_result_t compositor::layer_commit(xrt_graphics_sync_handle_t sync_handle)
 	{
 		auto [qres, ts] = query_pools[slot].getResults<uint64_t>(
 		        0,
-		        4,
-		        4 * sizeof(uint64_t),
+		        5,
+		        5 * sizeof(uint64_t),
 		        sizeof(uint64_t),
 		        vk::QueryResultFlagBits::e64);
 		if (qres == vk::Result::eSuccess)
@@ -587,10 +604,17 @@ xrt_result_t compositor::layer_commit(xrt_graphics_sync_handle_t sync_handle)
 			static const auto period = vk.physical_device.getProperties().limits.timestampPeriod;
 			squasher_times.add((ts[1] - ts[0]) * period / 1e3);
 			float warp_gpu_us = (ts[2] - ts[1]) * period / 1e3;
-			warp_times.add(warp_gpu_us);
-			if (warp_gpu_us > warp_gpu_window_max_us)
-				warp_gpu_window_max_us = warp_gpu_us;
-			foveation_times.add((ts[3] - ts[2]) * period / 1e3);
+			float foveate_gpu_us = (ts[3] - ts[2]) * period / 1e3;
+			foveation_times.add(foveate_gpu_us);
+			float tail_gpu_us = (ts[4] - ts[3]) * period / 1e3;
+			// images[slot] still describes the retired submit here (the
+			// record below overwrites it after): only warped submits did
+			// warp + pack work, so only they feed those windows.
+			if (images[slot].warped_frame)
+			{
+				warp_times.add(warp_gpu_us);
+				pack_times.add(tail_gpu_us);
+			}
 		}
 		else
 			triage_query_miss.fetch_add(1, std::memory_order_relaxed);
@@ -611,14 +635,15 @@ xrt_result_t compositor::layer_commit(xrt_graphics_sync_handle_t sync_handle)
 	trace::instant_feedback("begin", frame.rendering.id, os_monotonic_get_ns());
 
 	// Per-slot frame context: everything this commit records or uploads
-	// lives in this slot, owned until image slot recycles (see TODO.md). Only
+	// lives in this slot, owned until image slot recycles (the submit
+	// fence, polled at acquire, proves the prior submit retired). Only
 	// this slot's pool is reset; the other slot may still execute.
 	auto & cmd = cmds[slot];
 	auto & query_pool = query_pools[slot];
 	cmd_pools[slot].reset();
 	cmd.begin({.flags = vk::CommandBufferUsageFlagBits::eOneTimeSubmit});
 
-	cmd.resetQueryPool(*query_pool, 0, 4);
+	cmd.resetQueryPool(*query_pool, 0, 5);
 	cmd.writeTimestamp(vk::PipelineStageFlagBits::eTopOfPipe, *query_pool, 0);
 
 	bool flip_y = false;
@@ -626,25 +651,20 @@ xrt_result_t compositor::layer_commit(xrt_graphics_sync_handle_t sync_handle)
 	std::array<xrt_rect, 2> src_rect;
 	std::array<xrt_fov, 2> src_fov;
 
-	// Depth reprojection inputs, valid only when has_depth_src is set
-	// by the single-layer fast path below. Depth always travels paired
-	// with its color (or the layer is plain PROJECTION): no freshness
-	// tracking, no retained store.
 	std::array<vk::ImageView, 2> src_depth{};
-	std::array<std::array<float, 4>, 2> src_color_nrect{};
-	std::array<std::array<float, 4>, 2> src_depth_nrect{};
 	std::array<float, 2> src_near_z{1, 1};
 	std::array<float, 2> src_far_z{1000, 1000};
+	std::array<std::array<float, 4>, 2> src_color_nrect{};
+	std::array<std::array<float, 4>, 2> src_depth_nrect{};
 	std::array<xrt_pose, 2> src_pose{};
 	bool has_depth_src = false;
 	// Straight attribution inputs (logging only): which path this
-	// commit took and whether prediction succeeded.
+	// commit took.
 	bool triage_fast_path = false;
 	bool triage_squash_has_depth = false;
 	bool triage_dst_ok = true;
-
-	// Latest predicted warp target, filled by the entry point below and
-	// consumed by the foveation reroute when a warp recorded.
+	// Latest predicted warp target, filled by the warp entry point below
+	// and consumed by the foveation reroute when a warp recorded.
 	std::array<xrt_pose, 2> dst_pose{};
 	std::array<xrt_fov, 2> dst_fov{};
 
@@ -671,6 +691,8 @@ xrt_result_t compositor::layer_commit(xrt_graphics_sync_handle_t sync_handle)
 			view_info.pose[view] = xrt_cast(data.pose);
 			view_info.fov[view] = xrt_cast(data.fov);
 			src_pose[view] = data.pose;
+			view_info.app_w[view] = static_cast<uint16_t>(data.sub.rect.extent.w);
+			view_info.app_h[view] = static_cast<uint16_t>(data.sub.rect.extent.h);
 			const auto & cnr = data.sub.norm_rect;
 			src_color_nrect[view] = {cnr.x, cnr.y, cnr.w, cnr.h};
 			if (has_depth_src)
@@ -680,17 +702,19 @@ xrt_result_t compositor::layer_commit(xrt_graphics_sync_handle_t sync_handle)
 				        &get_layer_depth_image(layer, view, dvd.sub.image_index),
 				        layer.data.flags,
 				        dvd.sub.array_index);
-				const auto & dnr = dvd.sub.norm_rect;
-				src_depth_nrect[view] = {dnr.x, dnr.y, dnr.w, dnr.h};
 				src_near_z[view] = dvd.near_z;
 				src_far_z[view] = dvd.far_z;
+				const auto & dnr = dvd.sub.norm_rect;
+				src_depth_nrect[view] = {dnr.x, dnr.y, dnr.w, dnr.h};
+				view_info.app_depth_w[view] = static_cast<uint16_t>(dvd.sub.rect.extent.w);
+				view_info.app_depth_h[view] = static_cast<uint16_t>(dvd.sub.rect.extent.h);
 			}
 		}
+		view_info.app_layers = 1;
 	}
 	else
 	{
-		// no fast-path, squash layers. A depth layer here means the
-		// warp stands down for this commit (throttled note).
+		// no fast-path, squash layers.
 		bool squash_has_depth = false;
 		for (uint32_t li = 0; li < layer_accum.layer_count; ++li)
 			squash_has_depth = squash_has_depth or layer_accum.layers[li].data.type == XRT_LAYER_PROJECTION_DEPTH;
@@ -702,7 +726,7 @@ xrt_result_t compositor::layer_commit(xrt_graphics_sync_handle_t sync_handle)
 			if (now_ns - last_stand_down_ns.load(std::memory_order_relaxed) > 5'000'000'000ull)
 			{
 				last_stand_down_ns.store(now_ns, std::memory_order_relaxed);
-				U_LOG_W("depth reprojection standing down: %u layers (need exactly 1), serving straight",
+				U_LOG_W("squashing %u layers (warp needs a single depth layer), serving straight",
 				        layer_accum.layer_count);
 			}
 		}
@@ -724,7 +748,12 @@ xrt_result_t compositor::layer_commit(xrt_graphics_sync_handle_t sync_handle)
 		{
 			view_info.pose[view] = xrt_cast(poses[view]);
 			view_info.fov[view] = xrt_cast(src_fov[view]);
+			// Squashed canvas sizes, not one app frame: the GUI marks
+			// these with the layer count instead of traffic lights.
+			view_info.app_w[view] = static_cast<uint16_t>(src_rect[view].extent.w);
+			view_info.app_h[view] = static_cast<uint16_t>(src_rect[view].extent.h);
 		}
+		view_info.app_layers = static_cast<uint8_t>(layer_accum.layer_count);
 
 		image_barriers.push_back(
 		        vk::ImageMemoryBarrier2{
@@ -743,11 +772,73 @@ xrt_result_t compositor::layer_commit(xrt_graphics_sync_handle_t sync_handle)
 		        });
 	}
 
-	// NOTE: the warp block lives below (after q1) so the timestamp
-	// queries bracket squash / warp / foveation in GPU order.
+
+	// App-submitted sizes, on change only: what the game actually
+	// rendered into its swapchains vs what we requested (render_eye).
+	// The client mirrors these in the Diagnostics tab; the log is the
+	// server-side record (no headset needed). Single-threaded commit
+	// path: plain statics are safe here. Integer compare first:
+	// std::format heap-allocates and this runs per commit.
+	{
+		const auto & req = session.get_info();
+		static bool last_fast = false;
+		static bool last_has_depth = false;
+		static uint16_t last_w[2]{}, last_h[2]{};
+		static uint16_t last_dw[2]{}, last_dh[2]{};
+		static uint8_t last_layers = 0;
+		static uint16_t last_rw = 0, last_rh = 0;
+		bool same = last_fast == triage_fast_path
+		        and last_has_depth == has_depth_src
+		        and last_layers == view_info.app_layers
+		        and last_rw == req.render_eye_width
+		        and last_rh == req.render_eye_height
+		        and last_w[0] == view_info.app_w[0] and last_h[0] == view_info.app_h[0]
+		        and last_w[1] == view_info.app_w[1] and last_h[1] == view_info.app_h[1]
+		        and last_dw[0] == view_info.app_depth_w[0] and last_dh[0] == view_info.app_depth_h[0]
+		        and last_dw[1] == view_info.app_depth_w[1] and last_dh[1] == view_info.app_depth_h[1];
+		if (not same)
+		{
+			last_fast = triage_fast_path;
+			last_has_depth = has_depth_src;
+			last_layers = view_info.app_layers;
+			last_rw = req.render_eye_width;
+			last_rh = req.render_eye_height;
+			for (int view = 0; view < 2; ++view)
+			{
+				last_w[view] = view_info.app_w[view];
+				last_h[view] = view_info.app_h[view];
+				last_dw[view] = view_info.app_depth_w[view];
+				last_dh[view] = view_info.app_depth_h[view];
+			}
+			std::string cur;
+			if (triage_fast_path)
+			{
+				if (has_depth_src)
+					cur = std::format("color L {}x{} R {}x{} depth L {}x{} R {}x{}, requested {}x{}",
+					                  view_info.app_w[0], view_info.app_h[0],
+					                  view_info.app_w[1], view_info.app_h[1],
+					                  view_info.app_depth_w[0], view_info.app_depth_h[0],
+					                  view_info.app_depth_w[1], view_info.app_depth_h[1],
+					                  req.render_eye_width, req.render_eye_height);
+				else
+					cur = std::format("color L {}x{} R {}x{} no depth submitted, requested {}x{}",
+					                  view_info.app_w[0], view_info.app_h[0],
+					                  view_info.app_w[1], view_info.app_h[1],
+					                  req.render_eye_width, req.render_eye_height);
+			}
+			else
+			{
+				cur = std::format("squashed {} layers, requested {}x{}",
+				                  unsigned(view_info.app_layers),
+				                  req.render_eye_width, req.render_eye_height);
+			}
+			U_LOG_I("app submitted %s", cur.c_str());
+		}
+	}
 
 	image_barriers.push_back(
 	        vk::ImageMemoryBarrier2{
+	                // Straight foveate writes from compute.
 	                .dstStageMask = vk::PipelineStageFlagBits2::eComputeShader,
 	                .dstAccessMask = vk::AccessFlagBits2::eShaderStorageWrite,
 	                .oldLayout = vk::ImageLayout::eUndefined,
@@ -767,25 +858,16 @@ xrt_result_t compositor::layer_commit(xrt_graphics_sync_handle_t sync_handle)
 	image_barriers.clear();
 
 	cmd.writeTimestamp(vk::PipelineStageFlagBits::eBottomOfPipe, *query_pool, 1);
-
-	// Depth reprojection entry point (v3): a single depth layer warps
-	// from its own generation pose/images to the latest predicted pose,
-	// at most once per commit. Position matters: this records after q1
-	// so the queries bracket squash / warp / foveation in GPU order.
-	// On a recorded warp the foveation call below reads the warp output
-	// with the dst poses; otherwise the frame flows straight unchanged.
+	// Baseline warp entry point: a single opaque PROJECTION_DEPTH layer
+	// warps from its own generation pose/images to the latest predicted
+	// pose, at most once per commit. Records after q1 so the queries
+	// bracket squash / warp / foveation / pack in GPU order. On a
+	// recorded warp the foveation call below reads the warp scratch with
+	// the dst poses; otherwise the frame flows straight unchanged.
 	bool warped = false;
-	bool triage_time_warp = has_depth_src and depth_reprojection_enabled;
-	uint64_t triage_warp_start_ns = triage_time_warp ? uint64_t(os_monotonic_get_ns()) : 0;
-	if (has_depth_src and depth_reprojection_enabled)
+	bool warp_gates_passed = false;
+	if (has_depth_src and warp_enabled)
 	{
-		// Both planes travel the same import chain, so they share one
-		// row-order decision. Live evidence (v2): a hardcoded depth
-		// flip here rendered warped frames vertically mirrored, so
-		// this follows the color plane — do not "fix" per-plane.
-		const bool flip_color = !flip_y;
-		const bool flip_depth = !flip_y;
-
 		// Latest predicted target: fresh tracker poses/FOV at this
 		// tick's display time. get_view_poses returns head-relative eye
 		// offsets plus the head-in-world relation (Monado device
@@ -811,43 +893,158 @@ xrt_result_t compositor::layer_commit(xrt_graphics_sync_handle_t sync_handle)
 				m_relation_chain_resolve(&xrc, &rel);
 				dst_pose[view] = rel.pose;
 			}
-			// Preset true: the per-eye loop below ANDs each result
-			// in, so any single degenerate view serves the whole
-			// frame straight (earlier views' scratch writes are
-			// harmless — scratch only).
-			warped = true;
-			for (int view = 0; view < 2 && warped; ++view)
+
+			// Warp magnitude telemetry (max over eyes, fixed-point).
+			for (int view = 0; view < 2; ++view)
 			{
-				warped = reprojector.reproject(
-				        vk.device,
-				        cmd,
-				        slot,
-				        view,
-				        src[view],
-				        src_depth[view],
-				        src_color_nrect[view],
-				        src_depth_nrect[view],
-				        flip_color,
-				        flip_depth,
-				        src_pose[view],
-				        src_fov[view],
-				        src_near_z[view],
-				        src_far_z[view],
-				        dst_pose[view],
-				        dst_fov[view]);
+				const auto & q0 = src_pose[view].orientation;
+				const auto & q1 = dst_pose[view].orientation;
+				float dot = std::abs(q0.x * q1.x + q0.y * q1.y + q0.z * q1.z + q0.w * q1.w);
+				float ang_rad = 2.0f * std::acos(std::min(dot, 1.0f));
+				uint64_t mdeg = uint64_t(ang_rad * float(180000.0 / M_PI));
+				uint64_t prev_ang = triage_warp_dang_mdeg_max.load(std::memory_order_relaxed);
+				while (mdeg > prev_ang and
+				       not triage_warp_dang_mdeg_max.compare_exchange_weak(prev_ang, mdeg, std::memory_order_relaxed))
+				{
+				}
+				const auto & p0 = src_pose[view].position;
+				const auto & p1 = dst_pose[view].position;
+				float dx = p1.x - p0.x, dy = p1.y - p0.y, dz = p1.z - p0.z;
+				uint64_t um = uint64_t(std::sqrt(dx * dx + dy * dy + dz * dz) * 1e6f);
+				uint64_t prev_pos = triage_warp_dpos_um_max.load(std::memory_order_relaxed);
+				while (um > prev_pos and
+				       not triage_warp_dpos_um_max.compare_exchange_weak(prev_pos, um, std::memory_order_relaxed))
+				{
+				}
+			}
+			// Gate stack (loud stand-down to straight, never distorted):
+			// fast path only (squashed canvases have no depth pairing),
+			// opaque only (baseline has no alpha warp variant), app ==
+			// render size per eye on both planes (the defoveated mesh
+			// spans the full source image; dynamic resolution stands
+			// down), full norm rects on both planes (uv mapping is
+			// full-image).
+			bool ok_gates = true;
+			const auto warp_ext = warper.extent();
+			if (not triage_fast_path)
+			{
+				// Squash path: counted as multilayer by the attribution
+				// below, no extra count here.
+				ok_gates = false;
+			}
+			if (ok_gates and view_info.alpha)
+			{
+				static std::atomic<uint64_t> last_ns{0};
+				uint64_t now_ns = uint64_t(os_monotonic_get_ns());
+				if (now_ns - last_ns.load(std::memory_order_relaxed) > 5'000'000'000ull)
+				{
+					last_ns.store(now_ns, std::memory_order_relaxed);
+					U_LOG_W("warp standing down to straight: alpha blend + depth has no baseline variant");
+				}
+				triage_straight_alpha.fetch_add(1, std::memory_order_relaxed);
+				ok_gates = false;
+			}
+			// Counted once per commit (not per eye) so window rates
+			// stay comparable to the commit count.
+			bool size_fail = false;
+			for (int view = 0; view < 2 and ok_gates; ++view)
+			{
+				const int app_w = int(view_info.app_w[view]);
+				const int app_h = int(view_info.app_h[view]);
+				const int depth_w = int(view_info.app_depth_w[view]);
+				const int depth_h = int(view_info.app_depth_h[view]);
+				if (app_w != int(warp_ext.width) or app_h != int(warp_ext.height) or
+				    depth_w != int(warp_ext.width) or depth_h != int(warp_ext.height))
+				{
+					static std::atomic<uint64_t> last_ns{0};
+					uint64_t now_ns = uint64_t(os_monotonic_get_ns());
+					if (now_ns - last_ns.load(std::memory_order_relaxed) > 5'000'000'000ull)
+					{
+						last_ns.store(now_ns, std::memory_order_relaxed);
+						U_LOG_W("warp standing down to straight: app %dx%d depth %dx%d vs warp target %ux%u (eye %d)",
+						        app_w, app_h, depth_w, depth_h, warp_ext.width, warp_ext.height, view);
+					}
+					size_fail = true;
+					ok_gates = false;
+				}
+			}
+			if (size_fail)
+				triage_straight_size.fetch_add(1, std::memory_order_relaxed);
+			auto nrect_full = [](const std::array<float, 4> & r) {
+				return std::abs(r[0]) < 1e-5f and std::abs(r[1]) < 1e-5f and
+				       std::abs(r[2] - 1.0f) < 1e-5f and std::abs(r[3] - 1.0f) < 1e-5f;
+			};
+			bool config_fail = false;
+			for (int view = 0; view < 2 and ok_gates; ++view)
+			{
+				if (not nrect_full(src_color_nrect[view]) or not nrect_full(src_depth_nrect[view]))
+				{
+					static std::atomic<uint64_t> last_ns{0};
+					uint64_t now_ns = uint64_t(os_monotonic_get_ns());
+					if (now_ns - last_ns.load(std::memory_order_relaxed) > 5'000'000'000ull)
+					{
+						last_ns.store(now_ns, std::memory_order_relaxed);
+						U_LOG_W("warp standing down to straight: non-full norm_rect (eye %d)", view);
+					}
+					config_fail = true;
+					ok_gates = false;
+				}
+			}
+			if (config_fail)
+				triage_straight_config.fetch_add(1, std::memory_order_relaxed);
+			warp_gates_passed = ok_gates;
+			if (ok_gates)
+			{
+				// Single density solve feeding both eyes' meshes: the
+				// same (a,b,c) family as the color tables, sampled from
+				// the current gaze (dst frustums — scratch lives in dst
+				// pose space). Residual gaze skew vs the tail's later
+				// snapshot is accepted (microseconds apart).
+				const auto density = foveation.solve_density(dst_fov, warper.extent());
+				// Preset true: the per-eye loop ANDs each result in, so
+				// any single degenerate view serves the whole frame
+				// straight (earlier views' scratch writes are harmless —
+				// scratch only).
+				bool ok = true;
+				for (int view = 0; view < 2 and ok; ++view)
+				{
+					ok = warper.reproject(
+					        vk.device,
+					        cmd,
+					        slot,
+					        view,
+					        src[view],
+					        src_depth[view],
+					        not flip_y,
+					        density.eye[view],
+					        src_pose[view],
+					        src_fov[view],
+					        src_near_z[view],
+					        src_far_z[view],
+					        dst_pose[view],
+					        dst_fov[view]);
+				}
+				if (ok)
+				{
+					warped = true;
+				}
+				else
+				{
+					static std::atomic<uint64_t> last_ns{0};
+					uint64_t now_ns = uint64_t(os_monotonic_get_ns());
+					if (now_ns - last_ns.load(std::memory_order_relaxed) > 5'000'000'000ull)
+					{
+						last_ns.store(now_ns, std::memory_order_relaxed);
+						U_LOG_W("warp degenerate view, standing down to straight");
+					}
+					warped = false;
+				}
 			}
 		}
 	}
-	// Remember for the encoder size triage (present path below).
+	// Remember for the encoder size triage (present path below) and the
+	// timestamp windows (retired-submit attribution at next acquire).
 	images[slot].warped_frame = warped;
-	if (triage_time_warp)
-	{
-		uint64_t triage_warp_ns = uint64_t(os_monotonic_get_ns()) - triage_warp_start_ns;
-		triage_warp_ns_sum.fetch_add(triage_warp_ns, std::memory_order_relaxed);
-		triage_warp_samples.fetch_add(1, std::memory_order_relaxed);
-		if (triage_warp_ns > triage_warp_ns_max.load(std::memory_order_relaxed))
-			triage_warp_ns_max.store(triage_warp_ns, std::memory_order_relaxed);
-	}
 	if (warped)
 		triage_warped.fetch_add(1, std::memory_order_relaxed);
 	else
@@ -864,10 +1061,16 @@ xrt_result_t compositor::layer_commit(xrt_graphics_sync_handle_t sync_handle)
 					triage_straight_multilayer_depth.fetch_add(1, std::memory_order_relaxed);
 			}
 		}
-		else if (not depth_reprojection_enabled)
+		else if (not warp_enabled)
 			triage_straight_disabled.fetch_add(1, std::memory_order_relaxed);
 		else if (not triage_dst_ok)
 			triage_straight_predict.fetch_add(1, std::memory_order_relaxed);
+		else if (not warp_gates_passed)
+		{
+			// Pre-gate stand-down (alpha/size/rects, or squash path):
+			// already counted at the gate sites above. Degenerate below
+			// is now only true reproject() rejects.
+		}
 		else
 			triage_straight_degenerate.fetch_add(1, std::memory_order_relaxed);
 	}
@@ -881,25 +1084,20 @@ xrt_result_t compositor::layer_commit(xrt_graphics_sync_handle_t sync_handle)
 
 	if (warped)
 	{
-		// The warp output carries this tick's predicted pose: publish
-		// it and foveate from the warp targets (full-eye, GL-ordered
-		// by construction) instead of the layer images.
+		// The warp wrote full-res GL-layout scratch (color + retained
+		// depth): the V tap mirrors Vulkan-stored sources, so scratch row
+		// 0 is always frustum-down and the tail runs flip_y=true. The
+		// content lives in dst pose space (dst frustums below).
+		const auto warp_ext = warper.extent();
+		const std::array<xrt_rect, 2> warp_rect{
+		        xrt_rect{.offset = {.w = 0, .h = 0}, .extent = {.w = int(warp_ext.width), .h = int(warp_ext.height)}},
+		        xrt_rect{.offset = {.w = 0, .h = 0}, .extent = {.w = int(warp_ext.width), .h = int(warp_ext.height)}},
+		};
 		for (int view = 0; view < 2; ++view)
 		{
 			view_info.pose[view] = xrt_cast(dst_pose[view]);
 			view_info.fov[view] = xrt_cast(dst_fov[view]);
 		}
-		const auto warp_extent = images[0].image.info().extent;
-		const std::array<xrt_rect, 2> warp_rect{
-		        xrt_rect{
-		                .offset = {.w = 0, .h = 0},
-		                .extent = {.w = int(warp_extent.width), .h = int(warp_extent.height)},
-		        },
-		        xrt_rect{
-		                .offset = {.w = 0, .h = 0},
-		                .extent = {.w = int(warp_extent.width), .h = int(warp_extent.height)},
-		        },
-		};
 		view_info.foveation = foveation.foveate(
 		        vk.device,
 		        cmd,
@@ -907,7 +1105,7 @@ xrt_result_t compositor::layer_commit(xrt_graphics_sync_handle_t sync_handle)
 		        images[slot].view_y,
 		        images[slot].view_cbcr,
 		        true,
-		        reprojector.get_views(slot),
+		        warper.warped_color_views(slot),
 		        warp_rect,
 		        dst_fov,
 		        view_info.alpha);
@@ -926,29 +1124,28 @@ xrt_result_t compositor::layer_commit(xrt_graphics_sync_handle_t sync_handle)
 		        src_fov,
 		        view_info.alpha);
 	}
+	cmd.writeTimestamp(vk::PipelineStageFlagBits::eBottomOfPipe, *query_pool, 3);
 
-	// Virtual-depth pack (stream 3): MIN-pool the warp's target-view splat
-	// to half stream resolution per eye, linearise, quantize 2mm/LSB
-	// clamped at ~2.04m (beyond-range VR reads as near and occludes
-	// passthrough) into the SBS staging image (layer 3). Runs only on warped frames with
-	// valid near/far; otherwise images[slot].has_depth stays false and the
-	// worker never touches the depth encoder (strict pairing: no stale
-	// virtual depth on the client).
+	// Virtual-depth downsample+pack (stream 3): per-foveated-texel MIN
+	// over the full-res warped depth, then 2mm/LSB quantize into the SBS
+	// staging image (layer 3). Runs only on warped frames; otherwise
+	// images[slot].has_depth stays false and the worker never touches
+	// the depth encoder (strict pairing: no stale virtual depth on the
+	// client). Tables are valid: foveate() above owns the upload.
 	images[slot].has_depth = false;
 	if (warped and settings[3].enabled)
 	{
 		auto & depth = depth_images[slot];
 
 		// Same shape as the color top-of-commit barrier: contents are
-		// fully overwritten every packed frame (Y by the pack dispatch
-		// below, CbCr by the neutral clear), so Undefined discards and
-		// no first-use tracking is needed. Single eColor barrier (both
-		// planes): dst covers the transfer clear and the compute pack.
+		// fully overwritten every packed frame (Y + CbCr both by the
+		// pack dispatch below), so Undefined discards and no first-use
+		// tracking is needed. Single eColor barrier (both planes).
 		std::array depth_pre{
 		        vk::ImageMemoryBarrier2{
 		                .srcStageMask = vk::PipelineStageFlagBits2::eTopOfPipe,
-		                .dstStageMask = vk::PipelineStageFlagBits2::eTransfer | vk::PipelineStageFlagBits2::eComputeShader,
-		                .dstAccessMask = vk::AccessFlagBits2::eTransferWrite | vk::AccessFlagBits2::eShaderWrite,
+		                .dstStageMask = vk::PipelineStageFlagBits2::eComputeShader,
+		                .dstAccessMask = vk::AccessFlagBits2::eShaderStorageWrite,
 		                .oldLayout = vk::ImageLayout::eUndefined,
 		                .newLayout = vk::ImageLayout::eGeneral,
 		                .image = depth.image,
@@ -965,51 +1162,59 @@ xrt_result_t compositor::layer_commit(xrt_graphics_sync_handle_t sync_handle)
 		        .pImageMemoryBarriers = depth_pre.data(),
 		});
 
-		// Neutral chroma for the luma-only depth payload (GENERAL is a
-		// legal layout for vkCmdClearColorImage; no ping-pong needed).
-		// memcpy: ClearColorValue union members are C arrays here (same
-		// as the splat clear in depth_reprojector), not assignable.
-		vk::ClearColorValue neutral{};
-		const float chroma[4] = {0.5f, 0.5f, 0.0f, 1.0f};
-		std::memcpy(neutral.float32, chroma, sizeof(chroma));
-		cmd.clearColorImage(
-		        depth.image,
-		        vk::ImageLayout::eGeneral,
-		        neutral,
-		        vk::ImageSubresourceRange{
-		                .aspectMask = vk::ImageAspectFlagBits::ePlane1,
-		                .levelCount = 1,
-		                .baseArrayLayer = 3,
-		                .layerCount = 1,
-		        });
-
-		const auto splat_views = reprojector.get_splat_views(slot);
-		const auto warp_extent = images[0].image.info().extent;
-		if (packer.pack(
-		            vk.device,
-		            cmd,
-		            slot,
-		            splat_views[0],
-		            splat_views[1],
-		            vk::Extent2D{warp_extent.width, warp_extent.height},
-		            src_near_z[0],
-		            src_far_z[0],
-		            src_near_z[1],
-		            src_far_z[1],
-		            *depth.out_y,
-		            vk::Extent2D{depth_images[0].image.info().extent.width, depth_images[0].image.info().extent.height}))
+		// Tables are foveated-size-indexed (foveation was built for the
+		// stream size and uploaded this commit) and depth-out SBS halves
+		// must equal that same stream size for the 1:1 pack below: the
+		// stream extent ties tables<->depth together, so this one check
+		// closes the coupling. Anything else stands down loudly instead
+		// of silently stretching.
+		bool packed = false;
+		{
+			const auto stream_ext = images[slot].image.info().extent;
+			const auto depth_sbs = vk::Extent2D{depth_images[slot].image.info().extent.width, depth_images[slot].image.info().extent.height};
+			if (stream_ext.width * 2 != depth_sbs.width or stream_ext.height != depth_sbs.height)
+			{
+				static std::atomic<uint64_t> last_ns{0};
+				uint64_t now_ns = uint64_t(os_monotonic_get_ns());
+				if (now_ns - last_ns.load(std::memory_order_relaxed) > 5'000'000'000ull)
+				{
+					last_ns.store(now_ns, std::memory_order_relaxed);
+					U_LOG_W("pack standing down: stream per-eye %ux%u vs depth SBS %ux%u",
+					        stream_ext.width, stream_ext.height, depth_sbs.width, depth_sbs.height);
+				}
+				triage_pack_standdown.fetch_add(1, std::memory_order_relaxed);
+			}
+			else
+			{
+				const auto warped_depth = warper.warped_depth_views(slot);
+				packed = depth_pack.pack(
+				        vk.device,
+				        cmd,
+				        slot,
+				        warped_depth[0],
+				        warped_depth[1],
+				        src_near_z[0],
+				        src_far_z[0],
+				        src_near_z[1],
+				        src_far_z[1],
+				        foveation.tables_buffer(slot),
+				        *depth.out_y,
+				        *depth.out_cbcr,
+				        depth_sbs);
+			}
+		}
+		if (packed)
 		{
 			auto & depth_enc = encoders[3];
 			// Mirrors the color encoder handoff: single eColor barrier
 			// over the layer the backend reads, so the release range
-			// matches the backend acquire's eColor range. src covers
-			// the pack (compute) and the neutral clear (transfer).
+			// matches the backend acquire's eColor range.
 			if (depth_enc->need_transfer or depth_enc->target_queue == vk.queue.family_index)
 			{
 				std::array depth_post{
 				        vk::ImageMemoryBarrier2{
-				                .srcStageMask = vk::PipelineStageFlagBits2KHR::eComputeShader | vk::PipelineStageFlagBits2KHR::eTransfer,
-				                .srcAccessMask = vk::AccessFlagBits2::eShaderStorageWrite | vk::AccessFlagBits2::eTransferWrite,
+				                .srcStageMask = vk::PipelineStageFlagBits2KHR::eComputeShader,
+				                .srcAccessMask = vk::AccessFlagBits2::eShaderStorageWrite,
 				                .dstStageMask = vk::PipelineStageFlagBits2::eAllCommands,
 				                .dstAccessMask = vk::AccessFlagBits2::eMemoryRead,
 				                .oldLayout = vk::ImageLayout::eGeneral,
@@ -1034,8 +1239,7 @@ xrt_result_t compositor::layer_commit(xrt_graphics_sync_handle_t sync_handle)
 	}
 	// Carried on the color frame's view_info (and the depth frame's):
 	// lets the client tell "no depth by design" from "depth expected
-	// but missing" (wire loss or pairing miss). Set after the pack
-	// block above, before the encoder handoff below.
+	// but missing" (wire loss or pairing miss).
 	images[slot].view_info.depth_expected = images[slot].has_depth;
 
 	for (auto & encoder: encoders)
@@ -1050,6 +1254,8 @@ xrt_result_t compositor::layer_commit(xrt_graphics_sync_handle_t sync_handle)
 		{
 			image_barriers.push_back(
 			        vk::ImageMemoryBarrier2{
+			                // Straight foveate and warped-frame foveate both write
+			                // from compute (the warp itself lands in scratch).
 			                .srcStageMask = vk::PipelineStageFlagBits2KHR::eComputeShader,
 			                .srcAccessMask = vk::AccessFlagBits2::eShaderStorageWrite,
 			                .dstStageMask = vk::PipelineStageFlagBits2::eAllCommands,
@@ -1080,14 +1286,16 @@ xrt_result_t compositor::layer_commit(xrt_graphics_sync_handle_t sync_handle)
 	        .imageMemoryBarrierCount = uint32_t(image_barriers.size()),
 	        .pImageMemoryBarriers = image_barriers.data(),
 	});
-	cmd.writeTimestamp(vk::PipelineStageFlagBits::eBottomOfPipe, *query_pool, 3);
+	cmd.writeTimestamp(vk::PipelineStageFlagBits::eBottomOfPipe, *query_pool, 4);
 
 	cmd.end();
 
 	const vk::SemaphoreSubmitInfo sem_info{
 	        .semaphore = *sem,
 	        .value = ++sem_value,
-	        .stageMask = vk::PipelineStageFlagBits2::eComputeShader,
+	        // Foveate writes from compute; the encoder wait must order
+	        // after it (signal scope, not just in-CB barriers).
+	        .stageMask = vk::PipelineStageFlagBits2::eAllCommands,
 	};
 
 	{
@@ -1095,12 +1303,14 @@ xrt_result_t compositor::layer_commit(xrt_graphics_sync_handle_t sync_handle)
 		        .commandBuffer = cmd,
 		};
 		std::unique_lock lock{vk.queue.mutex};
+		vk.device.resetFences(*slot_fences[slot]);
 		vk.queue.queue.submit2(vk::SubmitInfo2{
 		        .commandBufferInfoCount = 1,
 		        .pCommandBufferInfos = &cmd_info,
 		        .signalSemaphoreInfoCount = 1,
 		        .pSignalSemaphoreInfos = &sem_info,
-		});
+		},
+		*slot_fences[slot]);
 	}
 	query_armed[slot] = true;
 
@@ -1181,13 +1391,14 @@ xrt_result_t compositor::layer_commit(xrt_graphics_sync_handle_t sync_handle)
 	comp_frame_clear_locked(&frame.rendering);
 
 	// Decoupled: no GPU-progress waits on the commit thread. This slot is
-	// owned until image slot recycles (which strictly postdates this
-	// submit's completion via the encoder semaphore/fifo chain), queries
-	// read lazily at the next acquire, and overload sheds via
-	// drop_busy/drop_acquire/drop_present — so nothing here needs
-	// completion. A slow GPU delays this frame's encode, never the next
-	// tick. (Garbage collection below needs no completion either: it
-	// only pops the app-governed destroy stack.)
+	// owned until image slot recycles; the per-slot submit fence
+	// (polled, never waited, at acquire) is what proves the prior
+	// submit retired — the encoder semaphore/fifo chain alone does not
+	// cover all-skip frames. Queries read lazily at the next acquire,
+	// and overload sheds via drop_busy/drop_acquire/drop_present — so
+	// nothing here needs completion. A slow GPU delays this frame's
+	// encode, never the next tick. (Garbage collection below needs no
+	// completion either: it only pops the app-governed destroy stack.)
 
 	// Now is a good point to garbage collect.
 	comp_swapchain_shared_garbage_collect(&cscs);
@@ -1378,12 +1589,14 @@ compositor::compositor(wivrn_session & session) :
         pacer(U_TIME_1S_IN_NS / frame_rate),
         squasher(vk, render_extent(session.get_info())),
         foveation(vk, images[0].image.info().extent),
-        reprojector(
+        warper(
                 vk,
+                vk::Extent2D{render_extent(session.get_info()).width, render_extent(session.get_info()).height},
                 vk::Extent2D{images[0].image.info().extent.width, images[0].image.info().extent.height},
-                cached_reprojection_switches().source_reverse_z),
-        packer(vk),
-        depth_reprojection_enabled(cached_reprojection_switches().enabled)
+                cached_warp_switches().source_reverse_z,
+                cached_warp_switches().enabled),
+        depth_pack(vk),
+        warp_enabled(cached_warp_switches().enabled)
         // depth_images left default-constructed (empty) here and filled
         // below only when settings[3].enabled: no Vulkan depth staging
         // when the depth stream is disabled. All depth paths are guarded
@@ -1394,8 +1607,8 @@ compositor::compositor(wivrn_session & session) :
 	// allocation entirely when the depth stream is disabled.
 	if (settings[3].enabled)
 		depth_images = make_depth_images(vk, settings[3]);
-	// Per-slot frame context (see TODO.md): one pool+buffer+query pool
-	// per compositor image, so the commit for images[slot] only ever resets
+	// Per-slot frame context: one pool+buffer+query pool+fence per
+	// compositor image, so the commit for images[slot] only ever resets
 	// and records its own slot while the other slot may still execute.
 	for (size_t slot = 0; slot < num_frame_slots; ++slot)
 	{
@@ -1412,9 +1625,17 @@ compositor::compositor(wivrn_session & session) :
 		        vk.device,
 		        vk::QueryPoolCreateInfo{
 		                .queryType = vk::QueryType::eTimestamp,
-		                .queryCount = 4,
+		                // q0 top, q1 post-squash, q2 post-warp, q3
+		// post-foveation, q4 submit tail (pack + barriers).
+		                .queryCount = 5,
 		        });
 		vk.name(query_pools[slot], std::format("compositor query pool {}", slot));
+		slot_fences[slot] = vk::raii::Fence(
+		        vk.device,
+		        vk::FenceCreateInfo{
+		                .flags = vk::FenceCreateFlagBits::eSignaled,
+		        });
+		vk.name(slot_fences[slot], std::format("compositor submit fence {}", slot));
 	}
 	comp_base * c_base = this;
 	// Ensure we can safely cast pointers
@@ -1487,9 +1708,10 @@ compositor::compositor(wivrn_session & session) :
 	u_var_add_f32_timing(this, &squasher_times.var, "layers processing");
 	u_var_add_f32_timing(this, &foveation_times.var, "foveation");
 	u_var_add_f32_timing(this, &warp_times.var, "warp");
-	U_LOG_I("depth reprojection %s (source-reverse-z %s)",
-	        depth_reprojection_enabled ? "enabled" : "disabled",
-	        cached_reprojection_switches().source_reverse_z ? "true" : "false");
+	u_var_add_f32_timing(this, &pack_times.var, "pack");
+	U_LOG_I("baseline full-res warp %s (source-reverse-z %s)",
+	        warp_enabled ? "enabled" : "disabled",
+	        cached_warp_switches().source_reverse_z ? "true" : "false");
 
 	// Start the thread after everything is initialized
 	encoder_thread = std::jthread{[&](std::stop_token t) { encoder_work(t); }};

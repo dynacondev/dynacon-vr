@@ -213,14 +213,19 @@ wivrn::vk_bundle::vk_bundle() :
 	auto queues = physical_device.getQueueFamilyProperties();
 	uint32_t encode_queue_family_index;
 	{
-		queue.family_index = select_queue(queues, vk::QueueFlagBits::eCompute);
+	// The compositor records both compute (squash/foveation/pack)
+	// and graphics (mesh warp) work into the same command buffers, so
+	// this must be a family supporting both — the mesh warp's
+	// dynamic-rendering raster pass cannot record on a compute-only
+	// family. Same minimal-bits tiebreak as before.
+		queue.family_index = select_queue(queues, vk::QueueFlagBits::eGraphics | vk::QueueFlagBits::eCompute);
 		transfer_queue.family_index = select_queue(queues, vk::QueueFlagBits::eTransfer);
 #if WIVRN_USE_VULKAN_ENCODE
 		encode_queue_family_index = select_queue(queues, vk::QueueFlagBits::eVideoEncodeKHR);
 #endif
 		// Technically allowed to have a device with only encode or decode capabilities
 		if (queue.family_index == vk::QueueFamilyIgnored)
-			throw std::runtime_error("GPU does not support vulkan compute");
+			throw std::runtime_error("GPU does not support vulkan graphics+compute");
 	}
 
 	// Create logical device
@@ -365,9 +370,27 @@ wivrn::vk_bundle::vk_bundle() :
 		std::get<vk::PhysicalDeviceVulkan12Features>(feat).descriptorBindingPartiallyBound = phys_feat12.descriptorBindingPartiallyBound;
 		std::get<vk::PhysicalDeviceVulkan12Features>(feat).timelineSemaphore = phys_feat12.timelineSemaphore;
 		std::get<vk::PhysicalDeviceVulkan13Features>(feat).synchronization2 = phys_feat13.synchronization2;
+		std::get<vk::PhysicalDeviceVulkan13Features>(feat).dynamicRendering = phys_feat13.dynamicRendering;
+		// Core 1.0 features the compositor asks for: pipelineStatisticsQuery
+		// and fragmentStoresAndAtomics (unused by the baseline warp,
+		// retained: harmless on desktop GPUs).
+		std::get<vk::PhysicalDeviceFeatures2>(feat).features.pipelineStatisticsQuery = phys_feat.features.pipelineStatisticsQuery;
+		std::get<vk::PhysicalDeviceFeatures2>(feat).features.fragmentStoresAndAtomics = phys_feat.features.fragmentStoresAndAtomics;
+		// Core 1.0: formatless storage-image writes (foveation and the
+		// depth pack declare no image format so one shader accepts
+		// whichever bit depth the session negotiated).
+		std::get<vk::PhysicalDeviceFeatures2>(feat).features.shaderStorageImageWriteWithoutFormat = phys_feat.features.shaderStorageImageWriteWithoutFormat;
 
 		if (not phys_feat13.synchronization2)
 			throw std::runtime_error("GPU does not support Vulkan synchronization2 feature");
+		if (not phys_feat13.dynamicRendering)
+			throw std::runtime_error("GPU does not support Vulkan dynamic rendering feature");
+		if (not phys_feat.features.pipelineStatisticsQuery)
+			throw std::runtime_error("GPU does not support Vulkan pipeline statistics queries");
+		if (not phys_feat.features.fragmentStoresAndAtomics)
+			throw std::runtime_error("GPU does not support Vulkan fragment shader storage image writes");
+		if (not phys_feat.features.shaderStorageImageWriteWithoutFormat)
+			throw std::runtime_error("GPU does not support Vulkan formatless storage image writes");
 		if (not phys_feat12.timelineSemaphore)
 			throw std::runtime_error("GPU does not support Vulkan timeline semaphores");
 
@@ -434,7 +457,7 @@ wivrn::vk_bundle::vk_bundle() :
 			}
 		}
 		queue.queue = device.getQueue(queue.family_index, queue_index);
-		name(queue.queue, "compute queue");
+		name(queue.queue, "compositor queue");
 		if (transfer_queue_index >= 0)
 		{
 			transfer_queue.queue = device.getQueue(transfer_queue.family_index, transfer_queue_index);

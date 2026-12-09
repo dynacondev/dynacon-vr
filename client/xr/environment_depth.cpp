@@ -24,10 +24,13 @@
 #include <openxr/openxr_platform.h>
 #include <spdlog/spdlog.h>
 
-xr::environment_depth::environment_depth(instance & inst_, session & sess_, system & sys, vk::raii::Device & device_) :
+#ifdef XR_META_ENVIRONMENT_DEPTH_EXTENSION_NAME
+static bool query_depth_properties(xr::instance & inst, xr::system & sys, XrSystemEnvironmentDepthPropertiesMETA & out);
+#endif
+
+xr::environment_depth::environment_depth(instance & inst_, session & sess_, vk::raii::Device & device_) :
         inst(&inst_),
         sess(&sess_),
-        system_id(sys),
         device(&device_)
         ,
         ext_version(inst_.extension_version(XR_META_ENVIRONMENT_DEPTH_EXTENSION_NAME))
@@ -286,13 +289,4 @@ vk::ImageView xr::environment_depth::depth_view(uint32_t swapchain_index) const
 #endif
 	(void)swapchain_index;
 	return nullptr;
-}
-
-uint32_t xr::environment_depth::depth_image_count() const
-{
-#ifdef XR_META_ENVIRONMENT_DEPTH_EXTENSION_NAME
-	return (uint32_t)depth_images.size();
-#else
-	return 0;
-#endif
 }

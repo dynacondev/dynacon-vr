@@ -25,9 +25,8 @@
 #include "util/u_logging.h"
 
 #include "encoder/encoder_settings.h"
-#include "depth_packer.h"
-#include "depth_reprojector.h"
 #include "foveation.h"
+#include "warp_reprojector.h"
 #include "layer_squasher.h"
 #include "pacer.h"
 #include "utils/wivrn_vk_bundle.h"
@@ -65,13 +64,14 @@ public:
 		bool has_depth = false;
 	};
 
-	// Virtual-depth staging for stream 3: half-res SBS YCbCr, depth in
-	// layer 3 (so encoder backends keep indexing baseArrayLayer 3).
-	// Paired 1:1 with the color slots above (shared busy lifetime).
+	// Virtual-depth staging for stream 3: foveated SBS YCbCr at
+	// color-equivalent per-eye size, depth in layer 3 (so encoder
+	// backends keep indexing baseArrayLayer 3). Paired 1:1 with the
+	// color slots above (shared busy lifetime).
 	struct depth_image
 	{
 		image_allocation image;
-		// 2D views on layer 3: pack target (Y) + neutral-chroma clear (CbCr).
+		// 2D views on layer 3: pack target (Y) + neutral-chroma store (CbCr).
 		vk::raii::ImageView out_y = nullptr;
 		vk::raii::ImageView out_cbcr = nullptr;
 	};
@@ -99,7 +99,7 @@ private:
 	timings squasher_times;
 	timings foveation_times;
 	timings warp_times;
-	float warp_gpu_window_max_us = 0;
+	timings pack_times;
 	wivrn_session & session;
 	vk_bundle vk;
 	static constexpr size_t num_frame_slots = 2;
@@ -113,6 +113,11 @@ private:
 
 	std::array<image, num_frame_slots> images;
 	std::array<vk::raii::CommandBuffer, num_frame_slots> cmds{nullptr, nullptr};
+	// Per-slot submit fence (created signalled): the worker clears
+	// busy without waiting on all-skip frames (no encoder waits on the
+	// submit semaphore then), so the fence — polled at acquire, never
+	// waited on — is the only proof the slot's prior submit retired.
+	std::array<vk::raii::Fence, num_frame_slots> slot_fences{nullptr, nullptr};
 	vk::raii::Semaphore sem;
 	uint64_t sem_value = 0;
 
@@ -122,11 +127,11 @@ private:
 
 	layer_squasher squasher;
 	wivrn::foveation foveation;
-	depth_reprojector reprojector;
-	depth_packer packer;
+	warp_reprojector warper;
+	depth_foveate_pack depth_pack;
 
 	// Cached at construction: server config is startup-read.
-	const bool depth_reprojection_enabled;
+	const bool warp_enabled;
 
 	// Depth staging images (stream 3), one per color slot.
 	std::array<depth_image, num_frame_slots> depth_images;

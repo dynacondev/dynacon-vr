@@ -111,7 +111,7 @@ public:
 
 	// Extended hand mode: combined pinch/fist closure (0..1) at which the
 	// binary pinch fires.
-	float pinch_emit_threshold = 0.9f;
+	float pinch_emit_threshold = 1.0f;
 
 	// Controller rotation offset, applied to streamed grip/aim poses when
 	// hands emulate controllers. Defaults point a forward-held controller

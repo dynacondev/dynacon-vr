@@ -31,6 +31,7 @@
 #include <cmath>
 #include <format>
 #include <ranges>
+#include <stdexcept>
 #include <vulkan/vulkan_raii.hpp>
 #include <vulkan/vulkan_structs.hpp>
 #include <openxr/openxr.h>
@@ -153,21 +154,26 @@ vk::raii::DescriptorPool make_ds_pool(wivrn::vk_bundle & vk)
 	std::array pool_sizes{
 	        vk::DescriptorPoolSize{
 	                .type = vk::DescriptorType::eCombinedImageSampler,
-	                .descriptorCount = 4,
+	                // +1 set of descriptor headroom to match maxSets.
+	                .descriptorCount = 4 + 2,
 	        },
 	        vk::DescriptorPoolSize{
 	                .type = vk::DescriptorType::eStorageImage,
-	                .descriptorCount = 4,
+	                .descriptorCount = 4 + 2,
 	        },
 	        vk::DescriptorPoolSize{
 	                .type = vk::DescriptorType::eStorageBuffer,
-	                .descriptorCount = 2,
+	                .descriptorCount = 2 + 1,
 	        },
 	};
 	vk::raii::DescriptorPool res{
 	        vk.device,
 	        vk::DescriptorPoolCreateInfo{
-	                .maxSets = 2,
+	                // +1 set of headroom: allocate-once today, but any
+	                // future ensure()/rebuild that allocates before
+	                // freeing would throw OutOfPoolMemory on zero
+	                // headroom (same failure as the client defoveator).
+	                .maxSets = 2 + 1,
 	                .poolSizeCount = pool_sizes.size(),
 	                .pPoolSizes = pool_sizes.data(),
 	        },
@@ -356,6 +362,14 @@ static void fill_param_2d(
 namespace wivrn
 {
 
+static void fill_ubo(
+        std::span<uint32_t> ubo,
+        const std::vector<uint16_t> & params,
+        bool flip,
+        size_t offset,
+        size_t size,
+        int count);
+
 void foveation::compute_params(int slot)
 {
 	P & slot_last = this->last[slot];
@@ -409,6 +423,12 @@ foveation::foveation(wivrn::vk_bundle & bundle, vk::Extent3D foveated_size) :
         pipeline(make_pipelines(bundle, layout, foveated_size.width / 2)),
         descriptor_pool(make_ds_pool(bundle))
 {
+	// Table indices are foveated-texel based (W+1 valid entries in a
+	// 4097-wide buffer): anything wider reads OOB. Loud fail, never
+	// silent corruption.
+	if (foveated_size.width > RENDER_FOVEATION_BUFFER_DIMENSIONS - 1 or
+	    foveated_size.height > RENDER_FOVEATION_BUFFER_DIMENSIONS - 1)
+		throw std::runtime_error(std::format("foveated size {}x{} exceeds foveation table capacity 4096", foveated_size.width, foveated_size.height));
 	for (size_t slot = 0; slot < num_slots; ++slot)
 	{
 		gpu_buffers[slot] = buffer_allocation(
@@ -592,7 +612,59 @@ void foveation::update_ubo(
 		         foveated_size.height);
 	}
 	vmaCopyMemoryToAllocation(vk_allocator::instance(), &ubo, gpu_buffers[slot], 0, sizeof(ubo));
-	std::memcpy(gpu_buffers[slot].data<ubo_data>(), &ubo, sizeof(ubo));
+}
+
+foveation::density_sample foveation::solve_density(const std::array<xrt_fov, 2> & fovs, vk::Extent2D src_size)
+{
+	// Snapshot first, solve unlocked: per-commit gaze, no slot state.
+	xrt_quat gaze_snapshot;
+	float eye_x_snapshot[2];
+	from_headset::override_foveation_center manual_snapshot;
+	{
+		std::lock_guard lock(mutex);
+		gaze_snapshot = gaze;
+		eye_x_snapshot[0] = eye_x[0];
+		eye_x_snapshot[1] = eye_x[1];
+		manual_snapshot = manual_foveation;
+	}
+
+	auto e = yaw_pitch(gaze_snapshot);
+	if (manual_snapshot.enabled)
+		e.y = manual_snapshot.pitch;
+
+	density_sample sample{};
+	for (size_t i = 0; i < 2; ++i)
+	{
+		const auto & fov = fovs[i];
+		auto distance = manual_snapshot.enabled ? manual_snapshot.distance : convergence_distance;
+		auto angle_x = convergence_angle(distance, eye_x_snapshot[i], -e.x);
+		float cx = angles_to_center(angle_x, fov.angle_left, fov.angle_right);
+		auto angle_y = -e.y;
+		if (is_zero_quat(gaze_snapshot) and not manual_snapshot.enabled)
+			angle_y += angle_offset;
+		float cy = angles_to_center(-angle_y, fov.angle_up, fov.angle_down);
+
+		sample.eye[i].c[0] = cx;
+		sample.eye[i].c[1] = cy;
+
+		// Same gate as the tail (compute_params): no solve when the
+		// foveated size already covers the source on that axis.
+		if (foveated_size.width < src_size.width)
+		{
+			float scale = float(foveated_size.width) / float(src_size.width);
+			auto [a, b] = solve_foveation(scale, cx);
+			sample.eye[i].ab_x[0] = a;
+			sample.eye[i].ab_x[1] = b;
+		}
+		if (foveated_size.height < src_size.height)
+		{
+			float scale = float(foveated_size.height) / float(src_size.height);
+			auto [a, b] = solve_foveation(scale, cy);
+			sample.eye[i].ab_y[0] = a;
+			sample.eye[i].ab_y[1] = b;
+		}
+	}
+	return sample;
 }
 
 std::array<to_headset::foveation_parameter, 2> foveation::foveate(
@@ -608,7 +680,6 @@ std::array<to_headset::foveation_parameter, 2> foveation::foveate(
         bool alpha)
 {
 	update_ubo(slot, flip_y, src_rect, src_fov);
-	auto ubo = gpu_buffers[slot].data<ubo_data>();
 
 	std::array src_image_info{
 	        vk::DescriptorImageInfo{

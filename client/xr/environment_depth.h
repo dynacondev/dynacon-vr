@@ -70,7 +70,7 @@ public:
 
 	// Construct only when supported() (extension procs load in the
 	// init list and throw when absent, marker_tracker idiom).
-	environment_depth(instance &, session &, system &, vk::raii::Device & device);
+	environment_depth(instance &, session &, vk::raii::Device & device);
 
 	// Extension enabled AND runtime reports supportsEnvironmentDepth.
 	static bool supported(instance &, system &);
@@ -98,7 +98,6 @@ public:
 	// array, D16). Valid while the provider lives.
 	vk::ImageView depth_view(uint32_t swapchain_index) const;
 
-	uint32_t depth_image_count() const;
 	uint32_t depth_width() const
 	{
 		return depth_w;
@@ -111,7 +110,6 @@ public:
 private:
 	instance * inst = nullptr;
 	session * sess = nullptr;
-	XrSystemId system_id = XR_NULL_SYSTEM_ID;
 	vk::raii::Device * device = nullptr;
 	uint32_t ext_version = 0;
 	bool logged_unsupported = false;

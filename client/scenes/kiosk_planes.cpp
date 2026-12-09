@@ -144,7 +144,7 @@ kiosk_planes::kiosk_planes(::scene & scene, uint32_t layer_mask, uint32_t trail_
 {
 	for (int i = 0; i < plane_count; ++i)
 	{
-		auto && [entity, node] = scene_.add_gltf("assets://plane.glb", layer_mask);
+		auto && [entity, node] = scene_.add_gltf("assets://plane-kiosk.glb", layer_mask);
 		node.name = "kiosk-plane-" + std::to_string(i);
 		node.scale = {model_scale, model_scale, model_scale};
 		node.visible = false;
@@ -192,7 +192,16 @@ kiosk_planes::kiosk_planes(::scene & scene, uint32_t layer_mask, uint32_t trail_
 									m.occlusion_texture = src->occlusion_texture;
 									m.emissive_texture = src->emissive_texture;
 									m.normal_texture = src->normal_texture;
-									m.double_sided = src->double_sided;
+									// Single-sided: the decimated kiosk model is a
+									// closed airframe, so backface culling halves
+									// rasterized fragments on the solid parts.
+									// (Winding risk: the source was authored
+									// double-sided. Spot-check the canopy and
+									// other thin/open parts on device for holes;
+									// if any, keep this false for the fleet but
+									// revert the glass primitive to
+									// double-sided.)
+									m.double_sided = false;
 									m.fragment_shader = src->fragment_shader;
 									m.name = src->name + "-kiosk";
 									if (src->name == "Material")
@@ -208,6 +217,14 @@ kiosk_planes::kiosk_planes(::scene & scene, uint32_t layer_mask, uint32_t trail_
 								f.base_emissives.push_back(glm::vec3(it->second->staging.base_emissive_factor));
 							}
 							primitive.material_ = it->second;
+							// Match the material above: the loader bakes
+							// cull-all (eFrontAndBack) into double-sided
+							// primitives, so flipping only double_sided would
+							// cull everything. Restore the single-sided
+							// convention (renderer overrides cull only when
+							// material->double_sided is true).
+							primitive.cull_mode = vk::CullModeFlagBits::eBack;
+							primitive.front_face = vk::FrontFace::eCounterClockwise;
 						}
 					}
 					n->mesh = mesh_it->second;
