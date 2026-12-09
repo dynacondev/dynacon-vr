@@ -131,8 +131,6 @@ constexpr float app_icon_large = 240;
 constexpr float app_tile_margin = 24;         // horizontal slack each side of the icon in a tile
 constexpr float app_view_toggle_width = 150;  // grid/list segmented control
 constexpr float app_size_toggle_width = 300;  // small/medium/large segmented control
-constexpr float app_spinner_radius = 110;     // app-starting spinner
-constexpr float app_spinner_thickness = 22;
 
 // modal/popup windows not yet on the card system (first-run, confirm dialogs, loading popup)
 constexpr ImVec2 window_padding = {20, 20};

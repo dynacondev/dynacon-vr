@@ -20,7 +20,6 @@
 #include "app_launcher.h"
 
 #include <IconsFontAwesome7.h>
-#include <imspinner.h>
 #include <spdlog/fmt/fmt.h>
 #include <uni_algo/case.h>
 
@@ -245,9 +244,7 @@ app_launcher::clicked app_launcher::draw_gui(imgui_context& imgui_ctx, const std
   ImGui::PopStyleVar();
 
   if (app_starting) {
-    const float r = ui::metrics::app_spinner_radius;
-    ImGui::SetCursorPos(ImGui::GetWindowSize() / 2 - ImVec2{r, r});
-    ImSpinner::SpinnerAng("starting", r, ui::metrics::app_spinner_thickness, ImColor{ui::current().accent}, ImColor{ui::current().card}, 6, 0.75f * 2 * M_PI);
+    CenterTextHV("Starting...");
   }
 
   return res;

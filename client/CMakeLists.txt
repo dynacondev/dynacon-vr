@@ -184,7 +184,6 @@ target_link_libraries(wivrn
     fastgltf
     FreetypeHarfbuzz
     glm::glm
-    imspinner
     ktx
     manif
     simdjson

@@ -30,7 +30,6 @@
 #include "constants.h"
 #include "imgui.h"
 #include "imgui_internal.h"
-#include "imspinner.h"
 #include "lobby.h"
 #include "render/image_writer.h"
 #include "render/scene_renderer.h"
@@ -629,15 +628,7 @@ void scenes::lobby::gui_customize(XrTime predicted_display_time) {
       case libcurl::state::cancelling:
       case libcurl::state::transferring:
       case libcurl::state::cancelled:
-        ImGui::SetCursorPos(ImGui::GetWindowSize() / 2 - ImVec2{200, 200} - ImGui::GetStyle().FramePadding);
-        ImSpinner::SpinnerAng("index download spinner",
-                              200,                          // Radius
-                              40,                           // Thickness
-                              ImColor{ui::current().text},  // Colour
-                              ImColor{1.f, 1.f, 1.f, 0.f},  // Background
-                              6,                            // Velocity
-                              0.75f * 2 * M_PI              // Angle
-        );
+        CenterTextHV("Loading...");
 
         break;
 
