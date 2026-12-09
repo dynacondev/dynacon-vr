@@ -23,4 +23,3 @@ public class NetworkInfoCallback extends android.net.ConnectivityManager.Network
 	@Override
 	public native void onUnavailable();
 }
-

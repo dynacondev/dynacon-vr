@@ -20,7 +20,7 @@ index 8adf617dd..9ab982396 100644
 @@ -163,11 +163,39 @@ print_linux_end_user_started_information(enum u_logging_level log_level)
  	U_LOG_IFL_I(log_level, "%s", sink.buffer);
  }
- 
+
 +/*!
 + * Join any still-running per-client threads.
 + *
@@ -50,13 +50,12 @@ index 8adf617dd..9ab982396 100644
  teardown_all(struct ipc_server *s)
  {
  	u_var_remove_root(s);
- 
+
 +	// Client threads reference the resources destroyed below; wait them out first.
 +	join_all_client_threads(s);
 +
  	xrt_syscomp_destroy(&s->xsysc);
- 
- 	xrt_space_overseer_destroy(&s->xso);
--- 
-2.55.0
 
+ 	xrt_space_overseer_destroy(&s->xso);
+--
+2.55.0

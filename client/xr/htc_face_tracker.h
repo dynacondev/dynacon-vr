@@ -19,24 +19,23 @@
 
 #pragma once
 
-#include "wivrn_packets.h"
 #include <openxr/openxr.h>
 
-namespace xr
-{
+#include "wivrn_packets.h"
+
+namespace xr {
 class instance;
 class session;
 
-class htc_face_tracker
-{
-	PFN_xrGetFacialExpressionsHTC xrGetFacialExpressionsHTC;
-	XrFacialTrackerHTC eye;
-	XrFacialTrackerHTC lip;
+class htc_face_tracker {
+  PFN_xrGetFacialExpressionsHTC xrGetFacialExpressionsHTC;
+  XrFacialTrackerHTC eye;
+  XrFacialTrackerHTC lip;
 
-public:
-	using packet_type = wivrn::from_headset::tracking::htc_face;
-	htc_face_tracker(instance & inst, session & s, bool eye, bool lip);
+ public:
+  using packet_type = wivrn::from_headset::tracking::htc_face;
+  htc_face_tracker(instance& inst, session& s, bool eye, bool lip);
 
-	void get_weights(XrTime time, packet_type & out_expressions);
+  void get_weights(XrTime time, packet_type& out_expressions);
 };
-} // namespace xr
+}  // namespace xr

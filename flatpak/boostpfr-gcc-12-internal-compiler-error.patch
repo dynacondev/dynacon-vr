@@ -2,7 +2,7 @@ diff '--color=auto' -ru boostpfr-src/include/boost/pfr/detail/fields_count.hpp b
 --- boostpfr-src/include/boost/pfr/detail/fields_count.hpp	2024-12-01 09:48:39.376617081 +0100
 +++ boostpfr-src.new/include/boost/pfr/detail/fields_count.hpp	2024-12-01 09:46:36.850666519 +0100
 @@ -240,7 +240,7 @@
- 
+
  template <class T, std::size_t N>
  constexpr auto detect_fields_count_dispatch(size_t_<N>, long, int) noexcept
 -    -> decltype(sizeof(T{}))

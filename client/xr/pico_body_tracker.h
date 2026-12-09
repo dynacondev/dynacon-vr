@@ -18,24 +18,22 @@
 
 #pragma once
 
+#include <openxr/openxr.h>
+
 #include "utils/handle.h"
 #include "wivrn_packets.h"
 
-#include <openxr/openxr.h>
-
-namespace xr
-{
+namespace xr {
 class instance;
 class session;
 
-class pico_body_tracker : public utils::handle<XrBodyTrackerBD>
-{
-	PFN_xrLocateBodyJointsBD xrLocateBodyJointsBD{};
+class pico_body_tracker : public utils::handle<XrBodyTrackerBD> {
+  PFN_xrLocateBodyJointsBD xrLocateBodyJointsBD{};
 
-public:
-	using packet_type = wivrn::from_headset::bd_body;
-	pico_body_tracker(instance & inst, session & s);
+ public:
+  using packet_type = wivrn::from_headset::bd_body;
+  pico_body_tracker(instance& inst, session& s);
 
-	packet_type locate_spaces(XrTime time, XrSpace reference);
+  packet_type locate_spaces(XrTime time, XrSpace reference);
 };
-} // namespace xr
+}  // namespace xr

@@ -19,125 +19,114 @@
 
 #include "permissions.h"
 
-#include "application.h"
-#include "jnipp.h"
-
 #include <map>
 #include <mutex>
 #include <set>
+
+#include "application.h"
+#include "jnipp.h"
 
 static std::mutex permission_callbacks_mutex;
 static std::map<int, std::pair<std::string, std::function<void(bool)>>> permission_callbacks;
 static int next_permission_request_id;
 
-static bool check_permission(jni::object<jni::details::string_literal<24>{"android/content/Context"}> & ctx, jni::string & permission)
-{
-	auto result = ctx.call<jni::Int>("checkSelfPermission", permission);
-	return result == 0;
+static bool check_permission(jni::object<jni::details::string_literal<24>{"android/content/Context"}>& ctx, jni::string& permission) {
+  auto result = ctx.call<jni::Int>("checkSelfPermission", permission);
+  return result == 0;
 }
 
-bool check_permission(const char * permission)
-{
-	if (not permission)
-		return true;
+bool check_permission(const char* permission) {
+  if (not permission)
+    return true;
 
-	// Cache positive results to avoid useless jni calls
-	static std::set<const char *> permissions;
-	static std::mutex mutex;
-	std::lock_guard lock(mutex);
-	if (permissions.contains(permission))
-		return true;
+  // Cache positive results to avoid useless jni calls
+  static std::set<const char*> permissions;
+  static std::mutex mutex;
+  std::lock_guard lock(mutex);
+  if (permissions.contains(permission))
+    return true;
 
-	jni::object<""> act(application::native_app()->activity->clazz);
-	auto app = act.call<jni::object<"android/app/Application">>("getApplication");
-	auto ctx = app.call<jni::object<"android/content/Context">>("getApplicationContext");
+  jni::object<""> act(application::native_app()->activity->clazz);
+  auto app = act.call<jni::object<"android/app/Application">>("getApplication");
+  auto ctx = app.call<jni::object<"android/content/Context">>("getApplicationContext");
 
-	jni::string jpermission(permission);
-	bool res = check_permission(ctx, jpermission);
-	if (res)
-		permissions.insert(permission);
-	return res;
+  jni::string jpermission(permission);
+  bool res = check_permission(ctx, jpermission);
+  if (res)
+    permissions.insert(permission);
+  return res;
 }
 
-void request_permission(const char * permission, std::function<void(bool)> callback)
-{
-	if (not permission)
-	{
-		callback(true);
-		return;
-	}
+void request_permission(const char* permission, std::function<void(bool)> callback) {
+  if (not permission) {
+    callback(true);
+    return;
+  }
 
-	jni::object<""> act(application::native_app()->activity->clazz);
-	auto app = act.call<jni::object<"android/app/Application">>("getApplication");
-	auto ctx = app.call<jni::object<"android/content/Context">>("getApplicationContext");
+  jni::object<""> act(application::native_app()->activity->clazz);
+  auto app = act.call<jni::object<"android/app/Application">>("getApplication");
+  auto ctx = app.call<jni::object<"android/content/Context">>("getApplicationContext");
 
-	jni::string jpermission(permission);
-	if (check_permission(ctx, jpermission))
-	{
-		spdlog::info("{} permission already granted", permission);
-		callback(true);
-	}
-	else
-	{
-		spdlog::info("{} permission not granted, requesting it", permission);
-		jni::array permissions(jpermission);
+  jni::string jpermission(permission);
+  if (check_permission(ctx, jpermission)) {
+    spdlog::info("{} permission already granted", permission);
+    callback(true);
+  } else {
+    spdlog::info("{} permission not granted, requesting it", permission);
+    jni::array permissions(jpermission);
 
-		int request_code;
-		{
-			std::lock_guard lock(permission_callbacks_mutex);
-			request_code = ++next_permission_request_id;
-			permission_callbacks.emplace(request_code, std::make_pair(permission, callback));
-		}
+    int request_code;
+    {
+      std::lock_guard lock(permission_callbacks_mutex);
+      request_code = ++next_permission_request_id;
+      permission_callbacks.emplace(request_code, std::make_pair(permission, callback));
+    }
 
-		act.call<void>("requestPermissions", permissions, jni::Int(request_code));
-	}
+    act.call<void>("requestPermissions", permissions, jni::Int(request_code));
+  }
 }
 
 extern "C" void Java_tech_dynacon_vr_MainActivity_onRequestPermissionsResult(
-        JNIEnv * env,
-        jobject instance,
-        int requestCode,
-        jobjectArray permissions,
-        jintArray grantResults);
+    JNIEnv* env,
+    jobject instance,
+    int requestCode,
+    jobjectArray permissions,
+    jintArray grantResults);
 
 void Java_tech_dynacon_vr_MainActivity_onRequestPermissionsResult(
-        JNIEnv * env,
-        jobject instance,
-        int request_code,
-        jobjectArray permissions,
-        jintArray grant_results)
-{
-	std::pair<std::string, std::function<void(bool)>> callback;
-	{
-		std::lock_guard lock(permission_callbacks_mutex);
-		auto it = permission_callbacks.find(request_code);
-		if (it == permission_callbacks.end())
-		{
-			spdlog::info("Ignoring unexpected request code");
-			return;
-		}
+    JNIEnv* env,
+    jobject instance,
+    int request_code,
+    jobjectArray permissions,
+    jintArray grant_results) {
+  std::pair<std::string, std::function<void(bool)>> callback;
+  {
+    std::lock_guard lock(permission_callbacks_mutex);
+    auto it = permission_callbacks.find(request_code);
+    if (it == permission_callbacks.end()) {
+      spdlog::info("Ignoring unexpected request code");
+      return;
+    }
 
-		callback = it->second;
-		permission_callbacks.erase(it);
-	}
+    callback = it->second;
+    permission_callbacks.erase(it);
+  }
 
-	size_t nb_permissions = std::min(env->GetArrayLength(permissions), env->GetArrayLength(grant_results));
+  size_t nb_permissions = std::min(env->GetArrayLength(permissions), env->GetArrayLength(grant_results));
 
-	jint * results = env->GetIntArrayElements(grant_results, nullptr);
+  jint* results = env->GetIntArrayElements(grant_results, nullptr);
 
-	for (size_t i = 0; i < nb_permissions; ++i)
-	{
-		jstring string = (jstring)(env->GetObjectArrayElement(permissions, i));
-		const char * permission = env->GetStringUTFChars(string, nullptr);
-		spdlog::info("Permission {} {}", permission, results[i] ? "denied" : "granted");
+  for (size_t i = 0; i < nb_permissions; ++i) {
+    jstring string = (jstring)(env->GetObjectArrayElement(permissions, i));
+    const char* permission = env->GetStringUTFChars(string, nullptr);
+    spdlog::info("Permission {} {}", permission, results[i] ? "denied" : "granted");
 
-		if (permission == callback.first)
-		{
-			callback.second(results[i] == 0);
-		}
+    if (permission == callback.first) {
+      callback.second(results[i] == 0);
+    }
 
-		env->ReleaseStringUTFChars(string, permission);
-	}
+    env->ReleaseStringUTFChars(string, permission);
+  }
 
-	env->ReleaseIntArrayElements(grant_results, results, 0);
+  env->ReleaseIntArrayElements(grant_results, results, 0);
 }

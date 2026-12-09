@@ -23,17 +23,15 @@
 #include <string>
 #include <unordered_map>
 
-namespace wivrn
-{
+namespace wivrn {
 
-struct application
-{
-	// localised names, with empty locale for default
-	std::unordered_map<std::string, std::string> name;
-	std::string exec;
-	std::optional<std::filesystem::path> icon_path;
-	std::optional<std::string> path;
+struct application {
+  // localised names, with empty locale for default
+  std::unordered_map<std::string, std::string> name;
+  std::string exec;
+  std::optional<std::filesystem::path> icon_path;
+  std::optional<std::string> path;
 };
 
 std::unordered_map<std::string, application> list_applications();
-} // namespace wivrn
+}  // namespace wivrn

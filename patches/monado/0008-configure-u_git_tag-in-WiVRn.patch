@@ -14,7 +14,7 @@ index 8dee896e0..497b18cbc 100644
 @@ -10,11 +10,6 @@
  # by applications like the OpenXR runtime library.
  #
- 
+
 -configure_file(
 -	"${CMAKE_CURRENT_SOURCE_DIR}/u_git_tag.c.in" "${CMAKE_CURRENT_BINARY_DIR}/u_git_tag.c"
 -	@ONLY
@@ -32,6 +32,5 @@ index 8dee896e0..497b18cbc 100644
  	)
  target_link_libraries(
  	aux_util
--- 
+--
 2.55.0
-

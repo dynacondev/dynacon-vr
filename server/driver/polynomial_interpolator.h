@@ -39,170 +39,152 @@
 #include "wivrn_config.h"
 
 template <int N, bool quaternion = false, int polynomial_order = 2, int stored_samples = 30>
-class polynomial_interpolator
-{
-public:
-	using value_type = Eigen::Vector<float, N>;
+class polynomial_interpolator {
+ public:
+  using value_type = Eigen::Vector<float, N>;
 
-	struct sample
-	{
-		XrTime production_timestamp = std::numeric_limits<XrTime>::lowest();
-		XrTime timestamp = std::numeric_limits<XrTime>::lowest();
-		std::optional<value_type> y;
-		std::optional<value_type> dy;
-	};
+  struct sample {
+    XrTime production_timestamp = std::numeric_limits<XrTime>::lowest();
+    XrTime timestamp = std::numeric_limits<XrTime>::lowest();
+    std::optional<value_type> y;
+    std::optional<value_type> dy;
+  };
 
-	XrDuration window = 30'000'000; // time span of samples to use for extrapolation
-	float time_constant = 0.001;    // duration (s) to convert velocities into positions
+  XrDuration window = 30'000'000;  // time span of samples to use for extrapolation
+  float time_constant = 0.001;     // duration (s) to convert velocities into positions
 
-private:
-	std::array<sample, stored_samples> data;
+ private:
+  std::array<sample, stored_samples> data;
 
-public:
-	polynomial_interpolator() = default;
-	polynomial_interpolator(XrDuration window, float time_constant) : window(window), time_constant(time_constant) {}
+ public:
+  polynomial_interpolator() = default;
+  polynomial_interpolator(XrDuration window, float time_constant) : window(window), time_constant(time_constant) {}
 
-	void reset()
-	{
-		data.fill({});
-	}
+  void reset() {
+    data.fill({});
+  }
 
-	void add_sample(const sample & s)
-	{
-		sample * oldest = nullptr;
-		for (auto & i: data)
-		{
-			// Avoid samples too close to each other
-			if (std::abs(i.timestamp - s.timestamp) < 2'000'000)
-			{
-				if (i.production_timestamp < s.production_timestamp)
-					i = s;
-				return;
-			}
-			if ((not oldest) or oldest->production_timestamp > i.production_timestamp)
-				oldest = &i;
-		}
-		*oldest = s;
-		if constexpr (quaternion)
-		{
-			if (s.y)
-			{
-				sample * closest = nullptr;
-				for (auto & i: data)
-				{
-					if (&i == oldest or not i.y)
-						continue;
-					if (not closest)
-						closest = &i;
-					else if (std::abs(closest->timestamp - s.timestamp) > std::abs(i.timestamp - s.timestamp))
-						closest = &i;
-				}
-				if (closest and closest->y->dot(*s.y) < 0)
-					*oldest->y *= -1;
-			}
-		}
-	}
+  void add_sample(const sample& s) {
+    sample* oldest = nullptr;
+    for (auto& i : data) {
+      // Avoid samples too close to each other
+      if (std::abs(i.timestamp - s.timestamp) < 2'000'000) {
+        if (i.production_timestamp < s.production_timestamp)
+          i = s;
+        return;
+      }
+      if ((not oldest) or oldest->production_timestamp > i.production_timestamp)
+        oldest = &i;
+    }
+    *oldest = s;
+    if constexpr (quaternion) {
+      if (s.y) {
+        sample* closest = nullptr;
+        for (auto& i : data) {
+          if (&i == oldest or not i.y)
+            continue;
+          if (not closest)
+            closest = &i;
+          else if (std::abs(closest->timestamp - s.timestamp) > std::abs(i.timestamp - s.timestamp))
+            closest = &i;
+        }
+        if (closest and closest->y->dot(*s.y) < 0)
+          *oldest->y *= -1;
+      }
+    }
+  }
 
-	std::pair<XrTime, XrTime> get_bounds() const
-	{
-		std::pair<XrTime, XrTime> result{
-		        std::numeric_limits<XrTime>::max(),
-		        std::numeric_limits<XrTime>::lowest(),
-		};
-		for (const auto & sample: data)
-		{
-			if (sample.y)
-			{
-				result.first = std::min(result.first, sample.timestamp);
-				result.second = std::max(result.second, sample.timestamp);
-			}
-		}
-		return result;
-	}
+  std::pair<XrTime, XrTime> get_bounds() const {
+    std::pair<XrTime, XrTime> result{
+        std::numeric_limits<XrTime>::max(),
+        std::numeric_limits<XrTime>::lowest(),
+    };
+    for (const auto& sample : data) {
+      if (sample.y) {
+        result.first = std::min(result.first, sample.timestamp);
+        result.second = std::max(result.second, sample.timestamp);
+      }
+    }
+    return result;
+  }
 
-	sample get_at(XrTime timestamp) const
-	{
-		Eigen::Matrix<float, 2 * stored_samples, polynomial_order + 1> A;
-		Eigen::Matrix<float, 2 * stored_samples, N> b;
+  sample get_at(XrTime timestamp) const {
+    Eigen::Matrix<float, 2 * stored_samples, polynomial_order + 1> A;
+    Eigen::Matrix<float, 2 * stored_samples, N> b;
 
-		const XrTime production_timestamp = std::ranges::max(data | std::ranges::views::transform(&sample::production_timestamp));
-		// Maximum is the minimum of now + max_extrapolation_ns (outside of this function)
-		// and production_ts + 1.1 * max_extrapolation_ns
-		// This allows a small buffer so that polynomial extrapolation fills the gap of networking hiccups
-		timestamp = std::min(timestamp, production_timestamp + (wivrn::max_extrapolation_ns * 11) / 10);
+    const XrTime production_timestamp = std::ranges::max(data | std::ranges::views::transform(&sample::production_timestamp));
+    // Maximum is the minimum of now + max_extrapolation_ns (outside of this function)
+    // and production_ts + 1.1 * max_extrapolation_ns
+    // This allows a small buffer so that polynomial extrapolation fills the gap of networking hiccups
+    timestamp = std::min(timestamp, production_timestamp + (wivrn::max_extrapolation_ns * 11) / 10);
 
-		const sample * closest = data.data();
+    const sample* closest = data.data();
 
-		int row = 0;
-		for (const auto && [i, sample]: std::ranges::enumerate_view(data))
-		{
-			if (std::abs(closest->timestamp - timestamp) > std::abs(sample.timestamp - timestamp))
-				closest = &sample;
+    int row = 0;
+    for (const auto&& [i, sample] : std::ranges::enumerate_view(data)) {
+      if (std::abs(closest->timestamp - timestamp) > std::abs(sample.timestamp - timestamp))
+        closest = &sample;
 
-			if (not sample.y)
-				continue;
+      if (not sample.y)
+        continue;
 
-			int abs_Δt = std::abs(sample.timestamp - timestamp);
+      int abs_Δt = std::abs(sample.timestamp - timestamp);
 
-			float weight = 1. / (1. + std::pow(abs_Δt / float(window), 3.));
+      float weight = 1. / (1. + std::pow(abs_Δt / float(window), 3.));
 
-			float Δt = (sample.timestamp - timestamp) * 1.e-9;
-			float Δtⁱ = 1;
-			for (int i = 0; i <= polynomial_order; ++i)
-			{
-				A(row, i) = weight * Δtⁱ;
-				Δtⁱ *= Δt;
-			}
-			b.template block<1, N>(row, 0) = *sample.y * weight;
-			row++;
+      float Δt = (sample.timestamp - timestamp) * 1.e-9;
+      float Δtⁱ = 1;
+      for (int i = 0; i <= polynomial_order; ++i) {
+        A(row, i) = weight * Δtⁱ;
+        Δtⁱ *= Δt;
+      }
+      b.template block<1, N>(row, 0) = *sample.y * weight;
+      row++;
 
-			if (sample.dy.has_value())
-			{
-				A(row, 0) = 0;
+      if (sample.dy.has_value()) {
+        A(row, 0) = 0;
 
-				Δtⁱ = 1;
-				for (int i = 1; i <= polynomial_order; ++i)
-				{
-					A(row, i) = weight * time_constant * i * Δtⁱ;
-					Δtⁱ *= Δt;
-				}
-				b.template block<1, N>(row, 0) = *sample.dy * weight * time_constant;
-				row++;
-			}
-		}
+        Δtⁱ = 1;
+        for (int i = 1; i <= polynomial_order; ++i) {
+          A(row, i) = weight * time_constant * i * Δtⁱ;
+          Δtⁱ *= Δt;
+        }
+        b.template block<1, N>(row, 0) = *sample.dy * weight * time_constant;
+        row++;
+      }
+    }
 
-		// Data turned invalid, return it
-		if (not closest->y)
-			return *closest;
+    // Data turned invalid, return it
+    if (not closest->y)
+      return *closest;
 
-		// Avoid returning obviously wrong data
-		if (std::abs(closest->timestamp - timestamp) > 1'000'000'000)
-			return {};
+    // Avoid returning obviously wrong data
+    if (std::abs(closest->timestamp - timestamp) > 1'000'000'000)
+      return {};
 
-		// Not enough data to extrapolate
-		if (row < 2)
-		{
-			if (closest->y and std::abs(closest->production_timestamp - timestamp) < 1'000'000'000)
-				return *closest;
-			return {};
-		}
+    // Not enough data to extrapolate
+    if (row < 2) {
+      if (closest->y and std::abs(closest->production_timestamp - timestamp) < 1'000'000'000)
+        return *closest;
+      return {};
+    }
 
-		auto Aprime = A.block(0, 0, row, polynomial_order + 1);
-		auto bprime = b.block(0, 0, row, N);
+    auto Aprime = A.block(0, 0, row, polynomial_order + 1);
+    auto bprime = b.block(0, 0, row, N);
 
-		Eigen::Matrix<float, N, polynomial_order + 1> sol;
+    Eigen::Matrix<float, N, polynomial_order + 1> sol;
 
-		if (row <= polynomial_order)
-			// Underdetermined case
-			sol = Eigen::ColPivHouseholderQR<decltype(Aprime)>{Aprime}.solve(bprime).transpose();
-		else
-			sol = (Aprime.transpose() * Aprime).ldlt().solve(Aprime.transpose() * bprime).transpose();
+    if (row <= polynomial_order)
+      // Underdetermined case
+      sol = Eigen::ColPivHouseholderQR<decltype(Aprime)>{Aprime}.solve(bprime).transpose();
+    else
+      sol = (Aprime.transpose() * Aprime).ldlt().solve(Aprime.transpose() * bprime).transpose();
 
-		return sample{
-		        .production_timestamp = production_timestamp,
-		        .timestamp = timestamp,
-		        .y = sol.template block<N, 1>(0, 0),
-		        .dy = sol.template block<N, 1>(0, 1),
-		};
-	}
+    return sample{
+        .production_timestamp = production_timestamp,
+        .timestamp = timestamp,
+        .y = sol.template block<N, 1>(0, 0),
+        .dy = sol.template block<N, 1>(0, 1),
+    };
+  }
 };

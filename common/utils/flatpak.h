@@ -24,14 +24,12 @@
 #include <string>
 #include <vector>
 
-namespace wivrn
-{
+namespace wivrn {
 
-namespace flatpak::section
-{
-inline const char * instance = "Instance";
-inline const char * session_bus_policy = "Session Bus Policy";
-}; // namespace flatpak::section
+namespace flatpak::section {
+inline const char* instance = "Instance";
+inline const char* session_bus_policy = "Session Bus Policy";
+};  // namespace flatpak::section
 
 bool is_flatpak();
 std::optional<std::string> flatpak_key(std::string section, std::string key);
@@ -41,5 +39,5 @@ std::optional<std::string> flatpak_key(std::string section, std::string key);
 // flatpak, without the Flatpak D-Bus talk permission, or when the file
 // is missing/unreadable/empty/larger than max_size. Argv-based spawn
 // (no shell), output capped at max_size.
-std::optional<std::vector<std::byte>> read_file_via_host(const std::string & path, size_t max_size);
-} // namespace wivrn
+std::optional<std::vector<std::byte>> read_file_via_host(const std::string& path, size_t max_size);
+}  // namespace wivrn

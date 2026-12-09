@@ -20,39 +20,38 @@
 
 #pragma once
 
-#include "wivrn_packets.h"
-#include "xr/space.h"
-#include <vector>
 #include <openxr/openxr.h>
 
-namespace xr
-{
+#include <vector>
+
+#include "wivrn_packets.h"
+#include "xr/space.h"
+
+namespace xr {
 class instance;
 class session;
 
-class vive_xr_tracker
-{
-	bool is_active = false;
-	XrPath path;
-	xr::space & space;
+class vive_xr_tracker {
+  bool is_active = false;
+  XrPath path;
+  xr::space& space;
 
-public:
-	vive_xr_tracker(XrPath path, xr::space & s, XrSession session);
-	void update_active(XrSession session);
-	bool get_active() const;
-	XrSpace get_space() const;
+ public:
+  vive_xr_tracker(XrPath path, xr::space& s, XrSession session);
+  void update_active(XrSession session);
+  bool get_active() const;
+  XrSpace get_space() const;
 };
 
-class htc_body_tracker
-{
-	XrSession s;
-	std::vector<vive_xr_tracker> trackers;
+class htc_body_tracker {
+  XrSession s;
+  std::vector<vive_xr_tracker> trackers;
 
-public:
-	using packet_type = wivrn::from_headset::htc_body;
-	htc_body_tracker(session & s, std::vector<std::pair<XrPath, xr::space>> & trackers);
+ public:
+  using packet_type = wivrn::from_headset::htc_body;
+  htc_body_tracker(session& s, std::vector<std::pair<XrPath, xr::space>>& trackers);
 
-	void update_active();
-	packet_type locate_spaces(XrTime time, XrSpace reference);
+  void update_active();
+  packet_type locate_spaces(XrTime time, XrSpace reference);
 };
-} // namespace xr
+}  // namespace xr

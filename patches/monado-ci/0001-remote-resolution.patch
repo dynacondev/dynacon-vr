@@ -16,5 +16,5 @@ index be23acbdc..610d35864 100644
 -	info.lens_horizontal_separation_meters = 0.13f / 2.0f;
 +	info.lens_horizontal_separation_meters = 0.26f / 2.0f;
  	info.lens_vertical_position_meters = 0.07f / 2.0f;
- 
+
  	if (rh->r->view_count == 1) {

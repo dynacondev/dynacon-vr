@@ -18,21 +18,21 @@
 
 #pragma once
 
-#include "jnipp.h"
 #include <functional>
 
-class intent
-{
-	jni::object<"android/content/Intent"> obj;
+#include "jnipp.h"
 
-public:
-	intent(const char * intent_type);
-	intent(jobject);
+class intent {
+  jni::object<"android/content/Intent"> obj;
 
-	void set_type(const char * type);
-	void add_category(const char * category);
+ public:
+  intent(const char* intent_type);
+  intent(jobject);
 
-	void start(std::function<void(int, intent &&)> callback);
+  void set_type(const char* type);
+  void add_category(const char* category);
 
-	jni::object<"android/net/Uri"> get_uri();
+  void start(std::function<void(int, intent&&)> callback);
+
+  jni::object<"android/net/Uri"> get_uri();
 };

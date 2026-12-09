@@ -107,6 +107,7 @@ There will be multiple files in the directory, one for each video stream per cod
 ### HMD Client
 
 The package name varies by build variant:
+
 - `tech.dynacon.vr` - for app store builds
 - `tech.dynacon.vr.github` - for GitHub release builds
 - `tech.dynacon.vr.local` - for locally built APK
@@ -191,7 +192,7 @@ coredumpctl -1 debug
 
 Inside GDB/LLDB:
 
-```
+```text
 # Select frame 2
 f 2
 
@@ -228,7 +229,7 @@ gdb /usr/bin/wivrn-server /tmp/core.wivrn-server.12345.1706234567
 
 Inside GDB:
 
-```
+```text
 # Print backtrace
 bt
 
@@ -283,13 +284,13 @@ You are also able to make this connection through the dashboard.
 
 Enable additional logging for Windows compatibility layers:
 
-```
+```text
 PROTON_LOG=1 WINEDEBUG=vrclient,openxr,steam %command%
 ```
 
 ### OpenComposite
 
-For games using OpenVR, and you are using [OpenComposite](https://gitlab.com/znixian/OpenOVR) to translate calls to OpenXR. 
+For games using OpenVR, and you are using [OpenComposite](https://gitlab.com/znixian/OpenOVR) to translate calls to OpenXR.
 
 The OpenComposite log can be found at `$HOME/.local/state/OpenComposite/logs/opencomposite.log`.
 
@@ -297,14 +298,14 @@ The OpenComposite log can be found at `$HOME/.local/state/OpenComposite/logs/ope
 
 To debug [xrizer](https://github.com/Supreeeme/xrizer), you can set the `RUST_LOG` environment variable to control the log level.
 
-| Variable   | Description                                                                 | Default |
-|------------|-----------------------------------------------------------------------------|---------|
-| `RUST_LOG` | Configures the logging level for Rust applications. Accepts a comma-separated list of directives in the format `module::path=level`, where `level` can be `error`, `warn`, `info`, `debug`, or `trace`. For example, `RUST_LOG=info,my_crate=debug` sets the global level to `info` and the `my_crate` module to `debug`. | `warn`   |
+| Variable   | Description                                                                                                                                                                                                                                                                                                               | Default |
+| ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------- |
+| `RUST_LOG` | Configures the logging level for Rust applications. Accepts a comma-separated list of directives in the format `module::path=level`, where `level` can be `error`, `warn`, `info`, `debug`, or `trace`. For example, `RUST_LOG=info,my_crate=debug` sets the global level to `info` and the `my_crate` module to `debug`. | `warn`  |
 
 In xrizer, `RUST_LOG` follows the standard [`env_logger` semantics](https://docs.rs/env_logger/latest/env_logger/#enabling-logging) described above. In addition, xrizer defines the following useful nonstandard logging targets:
 
 | Logging Target | Description |
-|-----------------|-------------|
+| ----------------- | ------------- |
 | `openvr_calls` | Logs the name of each OpenVR function as they are called |
 | `tracked_property` | Logs the name and device index of each requested tracked device property |
 
@@ -317,7 +318,7 @@ The log is located at `$XDG_STATE_HOME/xrizer/xrizer.txt`, or `$HOME/.local/stat
 ### Compositor Settings
 
 | Variable | Description | Default |
-|----------|-------------|---------|
+| ---------- | ------------- | --------- |
 | `XRT_LOG` | Log level (`trace`, `debug`, `info`, `warn`, `error`) | `warn` |
 | `XRT_COMPOSITOR_LOG` | Compositor log level (`trace`, `debug`, `info`, `warn`, `error`) | `info` |
 | `OXR_VIEWPORT_SCALE_PERCENTAGE` | Per-application viewport scale (set on application, not server) | `100` |
@@ -325,7 +326,7 @@ The log is located at `$XDG_STATE_HOME/xrizer/xrizer.txt`, or `$HOME/.local/stat
 ### Debugging
 
 | Variable | Description |
-|----------|-------------|
+| ---------- | ------------- |
 | `WIVRN_DUMP_VIDEO` | Path to dump video frames (e.g., `/tmp/video-dump`) |
 | `WIVRN_LOGLEVEL` | Log level for the native client |
 | `WIVRN_AUTOCONNECT` | Auto-connect to the first discovered server |
@@ -334,13 +335,13 @@ The log is located at `$XDG_STATE_HOME/xrizer/xrizer.txt`, or `$HOME/.local/stat
 ### Vulkan
 
 | Variable | Description |
-|----------|-------------|
+| ---------- | ------------- |
 | `VK_INSTANCE_LAYERS` | Vulkan validation layers (e.g., `VK_LAYER_KHRONOS_validation`) |
 
 ### OpenXR
 
 | Variable | Description |
-|----------|-------------|
+| ---------- | ------------- |
 | `XR_RUNTIME_JSON` | Path to OpenXR runtime configuration |
 
 See also the [Monado compositor documentation](https://monado.freedesktop.org/getting-started.html#compositor) for additional options.

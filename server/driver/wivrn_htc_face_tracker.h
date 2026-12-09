@@ -20,98 +20,80 @@
 
 #pragma once
 
+#include <openxr/openxr.h>
+
+#include <array>
+#include <cmath>
+
+#include "history.h"
 #include "wivrn_packets.h"
 #include "xrt/xrt_defines.h"
 #include "xrt/xrt_device.h"
 
-#include "history.h"
-
-#include <array>
-#include <cmath>
-#include <openxr/openxr.h>
-
-namespace wivrn
-{
+namespace wivrn {
 
 struct clock_offset;
 class wivrn_session;
 
-struct wivrn_htc_face_data
-{
-	int64_t eye_sample_time;
-	int64_t lip_sample_time;
-	std::array<float, XRT_FACIAL_EXPRESSION_EYE_COUNT_HTC> eye;
-	std::array<float, XRT_FACIAL_EXPRESSION_LIP_COUNT_HTC> lip;
-	bool eye_active;
-	bool lip_active;
+struct wivrn_htc_face_data {
+  int64_t eye_sample_time;
+  int64_t lip_sample_time;
+  std::array<float, XRT_FACIAL_EXPRESSION_EYE_COUNT_HTC> eye;
+  std::array<float, XRT_FACIAL_EXPRESSION_LIP_COUNT_HTC> lip;
+  bool eye_active;
+  bool lip_active;
 };
 
-class htc_face_list : public history<htc_face_list, wivrn_htc_face_data>
-{
-public:
-	wivrn_htc_face_data interpolate(const wivrn_htc_face_data & a, const wivrn_htc_face_data & b, float t)
-	{
-		wivrn_htc_face_data result = b;
+class htc_face_list : public history<htc_face_list, wivrn_htc_face_data> {
+ public:
+  wivrn_htc_face_data interpolate(const wivrn_htc_face_data& a, const wivrn_htc_face_data& b, float t) {
+    wivrn_htc_face_data result = b;
 
-		if (not a.eye_active)
-		{
-			result.eye = b.eye;
-			result.eye_active = b.eye_active;
-		}
-		else if (not b.eye_active)
-		{
-			result.eye = a.eye;
-			result.eye_active = a.eye_active;
-		}
-		else
-		{
-			result.eye_active = true;
-			for (size_t i = 0; i < result.eye.size(); i++)
-			{
-				result.eye[i] = std::clamp(std::lerp(a.eye[i], b.eye[i], t), 0.0f, 1.0f);
-			}
-		}
+    if (not a.eye_active) {
+      result.eye = b.eye;
+      result.eye_active = b.eye_active;
+    } else if (not b.eye_active) {
+      result.eye = a.eye;
+      result.eye_active = a.eye_active;
+    } else {
+      result.eye_active = true;
+      for (size_t i = 0; i < result.eye.size(); i++) {
+        result.eye[i] = std::clamp(std::lerp(a.eye[i], b.eye[i], t), 0.0f, 1.0f);
+      }
+    }
 
-		if (not a.lip_active)
-		{
-			result.lip = b.lip;
-			result.lip_active = b.lip_active;
-		}
-		else if (not b.lip_active)
-		{
-			result.lip = a.lip;
-			result.lip_active = a.lip_active;
-		}
-		else
-		{
-			result.lip_active = true;
-			for (size_t i = 0; i < result.lip.size(); i++)
-			{
-				result.lip[i] = std::clamp(std::lerp(a.lip[i], b.lip[i], t), 0.0f, 1.0f);
-			}
-		}
-		return result;
-	}
+    if (not a.lip_active) {
+      result.lip = b.lip;
+      result.lip_active = b.lip_active;
+    } else if (not b.lip_active) {
+      result.lip = a.lip;
+      result.lip_active = a.lip_active;
+    } else {
+      result.lip_active = true;
+      for (size_t i = 0; i < result.lip.size(); i++) {
+        result.lip[i] = std::clamp(std::lerp(a.lip[i], b.lip[i], t), 0.0f, 1.0f);
+      }
+    }
+    return result;
+  }
 
-	void update_tracking(const XrTime & production_timestamp, const XrTime & timestamp, const wivrn_htc_face_data & data, const clock_offset & offset)
-	{
-		add_sample(production_timestamp, timestamp, data, offset);
-	}
+  void update_tracking(const XrTime& production_timestamp, const XrTime& timestamp, const wivrn_htc_face_data& data, const clock_offset& offset) {
+    add_sample(production_timestamp, timestamp, data, offset);
+  }
 };
 
-class wivrn_htc_face_tracker : public xrt_device
-{
-	htc_face_list face_list;
-	std::array<xrt_input, 2> inputs_array;
+class wivrn_htc_face_tracker : public xrt_device {
+  htc_face_list face_list;
+  std::array<xrt_input, 2> inputs_array;
 
-	wivrn::wivrn_session & cnx;
+  wivrn::wivrn_session& cnx;
 
-public:
-	using base_t = xrt_device;
-	wivrn_htc_face_tracker(xrt_device * hmd, wivrn::wivrn_session & cnx);
+ public:
+  using base_t = xrt_device;
+  wivrn_htc_face_tracker(xrt_device* hmd, wivrn::wivrn_session& cnx);
 
-	xrt_result_t update_inputs();
-	void update_tracking(const from_headset::tracking &, const clock_offset &);
-	xrt_result_t get_face_tracking(enum xrt_input_name facial_expression_type, int64_t at_timestamp_ns, struct xrt_facial_expression_set * out_value);
+  xrt_result_t update_inputs();
+  void update_tracking(const from_headset::tracking&, const clock_offset&);
+  xrt_result_t get_face_tracking(enum xrt_input_name facial_expression_type, int64_t at_timestamp_ns, struct xrt_facial_expression_set* out_value);
 };
-} // namespace wivrn
+}  // namespace wivrn

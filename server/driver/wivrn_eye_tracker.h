@@ -20,34 +20,32 @@
 
 #pragma once
 
+#include <cstdint>
+#include <mutex>
+
 #include "pose_list.h"
 #include "wivrn_packets.h"
 #include "xrt/xrt_defines.h"
 #include "xrt/xrt_device.h"
 #include "xrt/xrt_tracking.h"
 
-#include <cstdint>
-#include <mutex>
-
-namespace wivrn
-{
+namespace wivrn {
 class wivrn_session;
 
-class wivrn_eye_tracker : public xrt_device
-{
-	xrt_tracking_origin origin;
-	std::mutex mutex;
-	xrt_input gaze_input;
-	pose_list gaze;
-	wivrn_session & cnx;
+class wivrn_eye_tracker : public xrt_device {
+  xrt_tracking_origin origin;
+  std::mutex mutex;
+  xrt_input gaze_input;
+  pose_list gaze;
+  wivrn_session& cnx;
 
-public:
-	using base_t = xrt_device;
-	wivrn_eye_tracker(wivrn_session &);
+ public:
+  using base_t = xrt_device;
+  wivrn_eye_tracker(wivrn_session&);
 
-	xrt_result_t update_inputs();
-	void update_tracking(const from_headset::tracking &, const clock_offset &);
+  xrt_result_t update_inputs();
+  void update_tracking(const from_headset::tracking&, const clock_offset&);
 
-	xrt_result_t get_tracked_pose(xrt_input_name name, int64_t at_timestamp_ns, xrt_space_relation * out_relation);
+  xrt_result_t get_tracked_pose(xrt_input_name name, int64_t at_timestamp_ns, xrt_space_relation* out_relation);
 };
-} // namespace wivrn
+}  // namespace wivrn

@@ -20,4 +20,4 @@
 
 #include <QString>
 
-QString find_executable(const QString & name);
+QString find_executable(const QString& name);

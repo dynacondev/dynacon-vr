@@ -18,41 +18,40 @@
  */
 
 #include "actionset.h"
-#include "xr/check.h"
-#include "xr/instance.h"
+
 #include <cstring>
 
-xr::actionset::actionset(xr::instance & inst, const std::string & name, const std::string & localized_name, uint32_t priority)
-{
-	this->inst = &inst;
+#include "xr/check.h"
+#include "xr/instance.h"
 
-	XrActionSetCreateInfo create_info{};
-	create_info.type = XR_TYPE_ACTION_SET_CREATE_INFO;
-	strncpy(create_info.actionSetName, name.c_str(), sizeof(create_info.actionSetName) - 1);
-	strncpy(create_info.localizedActionSetName, localized_name.c_str(), sizeof(create_info.localizedActionSetName) - 1);
-	create_info.priority = priority;
+xr::actionset::actionset(xr::instance& inst, const std::string& name, const std::string& localized_name, uint32_t priority) {
+  this->inst = &inst;
 
-	CHECK_XR(xrCreateActionSet(inst, &create_info, &id));
+  XrActionSetCreateInfo create_info{};
+  create_info.type = XR_TYPE_ACTION_SET_CREATE_INFO;
+  strncpy(create_info.actionSetName, name.c_str(), sizeof(create_info.actionSetName) - 1);
+  strncpy(create_info.localizedActionSetName, localized_name.c_str(), sizeof(create_info.localizedActionSetName) - 1);
+  create_info.priority = priority;
+
+  CHECK_XR(xrCreateActionSet(inst, &create_info, &id));
 }
 
-XrAction xr::actionset::create_action(XrActionType type, const std::string & name, const std::string & localized_name, const std::vector<std::string> & subactionpaths)
-{
-	std::vector<XrPath> paths(subactionpaths.size());
-	for (size_t i = 0; i < subactionpaths.size(); i++)
-	{
-		paths[i] = inst->string_to_path(subactionpaths[i]);
-	}
+XrAction xr::actionset::create_action(XrActionType type, const std::string& name, const std::string& localized_name, const std::vector<std::string>& subactionpaths) {
+  std::vector<XrPath> paths(subactionpaths.size());
+  for (size_t i = 0; i < subactionpaths.size(); i++) {
+    paths[i] = inst->string_to_path(subactionpaths[i]);
+  }
 
-	XrActionCreateInfo create_info{};
-	create_info.type = XR_TYPE_ACTION_CREATE_INFO;
-	create_info.actionType = type,
-	strncpy(create_info.actionName, name.c_str(), sizeof(create_info.actionName) - 1);
-	strncpy(create_info.localizedActionName, localized_name.c_str(), sizeof(create_info.localizedActionName) - 1);
-	create_info.countSubactionPaths = paths.size();
-	create_info.subactionPaths = paths.data();
+  XrActionCreateInfo create_info{};
+  create_info.type = XR_TYPE_ACTION_CREATE_INFO;
+  create_info.actionType = type,
+  strncpy(create_info.actionName, name.c_str(), sizeof(create_info.actionName) - 1);
+  strncpy(create_info.localizedActionName, localized_name.c_str(), sizeof(create_info.localizedActionName) - 1);
+  create_info.countSubactionPaths = paths.size();
+  create_info.subactionPaths = paths.data();
 
-	XrAction action;
-	CHECK_XR(xrCreateAction(id, &create_info, &action));
+  XrAction action;
+  CHECK_XR(xrCreateAction(id, &create_info, &action));
 
-	return action;
+  return action;
 }

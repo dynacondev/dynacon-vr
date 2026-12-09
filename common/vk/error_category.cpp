@@ -17,28 +17,24 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-#include "vk/check.h"
 #include <system_error>
 #include <vulkan/vulkan.hpp>
 #include <vulkan/vulkan_to_string.hpp>
 
-namespace
-{
-struct : std::error_category
-{
-	const char * name() const noexcept override
-	{
-		return "vulkan";
-	}
+#include "vk/check.h"
 
-	std::string message(int condition) const override
-	{
-		return vk::to_string(static_cast<vk::Result>(condition));
-	}
+namespace {
+struct : std::error_category {
+  const char* name() const noexcept override {
+    return "vulkan";
+  }
+
+  std::string message(int condition) const override {
+    return vk::to_string(static_cast<vk::Result>(condition));
+  }
 } vulkan_error_category;
-} // namespace
+}  // namespace
 
-const std::error_category & vk::error_category()
-{
-	return vulkan_error_category;
+const std::error_category& vk::error_category() {
+  return vulkan_error_category;
 }

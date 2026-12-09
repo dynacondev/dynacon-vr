@@ -15,28 +15,25 @@
  * You should have received a copy of the GNU General Public License
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
-#include "application.h"
-
 #include <iostream>
 
-int main()
-{
-	auto apps = wivrn::list_applications();
+#include "application.h"
 
-	std::cout << "Parsed " << apps.size() << " applications" << std::endl;
-	for (const auto & [k, app]: apps)
-	{
-		std::cout << "======================" << std::endl;
-		std::cout << k << std::endl;
-		for (const auto & [locale, name]: app.name)
-		{
-			std::cout << "Name";
-			if (not locale.empty())
-				std::cout << "[" << locale << "]";
-			std::cout << "=" << name << std::endl;
-		}
-		std::cout << "Exec=" << app.exec << std::endl;
-		if (app.path)
-			std::cout << "Path=" << *app.path << std::endl;
-	}
+int main() {
+  auto apps = wivrn::list_applications();
+
+  std::cout << "Parsed " << apps.size() << " applications" << std::endl;
+  for (const auto& [k, app] : apps) {
+    std::cout << "======================" << std::endl;
+    std::cout << k << std::endl;
+    for (const auto& [locale, name] : app.name) {
+      std::cout << "Name";
+      if (not locale.empty())
+        std::cout << "[" << locale << "]";
+      std::cout << "=" << name << std::endl;
+    }
+    std::cout << "Exec=" << app.exec << std::endl;
+    if (app.path)
+      std::cout << "Path=" << *app.path << std::endl;
+  }
 }

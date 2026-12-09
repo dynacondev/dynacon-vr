@@ -17,66 +17,63 @@
  */
 
 #include "pico_body_tracker.h"
+
+#include <openxr/openxr.h>
+
 #include "spdlog/spdlog.h"
 #include "wivrn_packets.h"
 #include "xr/instance.h"
 #include "xr/session.h"
 #include "xr/to_string.h"
-#include <openxr/openxr.h>
 
-xr::pico_body_tracker::pico_body_tracker(instance & inst, session & s) :
-        handle(inst.get_proc<PFN_xrDestroyBodyTrackerBD>("xrDestroyBodyTrackerBD"))
-{
-	auto xrCreateBodyTrackerBD = inst.get_proc<PFN_xrCreateBodyTrackerBD>("xrCreateBodyTrackerBD");
-	xrLocateBodyJointsBD = inst.get_proc<PFN_xrLocateBodyJointsBD>("xrLocateBodyJointsBD");
-	assert(xrCreateBodyTrackerBD);
+xr::pico_body_tracker::pico_body_tracker(instance& inst, session& s) : handle(inst.get_proc<PFN_xrDestroyBodyTrackerBD>("xrDestroyBodyTrackerBD")) {
+  auto xrCreateBodyTrackerBD = inst.get_proc<PFN_xrCreateBodyTrackerBD>("xrCreateBodyTrackerBD");
+  xrLocateBodyJointsBD = inst.get_proc<PFN_xrLocateBodyJointsBD>("xrLocateBodyJointsBD");
+  assert(xrCreateBodyTrackerBD);
 
-	XrBodyTrackerCreateInfoBD create_info{
-	        .type = XR_TYPE_BODY_TRACKER_CREATE_INFO_BD,
-	        .next = nullptr,
-	        .jointSet = XR_BODY_JOINT_SET_FULL_BODY_JOINTS_BD,
-	};
+  XrBodyTrackerCreateInfoBD create_info{
+      .type = XR_TYPE_BODY_TRACKER_CREATE_INFO_BD,
+      .next = nullptr,
+      .jointSet = XR_BODY_JOINT_SET_FULL_BODY_JOINTS_BD,
+  };
 
-	CHECK_XR(xrCreateBodyTrackerBD(s, &create_info, &id));
+  CHECK_XR(xrCreateBodyTrackerBD(s, &create_info, &id));
 }
 
-xr::pico_body_tracker::packet_type xr::pico_body_tracker::locate_spaces(XrTime time, XrSpace reference)
-{
-	xr::pico_body_tracker::packet_type ret{};
-	if (!xrLocateBodyJointsBD)
-		return ret;
+xr::pico_body_tracker::packet_type xr::pico_body_tracker::locate_spaces(XrTime time, XrSpace reference) {
+  xr::pico_body_tracker::packet_type ret{};
+  if (!xrLocateBodyJointsBD)
+    return ret;
 
-	XrBodyJointsLocateInfoBD locate_info{
-	        .type = XR_TYPE_BODY_JOINTS_LOCATE_INFO_BD,
-	        .next = nullptr,
-	        .baseSpace = reference,
-	        .time = time,
-	};
+  XrBodyJointsLocateInfoBD locate_info{
+      .type = XR_TYPE_BODY_JOINTS_LOCATE_INFO_BD,
+      .next = nullptr,
+      .baseSpace = reference,
+      .time = time,
+  };
 
-	std::array<XrBodyJointLocationBD, XR_BODY_JOINT_COUNT_BD> joints{};
-	XrBodyJointLocationsBD joint_locations{
-	        .type = XR_TYPE_BODY_JOINT_LOCATIONS_BD,
-	        .next = nullptr,
-	        .jointLocationCount = joints.size(),
-	        .jointLocations = joints.data(),
-	};
+  std::array<XrBodyJointLocationBD, XR_BODY_JOINT_COUNT_BD> joints{};
+  XrBodyJointLocationsBD joint_locations{
+      .type = XR_TYPE_BODY_JOINT_LOCATIONS_BD,
+      .next = nullptr,
+      .jointLocationCount = joints.size(),
+      .jointLocations = joints.data(),
+  };
 
-	if (auto res = xrLocateBodyJointsBD(id, &locate_info, &joint_locations); !XR_SUCCEEDED(res))
-	{
-		spdlog::warn("Unable to get body joints: xrLocateBodyJointsBD returned {}", xr::to_string(res));
-		return ret;
-	}
+  if (auto res = xrLocateBodyJointsBD(id, &locate_info, &joint_locations); !XR_SUCCEEDED(res)) {
+    spdlog::warn("Unable to get body joints: xrLocateBodyJointsBD returned {}", xr::to_string(res));
+    return ret;
+  }
 
-	ret.all_tracked = joint_locations.allJointPosesTracked;
-	for (size_t joint = XR_BODY_JOINT_PELVIS_BD; joint < XR_BODY_JOINT_COUNT_BD; joint++)
-	{
-		auto & joint_loc = joints[joint];
-		ret.joints[joint] = {
-		        .position = joint_loc.pose.position,
-		        .orientation = pack(joint_loc.pose.orientation),
-		        .flags = wivrn::from_headset::to_pose_flags(joint_loc.locationFlags),
-		};
-	}
+  ret.all_tracked = joint_locations.allJointPosesTracked;
+  for (size_t joint = XR_BODY_JOINT_PELVIS_BD; joint < XR_BODY_JOINT_COUNT_BD; joint++) {
+    auto& joint_loc = joints[joint];
+    ret.joints[joint] = {
+        .position = joint_loc.pose.position,
+        .orientation = pack(joint_loc.pose.orientation),
+        .flags = wivrn::from_headset::to_pose_flags(joint_loc.locationFlags),
+    };
+  }
 
-	return ret;
+  return ret;
 }

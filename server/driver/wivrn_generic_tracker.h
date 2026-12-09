@@ -18,43 +18,39 @@
 
 #pragma once
 
+#include "history.h"
 #include "xrt/xrt_device.h"
 
-#include "history.h"
-
-namespace wivrn
-{
+namespace wivrn {
 class wivrn_session;
 struct clock_offset;
 
-class tracker_pose_list : public history<tracker_pose_list, xrt_space_relation>
-{
-public:
-	xrt_space_relation interpolate(const xrt_space_relation & a, const xrt_space_relation & b, float t);
-	xrt_space_relation extrapolate(const xrt_space_relation & a, const xrt_space_relation & b, int64_t ta, int64_t tb, int64_t t);
+class tracker_pose_list : public history<tracker_pose_list, xrt_space_relation> {
+ public:
+  xrt_space_relation interpolate(const xrt_space_relation& a, const xrt_space_relation& b, float t);
+  xrt_space_relation extrapolate(const xrt_space_relation& a, const xrt_space_relation& b, int64_t ta, int64_t tb, int64_t t);
 
-	tracker_pose_list() = default;
+  tracker_pose_list() = default;
 
-	void update_tracking(XrTime produced_timestamp, XrTime timestamp, const xrt_space_relation & pose, const clock_offset & offset);
+  void update_tracking(XrTime produced_timestamp, XrTime timestamp, const xrt_space_relation& pose, const clock_offset& offset);
 };
 
-class wivrn_generic_tracker : public xrt_device
-{
-	tracker_pose_list poses;
-	xrt_input pose_input;
+class wivrn_generic_tracker : public xrt_device {
+  tracker_pose_list poses;
+  xrt_input pose_input;
 
-	wivrn_session & cnx;
-	bool enabled = true;
+  wivrn_session& cnx;
+  bool enabled = true;
 
-public:
-	using base_t = xrt_device;
-	wivrn_generic_tracker(std::string name, xrt_device * hmd, wivrn_session & cnx);
+ public:
+  using base_t = xrt_device;
+  wivrn_generic_tracker(std::string name, xrt_device* hmd, wivrn_session& cnx);
 
-	xrt_result_t update_inputs();
-	xrt_result_t get_tracked_pose(xrt_input_name name, int64_t at_timestamp_ns, xrt_space_relation * out_relation);
+  xrt_result_t update_inputs();
+  xrt_result_t get_tracked_pose(xrt_input_name name, int64_t at_timestamp_ns, xrt_space_relation* out_relation);
 
-	void update_tracking(XrTime produced_timestamp, XrTime timestamp, const xrt_space_relation & pose, const clock_offset & offset);
+  void update_tracking(XrTime produced_timestamp, XrTime timestamp, const xrt_space_relation& pose, const clock_offset& offset);
 
-	void set_enabled(bool enabled);
+  void set_enabled(bool enabled);
 };
-} // namespace wivrn
+}  // namespace wivrn

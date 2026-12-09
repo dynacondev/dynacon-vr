@@ -13,8 +13,8 @@ index a0bef3dde..453dd38ca 100644
 +++ b/src/xrt/ipc/server/ipc_server_mainloop_linux.c
 @@ -50,6 +50,8 @@
  #endif
- 
- 
+
+
 +extern int listen_socket;
 +
  /*
@@ -33,6 +33,5 @@ index a0bef3dde..453dd38ca 100644
  #ifdef XRT_HAVE_SYSTEMD
  	// We may have been launched with socket activation
  	int num_fds = sd_listen_fds(0);
--- 
+--
 2.55.0
-

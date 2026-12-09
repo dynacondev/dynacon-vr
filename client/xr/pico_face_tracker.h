@@ -19,23 +19,22 @@
 
 #pragma once
 
-#include "wivrn_packets.h"
 #include <openxr/openxr.h>
 
-namespace xr
-{
+#include "wivrn_packets.h"
+
+namespace xr {
 class instance;
 class session;
 
-class pico_face_tracker
-{
-	struct impl;
-	std::shared_ptr<impl> i;
+class pico_face_tracker {
+  struct impl;
+  std::shared_ptr<impl> i;
 
-public:
-	using packet_type = wivrn::from_headset::tracking::fb_face2;
-	pico_face_tracker(instance & inst, session & s);
+ public:
+  using packet_type = wivrn::from_headset::tracking::fb_face2;
+  pico_face_tracker(instance& inst, session& s);
 
-	void get_weights(XrTime time, packet_type & out_expressions);
+  void get_weights(XrTime time, packet_type& out_expressions);
 };
-} // namespace xr
+}  // namespace xr

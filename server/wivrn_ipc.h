@@ -19,66 +19,57 @@
 
 #pragma once
 
-#include "wivrn_packets.h"
-#include "wivrn_sockets.h"
+#include <stdint.h>
 
 #include <memory>
 #include <optional>
-#include <stdint.h>
 #include <variant>
 
-namespace wivrn
-{
+#include "wivrn_packets.h"
+#include "wivrn_sockets.h"
+
+namespace wivrn {
 class wivrn_connection;
 }
 
 extern std::unique_ptr<wivrn::wivrn_connection> connection;
 
-namespace from_monado
-{
-struct headset_connected
-{};
+namespace from_monado {
+struct headset_connected {};
 
-struct headset_disconnected
-{};
+struct headset_disconnected {};
 
-struct server_error
-{
-	std::string where;
-	std::string message;
+struct server_error {
+  std::string where;
+  std::string message;
 };
 
 using packets = std::variant<
-        wivrn::from_headset::headset_info_packet,
-        wivrn::from_headset::settings_changed,
-        wivrn::from_headset::start_app,
-        wivrn::from_headset::stream_tab_changed,
-        headset_connected,
-        headset_disconnected,
-        server_error>;
-} // namespace from_monado
+    wivrn::from_headset::headset_info_packet,
+    wivrn::from_headset::settings_changed,
+    wivrn::from_headset::start_app,
+    wivrn::from_headset::stream_tab_changed,
+    headset_connected,
+    headset_disconnected,
+    server_error>;
+}  // namespace from_monado
 
-namespace to_monado
-{
-struct stop
-{};
+namespace to_monado {
+struct stop {};
 
-struct disconnect
-{};
+struct disconnect {};
 
-struct set_bitrate
-{
-	uint32_t bitrate_bps;
+struct set_bitrate {
+  uint32_t bitrate_bps;
 };
 
 using packets = std::variant<stop, disconnect, set_bitrate, wivrn::to_headset::stream_tab_change>;
-} // namespace to_monado
+}  // namespace to_monado
 
 extern std::optional<wivrn::typed_socket<wivrn::UnixDatagram, to_monado::packets, from_monado::packets>> wivrn_ipc_socket_monado;
 
 std::optional<to_monado::packets> receive_from_main();
 template <typename T>
-void send_to_main(T packet)
-{
-	wivrn_ipc_socket_monado->send(std::move(packet));
+void send_to_main(T packet) {
+  wivrn_ipc_socket_monado->send(std::move(packet));
 }

@@ -26,48 +26,42 @@
 struct AAsset;
 #endif
 
-namespace utils
-{
-class mapped_file
-{
+namespace utils {
+class mapped_file {
 #ifdef __ANDROID__
-	AAsset * android_asset = nullptr;
+  AAsset* android_asset = nullptr;
 #endif
 
-	std::span<const std::byte> bytes{};
+  std::span<const std::byte> bytes{};
 
-	void map(int fd);
-	void open(const std::filesystem::path & path);
+  void map(int fd);
+  void open(const std::filesystem::path& path);
 
-public:
-	mapped_file() = default;
-	mapped_file(const mapped_file &) = delete;
-	mapped_file(mapped_file &&);
-	mapped_file & operator=(const mapped_file &) = delete;
-	mapped_file & operator=(mapped_file &&);
-	~mapped_file();
+ public:
+  mapped_file() = default;
+  mapped_file(const mapped_file&) = delete;
+  mapped_file(mapped_file&&);
+  mapped_file& operator=(const mapped_file&) = delete;
+  mapped_file& operator=(mapped_file&&);
+  ~mapped_file();
 
-	mapped_file(int fd); // Does not take ownership of the file descriptor
-	mapped_file(const std::filesystem::path & path);
+  mapped_file(int fd);  // Does not take ownership of the file descriptor
+  mapped_file(const std::filesystem::path& path);
 
-	operator std::span<const std::byte>() const
-	{
-		return bytes;
-	}
+  operator std::span<const std::byte>() const {
+    return bytes;
+  }
 
-	operator std::string_view() const
-	{
-		return {reinterpret_cast<const char *>(bytes.data()), bytes.size_bytes()};
-	}
+  operator std::string_view() const {
+    return {reinterpret_cast<const char*>(bytes.data()), bytes.size_bytes()};
+  }
 
-	const std::byte * data() const
-	{
-		return bytes.data();
-	}
+  const std::byte* data() const {
+    return bytes.data();
+  }
 
-	size_t size() const
-	{
-		return bytes.size();
-	}
+  size_t size() const {
+    return bytes.size();
+  }
 };
-} // namespace utils
+}  // namespace utils

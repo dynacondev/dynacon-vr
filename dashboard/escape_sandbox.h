@@ -18,41 +18,38 @@
 
 #pragma once
 
-#include "utils/flatpak.h"
 #include <QProcess>
 #include <string>
 
+#include "utils/flatpak.h"
+
 template <typename U, typename... Args>
-std::unique_ptr<QProcess> escape_sandbox(U && executable, Args &&... args_orig)
-{
-	auto process = std::make_unique<QProcess>();
-	QStringList args;
+std::unique_ptr<QProcess> escape_sandbox(U&& executable, Args&&... args_orig) {
+  auto process = std::make_unique<QProcess>();
+  QStringList args;
 
-	auto to_QString = [](const auto & s) {
-		using T = std::decay_t<std::remove_cv_t<std::remove_reference_t<decltype(s)>>>;
+  auto to_QString = [](const auto& s) {
+    using T = std::decay_t<std::remove_cv_t<std::remove_reference_t<decltype(s)>>>;
 
-		if constexpr (std::is_same_v<T, QString>)
-			return s;
-		if constexpr (std::is_same_v<T, char *>)
-			return s;
-		if constexpr (std::is_same_v<T, std::string>)
-			return QString::fromStdString(s);
-	};
+    if constexpr (std::is_same_v<T, QString>)
+      return s;
+    if constexpr (std::is_same_v<T, char*>)
+      return s;
+    if constexpr (std::is_same_v<T, std::string>)
+      return QString::fromStdString(s);
+  };
 
-	if (wivrn::flatpak_key(wivrn::flatpak::section::session_bus_policy, "org.freedesktop.Flatpak") == "talk")
-	{
-		process->setProgram("flatpak-spawn");
-		args.push_back("--host");
-		args.push_back(to_QString(executable));
-	}
-	else
-	{
-		process->setProgram(to_QString(executable));
-	}
+  if (wivrn::flatpak_key(wivrn::flatpak::section::session_bus_policy, "org.freedesktop.Flatpak") == "talk") {
+    process->setProgram("flatpak-spawn");
+    args.push_back("--host");
+    args.push_back(to_QString(executable));
+  } else {
+    process->setProgram(to_QString(executable));
+  }
 
-	(args.push_back(to_QString(args_orig)), ...);
+  (args.push_back(to_QString(args_orig)), ...);
 
-	process->setArguments(args);
+  process->setArguments(args);
 
-	return process;
+  return process;
 }

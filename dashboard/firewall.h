@@ -18,28 +18,28 @@
 
 #pragma once
 
-#include <QObject>
 #include <QtQml/qqmlregistration.h>
 
-class firewall : public QObject
-{
-public:
-	class Impl;
-	Q_OBJECT
-	QML_NAMED_ELEMENT(Firewall)
-	QML_SINGLETON
+#include <QObject>
 
-	Q_PROPERTY(bool needSetup READ needSetup NOTIFY needSetupChanged)
+class firewall : public QObject {
+ public:
+  class Impl;
+  Q_OBJECT
+  QML_NAMED_ELEMENT(Firewall)
+  QML_SINGLETON
 
-private:
-	std::unique_ptr<Impl> impl;
+  Q_PROPERTY(bool needSetup READ needSetup NOTIFY needSetupChanged)
 
-public:
-	firewall();
-	~firewall();
-	bool needSetup();
-	Q_INVOKABLE void doSetup();
+ private:
+  std::unique_ptr<Impl> impl;
 
-Q_SIGNALS:
-	void needSetupChanged(bool);
+ public:
+  firewall();
+  ~firewall();
+  bool needSetup();
+  Q_INVOKABLE void doSetup();
+
+ Q_SIGNALS:
+  void needSetupChanged(bool);
 };

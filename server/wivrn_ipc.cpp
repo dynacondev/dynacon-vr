@@ -18,11 +18,11 @@
  */
 
 #include "wivrn_ipc.h"
+
 #include "driver/wivrn_connection.h"
 
 std::unique_ptr<wivrn::wivrn_connection> connection;
 
-std::optional<to_monado::packets> receive_from_main()
-{
-	return wivrn_ipc_socket_monado->receive();
+std::optional<to_monado::packets> receive_from_main() {
+  return wivrn_ipc_socket_monado->receive();
 }

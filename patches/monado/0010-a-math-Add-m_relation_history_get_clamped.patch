@@ -15,7 +15,7 @@ index 700f9e7fc..47a61ed6d 100644
 +++ b/src/xrt/auxiliary/math/m_relation_history.cpp
 @@ -84,15 +84,20 @@ m_relation_history_push(struct m_relation_history *rh, struct xrt_space_relation
  }
- 
+
  enum m_relation_history_result
 -m_relation_history_get(const struct m_relation_history *rh,
 -                       int64_t at_timestamp_ns,
@@ -45,9 +45,9 @@ index 700f9e7fc..47a61ed6d 100644
 +			int64_t diff_prediction_ns = MIN(
 +			    static_cast<int64_t>(at_timestamp_ns) - rh->impl.back().timestamp, max_extrapolation_ns);
  			double delta_s = time_ns_to_s(diff_prediction_ns);
- 
+
  			U_LOG_T("Extrapolating %f s past the back of the buffer!", delta_s);
- 
+
  			m_predict_relation(&rh->impl.back().relation, delta_s, out_relation);
 +			if (out_timestamp_ns) {
 +				// We extrapolated to the requested timestamp.
@@ -93,7 +93,7 @@ index 700f9e7fc..47a61ed6d 100644
 +		}
  		*out_relation = result;
  		return M_RELATION_HISTORY_RESULT_INTERPOLATED;
- 
+
 diff --git a/src/xrt/auxiliary/math/m_relation_history.h b/src/xrt/auxiliary/math/m_relation_history.h
 index 86e08ef5e..5aaa94404 100644
 --- a/src/xrt/auxiliary/math/m_relation_history.h
@@ -130,9 +130,8 @@ index 86e08ef5e..5aaa94404 100644
 +{
 +	return m_relation_history_get_clamped(rh, at_timestamp_ns, INT64_MAX, NULL, out_relation);
 +}
- 
+
  /*!
   * Get the latest report in the buffer, if any.
--- 
+--
 2.55.0
-

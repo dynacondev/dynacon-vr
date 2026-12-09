@@ -18,27 +18,27 @@
 
 #pragma once
 
-#include <QObject>
 #include <QtQml/qqmlregistration.h>
 
-class avahi : public QObject
-{
-public:
-	Q_OBJECT
-	QML_NAMED_ELEMENT(Avahi)
-	QML_SINGLETON
+#include <QObject>
 
-	Q_PROPERTY(bool installed READ installed NOTIFY installChanged)
-	Q_PROPERTY(bool running READ running NOTIFY runningChanged)
-	Q_PROPERTY(bool canStart READ canStart CONSTANT)
-public:
-	bool installed();
-	bool running();
+class avahi : public QObject {
+ public:
+  Q_OBJECT
+  QML_NAMED_ELEMENT(Avahi)
+  QML_SINGLETON
 
-	bool canStart();
-	Q_INVOKABLE void start();
+  Q_PROPERTY(bool installed READ installed NOTIFY installChanged)
+  Q_PROPERTY(bool running READ running NOTIFY runningChanged)
+  Q_PROPERTY(bool canStart READ canStart CONSTANT)
+ public:
+  bool installed();
+  bool running();
 
-Q_SIGNALS:
-	void installChanged(bool);
-	void runningChanged(bool);
+  bool canStart();
+  Q_INVOKABLE void start();
+
+ Q_SIGNALS:
+  void installChanged(bool);
+  void runningChanged(bool);
 };

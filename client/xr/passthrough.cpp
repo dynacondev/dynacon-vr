@@ -18,440 +18,397 @@
  */
 
 #include "passthrough.h"
+
+#include <spdlog/spdlog.h>
+
+#include <algorithm>
+#include <cmath>
+
 #include "openxr/openxr.h"
 #include "session.h"
 #include "xr/check.h"
 #include "xr/instance.h"
-#include <algorithm>
-#include <cmath>
-#include <spdlog/spdlog.h>
 
-xr::passthrough_layer_fb::passthrough_layer_fb(instance & inst, session & s, const XrPassthroughLayerCreateInfoFB & info) :
-        handle(inst.get_proc<PFN_xrDestroyPassthroughLayerFB>("xrDestroyPassthroughLayerFB"))
-{
-	PFN_xrCreatePassthroughLayerFB xrCreatePassthroughLayerFB = inst.get_proc<PFN_xrCreatePassthroughLayerFB>("xrCreatePassthroughLayerFB");
-	CHECK_XR(xrCreatePassthroughLayerFB(s, &info, &id));
+xr::passthrough_layer_fb::passthrough_layer_fb(instance& inst, session& s, const XrPassthroughLayerCreateInfoFB& info) : handle(inst.get_proc<PFN_xrDestroyPassthroughLayerFB>("xrDestroyPassthroughLayerFB")) {
+  PFN_xrCreatePassthroughLayerFB xrCreatePassthroughLayerFB = inst.get_proc<PFN_xrCreatePassthroughLayerFB>("xrCreatePassthroughLayerFB");
+  CHECK_XR(xrCreatePassthroughLayerFB(s, &info, &id));
 }
 
-static XrPassthroughFB create_passthrough_fb(xr::instance & inst, xr::session & s)
-{
-	PFN_xrCreatePassthroughFB xrCreatePassthroughFB = inst.get_proc<PFN_xrCreatePassthroughFB>("xrCreatePassthroughFB");
+static XrPassthroughFB create_passthrough_fb(xr::instance& inst, xr::session& s) {
+  PFN_xrCreatePassthroughFB xrCreatePassthroughFB = inst.get_proc<PFN_xrCreatePassthroughFB>("xrCreatePassthroughFB");
 
-	XrPassthroughFB id;
-	XrPassthroughCreateInfoFB info{
-	        .type = XR_TYPE_PASSTHROUGH_CREATE_INFO_FB,
-	        .flags = 0,
-	};
+  XrPassthroughFB id;
+  XrPassthroughCreateInfoFB info{
+      .type = XR_TYPE_PASSTHROUGH_CREATE_INFO_FB,
+      .flags = 0,
+  };
 
-	CHECK_XR(xrCreatePassthroughFB(s, &info, &id));
-	return id;
+  CHECK_XR(xrCreatePassthroughFB(s, &info, &id));
+  return id;
 }
 
-xr::passthrough_fb::passthrough_fb(instance & inst, session & s) :
-        handle(create_passthrough_fb(inst, s), inst.get_proc<PFN_xrDestroyPassthroughFB>("xrDestroyPassthroughFB")),
-        passthrough_layer(inst, s, XrPassthroughLayerCreateInfoFB{
-                                           .type = XR_TYPE_PASSTHROUGH_LAYER_CREATE_INFO_FB,
-                                           .passthrough = id,
-                                           .flags = 0,
-                                           .purpose = XR_PASSTHROUGH_LAYER_PURPOSE_RECONSTRUCTION_FB,
-                                   })
-{
-	xrPassthroughStartFB = inst.get_proc<PFN_xrPassthroughStartFB>("xrPassthroughStartFB");
-	xrPassthroughPauseFB = inst.get_proc<PFN_xrPassthroughPauseFB>("xrPassthroughPauseFB");
-	xrPassthroughLayerPauseFB = inst.get_proc<PFN_xrPassthroughLayerPauseFB>("xrPassthroughLayerPauseFB");
-	xrPassthroughLayerResumeFB = inst.get_proc<PFN_xrPassthroughLayerResumeFB>("xrPassthroughLayerResumeFB");
-	xrPassthroughLayerSetStyleFB = inst.get_proc<PFN_xrPassthroughLayerSetStyleFB>("xrPassthroughLayerSetStyleFB");
+xr::passthrough_fb::passthrough_fb(instance& inst, session& s) : handle(create_passthrough_fb(inst, s), inst.get_proc<PFN_xrDestroyPassthroughFB>("xrDestroyPassthroughFB")),
+                                                                 passthrough_layer(inst, s, XrPassthroughLayerCreateInfoFB{
+                                                                                                .type = XR_TYPE_PASSTHROUGH_LAYER_CREATE_INFO_FB,
+                                                                                                .passthrough = id,
+                                                                                                .flags = 0,
+                                                                                                .purpose = XR_PASSTHROUGH_LAYER_PURPOSE_RECONSTRUCTION_FB,
+                                                                                            }) {
+  xrPassthroughStartFB = inst.get_proc<PFN_xrPassthroughStartFB>("xrPassthroughStartFB");
+  xrPassthroughPauseFB = inst.get_proc<PFN_xrPassthroughPauseFB>("xrPassthroughPauseFB");
+  xrPassthroughLayerPauseFB = inst.get_proc<PFN_xrPassthroughLayerPauseFB>("xrPassthroughLayerPauseFB");
+  xrPassthroughLayerResumeFB = inst.get_proc<PFN_xrPassthroughLayerResumeFB>("xrPassthroughLayerResumeFB");
+  xrPassthroughLayerSetStyleFB = inst.get_proc<PFN_xrPassthroughLayerSetStyleFB>("xrPassthroughLayerSetStyleFB");
 
 #ifdef XR_META_PASSTHROUGH_COLOR_LUT_EXTENSION_NAME
-	if (inst.has_extension(XR_META_PASSTHROUGH_COLOR_LUT_EXTENSION_NAME))
-	{
-		try
-		{
-			xrCreatePassthroughColorLutMETA = inst.get_proc<PFN_xrCreatePassthroughColorLutMETA>("xrCreatePassthroughColorLutMETA");
-			xrDestroyPassthroughColorLutMETA = inst.get_proc<PFN_xrDestroyPassthroughColorLutMETA>("xrDestroyPassthroughColorLutMETA");
-			lut_supported = xrCreatePassthroughColorLutMETA && xrDestroyPassthroughColorLutMETA;
-			if (lut_supported)
-				spdlog::info("Passthrough color LUT functions loaded");
-		}
-		catch (std::exception & e)
-		{
-			spdlog::warn("Passthrough color LUT proc lookup failed: {}", e.what());
-			lut_supported = false;
-		}
-	}
+  if (inst.has_extension(XR_META_PASSTHROUGH_COLOR_LUT_EXTENSION_NAME)) {
+    try {
+      xrCreatePassthroughColorLutMETA = inst.get_proc<PFN_xrCreatePassthroughColorLutMETA>("xrCreatePassthroughColorLutMETA");
+      xrDestroyPassthroughColorLutMETA = inst.get_proc<PFN_xrDestroyPassthroughColorLutMETA>("xrDestroyPassthroughColorLutMETA");
+      lut_supported = xrCreatePassthroughColorLutMETA && xrDestroyPassthroughColorLutMETA;
+      if (lut_supported)
+        spdlog::info("Passthrough color LUT functions loaded");
+    } catch (std::exception& e) {
+      spdlog::warn("Passthrough color LUT proc lookup failed: {}", e.what());
+      lut_supported = false;
+    }
+  }
 #endif
 
-	composition_layer = XrCompositionLayerPassthroughFB{
-	        .type = XR_TYPE_COMPOSITION_LAYER_PASSTHROUGH_FB,
-	        .next = nullptr,
-	        .flags = 0,
-	        .space = XR_NULL_HANDLE,
-	        .layerHandle = passthrough_layer,
-	};
+  composition_layer = XrCompositionLayerPassthroughFB{
+      .type = XR_TYPE_COMPOSITION_LAYER_PASSTHROUGH_FB,
+      .next = nullptr,
+      .flags = 0,
+      .space = XR_NULL_HANDLE,
+      .layerHandle = passthrough_layer,
+  };
 
-	// Pin the flat layer to an explicit default so later style swaps
-	// have a known baseline.
-	{
-		XrPassthroughStyleFB flat_style{
-		        .type = XR_TYPE_PASSTHROUGH_STYLE_FB,
-		        .next = nullptr,
-		        .textureOpacityFactor = 1.0f,
-		        .edgeColor = {0.f, 0.f, 0.f, 0.f},
-		};
-		if (auto res = xrPassthroughLayerSetStyleFB(passthrough_layer, &flat_style); res != XR_SUCCESS)
-			spdlog::warn("Default flat passthrough style failed: {}", (int)res);
-	}
+  // Pin the flat layer to an explicit default so later style swaps
+  // have a known baseline.
+  {
+    XrPassthroughStyleFB flat_style{
+        .type = XR_TYPE_PASSTHROUGH_STYLE_FB,
+        .next = nullptr,
+        .textureOpacityFactor = 1.0f,
+        .edgeColor = {0.f, 0.f, 0.f, 0.f},
+    };
+    if (auto res = xrPassthroughLayerSetStyleFB(passthrough_layer, &flat_style); res != XR_SUCCESS)
+      spdlog::warn("Default flat passthrough style failed: {}", (int)res);
+  }
 
-	start();
+  start();
 }
 
-xr::passthrough_fb::~passthrough_fb()
-{
+xr::passthrough_fb::~passthrough_fb() {
 #ifdef XR_META_PASSTHROUGH_COLOR_LUT_EXTENSION_NAME
-	if (xrDestroyPassthroughColorLutMETA)
-	{
-		for (auto & [key, entry]: lut_cache)
-		{
-			if (entry.handle != XR_NULL_HANDLE)
-				xrDestroyPassthroughColorLutMETA(entry.handle);
-		}
-	}
+  if (xrDestroyPassthroughColorLutMETA) {
+    for (auto& [key, entry] : lut_cache) {
+      if (entry.handle != XR_NULL_HANDLE)
+        xrDestroyPassthroughColorLutMETA(entry.handle);
+    }
+  }
 #endif
-	lut_cache.clear();
+  lut_cache.clear();
 }
 
-namespace
-{
+namespace {
 // Clamp helpers for effect ranges (spec ranges, GUI may overshoot).
-float clamp_opacity(float v)
-{
-	return std::clamp(v, 0.0f, 1.0f);
+float clamp_opacity(float v) {
+  return std::clamp(v, 0.0f, 1.0f);
 }
-float clamp_brightness(float v)
-{
-	return std::clamp(v, -100.0f, 100.0f);
+float clamp_brightness(float v) {
+  return std::clamp(v, -100.0f, 100.0f);
 }
-float clamp_nonneg(float v)
-{
-	return std::max(v, 0.0f);
+float clamp_nonneg(float v) {
+  return std::max(v, 0.0f);
 }
 
-uint8_t clamp_u8(float v)
-{
-	return (uint8_t)std::clamp<int>((int)std::lround(v), 0, 255);
+uint8_t clamp_u8(float v) {
+  return (uint8_t)std::clamp<int>((int)std::lround(v), 0, 255);
 }
 
-std::string lut_key(xr::passthrough_lut_preset preset, uint32_t res)
-{
-	return std::to_string((int)preset) + "_" + std::to_string(res);
+std::string lut_key(xr::passthrough_lut_preset preset, uint32_t res) {
+  return std::to_string((int)preset) + "_" + std::to_string(res);
 }
 
 // LUT data order per spec/docs: lut[(R + G*res + B*res*res)*bytesPerColor],
 // generated b-outer, g-mid, r-inner like Meta's sample.
-std::vector<uint8_t> make_lut_data(xr::passthrough_lut_preset preset, uint32_t res)
-{
-	std::vector<uint8_t> data;
-	data.reserve((size_t)res * res * res * 3);
-	for (uint32_t b = 0; b < res; b++)
-	{
-		for (uint32_t g = 0; g < res; g++)
-		{
-			for (uint32_t r = 0; r < res; r++)
-			{
-				float rn = res > 1 ? (float)r / (float)(res - 1) : 0;
-				float gn = res > 1 ? (float)g / (float)(res - 1) : 0;
-				float bn = res > 1 ? (float)b / (float)(res - 1) : 0;
-				float in_r = rn * 255.0f, in_g = gn * 255.0f, in_b = bn * 255.0f;
-				float o_r = in_r, o_g = in_g, o_b = in_b;
-				switch (preset)
-				{
-					case xr::passthrough_lut_preset::identity:
-						break;
-					case xr::passthrough_lut_preset::sepia:
-						o_r = 0.393f * in_r + 0.769f * in_g + 0.189f * in_b;
-						o_g = 0.349f * in_r + 0.686f * in_g + 0.168f * in_b;
-						o_b = 0.272f * in_r + 0.534f * in_g + 0.131f * in_b;
-						break;
-					case xr::passthrough_lut_preset::invert:
-						o_r = 255.0f - in_r;
-						o_g = 255.0f - in_g;
-						o_b = 255.0f - in_b;
-						break;
-					case xr::passthrough_lut_preset::high_contrast:
-						o_r = (in_r - 128.0f) * 1.8f + 128.0f;
-						o_g = (in_g - 128.0f) * 1.8f + 128.0f;
-						o_b = (in_b - 128.0f) * 1.8f + 128.0f;
-						break;
-					case xr::passthrough_lut_preset::night_vision: {
-						float lum = 0.299f * in_r + 0.587f * in_g + 0.114f * in_b;
-						o_r = lum * 0.2f;
-						o_g = std::min(255.0f, lum * 1.2f);
-						o_b = lum * 0.2f;
-						break;
-					}
-				}
-				data.push_back(clamp_u8(o_r));
-				data.push_back(clamp_u8(o_g));
-				data.push_back(clamp_u8(o_b));
-			}
-		}
-	}
-	return data;
+std::vector<uint8_t> make_lut_data(xr::passthrough_lut_preset preset, uint32_t res) {
+  std::vector<uint8_t> data;
+  data.reserve((size_t)res * res * res * 3);
+  for (uint32_t b = 0; b < res; b++) {
+    for (uint32_t g = 0; g < res; g++) {
+      for (uint32_t r = 0; r < res; r++) {
+        float rn = res > 1 ? (float)r / (float)(res - 1) : 0;
+        float gn = res > 1 ? (float)g / (float)(res - 1) : 0;
+        float bn = res > 1 ? (float)b / (float)(res - 1) : 0;
+        float in_r = rn * 255.0f, in_g = gn * 255.0f, in_b = bn * 255.0f;
+        float o_r = in_r, o_g = in_g, o_b = in_b;
+        switch (preset) {
+          case xr::passthrough_lut_preset::identity:
+            break;
+          case xr::passthrough_lut_preset::sepia:
+            o_r = 0.393f * in_r + 0.769f * in_g + 0.189f * in_b;
+            o_g = 0.349f * in_r + 0.686f * in_g + 0.168f * in_b;
+            o_b = 0.272f * in_r + 0.534f * in_g + 0.131f * in_b;
+            break;
+          case xr::passthrough_lut_preset::invert:
+            o_r = 255.0f - in_r;
+            o_g = 255.0f - in_g;
+            o_b = 255.0f - in_b;
+            break;
+          case xr::passthrough_lut_preset::high_contrast:
+            o_r = (in_r - 128.0f) * 1.8f + 128.0f;
+            o_g = (in_g - 128.0f) * 1.8f + 128.0f;
+            o_b = (in_b - 128.0f) * 1.8f + 128.0f;
+            break;
+          case xr::passthrough_lut_preset::night_vision: {
+            float lum = 0.299f * in_r + 0.587f * in_g + 0.114f * in_b;
+            o_r = lum * 0.2f;
+            o_g = std::min(255.0f, lum * 1.2f);
+            o_b = lum * 0.2f;
+            break;
+          }
+        }
+        data.push_back(clamp_u8(o_r));
+        data.push_back(clamp_u8(o_g));
+        data.push_back(clamp_u8(o_b));
+      }
+    }
+  }
+  return data;
 }
 
-void fill_mono_rgba(xr::passthrough_mono_preset preset, XrColor4f out[256])
-{
-	for (int i = 0; i < 256; i++)
-	{
-		float t = (float)i / 255.0f;
-		switch (preset)
-		{
-			case xr::passthrough_mono_preset::gray:
-				out[i] = {t, t, t, 1.0f};
-				break;
-			case xr::passthrough_mono_preset::thermal: {
-				// 4-stop thermal: deep blue -> red -> orange -> pale yellow
-				float r, g, b;
-				if (t < 0.33f)
-				{
-					float k = t / 0.33f;
-					r = 0.1f + 0.7f * k;
-					g = 0.0f + 0.1f * k;
-					b = 0.4f * (1.0f - k) + 0.1f * k;
-				}
-				else if (t < 0.66f)
-				{
-					float k = (t - 0.33f) / 0.33f;
-					r = 0.8f + 0.2f * k;
-					g = 0.1f + 0.5f * k;
-					b = 0.1f * (1.0f - k);
-				}
-				else
-				{
-					float k = (t - 0.66f) / 0.34f;
-					r = 1.0f;
-					g = 0.6f + 0.4f * k;
-					b = 0.0f + 0.8f * k;
-				}
-				out[i] = {r, g, b, 1.0f};
-				break;
-			}
-			case xr::passthrough_mono_preset::posterize: {
-				int level = (i * 4) / 256; // 0..3
-				static const float cols[4][3] = {{0, 0, 0}, {0.2f, 0.4f, 1.0f}, {1.0f, 0.55f, 0.1f}, {1, 1, 1}};
-				out[i] = {cols[level][0], cols[level][1], cols[level][2], 1.0f};
-				break;
-			}
-			default:
-				// Unreachable via the GUI (combo/stepper only emit valid
-				// presets); fall back to gray rather than leaving garbage.
-				out[i] = {t, t, t, 1.0f};
-				break;
-		}
-	}
+void fill_mono_rgba(xr::passthrough_mono_preset preset, XrColor4f out[256]) {
+  for (int i = 0; i < 256; i++) {
+    float t = (float)i / 255.0f;
+    switch (preset) {
+      case xr::passthrough_mono_preset::gray:
+        out[i] = {t, t, t, 1.0f};
+        break;
+      case xr::passthrough_mono_preset::thermal: {
+        // 4-stop thermal: deep blue -> red -> orange -> pale yellow
+        float r, g, b;
+        if (t < 0.33f) {
+          float k = t / 0.33f;
+          r = 0.1f + 0.7f * k;
+          g = 0.0f + 0.1f * k;
+          b = 0.4f * (1.0f - k) + 0.1f * k;
+        } else if (t < 0.66f) {
+          float k = (t - 0.33f) / 0.33f;
+          r = 0.8f + 0.2f * k;
+          g = 0.1f + 0.5f * k;
+          b = 0.1f * (1.0f - k);
+        } else {
+          float k = (t - 0.66f) / 0.34f;
+          r = 1.0f;
+          g = 0.6f + 0.4f * k;
+          b = 0.0f + 0.8f * k;
+        }
+        out[i] = {r, g, b, 1.0f};
+        break;
+      }
+      case xr::passthrough_mono_preset::posterize: {
+        int level = (i * 4) / 256;  // 0..3
+        static const float cols[4][3] = {{0, 0, 0}, {0.2f, 0.4f, 1.0f}, {1.0f, 0.55f, 0.1f}, {1, 1, 1}};
+        out[i] = {cols[level][0], cols[level][1], cols[level][2], 1.0f};
+        break;
+      }
+      default:
+        // Unreachable via the GUI (combo/stepper only emit valid
+        // presets); fall back to gray rather than leaving garbage.
+        out[i] = {t, t, t, 1.0f};
+        break;
+    }
+  }
 }
-} // namespace
+}  // namespace
 
-XrPassthroughColorLutMETA xr::passthrough_fb::get_or_create_lut(passthrough_lut_preset preset, uint32_t resolution)
-{
+XrPassthroughColorLutMETA xr::passthrough_fb::get_or_create_lut(passthrough_lut_preset preset, uint32_t resolution) {
 #ifdef XR_META_PASSTHROUGH_COLOR_LUT_EXTENSION_NAME
-	if (!lut_supported || !xrCreatePassthroughColorLutMETA)
-		return XR_NULL_HANDLE;
-	std::string key = lut_key(preset, resolution);
-	if (auto it = lut_cache.find(key); it != lut_cache.end() && it->second.handle != XR_NULL_HANDLE)
-		return it->second.handle;
+  if (!lut_supported || !xrCreatePassthroughColorLutMETA)
+    return XR_NULL_HANDLE;
+  std::string key = lut_key(preset, resolution);
+  if (auto it = lut_cache.find(key); it != lut_cache.end() && it->second.handle != XR_NULL_HANDLE)
+    return it->second.handle;
 
-	std::vector<uint8_t> data = make_lut_data(preset, resolution);
-	XrPassthroughColorLutDataMETA lut_data{
-	        .bufferSize = (uint32_t)data.size(),
-	        .buffer = data.data(),
-	};
-	XrPassthroughColorLutCreateInfoMETA create_info{
-	        .type = XR_TYPE_PASSTHROUGH_COLOR_LUT_CREATE_INFO_META,
-	        .next = nullptr,
-	        .channels = XR_PASSTHROUGH_COLOR_LUT_CHANNELS_RGB_META,
-	        .resolution = resolution,
-	        .data = lut_data,
-	};
-	XrPassthroughColorLutMETA handle = XR_NULL_HANDLE;
-	XrResult res = xrCreatePassthroughColorLutMETA(id, &create_info, &handle);
-	if (res != XR_SUCCESS)
-	{
-		spdlog::warn("xrCreatePassthroughColorLutMETA failed (preset {} res {}): {}", (int)preset, resolution, (int)res);
-		return XR_NULL_HANDLE;
-	}
-	lut_cache[key] = lut_entry{.handle = handle, .data = std::move(data), .resolution = resolution};
-	spdlog::info("Created passthrough color LUT preset {} res {}", (int)preset, resolution);
-	return handle;
+  std::vector<uint8_t> data = make_lut_data(preset, resolution);
+  XrPassthroughColorLutDataMETA lut_data{
+      .bufferSize = (uint32_t)data.size(),
+      .buffer = data.data(),
+  };
+  XrPassthroughColorLutCreateInfoMETA create_info{
+      .type = XR_TYPE_PASSTHROUGH_COLOR_LUT_CREATE_INFO_META,
+      .next = nullptr,
+      .channels = XR_PASSTHROUGH_COLOR_LUT_CHANNELS_RGB_META,
+      .resolution = resolution,
+      .data = lut_data,
+  };
+  XrPassthroughColorLutMETA handle = XR_NULL_HANDLE;
+  XrResult res = xrCreatePassthroughColorLutMETA(id, &create_info, &handle);
+  if (res != XR_SUCCESS) {
+    spdlog::warn("xrCreatePassthroughColorLutMETA failed (preset {} res {}): {}", (int)preset, resolution, (int)res);
+    return XR_NULL_HANDLE;
+  }
+  lut_cache[key] = lut_entry{.handle = handle, .data = std::move(data), .resolution = resolution};
+  spdlog::info("Created passthrough color LUT preset {} res {}", (int)preset, resolution);
+  return handle;
 #else
-	(void)preset;
-	(void)resolution;
-	return XR_NULL_HANDLE;
+  (void)preset;
+  (void)resolution;
+  return XR_NULL_HANDLE;
 #endif
 }
 
-void xr::passthrough_fb::apply_style(const passthrough_effects & fx)
-{
-	// Demo off: pristine passthrough regardless of the other fields, so
-	// unchecking the toggle (while passthrough stays live for another
-	// reason, e.g. a fiducial map) always restores the exact previous
-	// state instead of stranding the last demo values with no UI path back.
-	passthrough_effects v = fx;
-	if (not v.enabled)
-	{
-		v.opacity = 1.0f;
-		v.edge_alpha = 0.0f;
-		v.brightness = 0.0f;
-		v.contrast = 1.0f;
-		v.saturation = 1.0f;
-		v.mode = passthrough_effect_mode::off;
-	}
+void xr::passthrough_fb::apply_style(const passthrough_effects& fx) {
+  // Demo off: pristine passthrough regardless of the other fields, so
+  // unchecking the toggle (while passthrough stays live for another
+  // reason, e.g. a fiducial map) always restores the exact previous
+  // state instead of stranding the last demo values with no UI path back.
+  passthrough_effects v = fx;
+  if (not v.enabled) {
+    v.opacity = 1.0f;
+    v.edge_alpha = 0.0f;
+    v.brightness = 0.0f;
+    v.contrast = 1.0f;
+    v.saturation = 1.0f;
+    v.mode = passthrough_effect_mode::off;
+  }
 
-	float opacity = clamp_opacity(v.opacity);
-	XrColor4f edge{v.edge_r, v.edge_g, v.edge_b, clamp_opacity(v.edge_alpha)};
+  float opacity = clamp_opacity(v.opacity);
+  XrColor4f edge{v.edge_r, v.edge_g, v.edge_b, clamp_opacity(v.edge_alpha)};
 
-	XrPassthroughStyleFB style{
-	        .type = XR_TYPE_PASSTHROUGH_STYLE_FB,
-	        .next = nullptr,
-	        .textureOpacityFactor = opacity,
-	        .edgeColor = edge,
-	};
+  XrPassthroughStyleFB style{
+      .type = XR_TYPE_PASSTHROUGH_STYLE_FB,
+      .next = nullptr,
+      .textureOpacityFactor = opacity,
+      .edgeColor = edge,
+  };
 
-	XrPassthroughBrightnessContrastSaturationFB bcs{
-	        .type = XR_TYPE_PASSTHROUGH_BRIGHTNESS_CONTRAST_SATURATION_FB,
-	        .next = nullptr,
-	        .brightness = clamp_brightness(v.brightness),
-	        .contrast = clamp_nonneg(v.contrast),
-	        .saturation = clamp_nonneg(v.saturation),
-	};
+  XrPassthroughBrightnessContrastSaturationFB bcs{
+      .type = XR_TYPE_PASSTHROUGH_BRIGHTNESS_CONTRAST_SATURATION_FB,
+      .next = nullptr,
+      .brightness = clamp_brightness(v.brightness),
+      .contrast = clamp_nonneg(v.contrast),
+      .saturation = clamp_nonneg(v.saturation),
+  };
 
-	XrPassthroughColorMapMonoToRgbaFB mono{
-	        .type = XR_TYPE_PASSTHROUGH_COLOR_MAP_MONO_TO_RGBA_FB,
-	        .next = nullptr,
-	        .textureColorMap = {},
-	};
-	XrPassthroughColorMapLutMETA lut{
-	        .type = XR_TYPE_PASSTHROUGH_COLOR_MAP_LUT_META,
-	        .next = nullptr,
-	        .colorLut = XR_NULL_HANDLE,
-	        .weight = 0.0f,
-	};
-	XrPassthroughColorMapInterpolatedLutMETA interp{
-	        .type = XR_TYPE_PASSTHROUGH_COLOR_MAP_INTERPOLATED_LUT_META,
-	        .next = nullptr,
-	        .sourceColorLut = XR_NULL_HANDLE,
-	        .targetColorLut = XR_NULL_HANDLE,
-	        .weight = 0.0f,
-	};
+  XrPassthroughColorMapMonoToRgbaFB mono{
+      .type = XR_TYPE_PASSTHROUGH_COLOR_MAP_MONO_TO_RGBA_FB,
+      .next = nullptr,
+      .textureColorMap = {},
+  };
+  XrPassthroughColorMapLutMETA lut{
+      .type = XR_TYPE_PASSTHROUGH_COLOR_MAP_LUT_META,
+      .next = nullptr,
+      .colorLut = XR_NULL_HANDLE,
+      .weight = 0.0f,
+  };
+  XrPassthroughColorMapInterpolatedLutMETA interp{
+      .type = XR_TYPE_PASSTHROUGH_COLOR_MAP_INTERPOLATED_LUT_META,
+      .next = nullptr,
+      .sourceColorLut = XR_NULL_HANDLE,
+      .targetColorLut = XR_NULL_HANDLE,
+      .weight = 0.0f,
+  };
 
-	// Only one color struct may be chained; mode selects it.
-	switch (v.mode)
-	{
-		case passthrough_effect_mode::off:
-			break;
-		case passthrough_effect_mode::bcs:
-			style.next = &bcs;
-			break;
-		case passthrough_effect_mode::mono_rgba:
-			fill_mono_rgba(v.mono_preset, mono.textureColorMap);
-			style.next = &mono;
-			break;
-		case passthrough_effect_mode::lut: {
+  // Only one color struct may be chained; mode selects it.
+  switch (v.mode) {
+    case passthrough_effect_mode::off:
+      break;
+    case passthrough_effect_mode::bcs:
+      style.next = &bcs;
+      break;
+    case passthrough_effect_mode::mono_rgba:
+      fill_mono_rgba(v.mono_preset, mono.textureColorMap);
+      style.next = &mono;
+      break;
+    case passthrough_effect_mode::lut: {
 #ifdef XR_META_PASSTHROUGH_COLOR_LUT_EXTENSION_NAME
-			if (!lut_supported)
-			{
-				if (!lut_warn_once)
-				{
-					lut_warn_once = true;
-					spdlog::warn("Passthrough LUT requested but XR_META_passthrough_color_lut not available, ignoring");
-				}
-				break;
-			}
-			XrPassthroughColorLutMETA h = get_or_create_lut(v.lut_preset, 32);
-			if (h == XR_NULL_HANDLE)
-				break;
-			lut.colorLut = h;
-			lut.weight = clamp_opacity(v.lut_weight);
-			style.next = &lut;
+      if (!lut_supported) {
+        if (!lut_warn_once) {
+          lut_warn_once = true;
+          spdlog::warn("Passthrough LUT requested but XR_META_passthrough_color_lut not available, ignoring");
+        }
+        break;
+      }
+      XrPassthroughColorLutMETA h = get_or_create_lut(v.lut_preset, 32);
+      if (h == XR_NULL_HANDLE)
+        break;
+      lut.colorLut = h;
+      lut.weight = clamp_opacity(v.lut_weight);
+      style.next = &lut;
 #else
-			break;
+      break;
 #endif
-			break;
-		}
-		case passthrough_effect_mode::interpolated_lut: {
+      break;
+    }
+    case passthrough_effect_mode::interpolated_lut: {
 #ifdef XR_META_PASSTHROUGH_COLOR_LUT_EXTENSION_NAME
-			if (!lut_supported)
-			{
-				if (!lut_warn_once)
-				{
-					lut_warn_once = true;
-					spdlog::warn("Passthrough interpolated LUT requested but LUT ext not available, ignoring");
-				}
-				break;
-			}
-			XrPassthroughColorLutMETA ha = get_or_create_lut(v.lut_preset, 32);
-			XrPassthroughColorLutMETA hb = get_or_create_lut(v.lut_preset_b, 32);
-			if (ha == XR_NULL_HANDLE || hb == XR_NULL_HANDLE)
-				break;
-			interp.sourceColorLut = ha;
-			interp.targetColorLut = hb;
-			interp.weight = clamp_opacity(v.lut_mix);
-			style.next = &interp;
-			break;
+      if (!lut_supported) {
+        if (!lut_warn_once) {
+          lut_warn_once = true;
+          spdlog::warn("Passthrough interpolated LUT requested but LUT ext not available, ignoring");
+        }
+        break;
+      }
+      XrPassthroughColorLutMETA ha = get_or_create_lut(v.lut_preset, 32);
+      XrPassthroughColorLutMETA hb = get_or_create_lut(v.lut_preset_b, 32);
+      if (ha == XR_NULL_HANDLE || hb == XR_NULL_HANDLE)
+        break;
+      interp.sourceColorLut = ha;
+      interp.targetColorLut = hb;
+      interp.weight = clamp_opacity(v.lut_mix);
+      style.next = &interp;
+      break;
 #else
-			break;
+      break;
 #endif
-		}
-	}
+    }
+  }
 
-	auto apply_one = [&](XrPassthroughLayerFB layer, const char * name) {
-		XrResult res = xrPassthroughLayerSetStyleFB(layer, &style);
-		if (res != XR_SUCCESS)
-			spdlog::warn("xrPassthroughLayerSetStyleFB({}) failed mode={}: {}", name, (int)v.mode, (int)res);
-		else
-			spdlog::debug("Passthrough style {}: opacity {:.2f} edge_a {:.2f} mode {}", name, opacity, (double)edge.a, (int)v.mode);
-	};
-	apply_one(passthrough_layer, "flat");
+  auto apply_one = [&](XrPassthroughLayerFB layer, const char* name) {
+    XrResult res = xrPassthroughLayerSetStyleFB(layer, &style);
+    if (res != XR_SUCCESS)
+      spdlog::warn("xrPassthroughLayerSetStyleFB({}) failed mode={}: {}", name, (int)v.mode, (int)res);
+    else
+      spdlog::debug("Passthrough style {}: opacity {:.2f} edge_a {:.2f} mode {}", name, opacity, (double)edge.a, (int)v.mode);
+  };
+  apply_one(passthrough_layer, "flat");
 }
 
-void xr::passthrough_fb::set_effects(const passthrough_effects & fx)
-{
-	apply_style(fx);
+void xr::passthrough_fb::set_effects(const passthrough_effects& fx) {
+  apply_style(fx);
 }
 
-void xr::passthrough_fb::start()
-{
-	CHECK_XR(xrPassthroughStartFB(id));
-	CHECK_XR(xrPassthroughLayerResumeFB(passthrough_layer));
+void xr::passthrough_fb::start() {
+  CHECK_XR(xrPassthroughStartFB(id));
+  CHECK_XR(xrPassthroughLayerResumeFB(passthrough_layer));
 }
 
-void xr::passthrough_fb::pause()
-{
-	CHECK_XR(xrPassthroughLayerPauseFB(passthrough_layer));
-	CHECK_XR(xrPassthroughPauseFB(id));
+void xr::passthrough_fb::pause() {
+  CHECK_XR(xrPassthroughLayerPauseFB(passthrough_layer));
+  CHECK_XR(xrPassthroughPauseFB(id));
 }
 
-xr::passthrough_htc::passthrough_htc(instance & inst, session & s) :
-        handle(inst.get_proc<PFN_xrDestroyPassthroughHTC>("xrDestroyPassthroughHTC"))
-{
-	PFN_xrCreatePassthroughHTC xrCreatePassthroughHTC = inst.get_proc<PFN_xrCreatePassthroughHTC>("xrCreatePassthroughHTC");
+xr::passthrough_htc::passthrough_htc(instance& inst, session& s) : handle(inst.get_proc<PFN_xrDestroyPassthroughHTC>("xrDestroyPassthroughHTC")) {
+  PFN_xrCreatePassthroughHTC xrCreatePassthroughHTC = inst.get_proc<PFN_xrCreatePassthroughHTC>("xrCreatePassthroughHTC");
 
-	XrPassthroughCreateInfoHTC info{
-	        .type = XR_TYPE_PASSTHROUGH_CREATE_INFO_HTC,
-	        .form = XR_PASSTHROUGH_FORM_PLANAR_HTC,
-	};
+  XrPassthroughCreateInfoHTC info{
+      .type = XR_TYPE_PASSTHROUGH_CREATE_INFO_HTC,
+      .form = XR_PASSTHROUGH_FORM_PLANAR_HTC,
+  };
 
-	CHECK_XR(xrCreatePassthroughHTC(s, &info, &id));
+  CHECK_XR(xrCreatePassthroughHTC(s, &info, &id));
 
-	composition_layer = XrCompositionLayerPassthroughHTC{
-	        .type = XR_TYPE_COMPOSITION_LAYER_PASSTHROUGH_HTC,
-	        .layerFlags = 0,
-	        .space = XR_NULL_HANDLE,
-	        .passthrough = id,
-	        .color = {
-	                .type = XR_TYPE_PASSTHROUGH_COLOR_HTC,
-	                .alpha = 1,
-	        },
-	};
+  composition_layer = XrCompositionLayerPassthroughHTC{
+      .type = XR_TYPE_COMPOSITION_LAYER_PASSTHROUGH_HTC,
+      .layerFlags = 0,
+      .space = XR_NULL_HANDLE,
+      .passthrough = id,
+      .color = {
+          .type = XR_TYPE_PASSTHROUGH_COLOR_HTC,
+          .alpha = 1,
+      },
+  };
 }
-

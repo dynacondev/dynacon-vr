@@ -36,11 +36,11 @@
 #include "magic_enum.hpp"
 
 #if !defined(MAGIC_ENUM_NO_EXCEPTION) && (defined(__cpp_exceptions) || defined(__EXCEPTIONS) || defined(_CPPUNWIND))
-#  include <stdexcept>
-#  define MAGIC_ENUM_THROW(...) throw (__VA_ARGS__)
+#include <stdexcept>
+#define MAGIC_ENUM_THROW(...) throw(__VA_ARGS__)
 #else
-#  include <cstdlib>
-#  define MAGIC_ENUM_THROW(...) std::abort()
+#include <cstdlib>
+#define MAGIC_ENUM_THROW(...) std::abort()
 #endif
 
 namespace magic_enum::containers {
@@ -174,12 +174,12 @@ class indexing {
 
 template <typename E, typename Cmp>
 class indexing<E, Cmp, std::enable_if_t<std::is_enum_v<std::decay_t<E>> && (std::is_same_v<Cmp, std::less<E>> || std::is_same_v<Cmp, std::less<>>)>> {
-   static constexpr auto& values = enum_values<E>();
+  static constexpr auto& values = enum_values<E>();
 
  public:
-   [[nodiscard]] static constexpr const E* begin() noexcept { return values.data(); }
+  [[nodiscard]] static constexpr const E* begin() noexcept { return values.data(); }
 
-   [[nodiscard]] static constexpr const E* end() noexcept { return values.data() + values.size(); }
+  [[nodiscard]] static constexpr const E* end() noexcept { return values.data() + values.size(); }
 
   [[nodiscard]] static constexpr const E* it(std::size_t i) noexcept { return values.data() + i; }
 
@@ -217,10 +217,10 @@ struct name_sort_impl<void, Cmp> {
   [[nodiscard]] constexpr std::enable_if_t<
       // at least one of need to be an enum type
       (std::is_enum_v<std::decay_t<E1>> || std::is_enum_v<std::decay_t<E2>>) &&
-      // if both is enum, only accept if the same enum
-      (!std::is_enum_v<std::decay_t<E1>> || !std::is_enum_v<std::decay_t<E2>> || std::is_same_v<E1, E2>) &&
-      // is invocable with comparator
-      (std::is_invocable_r_v<bool, FullCmp<>, std::conditional_t<std::is_enum_v<std::decay_t<E1>>, string_view, E1>, std::conditional_t<std::is_enum_v<std::decay_t<E2>>, string_view, E2>>),
+          // if both is enum, only accept if the same enum
+          (!std::is_enum_v<std::decay_t<E1>> || !std::is_enum_v<std::decay_t<E2>> || std::is_same_v<E1, E2>) &&
+          // is invocable with comparator
+          (std::is_invocable_r_v<bool, FullCmp<>, std::conditional_t<std::is_enum_v<std::decay_t<E1>>, string_view, E1>, std::conditional_t<std::is_enum_v<std::decay_t<E2>>, string_view, E2>>),
       bool>
   operator()(E1 e1, E2 e2) const noexcept {
     using D1 = std::decay_t<E1>;
@@ -306,7 +306,7 @@ struct FilteredIterator {
   [[nodiscard]] friend constexpr bool operator!=(const FilteredIterator& lhs, const FilteredIterator& rhs) { return lhs.current != rhs.current; }
 };
 
-} // namespace detail
+}  // namespace detail
 
 template <typename E = void>
 using name_less = detail::name_sort_impl<E>;
@@ -331,7 +331,7 @@ template <typename E, typename V, typename Index = default_indexing<E>>
 struct array {
   static_assert(std::is_enum_v<E>);
   static_assert(std::is_trivially_constructible_v<Index>);
-  static_assert(enum_count<E>() == 0 || Index::at(enum_values<E>().front())); // check Index is constexpr
+  static_assert(enum_count<E>() == 0 || Index::at(enum_values<E>().front()));  // check Index is constexpr
 
   using index_type = Index;
   using container_type = std::array<V, enum_count<E>()>;
@@ -451,11 +451,11 @@ constexpr array<E, std::remove_cv_t<T>> to_array_impl(T (&a)[N], std::index_sequ
 }
 
 template <typename E, typename T, std::size_t N, std::size_t... I>
-constexpr array<E, std::remove_cv_t<T>> to_array_impl(T(&&a)[N], std::index_sequence<I...>) {
+constexpr array<E, std::remove_cv_t<T>> to_array_impl(T (&&a)[N], std::index_sequence<I...>) {
   return {{std::move(a[I])...}};
 }
 
-} // namespace detail
+}  // namespace detail
 
 template <typename E, typename T, std::size_t N>
 constexpr std::enable_if_t<(enum_count<E>() == N), array<E, std::remove_cv_t<T>>> to_array(T (&a)[N]) {
@@ -463,7 +463,7 @@ constexpr std::enable_if_t<(enum_count<E>() == N), array<E, std::remove_cv_t<T>>
 }
 
 template <typename E, typename T, std::size_t N>
-constexpr std::enable_if_t<(enum_count<E>() == N), array<E, std::remove_cv_t<T>>> to_array(T(&&a)[N]) {
+constexpr std::enable_if_t<(enum_count<E>() == N), array<E, std::remove_cv_t<T>>> to_array(T (&&a)[N]) {
   return detail::to_array_impl<E>(std::move(a), std::make_index_sequence<N>{});
 }
 
@@ -481,12 +481,12 @@ template <typename E, typename Index = default_indexing<E>>
 class bitset {
   static_assert(std::is_enum_v<E>);
   static_assert(std::is_trivially_constructible_v<Index>);
-  static_assert(enum_count<E>() == 0 || Index::at(enum_values<E>().front())); // check Index is constexpr
+  static_assert(enum_count<E>() == 0 || Index::at(enum_values<E>().front()));  // check Index is constexpr
 
-  using base_type = std::conditional_t<enum_count<E>() <= 8,  std::uint_least8_t,
-                    std::conditional_t<enum_count<E>() <= 16, std::uint_least16_t,
-                    std::conditional_t<enum_count<E>() <= 32, std::uint_least32_t,
-                                                              std::uint_least64_t>>>;
+  using base_type = std::conditional_t<enum_count<E>() <= 8, std::uint_least8_t,
+                                       std::conditional_t<enum_count<E>() <= 16, std::uint_least16_t,
+                                                          std::conditional_t<enum_count<E>() <= 32, std::uint_least32_t,
+                                                                             std::uint_least64_t>>>;
 
   static constexpr std::size_t bits_per_base = sizeof(base_type) * 8;
   static constexpr std::size_t base_type_count = (enum_count<E>() > 0 ? (enum_count<E>() - 1) / bits_per_base + 1 : 0);
@@ -1165,6 +1165,6 @@ constexpr std::enable_if_t<std::is_same_v<decltype(Enum), E> && enum_contains(En
   return std::move(a[Enum]);
 }
 
-} // namespace magic_enum::containers
+}  // namespace magic_enum::containers
 
-#endif // NEARGYE_MAGIC_ENUM_CONTAINERS_HPP
+#endif  // NEARGYE_MAGIC_ENUM_CONTAINERS_HPP

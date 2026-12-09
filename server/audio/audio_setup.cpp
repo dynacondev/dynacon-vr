@@ -27,17 +27,16 @@
 #endif
 
 std::unique_ptr<wivrn::audio_device> wivrn::audio_device::create(
-        const std::string & source_name,
-        const std::string & source_description,
-        const std::string & sink_name,
-        const std::string & sink_description,
-        const wivrn::from_headset::headset_info_packet & info,
-        wivrn::wivrn_session & session)
-{
+    const std::string& source_name,
+    const std::string& source_description,
+    const std::string& sink_name,
+    const std::string& sink_description,
+    const wivrn::from_headset::headset_info_packet& info,
+    wivrn::wivrn_session& session) {
 #if WIVRN_USE_PIPEWIRE
-	if (auto res = create_pipewire_handle(source_name, source_description, sink_name, sink_description, info, session))
-		return res;
+  if (auto res = create_pipewire_handle(source_name, source_description, sink_name, sink_description, info, session))
+    return res;
 #endif
-	U_LOG_W("No audio backend available");
-	return nullptr;
+  U_LOG_W("No audio backend available");
+  return nullptr;
 }

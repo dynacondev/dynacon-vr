@@ -21,32 +21,32 @@
 #include <memory>
 
 #ifdef __ANDROID__
-#include "android/jnipp.h"
 #include <mutex>
+
+#include "android/jnipp.h"
 #endif
 
-class wifi_lock : public std::enable_shared_from_this<wifi_lock>
-{
+class wifi_lock : public std::enable_shared_from_this<wifi_lock> {
 #ifdef __ANDROID__
-	std::mutex mutex;
-	jni::object<"android/net/wifi/WifiManager$MulticastLock"> multicast_;
-	jni::object<"android/net/wifi/WifiManager$WifiLock"> wifi_;
-	wifi_lock(decltype(multicast_), decltype(wifi_));
+  std::mutex mutex;
+  jni::object<"android/net/wifi/WifiManager$MulticastLock"> multicast_;
+  jni::object<"android/net/wifi/WifiManager$WifiLock"> wifi_;
+  wifi_lock(decltype(multicast_), decltype(wifi_));
 
-	void print_wifi();
-	void print_multicast();
+  void print_wifi();
+  void print_multicast();
 
-	std::weak_ptr<void> multicast_weak;
-	std::weak_ptr<void> wifi_weak;
+  std::weak_ptr<void> multicast_weak;
+  std::weak_ptr<void> wifi_weak;
 
-public:
-	static std::shared_ptr<wifi_lock> make_wifi_lock(jobject activity);
+ public:
+  static std::shared_ptr<wifi_lock> make_wifi_lock(jobject activity);
 #endif
 
-public:
-	using multicast = std::shared_ptr<void>;
-	using wifi = std::shared_ptr<void>;
+ public:
+  using multicast = std::shared_ptr<void>;
+  using wifi = std::shared_ptr<void>;
 
-	multicast get_multicast_lock();
-	wifi get_wifi_lock();
+  multicast get_multicast_lock();
+  wifi get_wifi_lock();
 };

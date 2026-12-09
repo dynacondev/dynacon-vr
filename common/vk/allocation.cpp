@@ -19,80 +19,75 @@
 
 #include "allocation.h"
 
-#include "vk/check.h"
-
-#include "vulkan/vulkan_raii.hpp"
-#include <utility>
 #include <vk_mem_alloc.h>
 
+#include <utility>
+
+#include "vk/check.h"
+#include "vulkan/vulkan_raii.hpp"
+
 std::pair<vk::raii::Buffer, VmaAllocation> basic_allocation_traits<vk::Buffer>::create(
-        vk::raii::Device & device,
-        const CreateInfo & buffer_info,
-        const VmaAllocationCreateInfo & alloc_info)
-{
-	VmaAllocator allocator = vk_allocator::instance();
+    vk::raii::Device& device,
+    const CreateInfo& buffer_info,
+    const VmaAllocationCreateInfo& alloc_info) {
+  VmaAllocator allocator = vk_allocator::instance();
 
-	VmaAllocation allocation;
-	VkBuffer tmp;
+  VmaAllocation allocation;
+  VkBuffer tmp;
 
-	CHECK_VK(vmaCreateBuffer(allocator, &(const NativeCreateInfo &)buffer_info, &alloc_info, &tmp, &allocation, nullptr));
+  CHECK_VK(vmaCreateBuffer(allocator, &(const NativeCreateInfo&)buffer_info, &alloc_info, &tmp, &allocation, nullptr));
 
-	return std::pair<vk::raii::Buffer, VmaAllocation>{vk::raii::Buffer{device, tmp}, allocation};
+  return std::pair<vk::raii::Buffer, VmaAllocation>{vk::raii::Buffer{device, tmp}, allocation};
 }
 
 void basic_allocation_traits<vk::Buffer>::destroy(
-        vk::raii::Buffer & buffer,
-        VmaAllocation allocation,
-        void * mapped)
-{
-	VmaAllocator allocator = vk_allocator::instance();
+    vk::raii::Buffer& buffer,
+    VmaAllocation allocation,
+    void* mapped) {
+  VmaAllocator allocator = vk_allocator::instance();
 
-	if (mapped)
-		vmaUnmapMemory(allocator, allocation);
+  if (mapped)
+    vmaUnmapMemory(allocator, allocation);
 
-	vmaDestroyBuffer(allocator, VkBuffer(buffer.release()), allocation);
+  vmaDestroyBuffer(allocator, VkBuffer(buffer.release()), allocation);
 }
 
-void * basic_allocation_traits_base::map(VmaAllocation allocation)
-{
-	VmaAllocator allocator = vk_allocator::instance();
+void* basic_allocation_traits_base::map(VmaAllocation allocation) {
+  VmaAllocator allocator = vk_allocator::instance();
 
-	void * mapped;
-	CHECK_VK(vmaMapMemory(allocator, allocation, &mapped));
-	return mapped;
+  void* mapped;
+  CHECK_VK(vmaMapMemory(allocator, allocation, &mapped));
+  return mapped;
 }
 
-void basic_allocation_traits_base::unmap(VmaAllocation allocation)
-{
-	VmaAllocator allocator = vk_allocator::instance();
+void basic_allocation_traits_base::unmap(VmaAllocation allocation) {
+  VmaAllocator allocator = vk_allocator::instance();
 
-	vmaUnmapMemory(allocator, allocation);
+  vmaUnmapMemory(allocator, allocation);
 }
 
 std::pair<vk::raii::Image, VmaAllocation> basic_allocation_traits<vk::Image>::create(
-        vk::raii::Device & device,
-        const CreateInfo & image_info,
-        const VmaAllocationCreateInfo & alloc_info)
-{
-	VmaAllocator allocator = vk_allocator::instance();
+    vk::raii::Device& device,
+    const CreateInfo& image_info,
+    const VmaAllocationCreateInfo& alloc_info) {
+  VmaAllocator allocator = vk_allocator::instance();
 
-	VmaAllocation allocation;
-	VkImage tmp;
+  VmaAllocation allocation;
+  VkImage tmp;
 
-	CHECK_VK(vmaCreateImage(allocator, &(const NativeCreateInfo &)image_info, &alloc_info, &tmp, &allocation, nullptr));
+  CHECK_VK(vmaCreateImage(allocator, &(const NativeCreateInfo&)image_info, &alloc_info, &tmp, &allocation, nullptr));
 
-	return std::pair<vk::raii::Image, VmaAllocation>{vk::raii::Image{device, tmp}, allocation};
+  return std::pair<vk::raii::Image, VmaAllocation>{vk::raii::Image{device, tmp}, allocation};
 }
 
 void basic_allocation_traits<vk::Image>::destroy(
-        vk::raii::Image & image,
-        VmaAllocation allocation,
-        void * mapped)
-{
-	VmaAllocator allocator = vk_allocator::instance();
+    vk::raii::Image& image,
+    VmaAllocation allocation,
+    void* mapped) {
+  VmaAllocator allocator = vk_allocator::instance();
 
-	if (mapped)
-		vmaUnmapMemory(allocator, allocation);
+  if (mapped)
+    vmaUnmapMemory(allocator, allocation);
 
-	vmaDestroyImage(allocator, VkImage(image.release()), allocation);
+  vmaDestroyImage(allocator, VkImage(image.release()), allocation);
 }

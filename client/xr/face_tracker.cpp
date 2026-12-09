@@ -22,77 +22,67 @@
 #include "xr/instance.h"
 #include "xr/system.h"
 
-xr::face_tracker_type xr::face_tracker_supported(xr::instance & instance, xr::system & system)
-{
-	if (instance.has_extension(XR_ANDROID_FACE_TRACKING_EXTENSION_NAME))
-	{
-		auto properties = system.android_face_tracking_properties();
-		if (properties.supportsFaceTracking)
-			return xr::face_tracker_type::android;
-	}
+xr::face_tracker_type xr::face_tracker_supported(xr::instance& instance, xr::system& system) {
+  if (instance.has_extension(XR_ANDROID_FACE_TRACKING_EXTENSION_NAME)) {
+    auto properties = system.android_face_tracking_properties();
+    if (properties.supportsFaceTracking)
+      return xr::face_tracker_type::android;
+  }
 
-	if (instance.has_extension(XR_FB_FACE_TRACKING2_EXTENSION_NAME))
-	{
-		auto properties = system.fb_face_tracking2_properties();
-		if (properties.supportsVisualFaceTracking)
-			return xr::face_tracker_type::fb;
-	}
+  if (instance.has_extension(XR_FB_FACE_TRACKING2_EXTENSION_NAME)) {
+    auto properties = system.fb_face_tracking2_properties();
+    if (properties.supportsVisualFaceTracking)
+      return xr::face_tracker_type::fb;
+  }
 
-	if (instance.has_extension(XR_HTC_FACIAL_TRACKING_EXTENSION_NAME))
-	{
-		auto properties = system.htc_face_tracking_properties();
-		if (properties.supportEyeFacialTracking or properties.supportLipFacialTracking)
-			return xr::face_tracker_type::htc;
-	}
+  if (instance.has_extension(XR_HTC_FACIAL_TRACKING_EXTENSION_NAME)) {
+    auto properties = system.htc_face_tracking_properties();
+    if (properties.supportEyeFacialTracking or properties.supportLipFacialTracking)
+      return xr::face_tracker_type::htc;
+  }
 
-	if (application::get_hmd_traits().pico_face_tracker)
-	{
-		// The extension used by Pico is not published
-		// it doesn't even need to be requested...
-		if (instance.has_extension(XR_EXT_EYE_GAZE_INTERACTION_EXTENSION_NAME) and
-		    system.eye_gaze_interaction_properties().supportsEyeGazeInteraction)
-			return xr::face_tracker_type::pico;
-	}
+  if (application::get_hmd_traits().pico_face_tracker) {
+    // The extension used by Pico is not published
+    // it doesn't even need to be requested...
+    if (instance.has_extension(XR_EXT_EYE_GAZE_INTERACTION_EXTENSION_NAME) and
+        system.eye_gaze_interaction_properties().supportsEyeGazeInteraction)
+      return xr::face_tracker_type::pico;
+  }
 
-	return xr::face_tracker_type::none;
+  return xr::face_tracker_type::none;
 }
 
-xr::face_tracker xr::make_face_tracker(xr::instance & instance, xr::system & system, xr::session & session)
-{
-	if (instance.has_extension(XR_ANDROID_FACE_TRACKING_EXTENSION_NAME))
-	{
-		auto properties = system.android_face_tracking_properties();
-		if (properties.supportsFaceTracking)
-			return xr::face_tracker(std::in_place_type_t<xr::android_face_tracker>(), instance, session);
-	}
+xr::face_tracker xr::make_face_tracker(xr::instance& instance, xr::system& system, xr::session& session) {
+  if (instance.has_extension(XR_ANDROID_FACE_TRACKING_EXTENSION_NAME)) {
+    auto properties = system.android_face_tracking_properties();
+    if (properties.supportsFaceTracking)
+      return xr::face_tracker(std::in_place_type_t<xr::android_face_tracker>(), instance, session);
+  }
 
-	if (instance.has_extension(XR_FB_FACE_TRACKING2_EXTENSION_NAME))
-	{
-		auto properties = system.fb_face_tracking2_properties();
-		if (properties.supportsVisualFaceTracking)
-			return xr::face_tracker(std::in_place_type_t<xr::fb_face_tracker2>(), instance, session);
-	}
+  if (instance.has_extension(XR_FB_FACE_TRACKING2_EXTENSION_NAME)) {
+    auto properties = system.fb_face_tracking2_properties();
+    if (properties.supportsVisualFaceTracking)
+      return xr::face_tracker(std::in_place_type_t<xr::fb_face_tracker2>(), instance, session);
+  }
 
-	if (instance.has_extension(XR_HTC_FACIAL_TRACKING_EXTENSION_NAME))
-	{
-		auto properties = system.htc_face_tracking_properties();
-		if (properties.supportEyeFacialTracking or properties.supportLipFacialTracking)
-			return xr::face_tracker(
-			        std::in_place_type_t<xr::htc_face_tracker>(),
-			        instance,
-			        session,
-			        properties.supportEyeFacialTracking,
-			        properties.supportLipFacialTracking);
-	}
+  if (instance.has_extension(XR_HTC_FACIAL_TRACKING_EXTENSION_NAME)) {
+    auto properties = system.htc_face_tracking_properties();
+    if (properties.supportEyeFacialTracking or properties.supportLipFacialTracking)
+      return xr::face_tracker(
+          std::in_place_type_t<xr::htc_face_tracker>(),
+          instance,
+          session,
+          properties.supportEyeFacialTracking,
+          properties.supportLipFacialTracking);
+  }
 
-	if (application::get_hmd_traits().pico_face_tracker)
-	{
-		// The extension used by Pico is not published
-		// it doesn't even need to be requested...
-		if (instance.has_extension(XR_EXT_EYE_GAZE_INTERACTION_EXTENSION_NAME) and
-		    system.eye_gaze_interaction_properties().supportsEyeGazeInteraction)
-			return xr::face_tracker(std::in_place_type_t<xr::pico_face_tracker>(), instance, session);
-	}
+  if (application::get_hmd_traits().pico_face_tracker) {
+    // The extension used by Pico is not published
+    // it doesn't even need to be requested...
+    if (instance.has_extension(XR_EXT_EYE_GAZE_INTERACTION_EXTENSION_NAME) and
+        system.eye_gaze_interaction_properties().supportsEyeGazeInteraction)
+      return xr::face_tracker(std::in_place_type_t<xr::pico_face_tracker>(), instance, session);
+  }
 
-	return std::monostate();
+  return std::monostate();
 }
