@@ -89,3 +89,4 @@ compile_commands.json
 
 gradle.properties
 ks.keystore
+.gradle
