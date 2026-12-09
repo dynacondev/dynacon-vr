@@ -26,12 +26,7 @@ int main() {
   for (const auto& [k, app] : apps) {
     std::cout << "======================" << std::endl;
     std::cout << k << std::endl;
-    for (const auto& [locale, name] : app.name) {
-      std::cout << "Name";
-      if (not locale.empty())
-        std::cout << "[" << locale << "]";
-      std::cout << "=" << name << std::endl;
-    }
+    std::cout << "Name=" << app.name << std::endl;
     std::cout << "Exec=" << app.exec << std::endl;
     if (app.path)
       std::cout << "Path=" << *app.path << std::endl;

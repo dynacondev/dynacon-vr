@@ -14,7 +14,7 @@ FormCard.AboutPage {
 		onAccepted: applicationWindow().pageStack.pop()
 
 		Controls.Button {
-			text: i18nc("go back to the home page", "Back")
+			text: "Back"
 			icon.name: "go-previous"
 			Controls.DialogButtonBox.buttonRole: Controls.DialogButtonBox.AcceptRole
 		}

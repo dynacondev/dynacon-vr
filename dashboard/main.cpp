@@ -1,7 +1,5 @@
 #include <KAboutData>
 #include <KIconTheme>
-#include <KLocalizedQmlContext>
-#include <KLocalizedString>
 #include <QApplication>
 #include <QCoroQml>
 #include <QCoroQmlTask>
@@ -17,16 +15,15 @@
 int main(int argc, char* argv[]) {
   KIconTheme::initTheme();
   QApplication app(argc, argv);
-  KLocalizedString::setApplicationDomain("wivrn-dashboard");
   app.setOrganizationName(QStringLiteral("wivrn"));
 
   KAboutData aboutData(
       QStringLiteral("wivrn-dashboard"),
-      i18nc("@title", "DynaconVR"),
+      QStringLiteral("DynaconVR"),
       wivrn::display_version(),
-      i18n("DynaconVR Server"),
+      QStringLiteral("DynaconVR Server"),
       KAboutLicense::GPL_V3,
-      i18n("(c) 2022-2026 WiVRn development team"));
+      QStringLiteral("(c) 2022-2026 WiVRn development team"));
 
   aboutData.setDesktopFileName(QStringLiteral("tech.dynacon.vr"));
   aboutData.setOrganizationDomain("wivrn.github.io");
@@ -36,8 +33,8 @@ int main(int argc, char* argv[]) {
   aboutData.setProgramLogo(QIcon(":/qml/wivrn.svg"));
 
   aboutData.addComponent(
-      i18n("Monado"),
-      i18n("OpenXR runtime"),
+      QStringLiteral("Monado"),
+      QStringLiteral("OpenXR runtime"),
       "",
       "https://monado.dev/",
       KAboutLicense::BSL_V1);
@@ -57,7 +54,6 @@ int main(int argc, char* argv[]) {
 
   QQmlApplicationEngine engine;
 
-  KLocalization::setupLocalizedContext(&engine);
   engine.loadFromModule("io.github.wivrn.wivrn", "Main");
 
   if (engine.rootObjects().isEmpty()) {

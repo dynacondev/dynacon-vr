@@ -20,10 +20,10 @@
 
 #include <unistd.h>
 
-#include <KLocalization>
 #include <QApplication>
 #include <QClipboard>
 #include <QDesktopServices>
+#include <QString>
 #include <QTimer>
 #include <QtLogging>
 #include <cassert>
@@ -532,8 +532,8 @@ QString wivrn_server::host_path(QString path) {
 QList<openVRCompatLib> wivrn_server::openVRCompat() const {
   if (wivrn::is_flatpak())
     return {
-        openVRCompatLib(i18n("xrizer"), "xrizer"),
-        openVRCompatLib(i18n("Open Composite"), "OpenComposite"),
+        openVRCompatLib(QStringLiteral("xrizer"), "xrizer"),
+        openVRCompatLib(QStringLiteral("Open Composite"), "OpenComposite"),
     };
 
   QList<openVRCompatLib> result;

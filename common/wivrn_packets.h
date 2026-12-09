@@ -340,11 +340,6 @@ struct headset_info_packet {
   std::vector<video_codec_capability> supported_codecs;  // from preferred to least preferred
   std::optional<uint8_t> bit_depth;                      // explicit preference
   std::string system_name;
-
-  // Used for the application list
-  std::string language;
-  std::string country;
-  std::string variant;
 };
 
 struct handshake {
@@ -631,11 +626,7 @@ struct override_foveation_center {
   float distance;
 };
 
-struct get_application_list {
-  std::string language;
-  std::string country;
-  std::string variant;
-};
+struct get_application_list {};
 
 struct start_app {
   std::string app_id;
@@ -894,9 +885,6 @@ struct stream_tab_change {
 };
 
 struct application_list {
-  std::string language;
-  std::string country;
-  std::string variant;
   struct application {
     std::string id;
     std::string name;

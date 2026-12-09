@@ -50,18 +50,6 @@ std::filesystem::path asset_root() {
 
   return root;
 }
-
-std::filesystem::path locale_root() {
-  static std::filesystem::path root = []() -> std::filesystem::path {
-    const char* path = std::getenv("WIVRN_LOCALE_ROOT");
-    if (path && strcmp(path, ""))
-      return path;
-
-    return get_exe_path().parent_path().parent_path() / "share" / "locale";
-  }();
-
-  return root;
-}
 #endif
 }  // namespace
 
@@ -132,10 +120,7 @@ utils::mapped_file::mapped_file(const std::filesystem::path& path) {
 
     bytes = {reinterpret_cast<const std::byte*>(AAsset_getBuffer(android_asset)), (size_t)AAsset_getLength64(android_asset)};
 #else
-    if (asset_path.native().starts_with("locale/"))
-      open(locale_root() / asset_path.native().substr(7));
-    else
-      open(asset_root() / asset_path.native());
+    open(asset_root() / asset_path.native());
 #endif
   } else
     open(path);

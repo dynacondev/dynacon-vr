@@ -578,11 +578,7 @@ void wivrn_session::resume_session() {
 
   compositor.resume();
 
-  (*this)(from_headset::get_application_list{
-      .language = get_info().language,
-      .country = get_info().country,
-      .variant = get_info().variant,
-  });
+  (*this)(from_headset::get_application_list{});
 
   send_fiducial_map();
 
@@ -953,20 +949,15 @@ void wivrn_session::operator()(from_headset::stream_tab_changed&& event) {
   send_to_main(std::move(event));
 }
 
-void wivrn_session::operator()(from_headset::get_application_list&& request) {
-  to_headset::application_list response{
-      .language = std::move(request.language),
-      .country = std::move(request.country),
-      .variant = std::move(request.variant),
-  };
+void wivrn_session::operator()(from_headset::get_application_list&&) {
+  to_headset::application_list response{};
 
   auto apps = list_applications();
 
   for (const auto& [id, app] : apps) {
     response.applications.emplace_back(
         std::move(id),
-        // FIXME: use locale
-        app.name.at(""));
+        app.name);
   }
   send_control(std::move(response));
 
@@ -1392,10 +1383,6 @@ void wivrn_session::reconnect(std::stop_token stop, bool first) {
 
       headset_info.settings = info.settings;
       (*this)(headset_info.settings);
-
-      headset_info.language = info.language;
-      headset_info.country = info.country;
-      headset_info.variant = info.variant;
 
       break;
     } catch (std::exception& e) {

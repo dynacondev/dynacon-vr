@@ -7,7 +7,6 @@ sdk-extensions:
   - org.freedesktop.Sdk.Extension.rust-stable
   - org.freedesktop.Sdk.Extension.llvm20
 command: wivrn-dashboard
-separate-locales: false
 
 finish-args:
   # X11 + XShm access

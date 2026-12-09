@@ -538,7 +538,7 @@ gboolean control_received(gint fd, GIOCondition condition, gpointer user_data) {
                        try {
                          children->start_application(it->second.exec, it->second.path);
                        } catch (std::exception& e) {
-                         std::cerr << "Failed to launch application " << it->second.name.at("") << ": " << e.what() << std::endl;
+                         std::cerr << "Failed to launch application " << it->second.name << ": " << e.what() << std::endl;
                        }
                      }
                    },

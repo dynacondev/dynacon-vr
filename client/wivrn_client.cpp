@@ -37,7 +37,6 @@
 #include "secrets.h"
 #include "smp.h"
 #include "spdlog/common.h"
-#include "utils/i18n.h"
 #include "wivrn_packets.h"
 
 #ifndef IPTOS_DSCP_EF
@@ -98,7 +97,7 @@ void wivrn_session::handshake(T address, bool tcp_only, crypto::key& headset_key
       }
 
       if (std::chrono::steady_clock::now() >= timeout_abs)
-        throw std::runtime_error(_("Timeout"));
+        throw std::runtime_error("Timeout");
     }
   };
 
@@ -148,9 +147,9 @@ void wivrn_session::handshake(T address, bool tcp_only, crypto::key& headset_key
         bool pin_match = pin_check.step5(msg4);
 
         if (not pin_match)
-          throw std::runtime_error(_("Incorrect PIN"));
+          throw std::runtime_error("Incorrect PIN");
       } catch (crypto::smp_cheated&) {
-        throw std::runtime_error(_("Unable to check PIN"));
+        throw std::runtime_error("Unable to check PIN");
       }
 
       [[fallthrough]];
@@ -179,11 +178,11 @@ void wivrn_session::handshake(T address, bool tcp_only, crypto::key& headset_key
 
     case to_headset::crypto_handshake::crypto_state::pairing_disabled:
       spdlog::info("Pairing is disabled on server");
-      throw std::runtime_error(_("Pairing is disabled on server"));
+      throw std::runtime_error("Pairing is disabled on server");
 
     case to_headset::crypto_handshake::crypto_state::incompatible_version:
       spdlog::error("Incompatible protocol versions");
-      throw std::runtime_error(_("Incompatible server version"));
+      throw std::runtime_error("Incompatible server version");
   }
 
   // may be on control socket if forced TCP
@@ -197,7 +196,7 @@ void wivrn_session::handshake(T address, bool tcp_only, crypto::key& headset_key
     }
 
     if (std::chrono::steady_clock::now() >= timeout)
-      throw std::runtime_error(_("Timeout"));
+      throw std::runtime_error("Timeout");
 
     // If using stream socket, the handshake might be lost
     if (stream) {

@@ -26,8 +26,7 @@
 namespace wivrn {
 
 struct application {
-  // localised names, with empty locale for default
-  std::unordered_map<std::string, std::string> name;
+  std::string name;
   std::string exec;
   std::optional<std::filesystem::path> icon_path;
   std::optional<std::string> path;

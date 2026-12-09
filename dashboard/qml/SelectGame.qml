@@ -9,13 +9,13 @@ ColumnLayout {
 
     Component.onCompleted: {
         apps.append({
-            "name": i18nc("don't start an application automatically", "None"),
+            "name": "None",
             "command": "",
             "is_custom": false
         });
 
         apps.append({
-            "name": i18nc("choose a custom application to start", "Custom"),
+            "name": "Custom",
             "command": "",
             "is_custom": true
         });
@@ -58,7 +58,7 @@ ColumnLayout {
             onTextEdited: select_game.save()
         }
         Controls.Button {
-            text: i18nc("browse a file to choose the application to start", "Browse")
+            text: "Browse"
             visible: app_text.visible
             onClicked: app_browse.open()
         }

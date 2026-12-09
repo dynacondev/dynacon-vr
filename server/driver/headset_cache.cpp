@@ -110,9 +110,6 @@ void save_headset_cache(const from_headset::headset_info_packet& info) {
         {"body_tracking", enum_to_string(info.body_tracking, "body_tracking")},
         {"num_generic_trackers", info.num_generic_trackers},
         {"system_name", info.system_name},
-        {"language", info.language},
-        {"country", info.country},
-        {"variant", info.variant},
     };
 
     if (info.speaker)
@@ -215,9 +212,6 @@ std::optional<from_headset::headset_info_packet> load_headset_cache() {
       info.bit_depth = json.at("bit_depth").get<uint8_t>();
 
     info.system_name = json.at("system_name");
-    info.language = json.at("language");
-    info.country = json.at("country");
-    info.variant = json.at("variant");
 
     // Plausibility gate: a corrupt cache must never seed a session.
     bool plausible = info.render_eye_width != 0 and info.render_eye_height != 0 and

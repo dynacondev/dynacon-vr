@@ -41,7 +41,6 @@
 #include "render/ui_theme.h"
 #include "render/ui_widgets.h"
 #include "stream.h"
-#include "utils/i18n.h"
 #include "utils/ranges.h"
 
 namespace {
@@ -302,41 +301,41 @@ void scenes::stream::gui_performance_metrics() {
 
   const std::array plots = {
       // clang-format off
-	        plot(_("CPU time"), {{"",          &global_metric::cpu_time}},     "s"),
+	        plot("CPU time", {{"",          &global_metric::cpu_time}},     "s"),
 
-	        plot(_("GPU time"), {{_("Frame"),     &global_metric::gpu_time},
-	                             {_("Defoveate"), &global_metric::defoveate_gpu_ms},
-	                             {_("Gizmos"),     &global_metric::gizmo_gpu_ms},
-	                             {_("Mask"),      &global_metric::mask_gpu_ms},
-	                             {_("Mask 1st"),  &global_metric::mask_first_gpu_ms},
-	                             {_("Mask rest"), &global_metric::mask_rest_gpu_ms},
-	                             {_("Mask merge"), &global_metric::merge_gpu_ms}}, "s"),
+	        plot("GPU time", {{"Frame",     &global_metric::gpu_time},
+	                             {"Defoveate", &global_metric::defoveate_gpu_ms},
+	                             {"Gizmos",     &global_metric::gizmo_gpu_ms},
+	                             {"Mask",      &global_metric::mask_gpu_ms},
+	                             {"Mask 1st",  &global_metric::mask_first_gpu_ms},
+	                             {"Mask rest", &global_metric::mask_rest_gpu_ms},
+	                             {"Mask merge", &global_metric::merge_gpu_ms}}, "s"),
 
-	        plot(_("Network"), {{_("Download"),  &global_metric::bandwidth_rx},
-	                            {_("Upload"),    &global_metric::bandwidth_tx}}, "bit/s"),
+	        plot("Network", {{"Download",  &global_metric::bandwidth_rx},
+	                            {"Upload",    &global_metric::bandwidth_tx}}, "bit/s"),
 
-	        plot(_("Streams"), {{_("Left"),   &global_metric::stream_rx_l},
-	                            {_("Right"),  &global_metric::stream_rx_r},
-	                            {_("Alpha"),  &global_metric::stream_rx_a},
-	                            {_("Depth"),  &global_metric::stream_rx_d}}, "bit/s"),
+	        plot("Streams", {{"Left",   &global_metric::stream_rx_l},
+	                            {"Right",  &global_metric::stream_rx_r},
+	                            {"Alpha",  &global_metric::stream_rx_a},
+	                            {"Depth",  &global_metric::stream_rx_d}}, "bit/s"),
 
-	        plot(_("Passthrough"), {{_("Detect"),      &global_metric::track_ms},
-	                                {_("Solve"),       &global_metric::solve_ms},
-	                                {_("Place"),       &global_metric::place_ms},
-	                                {_("Mask raster"), &global_metric::mask_raster_ms},
-	                                {_("Mask erode"),   &global_metric::mask_erode_ms},
-	                                {_("Mask blur"),    &global_metric::mask_blur_ms},
-	                                {_("Gizmos"),       &global_metric::gizmo_ms}}, "s"),
+	        plot("Passthrough", {{"Detect",      &global_metric::track_ms},
+	                                {"Solve",       &global_metric::solve_ms},
+	                                {"Place",       &global_metric::place_ms},
+	                                {"Mask raster", &global_metric::mask_raster_ms},
+	                                {"Mask erode",   &global_metric::mask_erode_ms},
+	                                {"Mask blur",    &global_metric::mask_blur_ms},
+	                                {"Gizmos",       &global_metric::gizmo_ms}}, "s"),
 
-	        plot(_("Features"), {{_("Votes"), &global_metric::feat_votes},
-	                             {_("Tags"),  &global_metric::feat_tags},
-	                             {_("Draws"), &global_metric::mask_draws}}, ""),
+	        plot("Features", {{"Votes", &global_metric::feat_votes},
+	                             {"Tags",  &global_metric::feat_tags},
+	                             {"Draws", &global_metric::mask_draws}}, ""),
 
-	        plot(_("Frame"), {{_("Fence wait"), &global_metric::fence_wait_ms},
-	                           {_("GUI"),         &global_metric::gui_ms},
-	                           {_("GUI build"),   &global_metric::gui_build_ms},
-	                           {_("GUI submit"),  &global_metric::gui_submit_ms},
-	                           {_("Submit"),      &global_metric::submit_ms}}, "s"),
+	        plot("Frame", {{"Fence wait", &global_metric::fence_wait_ms},
+	                           {"GUI",         &global_metric::gui_ms},
+	                           {"GUI build",   &global_metric::gui_build_ms},
+	                           {"GUI submit",  &global_metric::gui_submit_ms},
+	                           {"Submit",      &global_metric::submit_ms}}, "s"),
       // clang-format on
   };
 
@@ -412,7 +411,7 @@ void scenes::stream::gui_performance_metrics() {
   }
 
   for (auto&& [index, metrics] : utils::enumerate(decoder_metrics)) {
-    std::string title = fmt::format(_F("Decoder {}"), std::to_string(index));
+    std::string title = fmt::format("Decoder {}", std::to_string(index));
     if (ImPlot::BeginPlot(title.c_str(), plot_size, ImPlotFlags_NoTitle | ImPlotFlags_NoMenus | ImPlotFlags_NoBoxSelect | ImPlotFlags_NoMouseText)) {
       float min_v = 0;
       float max_v = compute_plot_max_value(&(metrics.data()->displayed), metrics.size(), sizeof(decoder_metric));
@@ -423,7 +422,7 @@ void scenes::stream::gui_performance_metrics() {
       else
         axis_scale[n] = 0.99 * axis_scale[n] + 0.01 * max_v;
 
-      std::string title_with_units = _("Timings [ms]");
+      std::string title_with_units = "Timings [ms]";
       ImPlot::SetupAxes(nullptr, title_with_units.c_str(), ImPlotAxisFlags_NoDecorations, 0);
       ImPlot::SetupAxesLimits(0, metrics.size() - 1, min_v * 1e3f, axis_scale[n] * 1e3f, ImGuiCond_Always);
 
@@ -483,13 +482,13 @@ void scenes::stream::gui_performance_metrics() {
           .multiplier = 1e3f};
 
       // clang-format off
-			ImPlot::PlotShadedG(_S("Encode"),  getter, &getter_encode_begin,          getter, &getter_encode_end,            metrics.size());
-			ImPlot::PlotShadedG(_S("Send"),    getter, &getter_send_begin,            getter, &getter_send_end,              metrics.size());
-			ImPlot::PlotShadedG(_S("Receive"), getter, &getter_received_first_packet, getter, &getter_received_last_packet,  metrics.size());
-			ImPlot::PlotShadedG(_S("Decode"),  getter, &getter_sent_to_decoder,       getter, &getter_received_from_decoder, metrics.size());
-			ImPlot::PlotLineG(_S("Blitted"),   getter, &getter_blitted,                                                      metrics.size());
-			ImPlot::PlotLineG(_S("Displayed"), getter, &getter_displayed,                                                    metrics.size());
-			ImPlot::PlotLineG(_S("Predicted"), getter, &getter_predicted,                                                    metrics.size());
+			ImPlot::PlotShadedG("Encode",  getter, &getter_encode_begin,          getter, &getter_encode_end,            metrics.size());
+			ImPlot::PlotShadedG("Send",    getter, &getter_send_begin,            getter, &getter_send_end,              metrics.size());
+			ImPlot::PlotShadedG("Receive", getter, &getter_received_first_packet, getter, &getter_received_last_packet,  metrics.size());
+			ImPlot::PlotShadedG("Decode",  getter, &getter_sent_to_decoder,       getter, &getter_received_from_decoder, metrics.size());
+			ImPlot::PlotLineG("Blitted",   getter, &getter_blitted,                                                      metrics.size());
+			ImPlot::PlotLineG("Displayed", getter, &getter_displayed,                                                    metrics.size());
+			ImPlot::PlotLineG("Predicted", getter, &getter_predicted,                                                    metrics.size());
       // clang-format on
 
       double x[] = {double(metrics_offset), double(metrics_offset)};
@@ -507,14 +506,14 @@ void scenes::stream::gui_performance_metrics() {
   {
     ImGui::TextUnformatted(
         fmt::format(
-            _F("Estimated motion to photons latency: {}ms"),
+            "Estimated motion to photons latency: {}ms",
             tracking_control.lock()->motions_to_photons / 1'000'000)
             .c_str());
 
     if (is_gui_interactable())
-      ImGui::Text("%s", _S("Press the grip button to move the window"));
+      ImGui::Text("%s", "Press the grip button to move the window");
     else
-      ImGui::Text("%s", _S("Press both thumbsticks to display the DynaconVR window"));
+      ImGui::Text("%s", "Press both thumbsticks to display the DynaconVR window");
   }
 }
 
@@ -530,11 +529,11 @@ void scenes::stream::gui_compact_view() {
       ImGui::Text("%.1f %s", value, unit);
     };
 
-    f(_S("Download"), 8 * compact_bandwidth_rx * 1e-6, "Mbit/s");
-    f(_S("Upload"), 8 * compact_bandwidth_tx * 1e-6, "Mbit/s");
-    f(_S("CPU time"), compact_cpu_time * 1000, "ms");
-    f(_S("GPU time"), compact_gpu_time * 1000, "ms");
-    f(_S("Motion to photon latency"),
+    f("Download", 8 * compact_bandwidth_rx * 1e-6, "Mbit/s");
+    f("Upload", 8 * compact_bandwidth_tx * 1e-6, "Mbit/s");
+    f("CPU time", compact_cpu_time * 1000, "ms");
+    f("GPU time", compact_gpu_time * 1000, "ms");
+    f("Motion to photon latency",
       tracking_control.lock()->motions_to_photons / 1'000'000.f,
       "ms");
     ImGui::EndTable();
@@ -554,8 +553,8 @@ static void send_settings_changed_packet(xr::session& session, wivrn_session* ne
 }
 
 void scenes::stream::gui_diagnostics() {
-  wivrn::ui::page_header(_cS("diagnostics", "Diagnostics"), _cS("diagnostics", "Live resolution chain: where each stage shrinks the image."));
-  ImGui::SeparatorText(_cS("diagnostics", "Resolutions"));
+  wivrn::ui::page_header("Diagnostics", "Live resolution chain: where each stage shrinks the image.");
+  ImGui::SeparatorText("Resolutions");
 
   // Traffic lights: green = matches the stage's expected size, yellow
   // = larger than expected, red = shrunk. Expected sizes account for
@@ -588,9 +587,9 @@ void scenes::stream::gui_diagnostics() {
   auto note_of = [&](verdict v) {
     switch (v) {
       case verdict::big:
-        return std::string(_cS("diagnostics", "larger"));
+        return std::string("larger");
       case verdict::small:
-        return std::string(_cS("diagnostics", "shrunk"));
+        return std::string("shrunk");
       default:
         return std::string();
     }
@@ -611,9 +610,9 @@ void scenes::stream::gui_diagnostics() {
 
   if (not ImGui::BeginTable("diagnostics_resolutions", 4))
     return;
-  ImGui::TableSetupColumn(_cS("diagnostics", "Stage"));
-  ImGui::TableSetupColumn(_cS("diagnostics", "Left"));
-  ImGui::TableSetupColumn(_cS("diagnostics", "Right"));
+  ImGui::TableSetupColumn("Stage");
+  ImGui::TableSetupColumn("Left");
+  ImGui::TableSetupColumn("Right");
   ImGui::TableSetupColumn("");
   ImGui::TableHeadersRow();
 
@@ -639,19 +638,19 @@ void scenes::stream::gui_diagnostics() {
       ImGui::TextColored(color_of(v), "%s", note_of(v).c_str());
   };
 
-  sym_row(_cS("diagnostics", "Display recommended"), (int32_t)width, (int32_t)height, verdict::neutral);
-  sym_row(_cS("diagnostics", "Render requested"), diag.req_render_w, diag.req_render_h, verdict::neutral);
-  sym_row(_cS("diagnostics", "Stream requested"), diag.req_stream_w, diag.req_stream_h, verdict::neutral);
+  sym_row("Display recommended", (int32_t)width, (int32_t)height, verdict::neutral);
+  sym_row("Render requested", diag.req_render_w, diag.req_render_h, verdict::neutral);
+  sym_row("Stream requested", diag.req_stream_w, diag.req_stream_h, verdict::neutral);
   {
     // What the game actually rendered: traffic-lit vs render
     // requested (the size the app was asked for). Squashed frames
     // carry the squash canvas instead: neutral + layer count note.
     ImGui::TableNextRow();
     ImGui::TableNextColumn();
-    ImGui::Text("%s", _cS("diagnostics", "App submitted color"));
+    ImGui::Text("%s", "App submitted color");
     std::string squash_note;
     if (diag.has_app and diag.app_layers != 1)
-      squash_note = fmt::format(_cF("diagnostics", "squashed {} layers"), unsigned(diag.app_layers));
+      squash_note = fmt::format("squashed {} layers", unsigned(diag.app_layers));
     for (int eye = 0; eye < 2; ++eye) {
       ImGui::TableNextColumn();
       if (not diag.has_app) {
@@ -680,7 +679,7 @@ void scenes::stream::gui_diagnostics() {
       h = diag.desc_h;
       v = link(w, h, rw, rh, slack_w, slack_h);
     }
-    sym_row(_cS("diagnostics", "Encode described"), w, h, v);
+    sym_row("Encode described", w, h, v);
   }
   // Per-eye rows: decoded and displayed can legitimately differ per
   // eye, so Left and Right get independent verdicts.
@@ -691,7 +690,7 @@ void scenes::stream::gui_diagnostics() {
   {
     ImGui::TableNextRow();
     ImGui::TableNextColumn();
-    ImGui::Text("%s", _cS("diagnostics", "Decoded color"));
+    ImGui::Text("%s", "Decoded color");
     for (int eye = 0; eye < 2; ++eye) {
       ImGui::TableNextColumn();
       auto& hb = eye == 0 ? h0 : h1;
@@ -714,12 +713,12 @@ void scenes::stream::gui_diagnostics() {
   {
     ImGui::TableNextRow();
     ImGui::TableNextColumn();
-    ImGui::Text("%s", _cS("diagnostics", "Displayed"));
+    ImGui::Text("%s", "Displayed");
     std::string eye_note;
     if (diag.has_frames and
         (diag.last_extents[0].width != diag.last_extents[1].width or
          diag.last_extents[0].height != diag.last_extents[1].height))
-      eye_note = _cS("diagnostics", "eyes differ — merge sits out");
+      eye_note = "eyes differ — merge sits out";
     for (int eye = 0; eye < 2; ++eye) {
       ImGui::TableNextColumn();
       if (not diag.has_frames) {
@@ -748,8 +747,8 @@ void scenes::stream::gui_diagnostics() {
       w = (int32_t)merge_renderer->swapchain().width();
       h = (int32_t)merge_renderer->swapchain().height();
     } else
-      note = _cS("diagnostics", "merge not active");
-    sym_row(_cS("diagnostics", "Merge alpha"), w, h, verdict::neutral, note);
+      note = "merge not active";
+    sym_row("Merge alpha", w, h, verdict::neutral, note);
   }
   {
     // Depth the game submitted (neutral: the app picks its own depth
@@ -757,15 +756,15 @@ void scenes::stream::gui_diagnostics() {
     // plain PROJECTION, no depth layer at all.
     ImGui::TableNextRow();
     ImGui::TableNextColumn();
-    ImGui::Text("%s", _cS("diagnostics", "App submitted depth"));
+    ImGui::Text("%s", "App submitted depth");
     std::string app_depth_note;
     if (not diag.has_app)
-      app_depth_note = _cS("diagnostics", "waiting for stream");
+      app_depth_note = "waiting for stream";
     else if (diag.app_layers != 1)
-      app_depth_note = fmt::format(_cF("diagnostics", "squashed {} layers"), unsigned(diag.app_layers));
+      app_depth_note = fmt::format("squashed {} layers", unsigned(diag.app_layers));
     else if (diag.app_depth_w[0] == 0 and diag.app_depth_w[1] == 0 and
              diag.app_depth_h[0] == 0 and diag.app_depth_h[1] == 0)
-      app_depth_note = _cS("diagnostics", "no depth submitted");
+      app_depth_note = "no depth submitted";
     for (int eye = 0; eye < 2; ++eye) {
       ImGui::TableNextColumn();
       if (not diag.has_app or diag.app_layers != 1)
@@ -785,12 +784,12 @@ void scenes::stream::gui_diagnostics() {
         w = diag.desc_depth_w;
         h = diag.desc_depth_h;
       } else
-        note = _cS("diagnostics", "depth stream disabled");
+        note = "depth stream disabled";
     } else
-      note = _cS("diagnostics", "waiting for stream");
+      note = "waiting for stream";
     ImGui::TableNextRow();
     ImGui::TableNextColumn();
-    ImGui::Text("%s", _cS("diagnostics", "VR depth described"));
+    ImGui::Text("%s", "VR depth described");
     ImGui::TableNextColumn();
     if (w > 0)
       // Per-eye half in both columns: the two eyes share one SBS
@@ -808,7 +807,7 @@ void scenes::stream::gui_diagnostics() {
     if (not note.empty())
       ImGui::TextUnformatted(note.c_str());
     else if (w > 0)
-      ImGui::Text("%s %dx%d", _cS("diagnostics", "foveated SBS full"), w, h);
+      ImGui::Text("%s %dx%d", "foveated SBS full", w, h);
   }
   {
     auto& hd = current_blit_handles[depth_stream_index];
@@ -816,17 +815,17 @@ void scenes::stream::gui_diagnostics() {
     int32_t w = 0, h = 0;
     std::string note;
     if (not diag.has_frames)
-      note = _cS("diagnostics", "waiting for stream");
+      note = "waiting for stream";
     else if (hd) {
       w = static_cast<int32_t>(hd->extent.width);
       h = static_cast<int32_t>(hd->extent.height);
       if (diag.has_desc and diag.desc_depth_w > 0)
         v = link(w, h, diag.desc_depth_w, diag.desc_depth_h);
     } else
-      note = _cS("diagnostics", "unpaired");
+      note = "unpaired";
     ImGui::TableNextRow();
     ImGui::TableNextColumn();
-    ImGui::Text("%s", _cS("diagnostics", "VR depth decoded"));
+    ImGui::Text("%s", "VR depth decoded");
     ImGui::TableNextColumn();
     value(w > 0 ? w / 2 : 0, h, v);
     ImGui::TableNextColumn();
@@ -837,30 +836,30 @@ void scenes::stream::gui_diagnostics() {
     else if (v != verdict::neutral)
       ImGui::TextColored(color_of(v), "%s", note_of(v).c_str());
     else if (w > 0)
-      ImGui::Text("%s %dx%d", _cS("diagnostics", "foveated SBS full"), w, h);
+      ImGui::Text("%s %dx%d", "foveated SBS full", w, h);
   }
   {
     std::string note;
     int32_t w = 0, h = 0;
     if (not env_depth_probed)
-      note = _cS("diagnostics", "not probed");
+      note = "not probed";
     else if (not env_depth_supported or not env_depth)
-      note = _cS("diagnostics", "unsupported");
+      note = "unsupported";
     else {
       w = (int32_t)env_depth->depth_width();
       h = (int32_t)env_depth->depth_height();
     }
-    sym_row(_cS("diagnostics", "Headset depth sensor"), w, h, verdict::neutral, note);
+    sym_row("Headset depth sensor", w, h, verdict::neutral, note);
   }
   ImGui::EndTable();
 
-  ImGui::TextColored(ok, "%s", _cS("diagnostics", "green: as expected"));
+  ImGui::TextColored(ok, "%s", "green: as expected");
   ImGui::SameLine();
-  ImGui::TextColored(big, "%s", _cS("diagnostics", "yellow: larger"));
+  ImGui::TextColored(big, "%s", "yellow: larger");
   ImGui::SameLine();
-  ImGui::TextColored(small, "%s", _cS("diagnostics", "red: shrunk"));
+  ImGui::TextColored(small, "%s", "red: shrunk");
   if (not depth_status.empty())
-    ImGui::Text("%s: %s", _cS("diagnostics", "Sensor status"), depth_status.c_str());
+    ImGui::Text("%s: %s", "Sensor status", depth_status.c_str());
 }
 
 void scenes::stream::gui_settings(float) {
@@ -928,9 +927,9 @@ void scenes::stream::gui_settings(float) {
 void scenes::stream::gui_bitrate_settings(float predicted_display_period) {
   auto& config = application::get_config();
   ImGui::PushFont(nullptr, constants::gui::font_size_large);
-  ImGui::Text("%s", _S("Use the right thumbstick to adjust the bitrate"));
-  ImGui::Text("%s", _S("Press A to go back"));
-  ImGui::Text("%s", fmt::format(_F("Bitrate: {}Mbit/s"), config.bitrate_bps / 1'000'000).c_str());
+  ImGui::Text("%s", "Use the right thumbstick to adjust the bitrate");
+  ImGui::Text("%s", "Press A to go back");
+  ImGui::Text("%s", fmt::format("Bitrate: {}Mbit/s", config.bitrate_bps / 1'000'000).c_str());
   ImGui::PopFont();
 
   // Maximum speed of 20Mbit/s
@@ -950,10 +949,10 @@ void scenes::stream::gui_bitrate_settings(float predicted_display_period) {
 
 void scenes::stream::gui_foveation_settings(float predicted_display_period) {
   ImGui::PushFont(nullptr, constants::gui::font_size_large);
-  ImGui::Text("%s", _S("Use the thumbsticks to move the foveation center"));
-  ImGui::Text("%s", _S("Press A to save or B to cancel"));
-  ImGui::Text("%s", fmt::format(_F("Height {:.1f} °"), -override_foveation_pitch * 180 / M_PI).c_str());
-  ImGui::Text("%s", fmt::format(_F("Distance {:.2f} m"), override_foveation_distance).c_str());
+  ImGui::Text("%s", "Use the thumbsticks to move the foveation center");
+  ImGui::Text("%s", "Press A to save or B to cancel");
+  ImGui::Text("%s", fmt::format("Height {:.1f} °", -override_foveation_pitch * 180 / M_PI).c_str());
+  ImGui::Text("%s", fmt::format("Distance {:.2f} m", override_foveation_distance).c_str());
   ImGui::PopFont();
 
   // Maximum speed 1 rad/s
@@ -1001,7 +1000,7 @@ void scenes::stream::gui_applications() {
     network_session->send_control(from_headset::get_running_applications{});
   }
 
-  wivrn::ui::page_header(_cS("page header title", "Applications"), _cS("page header subtitle", "Running XR applications on the server."));
+  wivrn::ui::page_header("Applications", "Running XR applications on the server.");
 
   auto apps = running_applications.lock();
   std::ranges::sort(apps->applications, [](auto& l, auto& r) {
@@ -1012,9 +1011,9 @@ void scenes::stream::gui_applications() {
 
   const float gap = ImGui::GetStyle().ItemSpacing.x;
   const float ctrl_h = ImGui::GetFrameHeight() * wivrn::ui::metrics::control_height;
-  const std::string stop_label = wivrn::ui::icon_label(ICON_FA_XMARK, _C("button label to ask an application to quit", "Stop"));
+  const std::string stop_label = wivrn::ui::icon_label(ICON_FA_XMARK, "Stop");
   const float stop_w = wivrn::ui::button_width(stop_label);
-  const std::string active_label = wivrn::ui::icon_label(ICON_FA_CIRCLE_CHECK, _C("chip displayed next to a running application while streaming", "Active"));
+  const std::string active_label = wivrn::ui::icon_label(ICON_FA_CIRCLE_CHECK, "Active");
   const float active_w = wivrn::ui::chip_width(active_label, false, stop_w);
 
   ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, wivrn::ui::metrics::card_item_spacing);
@@ -1022,7 +1021,7 @@ void scenes::stream::gui_applications() {
   {
     if (apps->applications.empty()) {
       ImGui::PushStyleColor(ImGuiCol_Text, wivrn::ui::current().text_muted);
-      ImGui::TextUnformatted(_S("No XR application is currently running."));
+      ImGui::TextUnformatted("No XR application is currently running.");
       ImGui::PopStyleColor();
     }
 
@@ -1032,7 +1031,7 @@ void scenes::stream::gui_applications() {
       if (app.overlay and not overlay) {
         overlay = true;
         ImGui::PushStyleColor(ImGuiCol_Text, wivrn::ui::current().text_muted);
-        ImGui::TextUnformatted(_S("Overlays"));
+        ImGui::TextUnformatted("Overlays");
         ImGui::PopStyleColor();
         first = true;
       }
@@ -1051,7 +1050,7 @@ void scenes::stream::gui_applications() {
       if (wivrn::ui::button(stop_label, wivrn::ui::button_style::danger, {stop_w, 0}))
         network_session->send_control(from_headset::stop_application{.id = app.id});
       if (ImGui::IsItemHovered())
-        imgui_ctx->tooltip(_S("Request to quit, may be ignored by the application"));
+        imgui_ctx->tooltip("Request to quit, may be ignored by the application");
       x -= stop_w + gap;
 
       if (app.active) {
@@ -1073,7 +1072,7 @@ void scenes::stream::gui_applications() {
 void scenes::stream::gui_kiosk_waiting() {
   // title on its own row, matching the lobby kiosk overlay
   ImGui::PushFont(nullptr, constants::gui::font_size_large);
-  ImGui::TextUnformatted(_S("Waiting for Simulation"));
+  ImGui::TextUnformatted("Waiting for Simulation");
   ImGui::PopFont();
 }
 
@@ -1081,7 +1080,7 @@ void scenes::stream::gui_toasts() {
   auto toast = gui_toast.lock();
 
   if (!toast->has_value()) {
-    ImGui::Text("%s", _S("Press both thumbsticks to display the DynaconVR window"));
+    ImGui::Text("%s", "Press both thumbsticks to display the DynaconVR window");
     return;
   }
 
@@ -1367,7 +1366,7 @@ void scenes::stream::draw_gui(XrTime predicted_display_time, XrDuration predicte
       ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, {20, 20});
       ImGui::BeginChild("Main", ImVec2(ImGui::GetWindowSize().x - ImGui::GetCursorPosX() - content_margin, 0));
       ImGui::SetCursorPosY(20);
-      wivrn::ui::page_header(_S("Statistics"), _S("Live streaming performance."));
+      wivrn::ui::page_header("Statistics", "Live streaming performance.");
       ImGui::BeginChild("plots", {0, 0});
       gui_performance_metrics();
       ImGui::EndChild();
@@ -1404,7 +1403,7 @@ void scenes::stream::draw_gui(XrTime predicted_display_time, XrDuration predicte
       break;
 
     case stream_tab::application_launcher:
-      if (apps.draw_gui(*imgui_ctx, _("Cancel")) != app_launcher::None)
+      if (apps.draw_gui(*imgui_ctx, "Cancel") != app_launcher::None)
         next_gui_status = stream_tab::applications;
   }
 
@@ -1417,10 +1416,10 @@ void scenes::stream::draw_gui(XrTime predicted_display_time, XrDuration predicte
     if (auto bat = wivrn::gui::battery_status_indicator(instance.now()))
       top_items.push_back({wivrn::ui::chip_width(bat->label, false, side),
                            [bat = *bat, side] { wivrn::ui::chip(bat.label, bat.style, false, side); }});
-    const std::string conn = _C("status in the title bar", "Connected");
+    const std::string conn = "Connected";
     top_items.push_back({wivrn::ui::chip_width(conn, true, side),
                          [conn, side] { wivrn::ui::chip(conn, wivrn::ui::chip_style::success, true, side); }});
-    const std::string close_label = _S("Close");
+    const std::string close_label = "Close";
     top_items.push_back({wivrn::ui::button_width(ICON_FA_XMARK, close_label),
                          [this, close_label, side] {
                            if (wivrn::ui::button(ICON_FA_XMARK, close_label, wivrn::ui::button_style::secondary, {0, side}))
@@ -1428,7 +1427,7 @@ void scenes::stream::draw_gui(XrTime predicted_display_time, XrDuration predicte
                          }});
     // disconnect asks for confirmation, OpenPopup/confirm_modal share the window id stack
     bool request_disconnect = false;
-    const std::string disconnect_label = _S("Disconnect");
+    const std::string disconnect_label = "Disconnect";
     top_items.push_back({wivrn::ui::button_width(ICON_FA_DOOR_OPEN, disconnect_label),
                          [&request_disconnect, disconnect_label, side] {
                            if (wivrn::ui::button(ICON_FA_DOOR_OPEN, disconnect_label, wivrn::ui::button_style::danger, {0, side}))
@@ -1441,10 +1440,10 @@ void scenes::stream::draw_gui(XrTime predicted_display_time, XrDuration predicte
       ImGui::OpenPopup("confirm disconnect");
     }
 
-    if (wivrn::ui::begin_modal("confirm disconnect", _("Disconnect"))) {
-      const std::string kill_apps = ICON_FA_XMARK " " + _("Stop all applications");
-      const std::string disconnect_only = ICON_FA_DOOR_OPEN " " + _("Disconnect");
-      const std::string cancel = _("Cancel");
+    if (wivrn::ui::begin_modal("confirm disconnect", "Disconnect")) {
+      const std::string kill_apps = ui::icon_label(ICON_FA_XMARK, "Stop all applications");
+      const std::string disconnect_only = ui::icon_label(ICON_FA_DOOR_OPEN, "Disconnect");
+      const std::string cancel = "Cancel";
 
       const float gap = ImGui::GetStyle().ItemSpacing.x;
 
@@ -1457,8 +1456,8 @@ void scenes::stream::draw_gui(XrTime predicted_display_time, XrDuration predicte
 
       const auto& t = wivrn::ui::current();
       ImGui::PushStyleColor(ImGuiCol_Text, t.text_muted);
-      ImGui::TextWrapped("%s", _S("Disconnect from the server and return to the lobby?"));
-      ImGui::TextWrapped("%s", _S("The following applications/overlays are open:"));
+      ImGui::TextWrapped("%s", "Disconnect from the server and return to the lobby?");
+      ImGui::TextWrapped("%s", "The following applications/overlays are open:");
 
       for (const auto& app : running_applications.lock()->applications)
         ImGui::TextWrapped("• %s", app.name.c_str());
@@ -1492,44 +1491,40 @@ void scenes::stream::draw_gui(XrTime predicted_display_time, XrDuration predicte
     // navigation sidebar, the settings items swap the page but keep the coarse settings tab
     wivrn::ui::begin_sidebar(top_bar_h, tab_width, 2);
     {
-      wivrn::ui::nav_section(_cS("tab group", "STREAM"));
-      if (wivrn::ui::nav_item(ICON_FA_LIST, _cS("tab label", "Applications"), gui_status == stream_tab::applications))
+      wivrn::ui::nav_section("STREAM");
+      if (wivrn::ui::nav_item(ICON_FA_LIST, "Applications", gui_status == stream_tab::applications))
         next_gui_status = stream_tab::applications;
-      if (wivrn::ui::nav_item(ICON_FA_ROCKET, _cS("tab label", "Start"), false)) {
+      if (wivrn::ui::nav_item(ICON_FA_ROCKET, "Start", false)) {
         apps.reset();
-        network_session->send_control(from_headset::get_application_list{
-            .language = application::get_messages_info().language,
-            .country = application::get_messages_info().country,
-            .variant = application::get_messages_info().variant,
-        });
+        network_session->send_control(from_headset::get_application_list{});
         next_gui_status = stream_tab::application_launcher;
       }
-      if (wivrn::ui::nav_item(ICON_FA_COMPUTER, _S("Statistics"), gui_status == stream_tab::stats))
+      if (wivrn::ui::nav_item(ICON_FA_COMPUTER, "Statistics", gui_status == stream_tab::stats))
         next_gui_status = stream_tab::stats;
 
-      wivrn::ui::nav_section(_cS("tab group", "SETTINGS"));
+      wivrn::ui::nav_section("SETTINGS");
       auto settings_item = [&](const char* icon, const std::string& label, settings_page page) {
         if (wivrn::ui::nav_item(icon, label, gui_status == stream_tab::settings and current_settings_page == page)) {
           current_settings_page = page;
           next_gui_status = stream_tab::settings;
         }
       };
-      settings_item(ICON_FA_IMAGE, _cS("tab label", "Video"), settings_page::video);
-      settings_item(ICON_FA_VOLUME_HIGH, _cS("tab label", "Audio"), settings_page::audio);
-      settings_item(ICON_FA_TOWER_BROADCAST, _cS("tab label", "Streaming"), settings_page::streaming);
-      settings_item(ICON_FA_WAND_MAGIC_SPARKLES, _cS("tab label", "Post-processing"), settings_page::post_processing);
-      settings_item(ICON_FA_KEYBOARD, _cS("tab label", "Devices"), settings_page::devices);
-      settings_item(ICON_FA_LOCATION_CROSSHAIRS, _cS("tab label", "Tracking"), settings_page::tracking);
-      settings_item(ICON_FA_QRCODE, _cS("tab label", "Passthrough"), settings_page::passthrough);
-      settings_item(ICON_FA_STETHOSCOPE, _cS("tab label", "Diagnostics"), settings_page::diagnostics);
-      settings_item(ICON_FA_GEARS, _cS("tab label", "System"), settings_page::system);
-      settings_item(ICON_FA_PALETTE, _cS("tab label", "Theme"), settings_page::theme);
+      settings_item(ICON_FA_IMAGE, "Video", settings_page::video);
+      settings_item(ICON_FA_VOLUME_HIGH, "Audio", settings_page::audio);
+      settings_item(ICON_FA_TOWER_BROADCAST, "Streaming", settings_page::streaming);
+      settings_item(ICON_FA_WAND_MAGIC_SPARKLES, "Post-processing", settings_page::post_processing);
+      settings_item(ICON_FA_KEYBOARD, "Devices", settings_page::devices);
+      settings_item(ICON_FA_LOCATION_CROSSHAIRS, "Tracking", settings_page::tracking);
+      settings_item(ICON_FA_QRCODE, "Passthrough", settings_page::passthrough);
+      settings_item(ICON_FA_STETHOSCOPE, "Diagnostics", settings_page::diagnostics);
+      settings_item(ICON_FA_GEARS, "System", settings_page::system);
+      settings_item(ICON_FA_PALETTE, "Theme", settings_page::theme);
 
       // pinned to the bottom
       wivrn::ui::sidebar_footer();
-      if (wivrn::ui::nav_item(ICON_FA_CHART_LINE, _cS("tab label", "Statistics overlay"), false))
+      if (wivrn::ui::nav_item(ICON_FA_CHART_LINE, "Statistics overlay", false))
         next_gui_status = stream_tab::overlay_only;
-      if (wivrn::ui::nav_item(ICON_FA_MINIMIZE, _cS("tab label", "Compact view"), false))
+      if (wivrn::ui::nav_item(ICON_FA_MINIMIZE, "Compact view", false))
         next_gui_status = stream_tab::compact;
     }
     wivrn::ui::end_sidebar();

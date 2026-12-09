@@ -31,7 +31,6 @@ class ini {
   struct key_value {
     std::string_view section;
     std::string_view key;
-    std::string_view locale;
     std::string_view value;
   };
 

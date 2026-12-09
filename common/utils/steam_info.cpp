@@ -271,7 +271,7 @@ void read_steam_shortcuts(
     void on_string(const std::string& key, std::string&& val) {
       if (depth == 1) {
         if (strcasecmp(key.c_str(), "AppName") == 0)
-          current.name[""] = std::move(val);
+          current.name = std::move(val);
         else if (strcasecmp(key.c_str(), "icon") == 0 and not val.empty())
           icon = std::move(val);
       }
@@ -345,19 +345,26 @@ std::vector<wivrn::steam::application> wivrn::steam::list_applications() {
             .url = i["url"],
         };
 
-        for (auto [locale, items] : i["strings"].items()) {
-          if (auto it = items.find("name"); it != items.end())
-            app.name[locale] = *it;
+        const auto& strings = i["strings"];
+        if (strings.contains("") && strings[""].contains("name"))
+          app.name = strings[""].at("name").get<std::string>();
+        else if (strings.contains("en_us") && strings["en_us"].contains("name"))
+          app.name = strings["en_us"].at("name").get<std::string>();
+        else {
+          bool found = false;
+          for (auto& [key, items] : strings.items()) {
+            if (items.contains("name")) {
+              app.name = items.at("name").get<std::string>();
+              found = true;
+              break;
+            }
+          }
+          if (!found)
+            continue;  // skip unnamed app
         }
 
-        if (not app.name.contains("")) {
-          auto it = app.name.find("en_us");
-          if (it == app.name.end())
-            it = app.name.begin();
-          if (it != app.name.end())
-            app.name[""] = it->second;
-          else
-            continue;  // skip unnamed app
+        if (app.name.empty()) {
+          continue;  // skip unnamed app
         }
         res.push_back(std::move(app));
       } catch (std::exception& e) {

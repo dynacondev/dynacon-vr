@@ -209,19 +209,12 @@ We are available on either **Discord** or **Matrix space**:
 
 Please use the `wivrn` chat room for questions or issues specific to WiVRn.
 
-## Contributing
-
-### Translations
-
-See [translating](docs/translating.md) for procedure.
-
 ## Credits
 
 WiVRn uses the following software:
 
 - [ambientCG](https://ambientcg.com/)
 - [Avahi](https://www.avahi.org/)
-- [Boost.Locale](https://github.com/boostorg/locale)
 - [Boost.PFR](https://github.com/boostorg/pfr)
 - [CLI11](https://github.com/CLIUtils/CLI11)
 - [Dear ImGui](https://github.com/ocornut/imgui)

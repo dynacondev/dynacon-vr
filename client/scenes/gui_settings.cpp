@@ -27,13 +27,10 @@
 
 #include <algorithm>
 #include <array>
-#include <boost/locale.hpp>
 #include <cmath>
 #include <functional>
-#include <locale>
 #include <optional>
 #include <string>
-#include <tuple>
 #include <vector>
 
 #include "application.h"
@@ -45,7 +42,6 @@
 #include "render/ui_widgets.h"
 #include "scenes/gui_common.h"
 #include "stream.h"
-#include "utils/i18n.h"
 #include "xr/color_space.h"
 #include "xr/instance.h"
 #include "xr/session.h"
@@ -217,7 +213,7 @@ namespace wivrn::gui {
 void settings_video(const settings_context& ctx) {
   auto& config = ctx.config;
   auto& default_config = ctx.default_config;
-  const std::string disconnect_tip = ctx.in_game ? _C("tooltip for disabled settings", "Disconnect to change this setting.") : std::string{};
+  const std::string disconnect_tip = ctx.in_game ? "Disconnect to change this setting." : std::string{};
   std::vector<setting> list;
   const auto rates = ctx.session.get_refresh_rates();
 
@@ -227,10 +223,10 @@ void settings_video(const settings_context& ctx) {
 
     list.push_back({
         .id = "##refresh",
-        .label = _("Refresh rate"),
+        .label = "Refresh rate",
         .description = system_managed
-                           ? _("DynaconVR can't directly change the refresh rate on this device. See your device's settings to change the refresh rate.")
-                           : _("Use 'auto' to select the refresh rate based on measured application performance. May cause flicker when a change happens."),
+                           ? "DynaconVR can't directly change the refresh rate on this device. See your device's settings to change the refresh rate."
+                           : "Use 'auto' to select the refresh rate based on measured application performance. May cause flicker when a change happens.",
         .ui = rates.size() < 7 ? ui_kind::segmented : ui_kind::combo,
         .get_int = [&config, rates] {
 			        for (size_t i = 0; i < rates.size(); ++i)
@@ -253,7 +249,7 @@ void settings_video(const settings_context& ctx) {
 				        ctx.on_streaming_changed(); },
         .options = [rates] {
 			        std::vector<std::string> opts;
-			        opts.push_back(_C("automatic refresh rate, use a short string", "Auto"));
+			        opts.push_back("Auto");
 			        for (float r: rates)
 				        opts.push_back(fmt::format("{}", int(r)));
 			        return opts; },
@@ -267,8 +263,8 @@ void settings_video(const settings_context& ctx) {
     const auto height = ctx.recommended_height;
     list.push_back({
         .id = "##resolution",
-        .label = _("Render resolution"),
-        .description = fmt::format(_cF("render resolution", "Pixels rendered per eye ({}x{}). Lower to gain performance."), int(width * config.resolution_scale), int(height * config.resolution_scale)),
+        .label = "Render resolution",
+        .description = fmt::format("Pixels rendered per eye ({}x{}). Lower to gain performance.", int(width * config.resolution_scale), int(height * config.resolution_scale)),
         .ui = ui_kind::slider,
         .get_int = [&config] { return int(std::lround(config.resolution_scale * 100)); },
         .set_int = [&config](int v) { config.resolution_scale = v / 100.0; config.save(); },
@@ -284,33 +280,33 @@ void settings_video(const settings_context& ctx) {
   if (rates.size() > 1 && ctx.instance.has_extension(XR_FB_DISPLAY_REFRESH_RATE_EXTENSION_NAME)) {
     list.push_back({
         .id = "##spacewarp",
-        .label = _("Application SpaceWarp"),
-        .description = _("Renders at half the refresh rate. The headset may synthesise frames."),
+        .label = "Application SpaceWarp",
+        .description = "Renders at half the refresh rate. The headset may synthesise frames.",
         .ui = ui_kind::toggle,
         .get_bool = [&config] { return config.fps_divider == 2; },
         .set_bool = [&ctx, &config](bool v) { config.fps_divider = v ? 2 : 1; config.save(); if (ctx.on_streaming_changed) ctx.on_streaming_changed(); },
         .default_bool = default_config.fps_divider == 2,
         .enabled = [&config] { return config.preferred_refresh_rate != 0; },
-        .disabled_tooltip = _("Set a refresh rate other than auto to enable this setting."),
+        .disabled_tooltip = "Set a refresh rate other than auto to enable this setting.",
     });
   }
 
-  ui::page_header(_cS("page header title", "Video"), _cS("page header subtitle", "Frame rate and resolution."));
+  ui::page_header("Video", "Frame rate and resolution.");
   render_settings(ctx, "##video", list);
 }
 
 void settings_streaming(const settings_context& ctx) {
   auto& config = ctx.config;
   auto& default_config = ctx.default_config;
-  const std::string disconnect_tip = ctx.in_game ? _C("tooltip for disabled settings", "Disconnect to change this setting.") : std::string{};
+  const std::string disconnect_tip = ctx.in_game ? "Disconnect to change this setting." : std::string{};
   std::vector<setting> list;
 
   list.push_back({
       .id = "##foveation",
-      .label = _("Foveated encoding"),
+      .label = "Foveated encoding",
       .description = config.check_feature(feature::eye_gaze)
-                         ? _("Higher values focus image quality where you look at, improving latency, power efficiency and quality.")
-                         : _("Higher values focus image quality at the center, improving latency, power efficiency and quality."),
+                         ? "Higher values focus image quality where you look at, improving latency, power efficiency and quality."
+                         : "Higher values focus image quality at the center, improving latency, power efficiency and quality.",
       .ui = ui_kind::slider,
       .get_int = [&config] { return int(std::lround((1 - config.get_stream_scale()) * 100)); },
       .set_int = [&config](int v) {
@@ -328,18 +324,18 @@ void settings_streaming(const settings_context& ctx) {
 
   auto codec_name = [](std::optional<wivrn::video_codec> codec) -> std::string {
     if (not codec)
-      return _C("Codec", "Automatic");
+      return "Automatic";
     switch (*codec) {
       case wivrn::h264:
-        return _C("Codec", "H.264");
+        return "H.264";
       case wivrn::h265:
-        return _C("Codec", "HEVC (H.265)");
+        return "HEVC (H.265)";
       case wivrn::av1:
-        return _C("Codec", "AV1");
+        return "AV1";
       case wivrn::raw:
         break;
     }
-    return _C("Codec", "Automatic");
+    return "Automatic";
   };
 
   std::vector<wivrn::video_codec> codecs;
@@ -349,8 +345,8 @@ void settings_streaming(const settings_context& ctx) {
 
   list.push_back({
       .id = "##codec",
-      .label = _C("setting name", "Video codec"),
-      .description = _("How video is compressed before it is sent to the headset."),
+      .label = "Video codec",
+      .description = "How video is compressed before it is sent to the headset.",
       .ui = ui_kind::combo,
       .get_int = [&config, codecs] { return config.codec ? index(codecs, *config.codec).value_or(-1) + 1 : 0; },
       .set_int = [&config, codecs](int v) {
@@ -362,7 +358,7 @@ void settings_streaming(const settings_context& ctx) {
 		        for (auto c: codecs)
 			        opts.push_back(codec_name(c));
 		        return opts; },
-      .title = _C("setting name", "Video codec"),
+      .title = "Video codec",
       .default_int = default_config.codec ? index(codecs, *default_config.codec).value_or(-1) + 1 : 0,
       .enabled = [&ctx] { return not ctx.in_game; },
       .disabled_tooltip = disconnect_tip,
@@ -371,8 +367,8 @@ void settings_streaming(const settings_context& ctx) {
   if (config.codec && wivrn::decoder::supports_10bit(*config.codec)) {
     list.push_back({
         .id = "##ten_bit",
-        .label = _C("setting name", "10-bit color"),
-        .description = _("Higher color precision, supported by HEVC and AV1."),
+        .label = "10-bit color",
+        .description = "Higher color precision, supported by HEVC and AV1.",
         .ui = ui_kind::toggle,
         .get_bool = [&config] { return config.bit_depth == 10; },
         .set_bool = [&config](bool v) { config.bit_depth = v ? 10 : 8; config.save(); },
@@ -385,8 +381,8 @@ void settings_streaming(const settings_context& ctx) {
   const int mb = 1'000'000;
   list.push_back({
       .id = "##bitrate",
-      .label = _("Bitrate"),
-      .description = _("Video data rate sent to the headset."),
+      .label = "Bitrate",
+      .description = "Video data rate sent to the headset.",
       .ui = ui_kind::slider,
       .get_int = [&config] { return int(config.bitrate_bps / mb); },
       .set_int = [&ctx, &config](int v) { config.bitrate_bps = uint32_t(v) * mb; config.save(); if (ctx.on_streaming_changed) ctx.on_streaming_changed(); },
@@ -400,8 +396,8 @@ void settings_streaming(const settings_context& ctx) {
   if (ctx.in_game) {
     list.push_back({
         .id = "##fov_override",
-        .label = _C("setting name", "Foveation center override"),
-        .description = _("Manually set where image quality is focused, instead of the center or your gaze."),
+        .label = "Foveation center override",
+        .description = "Manually set where image quality is focused, instead of the center or your gaze.",
         .ui = ui_kind::toggle,
         .get_bool = [&config] { return config.override_foveation_enable; },
         .set_bool = [&ctx, &config](bool v) {
@@ -413,25 +409,25 @@ void settings_streaming(const settings_context& ctx) {
     });
     list.push_back({
         .id = "##fov_adjust",
-        .label = _C("setting name", "Foveation center"),
-        .description = fmt::format(_F("Height {:.1f} °, distance {:.2f} m"), -config.override_foveation_pitch * 180 / M_PI, config.override_foveation_distance),
+        .label = "Foveation center",
+        .description = fmt::format("Height {:.1f} °, distance {:.2f} m", -config.override_foveation_pitch * 180 / M_PI, config.override_foveation_distance),
         .ui = ui_kind::button,
-        .button_label = _C("button label to change the foveation center", "Change"),
+        .button_label = "Change",
         .on_click = [&ctx] { if (ctx.enter_foveation_adjust) ctx.enter_foveation_adjust(); },
         .enabled = [&config] { return config.override_foveation_enable; },
-        .disabled_tooltip = _("Enable foveation center override to change this setting."),
+        .disabled_tooltip = "Enable foveation center override to change this setting.",
     });
   }
 
-  ui::page_header(_cS("page header title", "Streaming"), _cS("page header subtitle", "How video is encoded and sent to the headset."));
+  ui::page_header("Streaming", "How video is encoded and sent to the headset.");
   render_settings(ctx, "##streaming", list);
 
   if (wivrn::ui::confirm_modal(
           "confirm disable in stream gui",
-          _C("confirmation messagebox title", "Disable in-stream window"),
-          _C("confirmation message", "Do you really want to disable the in-stream window?\nYou will not be able to re-open it with the thumbsticks."),
-          _("Yes"),
-          _("No"),
+          "Disable in-stream window",
+          "Do you really want to disable the in-stream window?\nYou will not be able to re-open it with the thumbsticks.",
+          "Yes",
+          "No",
           true) == 1) {
     config.enable_stream_gui = false;
     config.save();
@@ -448,12 +444,12 @@ void settings_post_processing(const settings_context& ctx) {
       switch (f) {
         case XR_COMPOSITION_LAYER_SETTINGS_NORMAL_SUPER_SAMPLING_BIT_FB:
         case XR_COMPOSITION_LAYER_SETTINGS_NORMAL_SHARPENING_BIT_FB:
-          return _C("openxr_post_processing", "Normal");
+          return "Normal";
         case XR_COMPOSITION_LAYER_SETTINGS_QUALITY_SUPER_SAMPLING_BIT_FB:
         case XR_COMPOSITION_LAYER_SETTINGS_QUALITY_SHARPENING_BIT_FB:
-          return _C("openxr_post_processing", "Quality");
+          return "Quality";
         default:
-          return _C("openxr_post_processing", "Disabled");
+          return "Disabled";
       }
     };
 
@@ -478,8 +474,8 @@ void settings_post_processing(const settings_context& ctx) {
       });
     };
 
-    flag_combo("##supersampling", _("Supersampling"), _("Reduce flicker for high contrast edges. Useful when the input resolution is high compared to the headset display."), {0, XR_COMPOSITION_LAYER_SETTINGS_NORMAL_SUPER_SAMPLING_BIT_FB, XR_COMPOSITION_LAYER_SETTINGS_QUALITY_SUPER_SAMPLING_BIT_FB}, &configuration::openxr_post_processing_settings::super_sampling);
-    flag_combo("##sharpening", _("Sharpening"), _("Improve clarity of high contrast edges and counteract blur. Useful when the input resolution is low compared to the headset display."), {0, XR_COMPOSITION_LAYER_SETTINGS_NORMAL_SHARPENING_BIT_FB, XR_COMPOSITION_LAYER_SETTINGS_QUALITY_SHARPENING_BIT_FB}, &configuration::openxr_post_processing_settings::sharpening);
+    flag_combo("##supersampling", "Supersampling", "Reduce flicker for high contrast edges. Useful when the input resolution is high compared to the headset display.", {0, XR_COMPOSITION_LAYER_SETTINGS_NORMAL_SUPER_SAMPLING_BIT_FB, XR_COMPOSITION_LAYER_SETTINGS_QUALITY_SUPER_SAMPLING_BIT_FB}, &configuration::openxr_post_processing_settings::super_sampling);
+    flag_combo("##sharpening", "Sharpening", "Improve clarity of high contrast edges and counteract blur. Useful when the input resolution is low compared to the headset display.", {0, XR_COMPOSITION_LAYER_SETTINGS_NORMAL_SHARPENING_BIT_FB, XR_COMPOSITION_LAYER_SETTINGS_QUALITY_SHARPENING_BIT_FB}, &configuration::openxr_post_processing_settings::sharpening);
   }
 
   {
@@ -488,15 +484,15 @@ void settings_post_processing(const settings_context& ctx) {
     // WIVRN_MSAA=0/4 env var overrides the saved setting.
     list.push_back({
         .id = "##msaa",
-        .label = _C("setting name", "Anti-aliasing (MSAA)"),
-        .description = _("Smooth jagged edges on local lobby and controller rendering. Higher values cost some GPU performance."),
+        .label = "Anti-aliasing (MSAA)",
+        .description = "Smooth jagged edges on local lobby and controller rendering. Higher values cost some GPU performance.",
         .ui = ui_kind::combo,
         .get_int = [&config] { return config.msaa_enabled ? 1 : 0; },
         .set_int = [&config](int v) {
 			        config.msaa_enabled = v == 1;
 			        config.save(); },
-        .options = [] { return std::vector<std::string>{_("Off"), "4x"}; },
-        .title = _C("setting name", "Anti-aliasing (MSAA)"),
+        .options = [] { return std::vector<std::string>{"Off", "4x"}; },
+        .title = "Anti-aliasing (MSAA)",
         .default_int = default_config.msaa_enabled ? 1 : 0,
     });
   }
@@ -506,14 +502,14 @@ void settings_post_processing(const settings_context& ctx) {
     if (not spaces.empty()) {
       auto native = ctx.system.native_color_space();
       auto active = ctx.session.get_active_color_space().value_or(spaces.front());
-      std::string stats = fmt::format(_F("Native: {}, active: {} (of {} reported by the runtime). Session-wide: affects video, interface and lobby. Only remaps gamut; brightness, contrast and gamma are unchanged."),
-                                      native ? xr::color_space_name(*native) : _("unknown"),
+      std::string stats = fmt::format("Native: {}, active: {} (of {} reported by the runtime). Session-wide: affects video, interface and lobby. Only remaps gamut; brightness, contrast and gamma are unchanged.",
+                                      native ? xr::color_space_name(*native) : "unknown",
                                       xr::color_space_name(active),
                                       spaces.size());
       list.push_back({
           .id = "##color_space",
-          .label = _C("setting name", "Color space"),
-          .description = _("Declares the color gamut of the submitted frames.") + "\n" + stats,
+          .label = "Color space",
+          .description = "Declares the color gamut of the submitted frames." + "\n" + stats,
           .ui = ui_kind::combo,
           .get_int = [&ctx, spaces] {
 				        auto current = ctx.session.get_active_color_space().value_or(spaces.front());
@@ -531,26 +527,26 @@ void settings_post_processing(const settings_context& ctx) {
 				        for (auto s: spaces)
 					        o.push_back(xr::color_space_name(s));
 				        return o; },
-          .title = _C("setting name", "Color space"),
+          .title = "Color space",
           .default_int = index(spaces, xr::resolve_color_space(default_config.color_space, spaces)).value_or(0),
       });
     }
   }
 
-  ui::page_header(_S("Post-processing"), _cS("page header subtitle", "OpenXR layer supersampling and sharpening."));
+  ui::page_header("Post-processing", "OpenXR layer supersampling and sharpening.");
   render_settings(ctx, "##post_processing", list);
 }
 
 void settings_audio(const settings_context& ctx) {
   auto& config = ctx.config;
   auto& default_config = ctx.default_config;
-  const std::string disconnect_tip = ctx.in_game ? _C("tooltip for disabled settings", "Disconnect to change this setting.") : std::string{};
+  const std::string disconnect_tip = ctx.in_game ? "Disconnect to change this setting." : std::string{};
   std::vector<setting> list;
 
   list.push_back({
       .id = "##microphone",
-      .label = _C("setting name", "Microphone"),
-      .description = _("Stream the headset microphone to the PC."),
+      .label = "Microphone",
+      .description = "Stream the headset microphone to the PC.",
       .ui = ui_kind::toggle,
       .get_bool = [&config] { return config.check_feature(feature::microphone); },
       .set_bool = [&config](bool v) { config.set_feature(feature::microphone, v); },
@@ -562,8 +558,8 @@ void settings_audio(const settings_context& ctx) {
 #ifdef __ANDROID__
   list.push_back({
       .id = "##unprocessed",
-      .label = _C("setting name", "Unprocessed audio"),
-      .description = _("Disable audio filters, such as noise cancellation."),
+      .label = "Unprocessed audio",
+      .description = "Disable audio filters, such as noise cancellation.",
       .ui = ui_kind::toggle,
       .get_bool = [&config] { return config.mic_unprocessed_audio; },
       .set_bool = [&config](bool v) { config.mic_unprocessed_audio = v; config.save(); },
@@ -573,7 +569,7 @@ void settings_audio(const settings_context& ctx) {
   });
 #endif
 
-  ui::page_header(_cS("page header title", "Audio"), _cS("page header subtitle", "Microphone streamed to the PC."));
+  ui::page_header("Audio", "Microphone streamed to the PC.");
   render_settings(ctx, "##audio", list);
 }
 
@@ -585,8 +581,8 @@ void settings_devices(const settings_context& ctx) {
 #ifdef __ANDROID__
   list.push_back({
       .id = "##keyboard",
-      .label = _C("setting name", "Keyboard"),
-      .description = _("Forward the keyboard from the headset to the PC."),
+      .label = "Keyboard",
+      .description = "Forward the keyboard from the headset to the PC.",
       .ui = ui_kind::toggle,
       .get_bool = [&config] { return config.forward_keyboard; },
       .set_bool = [&config](bool v) { config.forward_keyboard = v; config.save(); },
@@ -595,8 +591,8 @@ void settings_devices(const settings_context& ctx) {
 
   list.push_back({
       .id = "##mouse",
-      .label = _C("setting name", "Mouse"),
-      .description = _("Forward the mouse from the headset to the PC."),
+      .label = "Mouse",
+      .description = "Forward the mouse from the headset to the PC.",
       .ui = ui_kind::toggle,
       .get_bool = [&config] { return config.forward_mouse; },
       .set_bool = [&config](bool v) { config.forward_mouse = v; config.save(); },
@@ -606,25 +602,25 @@ void settings_devices(const settings_context& ctx) {
 
   list.push_back({
       .id = "##gamepad",
-      .label = _C("setting name", "Gamepad"),
-      .description = _("Forward the gamepad from the headset to the PC."),
+      .label = "Gamepad",
+      .description = "Forward the gamepad from the headset to the PC.",
       .ui = ui_kind::toggle,
       .get_bool = [&config] { return config.forward_gamepad; },
       .set_bool = [&config](bool v) { config.forward_gamepad = v; config.save(); },
       .default_bool = default_config.forward_gamepad,
   });
 
-  ui::page_header(_cS("page header title", "Devices"), _cS("page header subtitle", "Forward input devices to the PC."));
+  ui::page_header("Devices", "Forward input devices to the PC.");
   render_settings(ctx, "##devices", list);
 
   if (ctx.server_hid_forwarding == false and (config.forward_keyboard or config.forward_mouse or config.forward_gamepad))
-    ui::chip(_("The server does not allow forwarded input devices"), ui::chip_style::warning);
+    ui::chip("The server does not allow forwarded input devices", ui::chip_style::warning);
 }
 
 bool settings_tracking(const settings_context& ctx) {
   auto& config = ctx.config;
   auto& default_config = ctx.default_config;
-  const std::string disconnect_tip = ctx.in_game ? _C("tooltip for disabled settings", "Disconnect to change this setting.") : std::string{};
+  const std::string disconnect_tip = ctx.in_game ? "Disconnect to change this setting." : std::string{};
   std::vector<setting> list, posture_items;
 
   const posture current_posture = config.get_posture();
@@ -633,21 +629,21 @@ bool settings_tracking(const settings_context& ctx) {
 
   posture_items.push_back({
       .id = "##posture",
-      .label = _C("setting name", "Posture"),
-      .description = _("Posture assumed when a stream connects."),
+      .label = "Posture",
+      .description = "Posture assumed when a stream connects.",
       .ui = ui_kind::segmented,
       .get_int = [seated] { return seated ? 1 : 0; },
       .set_int = [&config](int v) { config.set_posture(v ? posture::seated : posture::standing); config.save(); },
-      .options = [] { return std::vector<std::string>{_C("posture", "Standing"), _C("posture", "Seated")}; },
+      .options = [] { return std::vector<std::string>{"Standing", "Seated"}; },
       .default_int = default_config.get_posture() == posture::seated ? 1 : 0,
   });
 
   posture_items.push_back({
       .id = "##height_offset",
-      .label = _C("setting name", "Height adjustment"),
+      .label = "Height adjustment",
       .description = seated
-                         ? _("Corrects the height reported to the PC when seated, useful for games without native seated support.")
-                         : _("Corrects the height reported to the PC when standing, useful for a miscalibrated floor."),
+                         ? "Corrects the height reported to the PC when seated, useful for games without native seated support."
+                         : "Corrects the height reported to the PC when standing, useful for a miscalibrated floor.",
       .ui = ui_kind::slider,
       .get_int = [&config] { return int(std::lround(config.get_height_offset() * 100)); },
       .set_int = [&config](int v) { config.set_height_offset(v / 100.f); config.save(); },
@@ -672,20 +668,20 @@ bool settings_tracking(const settings_context& ctx) {
   };
 
   if (ctx.system.hand_tracking_supported())
-    feature_toggle("##hand", _C("setting name", "Hand tracking"), _("Track your hands for input when controllers are down."), feature::hand_tracking);
+    feature_toggle("##hand", "Hand tracking", "Track your hands for input when controllers are down.", feature::hand_tracking);
 
   if (ctx.system.hand_tracking_supported())
     list.push_back({
         .id = "##hand_controller_mode",
-        .label = _C("setting name", "Hands emulate controllers"),
-        .description = _("Off: hands are reported as hand joints only, never as controller input. Standard: also expose pinch and hand poses as controller input (legacy behaviour, can flap the app between controller profiles). Extended (default): pinch and fist feed a single thresholded binary pinch; pinch/grasp analogs and ready flags are not forwarded. Takes effect after restarting the client."),
+        .label = "Hands emulate controllers",
+        .description = "Off: hands are reported as hand joints only, never as controller input. Standard: also expose pinch and hand poses as controller input (legacy behaviour, can flap the app between controller profiles). Extended (default): pinch and fist feed a single thresholded binary pinch; pinch/grasp analogs and ready flags are not forwarded. Takes effect after restarting the client.",
         .ui = ui_kind::segmented,
         .get_int = [&config] { return static_cast<int>(config.hand_mode); },
         .set_int = [&config](int v) { config.hand_mode = static_cast<hand_controller_mode>(std::clamp(v, static_cast<int>(hand_controller_mode::off), static_cast<int>(hand_controller_mode::extended))); config.save(); },
         .options = [] { return std::vector<std::string>{
-                            _C("hand controller mode", "Off"),
-                            _C("hand controller mode", "Standard"),
-                            _C("hand controller mode", "Extended"),
+                            "Off",
+                            "Standard",
+                            "Extended",
                         }; },
         .default_int = static_cast<int>(default_config.hand_mode),
         .enabled = [&ctx] { return not ctx.in_game; },
@@ -695,8 +691,8 @@ bool settings_tracking(const settings_context& ctx) {
   if (ctx.system.hand_tracking_supported())
     list.push_back({
         .id = "##hand_frequency",
-        .label = _C("setting name", "Hand tracking frequency"),
-        .description = _("How often the headset tracks your hands. High is more responsive but can show more jitter; low saves power. Advisory only: the runtime may ignore the request, headsets without Meta's frequency hint ignore this setting, and switching back to Unspecified does not revoke an earlier request (the hint persists for the session)."),
+        .label = "Hand tracking frequency",
+        .description = "How often the headset tracks your hands. High is more responsive but can show more jitter; low saves power. Advisory only: the runtime may ignore the request, headsets without Meta's frequency hint ignore this setting, and switching back to Unspecified does not revoke an earlier request (the hint persists for the session).",
         .ui = ui_kind::combo,
         .get_int = [&config] { return static_cast<int>(config.hand_tracking_frequency); },
         .set_int = [&config](int v) {
@@ -704,11 +700,11 @@ bool settings_tracking(const settings_context& ctx) {
 			        config.save();
 			        application::apply_hand_tracking_frequency(); },
         .options = [] { return std::vector<std::string>{
-                            _C("hand tracking frequency", "Unspecified"),
-                            _C("hand tracking frequency", "Low"),
-                            _C("hand tracking frequency", "High"),
+                            "Unspecified",
+                            "Low",
+                            "High",
                         }; },
-        .title = _C("setting name", "Hand tracking frequency"),
+        .title = "Hand tracking frequency",
         .default_int = static_cast<int>(default_config.hand_tracking_frequency),
     });
 
@@ -718,8 +714,8 @@ bool settings_tracking(const settings_context& ctx) {
   if (ctx.system.hand_tracking_supported() and config.hand_mode == hand_controller_mode::extended)
     list.push_back({
         .id = "##pinch_emit_threshold",
-        .label = _C("setting name", "Pinch threshold"),
-        .description = _("Combined pinch and fist closure at which the binary pinch fires in Extended mode."),
+        .label = "Pinch threshold",
+        .description = "Combined pinch and fist closure at which the binary pinch fires in Extended mode.",
         .ui = ui_kind::slider,
         .get_int = [&config] { return int(std::lround(config.pinch_emit_threshold * 100)); },
         .set_int = [&config](int v) { config.pinch_emit_threshold = std::clamp(v, 0, 100) / 100.f; config.save(); },
@@ -737,7 +733,7 @@ bool settings_tracking(const settings_context& ctx) {
       list.push_back({
           .id = id,
           .label = std::move(label),
-          .description = _("Rotates the streamed controller pose around this axis when hands drive it (-90 X and Z point it toward you with the arm out front; flip the signs if it points away on your runtime)."),
+          .description = "Rotates the streamed controller pose around this axis when hands drive it (-90 X and Z point it toward you with the arm out front; flip the signs if it points away on your runtime).",
           .ui = ui_kind::input_int,
           .get_int = [&config, member] { return int(std::lround(config.*member)); },
           .set_int = [&config, member](int v) { config.*member = float(std::clamp(v, -180, 180)); config.save(); },
@@ -746,9 +742,9 @@ bool settings_tracking(const settings_context& ctx) {
           .v_step = 45,
       });
     };
-    rotation_row("##hand_rotation_x", _C("setting name", "Hand rotation offset X"), &configuration::hand_controller_rotation_offset_x);
-    rotation_row("##hand_rotation_y", _C("setting name", "Hand rotation offset Y"), &configuration::hand_controller_rotation_offset_y);
-    rotation_row("##hand_rotation_z", _C("setting name", "Hand rotation offset Z"), &configuration::hand_controller_rotation_offset_z);
+    rotation_row("##hand_rotation_x", "Hand rotation offset X", &configuration::hand_controller_rotation_offset_x);
+    rotation_row("##hand_rotation_y", "Hand rotation offset Y", &configuration::hand_controller_rotation_offset_y);
+    rotation_row("##hand_rotation_z", "Hand rotation offset Z", &configuration::hand_controller_rotation_offset_z);
   }
 
   // lobby-only cosmetic, hidden in-stream (connection-time settings use
@@ -756,8 +752,8 @@ bool settings_tracking(const settings_context& ctx) {
   if (ctx.system.hand_tracking_supported() and not ctx.in_game)
     list.push_back({
         .id = "##show_hand_meshes_in_lobby",
-        .label = _C("setting name", "Show hand meshes in lobby"),
-        .description = _("Show tracked hand meshes in the lobby. Off hides the meshes; hand pointing still works."),
+        .label = "Show hand meshes in lobby",
+        .description = "Show tracked hand meshes in the lobby. Off hides the meshes; hand pointing still works.",
         .ui = ui_kind::toggle,
         .get_bool = [&config] { return config.show_hand_meshes_in_lobby; },
         .set_bool = [&config](bool v) { config.show_hand_meshes_in_lobby = v; config.save(); },
@@ -765,10 +761,10 @@ bool settings_tracking(const settings_context& ctx) {
     });
 
   if (application::get_eye_gaze_supported())
-    feature_toggle("##eye", _C("setting name", "Eye tracking"), _("Used by foveated encoding to focus quality where you look."), feature::eye_gaze);
+    feature_toggle("##eye", "Eye tracking", "Used by foveated encoding to focus quality where you look.", feature::eye_gaze);
 
   if (ctx.system.face_tracker_supported() != xr::face_tracker_type::none)
-    feature_toggle("##face", _C("setting name", "Face tracking"), _("Stream facial expressions to the PC."), feature::face_tracking);
+    feature_toggle("##face", "Face tracking", "Stream facial expressions to the PC.", feature::face_tracking);
 
   const auto body_tracker = ctx.system.body_tracker_supported();
 
@@ -776,14 +772,14 @@ bool settings_tracking(const settings_context& ctx) {
   std::vector<std::string> body_parts_names;
   std::vector<from_headset::body_part_mask> body_parts_bit;
   for (const auto& [bit, name] : {
-           std::make_pair(from_headset::body_part_mask::chest, _C("virtual body tracker selection", "Chest")),
-           std::make_pair(from_headset::body_part_mask::left_elbow, _C("virtual body tracker selection", "Left elbow")),
-           std::make_pair(from_headset::body_part_mask::right_elbow, _C("virtual body tracker selection", "Right elbow")),
-           std::make_pair(from_headset::body_part_mask::hip, _C("virtual body tracker selection", "Hip")),
-           std::make_pair(from_headset::body_part_mask::left_knee, _C("virtual body tracker selection", "Left knee")),
-           std::make_pair(from_headset::body_part_mask::right_knee, _C("virtual body tracker selection", "Right knee")),
-           std::make_pair(from_headset::body_part_mask::left_foot, _C("virtual body tracker selection", "Left foot")),
-           std::make_pair(from_headset::body_part_mask::right_foot, _C("virtual body tracker selection", "Right foot")),
+           std::make_pair(from_headset::body_part_mask::chest, "Chest"),
+           std::make_pair(from_headset::body_part_mask::left_elbow, "Left elbow"),
+           std::make_pair(from_headset::body_part_mask::right_elbow, "Right elbow"),
+           std::make_pair(from_headset::body_part_mask::hip, "Hip"),
+           std::make_pair(from_headset::body_part_mask::left_knee, "Left knee"),
+           std::make_pair(from_headset::body_part_mask::right_knee, "Right knee"),
+           std::make_pair(from_headset::body_part_mask::left_foot, "Left foot"),
+           std::make_pair(from_headset::body_part_mask::right_foot, "Right foot"),
        }) {
     if (body_tracker == xr::body_tracker_type::fb and bit > from_headset::body_part_mask::hip)
       break;
@@ -796,10 +792,10 @@ bool settings_tracking(const settings_context& ctx) {
   if (body_tracker != xr::body_tracker_type::none) {
     list.push_back({
         .id = "##body",
-        .label = _C("setting name", "Body tracking"),
+        .label = "Body tracking",
         .description = body_tracker == xr::body_tracker_type::fb or body_tracker == xr::body_tracker_type::meta
-                           ? _("Requires 'Hand and body tracking' to be enabled in the Quest movement tracking settings, otherwise body data will be guessed from controller and headset positions.")
-                           : _("Stream body joint positions to the PC."),
+                           ? "Requires 'Hand and body tracking' to be enabled in the Quest movement tracking settings, otherwise body data will be guessed from controller and headset positions."
+                           : "Stream body joint positions to the PC.",
         .ui = ui_kind::toggle,
         .get_bool = [&config] { return config.check_feature(feature::body_tracking); },
         .set_bool = [&config](bool v) { config.set_feature(feature::body_tracking, v); },
@@ -810,8 +806,8 @@ bool settings_tracking(const settings_context& ctx) {
 
     list.push_back({
         .id = "##body_tracking_parts",
-        .label = _C("setting name", "Virtual body trackers"),
-        .description = _("Create virtual tracker devices."),
+        .label = "Virtual body trackers",
+        .description = "Create virtual tracker devices.",
         .ui = ui_kind::combo_multi,
         .get_multi = [&config, &body_parts_bit](int index) {
 			        const auto underlying = std::to_underlying(body_parts_bit[index]);
@@ -825,13 +821,13 @@ bool settings_tracking(const settings_context& ctx) {
 				config.save();
 				changed = true; },
         .options = [&body_parts_names]() { return body_parts_names; },
-        .title = _C("setting name", "Virtual body trackers"),
+        .title = "Virtual body trackers",
         .default_multi = body_parts_default,
         .disabled_tooltip = disconnect_tip,
     });
   }
 
-  ui::page_header(_cS("page header title", "Tracking"), _cS("page header subtitle", "Body and input tracking sent to the PC."));
+  ui::page_header("Tracking", "Body and input tracking sent to the PC.");
   render_settings(ctx, "##tracking", list);
   render_settings(ctx, "##posture", posture_items);
 
@@ -843,53 +839,12 @@ void settings_system(const settings_context& ctx) {
   auto& default_config = ctx.default_config;
   std::vector<setting> list;
 
-  auto language_name = [](const std::locale& loc = std::locale()) {
-    return boost::locale::pgettext("language selection, replace with the name of the language", "English", loc);
-  };
-  std::vector<std::tuple<std::string, std::locale, std::string>> languages;
-  for (const auto& msg_info : get_locales()) {
-    std::string code = msg_info.language;
-    if (not msg_info.country.empty())
-      code += "_" + msg_info.country;
-    std::locale loc(std::locale(), boost::locale::gnu_gettext::create_messages_facet<char>(msg_info));
-    languages.emplace_back(language_name(loc), loc, std::move(code));
-  }
-  std::ranges::sort(languages, [](auto& l, auto& r) { return std::get<0>(l) < std::get<0>(r); });
-
-  auto language_index = [languages](const configuration& cfg) {
-    if (cfg.locale != "")
-      for (size_t i = 0; i < languages.size(); ++i)
-        if (std::get<2>(languages[i]) == cfg.locale)
-          return int(i) + 1;
-    return 0;
-  };
-
-  list.push_back({
-      .id = "##language",
-      .label = _("Language"),
-      .description = _C("setting name", "Interface language."),
-      .ui = ui_kind::combo,
-      .get_int = [&config, language_index] { return language_index(config); },
-      .set_int = [&config, languages](int v) {
-		        config.locale = v == 0 ? "" : std::get<2>(languages[v - 1]);
-		        config.save();
-		        application::instance().load_locale(); },
-      .options = [languages] {
-		        std::vector<std::string> opts;
-		        opts.push_back(_C("item in the interface language combobox", "System language"));
-		        for (const auto & [lang, loc, code]: languages)
-			        opts.push_back(lang);
-		        return opts; },
-      .title = _("Language"),
-      .default_int = language_index(default_config),
-  });
-
 #ifdef __ANDROID__
   if (application::get_hmd_traits().usb_net)
     list.push_back({
         .id = "##usbnet",
-        .label = _C("setting name", "USB networking"),
-        .description = _("Enables connection by USB without ADB or developer mode.\nMake sure the server allows IPv6 link-local only connections."),
+        .label = "USB networking",
+        .description = "Enables connection by USB without ADB or developer mode.\nMake sure the server allows IPv6 link-local only connections.",
         .ui = ui_kind::toggle,
         .get_bool = [&config] { return config.usb_network; },
         .set_bool = [&config](bool v) { config.usb_network = v;config.save(); application::instance().set_usb_networking(v); },
@@ -899,8 +854,8 @@ void settings_system(const settings_context& ctx) {
 
   list.push_back({
       .id = "##extended",
-      .label = _C("setting name", "Extended configuration"),
-      .description = _("Allows unsafe configuration values, use at your own risk."),
+      .label = "Extended configuration",
+      .description = "Allows unsafe configuration values, use at your own risk.",
       .ui = ui_kind::toggle,
       .get_bool = [&config] { return config.extended_config; },
       .set_bool = [&config](bool v) { config.extended_config = v; config.save(); },
@@ -910,8 +865,8 @@ void settings_system(const settings_context& ctx) {
   if (ctx.instance.has_extension(XR_EXT_PERFORMANCE_SETTINGS_EXTENSION_NAME)) {
     list.push_back({
         .id = "##high_power",
-        .label = _("High power mode"),
-        .description = _("Increase power usage to allow higher resolution and refresh rate. Drains battery and runs hot."),
+        .label = "High power mode",
+        .description = "Increase power usage to allow higher resolution and refresh rate. Drains battery and runs hot.",
         .ui = ui_kind::toggle,
         .get_bool = [&config] { return config.high_power_mode; },
         .set_bool = [&config](bool v) { config.high_power_mode = v; config.save(); },
@@ -927,8 +882,8 @@ void settings_system(const settings_context& ctx) {
   bool disable_instream_gui_popup_open = ImGui::IsPopupOpen("confirm disable in stream gui");
   list.push_back({
       .id = "##stream_gui",
-      .label = _C("setting name", "In-stream window"),
-      .description = _("Enables the configuration window to be shown while the game is streaming. If enabled, the window is activated by pressing both thumbsticks."),
+      .label = "In-stream window",
+      .description = "Enables the configuration window to be shown while the game is streaming. If enabled, the window is activated by pressing both thumbsticks.",
       .ui = ui_kind::toggle,
       .get_bool = [&config, &disable_instream_gui_popup_open] { return config.enable_stream_gui and not disable_instream_gui_popup_open; },
       .set_bool = [&ctx, &config, &disable_instream_gui](bool v) {
@@ -946,15 +901,15 @@ void settings_system(const settings_context& ctx) {
 
   list.push_back({
       .id = "##kiosk",
-      .label = _C("setting name", "Kiosk mode"),
-      .description = _("At startup, when an auto-connect computer is configured, show only a minimal waiting overlay over passthrough. Press both thumbsticks to reveal the full interface."),
+      .label = "Kiosk mode",
+      .description = "At startup, when an auto-connect computer is configured, show only a minimal waiting overlay over passthrough. Press both thumbsticks to reveal the full interface.",
       .ui = ui_kind::toggle,
       .get_bool = [&config] { return config.kiosk_mode; },
       .set_bool = [&config](bool v) { config.kiosk_mode = v; config.save(); },
       .default_bool = default_config.kiosk_mode,
   });
 
-  ui::page_header(_cS("page header title", "System"), _cS("page header suibtitle", "Language and advanced options."));
+  ui::page_header("System", "Advanced options.");
   render_settings(ctx, "##system", list);
 
   if (disable_instream_gui)
@@ -966,7 +921,7 @@ void settings_theme(const settings_context& ctx) {
   auto& config = ctx.config;
   auto& default_config = ctx.default_config;
 
-  ui::page_header(_cS("page header title", "Theme"), _cS("page header subtitle", "Accent color, palette and sizing of the interface."));
+  ui::page_header("Theme", "Accent color, palette and sizing of the interface.");
 
   ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, ui::metrics::card_item_spacing);
   const float control_w = ui::metrics::setting_control_width;
@@ -974,7 +929,7 @@ void settings_theme(const settings_context& ctx) {
   ui::begin_card("##theme");
   {
     // Accent
-    ImGui::TextUnformatted(_cS("setting name", "Accent color"));
+    ImGui::TextUnformatted("Accent color");
     ImGui::Dummy({0, 2});
     for (const auto& swatch : ui::accent_swatches()) {
       const bool selected = theme.accent.x == swatch.base.x and theme.accent.y == swatch.base.y and theme.accent.z == swatch.base.z;
@@ -1006,8 +961,8 @@ void settings_theme(const settings_context& ctx) {
     static int preset = f(config);
     static const int preset_default = f(default_config);
 
-    ui::setting_label(_cS("setting name", "Preset"), _cS("setting description", "Surface and background palette"), control_w);
-    if (ui::combo("##preset", _("Theme preset"), preset_items, &preset, control_w, &preset_default)) {
+    ui::setting_label("Preset", "Surface and background palette", control_w);
+    if (ui::combo("##preset", "Theme preset", preset_items, &preset, control_w, &preset_default)) {
       // keep the accent across a preset change, only the surfaces swap
       const ImVec4 keep_accent = theme.accent;
       const ImVec4 keep_hover = theme.accent_hovered;
@@ -1025,7 +980,7 @@ void settings_theme(const settings_context& ctx) {
     // Rounding
     static const int rounding_default = default_config.theme_rounding;
     int rounding = int(theme.rounding);
-    ui::setting_label(_cS("setting label", "Rounding"), _cS("setting description", "Corner radius of controls"), control_w);
+    ui::setting_label("Rounding", "Corner radius of controls", control_w);
     if (ui::slider_int("##rounding", &rounding, 0, 20, "%d px", {control_w, 0}, &rounding_default)) {
       theme.rounding = float(rounding);
       config.theme_rounding = theme.rounding;
@@ -1036,7 +991,7 @@ void settings_theme(const settings_context& ctx) {
 
     static const int card_rounding_default = 14;
     int card_rounding = int(theme.card_rounding);
-    ui::setting_label(_cS("setting label", "Card rounding"), _cS("setting description", "Corner radius of panels"), control_w);
+    ui::setting_label("Card rounding", "Corner radius of panels", control_w);
     if (ui::slider_int("##card_rounding", &card_rounding, 0, 28, "%d px", {control_w, 0}, &card_rounding_default)) {
       theme.card_rounding = float(card_rounding);
       config.theme_card_rounding = theme.card_rounding;
@@ -1048,7 +1003,7 @@ void settings_theme(const settings_context& ctx) {
     // global font scale, 100% is the design default
     static const int font_scale_default = 100;
     int font_scale = int(theme.font_scale * 100);
-    ui::setting_label(_cS("setting name", "Text size"), _cS("setting description", "Global font scale"), control_w);
+    ui::setting_label("Text size", "Global font scale", control_w);
     if (ui::slider_int("##font_scale", &font_scale, 60, 140, "%d%%", {control_w, 0}, &font_scale_default)) {
       theme.font_scale = float(font_scale) / 100.f;
       config.theme_font_scale = theme.font_scale;
@@ -1060,7 +1015,7 @@ void settings_theme(const settings_context& ctx) {
     // Panel transparency, independent of the selected preset
     static const int opacity_default = int(default_config.theme_background_alpha * 100 + 0.5);
     int opacity = int(ui::background_alpha() * 100 + 0.5);
-    ui::setting_label(_cS("setting name", "Panel opacity"), _cS("setting description", "Opacity of the panel and card backgrounds"), control_w);
+    ui::setting_label("Panel opacity", "Opacity of the panel and card backgrounds", control_w);
     if (ui::slider_int("##opacity", &opacity, 20, 100, "%d%%", {control_w, 0}, &opacity_default)) {
       ui::background_alpha() = float(opacity) / 100.f;
       config.theme_background_alpha = ui::background_alpha();

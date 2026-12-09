@@ -26,8 +26,6 @@
 #include "imgui.h"
 #include "render/ui_widgets.h"
 #include "stream.h"
-#include "utils/i18n.h"
-
 #ifdef __ANDROID__
 #include "android/permissions.h"
 #endif
@@ -1053,71 +1051,67 @@ void scenes::stream::update_fiducial_passthrough(XrTime predicted_display_time, 
 }
 
 void scenes::stream::gui_passthrough() {
-  wivrn::ui::page_header(_S("Passthrough"), _S("QR marker tracking and alignment."));
+  wivrn::ui::page_header("Passthrough", "QR marker tracking and alignment.");
   gui_fiducial_status();
 
-  ImGui::SeparatorText(_S("VR occlusion"));
-  if (ImGui::Checkbox(_S("VR depth testing"), &vr_depth_test)) {
+  ImGui::SeparatorText("VR occlusion");
+  if (ImGui::Checkbox("VR depth testing", &vr_depth_test)) {
     spdlog::info("VR depth testing {}", vr_depth_test ? "enabled" : "disabled (mask only, verdict submits merged directly)");
     if (vr_depth_test)
       vr_occlusion_logged = false;  // re-log on re-engagement
   }
-  ImGui::Text("%s", _S("Off = passthrough mask only (no VR-vs-depth compare). Skips the depth-layer raster + verdict pass (merged applies directly)."));
+  ImGui::Text("%s", "Off = passthrough mask only (no VR-vs-depth compare). Skips the depth-layer raster + verdict pass (merged applies directly).");
   if (not vr_depth_test)
-    ImGui::Text("%s", _S("Layer/verdict viz views show stale targets while depth testing is off."));
+    ImGui::Text("%s", "Layer/verdict viz views show stale targets while depth testing is off.");
 
-  ImGui::SeparatorText(_S("Depth passthrough"));
+  ImGui::SeparatorText("Depth passthrough");
   int dilate = depth_dilate_px;
-  if (ImGui::SliderInt(_S("Sensor dilate (texels)"), &dilate, 0, 8))
+  if (ImGui::SliderInt("Sensor dilate (texels)", &dilate, 0, 8))
     depth_dilate_px = std::clamp(dilate, 0, 8);
-  ImGui::Text("%s", _S("Widens known geometry (windows + hidden) over sensor noise; the volume back wall stays exact. Texels of the sensor copy (merge/2: wider world at smaller merges)."));
+  ImGui::Text("%s", "Widens known geometry (windows + hidden) over sensor noise; the volume back wall stays exact. Texels of the sensor copy (merge/2: wider world at smaller merges).");
   float dbias = depth_bias_m;
-  if (ImGui::SliderFloat(_S("Depth bias (m)"), &dbias, -0.05f, 0.25f, "%.3f"))
+  if (ImGui::SliderFloat("Depth bias (m)", &dbias, -0.05f, 0.25f, "%.3f"))
     depth_bias_m = dbias;
-  ImGui::Text("%s", _S("Added to the merged copy before the sensor test; guards z-fighting on coincident geometry."));
+  ImGui::Text("%s", "Added to the merged copy before the sensor test; guards z-fighting on coincident geometry.");
 
-  ImGui::SeparatorText(_S("Fiducial marker debugging"));
-  ImGui::Checkbox(_S("Marker debug overlays"), &debug_overlays);
+  ImGui::SeparatorText("Fiducial marker debugging");
+  ImGui::Checkbox("Marker debug overlays", &debug_overlays);
   ImGui::BeginDisabled(not debug_overlays);
-  ImGui::Checkbox(_S("Matched markers (green)"), &debug_matched);
-  ImGui::Checkbox(_S("Unmatched codes (red)"), &debug_unmatched);
-  ImGui::Checkbox(_S("Corrected tags (orange)"), &debug_corrected);
-  ImGui::Checkbox(_S("Axes gizmo (RGB=XYZ)"), &debug_axes);
-  ImGui::Checkbox(_S("Origin tripod (offset boards)"), &debug_origin);
-  ImGui::Checkbox(_S("Smoothed tripod (cyan, filtered pose)"), &debug_smoothed);
+  ImGui::Checkbox("Matched markers (green)", &debug_matched);
+  ImGui::Checkbox("Unmatched codes (red)", &debug_unmatched);
+  ImGui::Checkbox("Corrected tags (orange)", &debug_corrected);
+  ImGui::Checkbox("Axes gizmo (RGB=XYZ)", &debug_axes);
+  ImGui::Checkbox("Origin tripod (offset boards)", &debug_origin);
+  ImGui::Checkbox("Smoothed tripod (cyan, filtered pose)", &debug_smoothed);
   float pct = debug_opacity * 100;
-  if (ImGui::SliderFloat(_S("Debug overlay opacity"), &pct, 0, 100, "%.0f%%"))
+  if (ImGui::SliderFloat("Debug overlay opacity", &pct, 0, 100, "%.0f%%"))
     debug_opacity = std::clamp(pct / 100, 0.f, 1.f);
-  if (ImGui::SliderInt(_S("Marker window cutout"), &debug_window_mm, -1, 512, debug_window_mm < 0 ? "Disabled" : "%d mm"))
+  if (ImGui::SliderInt("Marker window cutout", &debug_window_mm, -1, 512, debug_window_mm < 0 ? "Disabled" : "%d mm"))
     debug_window_mm = std::clamp(debug_window_mm, -1, 512);
   ImGui::EndDisabled();
-  if (ImGui::Button(_S("Run boundary self-test")))
+  if (ImGui::Button("Run boundary self-test"))
     xr::boundary_selftest();
 
-  ImGui::SeparatorText(_S("Debug visualization"));
-  ImGui::Text("%s", _S("Isolation views for the VR/passthrough comparison."));
+  ImGui::SeparatorText("Debug visualization");
+  ImGui::Text("%s", "Isolation views for the VR/passthrough comparison.");
   {
     int viz = (int)debug_viz;
     bool viz_changed = false;
-    // Untranslated keys (translated at use): storing gettext_noop
-    // literals keeps them visible to xgettext (tools/update_messages.sh
-    // extracts _S:1/gettext_noop:1 literals; _S(variable) would not
-    // be extracted). _S returns a pointer into a temporary, so it
-    // cannot back a static table — it is called at use below.
+    // Static table of debug visualization mode labels.
     static const struct viz_mode_entry {
       debug_viz_mode mode;
       const char* label;
     } viz_modes[] = {
-        {debug_viz_mode::none, gettext_noop("None")},
-        {debug_viz_mode::sensor, gettext_noop("Depth Sensor")},
-        {debug_viz_mode::vr_depth, gettext_noop("VR Depth")},
-        {debug_viz_mode::layer, gettext_noop("Composited Depth")},
-        {debug_viz_mode::verdict, gettext_noop("VR vs Passthrough")},
-        {debug_viz_mode::raster_vs_sensor, gettext_noop("Raster vs Sensor")},
-        {debug_viz_mode::vr_raster, gettext_noop("VR + Raster")},
+        {debug_viz_mode::none, "None"},
+        {debug_viz_mode::sensor, "Depth Sensor"},
+        {debug_viz_mode::vr_depth, "VR Depth"},
+        {debug_viz_mode::layer, "Composited Depth"},
+        {debug_viz_mode::verdict, "VR vs Passthrough"},
+        {debug_viz_mode::raster_vs_sensor, "Raster vs Sensor"},
+        {debug_viz_mode::vr_raster, "VR + Raster"},
     };
     for (const auto& e : viz_modes) {
-      if (ImGui::RadioButton(_S(e.label), viz == (int)e.mode) and viz != (int)e.mode) {
+      if (ImGui::RadioButton(e.label, viz == (int)e.mode) and viz != (int)e.mode) {
         viz = (int)e.mode;
         viz_changed = true;
       }
@@ -1136,60 +1130,60 @@ void scenes::stream::gui_passthrough() {
     }
   }
   if (env_depth_probed and not env_depth_supported and debug_viz == debug_viz_mode::sensor)
-    ImGui::Text("%s", _S("Environment depth not supported on this headset"));
+    ImGui::Text("%s", "Environment depth not supported on this headset");
   ImGui::BeginDisabled(debug_viz == debug_viz_mode::none);
-  if (ImGui::Checkbox(_S("Show VR underneath (instead of passthrough)"), &debug_viz_show_vr))
+  if (ImGui::Checkbox("Show VR underneath (instead of passthrough)", &debug_viz_show_vr))
     spdlog::info("Debug viz background: {}", debug_viz_show_vr ? "VR" : "passthrough");
   float depth_pct = debug_depth_opacity * 100;
-  if (ImGui::SliderFloat(_S("Overlay opacity"), &depth_pct, 0, 100, "%.0f%%"))
+  if (ImGui::SliderFloat("Overlay opacity", &depth_pct, 0, 100, "%.0f%%"))
     debug_depth_opacity = std::clamp(depth_pct / 100, 0.f, 1.f);
   ImGui::BeginDisabled(debug_viz != debug_viz_mode::sensor and debug_viz != debug_viz_mode::raster_vs_sensor);
-  if (ImGui::Checkbox(_S("Pause depth sensor (freeze last frame)"), &debug_pause_sensor)) {
+  if (ImGui::Checkbox("Pause depth sensor (freeze last frame)", &debug_pause_sensor)) {
     if (debug_pause_sensor and not frozen_depth_valid)
       spdlog::info("Depth sensor pause armed (waiting for first frame)");
     else
       spdlog::info("Depth sensor {}", debug_pause_sensor ? "paused (frozen frame)" : "resumed (live)");
   }
-  if (ImGui::Checkbox(_S("Custom warp (splat vs runtime)"), &debug_custom_splat))
+  if (ImGui::Checkbox("Custom warp (splat vs runtime)", &debug_custom_splat))
     spdlog::info("Depth viz warp {}", debug_custom_splat ? "custom splat" : "runtime");
   ImGui::EndDisabled();
   ImGui::EndDisabled();
   if (not depth_status.empty() and debug_viz != debug_viz_mode::none)
-    ImGui::Text("%s: %s", _S("Viz status"), depth_status.c_str());
+    ImGui::Text("%s: %s", "Viz status", depth_status.c_str());
 
-  ImGui::SeparatorText(_S("Passthrough effects demo"));
+  ImGui::SeparatorText("Passthrough effects demo");
   {
     auto& fx = session.mutable_passthrough_effects();
     bool lut_supported = session.passthrough_color_lut_supported();
     bool dirty = false;
 
-    if (ImGui::Checkbox(_S("Enable passthrough effects"), &fx.enabled)) {
+    if (ImGui::Checkbox("Enable passthrough effects", &fx.enabled)) {
       dirty = true;
       spdlog::info("Passthrough effects {}", fx.enabled ? "enabled (fullscreen)" : "disabled");
     }
     ImGui::BeginDisabled(not fx.enabled);
 
     float op_pct = fx.opacity * 100.0f;
-    if (ImGui::SliderFloat(_S("Opacity"), &op_pct, 0, 100, "%.0f%%")) {
+    if (ImGui::SliderFloat("Opacity", &op_pct, 0, 100, "%.0f%%")) {
       fx.opacity = std::clamp(op_pct / 100.0f, 0.0f, 1.0f);
       dirty = true;
     }
     float edge_pct = fx.edge_alpha * 100.0f;
-    if (ImGui::SliderFloat(_S("Edge strength"), &edge_pct, 0, 100, "%.0f%%")) {
+    if (ImGui::SliderFloat("Edge strength", &edge_pct, 0, 100, "%.0f%%")) {
       fx.edge_alpha = std::clamp(edge_pct / 100.0f, 0.0f, 1.0f);
       dirty = true;
     }
     float edge_col[3] = {fx.edge_r, fx.edge_g, fx.edge_b};
-    if (ImGui::ColorEdit3(_S("Edge color"), edge_col)) {
+    if (ImGui::ColorEdit3("Edge color", edge_col)) {
       fx.edge_r = edge_col[0];
       fx.edge_g = edge_col[1];
       fx.edge_b = edge_col[2];
       dirty = true;
     }
 
-    ImGui::Text("%s", _S("Effect mode (one at a time)"));
+    ImGui::Text("%s", "Effect mode (one at a time)");
     int mode = (int)fx.mode;
-    if (ImGui::RadioButton(_S("Off"), mode == (int)xr::passthrough_effect_mode::off)) {
+    if (ImGui::RadioButton("Off", mode == (int)xr::passthrough_effect_mode::off)) {
       mode = (int)xr::passthrough_effect_mode::off;
       dirty = true;
     }
@@ -1199,7 +1193,7 @@ void scenes::stream::gui_passthrough() {
       dirty = true;
     }
     ImGui::SameLine();
-    if (ImGui::RadioButton(_S("Mono"), mode == (int)xr::passthrough_effect_mode::mono_rgba)) {
+    if (ImGui::RadioButton("Mono", mode == (int)xr::passthrough_effect_mode::mono_rgba)) {
       mode = (int)xr::passthrough_effect_mode::mono_rgba;
       dirty = true;
     }
@@ -1212,7 +1206,7 @@ void scenes::stream::gui_passthrough() {
     ImGui::EndDisabled();
     ImGui::SameLine();
     ImGui::BeginDisabled(!lut_supported);
-    if (ImGui::RadioButton(_S("LUT mix"), mode == (int)xr::passthrough_effect_mode::interpolated_lut)) {
+    if (ImGui::RadioButton("LUT mix", mode == (int)xr::passthrough_effect_mode::interpolated_lut)) {
       mode = (int)xr::passthrough_effect_mode::interpolated_lut;
       dirty = true;
     }
@@ -1221,15 +1215,15 @@ void scenes::stream::gui_passthrough() {
 
     // BCS: brightness/contrast/saturation (CIELAB, Quest runtime).
     ImGui::BeginDisabled(fx.mode != xr::passthrough_effect_mode::bcs);
-    if (ImGui::SliderFloat(_S("Brightness"), &fx.brightness, -100, 100, "%.0f")) {
+    if (ImGui::SliderFloat("Brightness", &fx.brightness, -100, 100, "%.0f")) {
       fx.brightness = std::clamp(fx.brightness, -100.0f, 100.0f);
       dirty = true;
     }
-    if (ImGui::SliderFloat(_S("Contrast"), &fx.contrast, 0, 4, "%.2f")) {
+    if (ImGui::SliderFloat("Contrast", &fx.contrast, 0, 4, "%.2f")) {
       fx.contrast = std::max(fx.contrast, 0.0f);
       dirty = true;
     }
-    if (ImGui::SliderFloat(_S("Saturation"), &fx.saturation, 0, 4, "%.2f")) {
+    if (ImGui::SliderFloat("Saturation", &fx.saturation, 0, 4, "%.2f")) {
       fx.saturation = std::max(fx.saturation, 0.0f);
       dirty = true;
     }
@@ -1241,7 +1235,7 @@ void scenes::stream::gui_passthrough() {
     {
       static const char* mono_names[] = {"Gray", "Thermal", "Posterize"};
       constexpr int mono_preset_count = (int)(sizeof(mono_names) / sizeof(mono_names[0]));
-      ImGui::Text("%s", _S("Mono preset"));
+      ImGui::Text("%s", "Mono preset");
       ImGui::SameLine();
       if (ImGui::ArrowButton("##mono_prev", ImGuiDir_Left)) {
         fx.mono_preset = (xr::passthrough_mono_preset)(((int)fx.mono_preset + mono_preset_count - 1) % mono_preset_count);
@@ -1279,11 +1273,11 @@ void scenes::stream::gui_passthrough() {
     };
     ImGui::BeginDisabled((fx.mode != xr::passthrough_effect_mode::lut && fx.mode != xr::passthrough_effect_mode::interpolated_lut) || !lut_supported);
     {
-      ImGui::Text("%s", _S("LUT preset"));
+      ImGui::Text("%s", "LUT preset");
       ImGui::SameLine();
       lut_stepper("##lut_prev", "##lut_next", fx.lut_preset);
       float w_pct = fx.lut_weight * 100.0f;
-      if (ImGui::SliderFloat(_S("LUT strength"), &w_pct, 0, 100, "%.0f%%")) {
+      if (ImGui::SliderFloat("LUT strength", &w_pct, 0, 100, "%.0f%%")) {
         fx.lut_weight = std::clamp(w_pct / 100.0f, 0.0f, 1.0f);
         dirty = true;
       }
@@ -1291,18 +1285,18 @@ void scenes::stream::gui_passthrough() {
     ImGui::EndDisabled();
     ImGui::BeginDisabled(fx.mode != xr::passthrough_effect_mode::interpolated_lut || !lut_supported);
     {
-      ImGui::Text("%s", _S("LUT preset B"));
+      ImGui::Text("%s", "LUT preset B");
       ImGui::SameLine();
       lut_stepper("##lutb_prev", "##lutb_next", fx.lut_preset_b);
       float m_pct = fx.lut_mix * 100.0f;
-      if (ImGui::SliderFloat(_S("LUT mix A->B"), &m_pct, 0, 100, "%.0f%%")) {
+      if (ImGui::SliderFloat("LUT mix A->B", &m_pct, 0, 100, "%.0f%%")) {
         fx.lut_mix = std::clamp(m_pct / 100.0f, 0.0f, 1.0f);
         dirty = true;
       }
     }
     ImGui::EndDisabled();
     if (!lut_supported)
-      ImGui::Text("%s", _S("Color LUT not supported on this runtime"));
+      ImGui::Text("%s", "Color LUT not supported on this runtime");
     if (dirty)
       session.apply_passthrough_effects();
     ImGui::EndDisabled();
@@ -1313,20 +1307,20 @@ void scenes::stream::gui_fiducial_status() {
   auto map = fiducial_map.lock();
 
   if (map->fiducials.empty()) {
-    ImGui::Text("%s", _S("No fiducial map from server"));
+    ImGui::Text("%s", "No fiducial map from server");
   }
   if (fiducial_trackers.contains(kDiscoveryVehiclePayload)) {
-    ImGui::Text("%s", _S("Discovering QR codes (no map: all codes unmatched)"));
+    ImGui::Text("%s", "Discovering QR codes (no map: all codes unmatched)");
   }
   if (not until_lock_target.empty()) {
     if (until_lock_fading) {
       double elapsed = (instance.now() - until_lock_time) * 1e-9;
       double t = until_lock_fade_s > 0 ? std::clamp(elapsed / until_lock_fade_s, 0.0, 1.0) : 1.0;
-      ImGui::Text("%s %.40s (%.0f%%)", _S("Fading to VR from"), until_lock_target.c_str(), t * 100);
+      ImGui::Text("%s %.40s (%.0f%%)", "Fading to VR from", until_lock_target.c_str(), t * 100);
     } else if (until_lock_found)
-      ImGui::Text("%s %.40s", _S("Passthrough unlocked by"), until_lock_target.c_str());
+      ImGui::Text("%s %.40s", "Passthrough unlocked by", until_lock_target.c_str());
     else
-      ImGui::Text("%s %.40s (%s)", _S("Full passthrough until"), until_lock_target.c_str(), _S("waiting"));
+      ImGui::Text("%s %.40s (%s)", "Full passthrough until", until_lock_target.c_str(), "waiting");
   }
   {
     auto a = alignment.lock();
@@ -1339,17 +1333,17 @@ void scenes::stream::gui_fiducial_status() {
         ImGui::TextColored(dot, "%s", live ? "[o]" : "[~]");
         ImGui::SameLine();
         ImGui::Text("%s %.40s: %s (stale %.1fs)",
-                    _S("Origin alignment"),
+                    "Origin alignment",
                     a->fiducial.c_str(),
-                    live ? _S("aligned") : _S("holding last correction"),
+                    live ? "aligned" : "holding last correction",
                     stale_s);
         ImGui::Text("  %s: (%.3f, %.3f, %.3f)",
-                    _S("Correction pos m"),
+                    "Correction pos m",
                     (double)a->correction.position.x,
                     (double)a->correction.position.y,
                     (double)a->correction.position.z);
       } else
-        ImGui::Text("%s %.40s: %s", _S("Origin alignment"), a->fiducial.c_str(), _S("seeking"));
+        ImGui::Text("%s %.40s: %s", "Origin alignment", a->fiducial.c_str(), "seeking");
     }
   }
   for (const auto& f : map->fiducials) {
@@ -1378,18 +1372,18 @@ void scenes::stream::gui_fiducial_status() {
     ImGui::SameLine();
     if (held and not live)
       ImGui::Text("%s %.40s: %s (%.0fs ago), %zu/%zu marker(s)%s",
-                  _S("Fiducial"),
+                  "Fiducial",
                   label.c_str(),
-                  _S("holding last pose"),
+                  "holding last pose",
                   (double)held_age / 1e9,
                   sighted,
                   f.markers.size(),
                   f.is_static ? "" : " (moving)");
     else
       ImGui::Text("%s %.40s: %s, %zu/%zu marker(s)%s",
-                  _S("Fiducial"),
+                  "Fiducial",
                   label.c_str(),
-                  live ? _S("tracking") : _S("seeking"),
+                  live ? "tracking" : "seeking",
                   sighted,
                   f.markers.size(),
                   f.is_static ? "" : " (moving)");
@@ -1398,7 +1392,7 @@ void scenes::stream::gui_fiducial_status() {
     const auto& bp = bpit->second;
     // Solution summary: how the fused pose was reached.
     if (bp.single)
-      ImGui::Text("  %s: %s", _S("Solve"), _S("single tag passthrough"));
+      ImGui::Text("  %s: %s", "Solve", "single tag passthrough");
     else {
       char loo[96];
       if (bp.tag_stats.empty())
@@ -1408,19 +1402,19 @@ void scenes::stream::gui_fiducial_status() {
       else
         snprintf(loo, sizeof(loo), "full set");
       ImGui::Text("  %s: %s, %d/%d %s, rms %.2fmm %.3fdeg, %d %s %.0fus",
-                  _S("Solve"),
+                  "Solve",
                   loo,
                   bp.tags_used,
                   bp.tags_visible,
-                  _S("tags used"),
+                  "tags used",
                   (double)bp.rms_mm,
                   (double)bp.rms_deg,
                   bp.lm_iters,
-                  _S("iters"),
+                  "iters",
                   bp.solve_us);
     }
     // Fused (smoothed) pose: what consumers read.
-    ImGui::Text("  %s: (%.3f, %.3f, %.3f)", _S("Board pos m"), (double)bp.pose.position.x,
+    ImGui::Text("  %s: (%.3f, %.3f, %.3f)", "Board pos m", (double)bp.pose.position.x,
                 (double)bp.pose.position.y, (double)bp.pose.position.z);
     // Filter state: innovation absorption in progress (rendered vs
     // held target), last robust weight, ingested novel samples.
@@ -1431,8 +1425,8 @@ void scenes::stream::gui_fiducial_status() {
       float dz = held_target->pos.z - bp.pose.position.z;
       lag_mm = std::sqrt(dx * dx + dy * dy + dz * dz) * 1000.f;
     }
-    ImGui::Text("  %s: w%.3f lag %.2fmm %llu %s", _S("Filter"), (double)bp.filter.mean_weight(),
-                (double)lag_mm, (unsigned long long)bp.samples_ingested, _S("samples"));
+    ImGui::Text("  %s: w%.3f lag %.2fmm %llu %s", "Filter", (double)bp.filter.mean_weight(),
+                (double)lag_mm, (unsigned long long)bp.samples_ingested, "samples");
     // Per-tag rows: live sighting joined with the last accepted
     // solve's weight model inputs (range/incidence/settle) and
     // outputs (weight/residuals). Unseen tags show last-known stats.
@@ -1463,20 +1457,20 @@ void scenes::stream::gui_fiducial_status() {
         const auto& t = bp.tag_stats[tag_idx];
         double age_s = (instance.now() - vote->time) * 1e-9;
         ImGui::Text("%.32s: %s w%.3f r%.1fmm %.2fdeg d%.2fm cos%.2f s%.2f (%.1fs %s)",
-                    m.marker_data.substr(0, 32).c_str(), t.used ? _S("used") : _S("down"),
+                    m.marker_data.substr(0, 32).c_str(), t.used ? "used" : "down",
                     (double)t.weight, (double)t.res_mm, (double)t.res_deg,
                     (double)lvote->distance_m, (double)lvote->cos_incidence, (double)t.settle,
-                    age_s, _S("ago"));
+                    age_s, "ago");
       } else if (vote) {
         double age_s = (instance.now() - vote->time) * 1e-9;
         ImGui::Text("%.32s: %s (%.1fs %s)", m.marker_data.substr(0, 32).c_str(),
-                    _S("sighted"), age_s, _S("ago"));
+                    "sighted", age_s, "ago");
       } else if (have_stat)
         ImGui::Text("%.32s: %s w%.3f r%.1fmm %.2fdeg", m.marker_data.substr(0, 32).c_str(),
-                    _S("unseen"), (double)bp.tag_stats[tag_idx].weight,
+                    "unseen", (double)bp.tag_stats[tag_idx].weight,
                     (double)bp.tag_stats[tag_idx].res_mm, (double)bp.tag_stats[tag_idx].res_deg);
       else
-        ImGui::Text("%.32s: %s", m.marker_data.substr(0, 32).c_str(), _S("unseen"));
+        ImGui::Text("%.32s: %s", m.marker_data.substr(0, 32).c_str(), "unseen");
     }
   }
   for (const auto& [oid, ost] : passthrough_objects) {
@@ -1486,46 +1480,46 @@ void scenes::stream::gui_fiducial_status() {
         ost.def.type != "3d-boundary" and ost.def.type != "3d-boundary-reversed" and
         ost.def.type != "3d-passthrough-hidden" and ost.def.type != "3d-depth-passthrough") {
       ImGui::Text("%s %.40s: %s \"%s\" (%s)",
-                  _S("Object"), label.c_str(), _S("type"), ost.def.type.c_str(), _S("not implemented"));
+                  "Object", label.c_str(), "type", ost.def.type.c_str(), "not implemented");
       continue;
     }
     bool reversed = ost.def.type == "3d-passthrough-reversed";
     bool boundary = ost.def.type == "3d-boundary" or ost.def.type == "3d-boundary-reversed";
     if (not ost.soup_ready) {
-      ImGui::Text("%s %.40s: %s", _S("Object"), label.c_str(), ost.status.c_str());
+      ImGui::Text("%s %.40s: %s", "Object", label.c_str(), ost.status.c_str());
       continue;
     }
     if (not ost.fused.placed) {
-      ImGui::Text("%s %.40s: %s", _S("Object"), label.c_str(), _S("seeking"));
+      ImGui::Text("%s %.40s: %s", "Object", label.c_str(), "seeking");
       continue;
     }
     double stale_s = (instance.now() - ost.fused.last_solve) * 1e-9;
     if (boundary) {
       if (ost.boundary_valid)
         ImGui::Text("%s %.40s%s: %s %s %+.0fmm op %.2f (stale %.1fs)",
-                    _S("Object"), label.c_str(),
-                    ost.def.type == "3d-boundary-reversed" ? _S(" (reversed)") : "",
-                    _S("zone"), ost.boundary_inside ? _S("in") : _S("out"),
+                    "Object", label.c_str(),
+                    ost.def.type == "3d-boundary-reversed" ? " (reversed)" : "",
+                    "zone", ost.boundary_inside ? "in" : "out",
                     (double)(ost.boundary_signed_m * 1000.f), (double)ost.boundary_opacity, stale_s);
       else
         ImGui::Text("%s %.40s: %s (stale %.1fs)",
-                    _S("Object"), label.c_str(), _S("zone, no solution"), stale_s);
+                    "Object", label.c_str(), "zone, no solution", stale_s);
       continue;
     }
-    std::string hidden_tag = (ost.def.type == "3d-passthrough-hidden") ? _S(" (hidden)") : "";
-    std::string depth_tag = (ost.def.type == "3d-depth-passthrough") ? _S(" (depth)") : "";
+    std::string hidden_tag = (ost.def.type == "3d-passthrough-hidden") ? " (hidden)" : "";
+    std::string depth_tag = (ost.def.type == "3d-depth-passthrough") ? " (depth)" : "";
     ImGui::Text("%s %.40s%s%s%s: %zu tris, %s (stale %.1fs)",
-                _S("Object"), label.c_str(), reversed ? _S(" (reversed)") : "", "", (hidden_tag + depth_tag).c_str(), ost.triangle_count, _S("placed"), stale_s);
+                "Object", label.c_str(), reversed ? " (reversed)" : "", "", (hidden_tag + depth_tag).c_str(), ost.triangle_count, "placed", stale_s);
   }
   if (fiducial_trackers.empty()) {
-    ImGui::Text("%s: %s", _S("Marker tracking"), _S("unavailable"));
+    ImGui::Text("%s: %s", "Marker tracking", "unavailable");
 #ifdef __ANDROID__
     // Trackers only exist when the runtime exposes the spatial
     // extensions. On Quest that means the manifest permissions (fixed) and
     // the USE_SCENE runtime grant; extensions enumerate at instance
     // creation, so a late grant needs an app restart to take effect.
     if (not scene_permission_granted and (not map->fiducials.empty() or debug_overlays))
-      ImGui::Text("%s", _S("On Quest, grant the Scene permission, then restart the app"));
+      ImGui::Text("%s", "On Quest, grant the Scene permission, then restart the app");
 #endif
   }
 }

@@ -53,7 +53,6 @@ endif()
 include(FreetypeHarfbuzz)
 include(CompileGLSL)
 include(GenerateAssets)
-include(I18n)
 
 add_library(stb INTERFACE)
 target_include_directories(stb INTERFACE ${stb_SOURCE_DIR})
@@ -179,7 +178,6 @@ target_sources(wivrn PRIVATE ${LOCAL_SOURCE} ${VULKAN_SHADERS})
 wivrn_compile_glsl(wivrn SHADERS ${VULKAN_SHADERS})
 
 target_link_libraries(wivrn
-    Boost::locale
     Boost::url
     Eigen3::Eigen
     EnTT::EnTT
@@ -287,13 +285,6 @@ else()
     file(MAKE_DIRECTORY ${ASSETS_DIR})
     install(DIRECTORY "${ASSETS_DIR}" DESTINATION "${CMAKE_INSTALL_DATADIR}/wivrn")
 endif()
-
-
-##############################################################################
-# Internationalization
-#
-create_mo_files(wivrn wivrn "${CMAKE_CURRENT_SOURCE_DIR}/../locale")
-create_glyphset(wivrn wivrn "${CMAKE_CURRENT_SOURCE_DIR}/../locale")
 
 
 ##############################################################################

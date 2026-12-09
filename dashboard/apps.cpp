@@ -29,7 +29,7 @@ Apps::Apps(QObject* parent) {
   for (const auto& [id, app] : apps) {
     m_apps.push_back(
         vrApp(
-            QString::fromStdString(app.name.at("")),
+            QString::fromStdString(app.name),
             QString::fromStdString(app.exec)));
   }
 

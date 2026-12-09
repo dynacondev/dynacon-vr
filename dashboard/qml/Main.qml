@@ -9,7 +9,7 @@ import io.github.wivrn.wivrn
 
 Kirigami.ApplicationWindow {
     id: root
-    title: i18n("DynaconVR Dashboard")
+    title: "DynaconVR Dashboard"
 
     ConnectUsbDialog {
         id: select_usb_device
@@ -48,8 +48,8 @@ Kirigami.ApplicationWindow {
 
     Kirigami.PromptDialog {
         id: confirm_close
-        title: i18n("Quit DynaconVR")
-        subtitle: i18n("The DynaconVR Server is active.\nClosing the window will terminate it.")
+        title: "Quit DynaconVR"
+        subtitle: "The DynaconVR Server is active.\nClosing the window will terminate it."
         iconName: "dialog-warning"
         popupType: Controls.Popup.Native
         standardButtons: Kirigami.Dialog.Ok | Kirigami.Dialog.Cancel
@@ -96,17 +96,17 @@ Kirigami.ApplicationWindow {
     function configEntryLabel(id) {
         switch (id) {
         case "bundle":
-            return i18n("Bundled defaults (read-only)");
+            return "Bundled defaults (read-only)";
         case "host-usr-share":
-            return i18n("Host system data");
+            return "Host system data";
         case "host-etc":
-            return i18n("Host system config");
+            return "Host system config";
         case "host-xdg":
-            return i18n("Host user config");
+            return "Host user config";
         case "etc":
-            return Settings.flatpak ? i18n("Sandbox system config (ephemeral)") : i18n("System config");
+            return Settings.flatpak ? "Sandbox system config (ephemeral)" : "System config";
         case "xdg":
-            return Settings.flatpak ? i18n("App config (dashboard)") : i18n("User config");
+            return Settings.flatpak ? "App config (dashboard)" : "User config";
         default:
             return id;
         }
@@ -114,13 +114,13 @@ Kirigami.ApplicationWindow {
     function configStatusText(status) {
         switch (status) {
         case "used":
-            return i18n("In use");
+            return "In use";
         case "missing":
-            return i18n("Not found");
+            return "Not found";
         case "invalid":
-            return i18n("Invalid — see server log");
+            return "Invalid — see server log";
         case "skipped":
-            return i18n("Unavailable");
+            return "Unavailable";
         default:
             return status;
         }
@@ -207,7 +207,7 @@ Kirigami.ApplicationWindow {
 
                     Kirigami.InlineMessage {
                         Layout.fillWidth: true
-                        text: i18n("Avahi daemon is not installed")
+                        text: "Avahi daemon is not installed"
                         type: Kirigami.MessageType.Warning
                         showCloseButton: true
                         visible: DashboardSettings.show_system_checks && !Avahi.installed && !Avahi.running
@@ -215,14 +215,14 @@ Kirigami.ApplicationWindow {
 
                     Kirigami.InlineMessage {
                         Layout.fillWidth: true
-                        text: i18n("Avahi daemon is not started")
+                        text: "Avahi daemon is not started"
                         type: Kirigami.MessageType.Warning
                         showCloseButton: true
                         visible: DashboardSettings.show_system_checks && Avahi.installed && !Avahi.running
                         actions: [
                             Kirigami.Action {
                                 visible: Avahi.canStart
-                                text: i18n("Fix it")
+                                text: "Fix it"
                                 onTriggered: Avahi.start()
                             }
                         ]
@@ -230,13 +230,13 @@ Kirigami.ApplicationWindow {
 
                     Kirigami.InlineMessage {
                         Layout.fillWidth: true
-                        text: i18n("Firewall may not allow port 9757")
+                        text: "Firewall may not allow port 9757"
                         type: Kirigami.MessageType.Warning
                         showCloseButton: true
                         visible: DashboardSettings.show_system_checks && Firewall.needSetup && Settings.port == Settings.default_port
                         actions: [
                             Kirigami.Action {
-                                text: i18n("Fix it")
+                                text: "Fix it"
                                 onTriggered: Firewall.doSetup()
                             }
                         ]
@@ -244,13 +244,13 @@ Kirigami.ApplicationWindow {
 
                     Kirigami.InlineMessage {
                         Layout.fillWidth: true
-                        text: i18n("NVIDIA GPUs require at least driver version 565.77, current version is %1", VulkanInfo.driverVersion)
+                        text: "NVIDIA GPUs require at least driver version 565.77, current version is %1".arg(VulkanInfo.driverVersion)
                         type: Kirigami.MessageType.Error
                         showCloseButton: true
                         visible: VulkanInfo.driverId == "NvidiaProprietary" && VulkanInfo.driverVersionCode < 2371043328 /* Version 565.77 */
                         actions: [
                             Kirigami.Action {
-                                text: i18n("More info")
+                                text: "More info"
                                 onTriggered: Qt.openUrlExternally("https://github.com/WiVRn/WiVRn/issues/180")
                             }
                         ]
@@ -258,7 +258,7 @@ Kirigami.ApplicationWindow {
 
                     Kirigami.InlineMessage {
                         Layout.fillWidth: true
-                        text: Settings.flatpak ? i18n("Vulkan drivers cannot be found, you may need to run \"flatpak update\"") : i18n("Vulkan drivers cannot be found")
+                        text: Settings.flatpak ? "Vulkan drivers cannot be found, you may need to run \"flatpak update\"" : "Vulkan drivers cannot be found"
                         type: Kirigami.MessageType.Warning
                         showCloseButton: true
                         visible: DashboardSettings.show_system_checks && (VulkanInfo.type == VulkanInfo.SoftGPU || VulkanInfo.type == VulkanInfo.NoGPU)
@@ -266,7 +266,7 @@ Kirigami.ApplicationWindow {
 
                     Kirigami.InlineMessage {
                         Layout.fillWidth: true
-                        text: i18n("Use the Mesa (radv) driver for AMD GPUs\nHardware encoding with vaapi does not work with AMDVLK and AMDGPU-PRO")
+                        text: "Use the Mesa (radv) driver for AMD GPUs\nHardware encoding with vaapi does not work with AMDVLK and AMDGPU-PRO"
                         type: Kirigami.MessageType.Warning
                         showCloseButton: true
                         visible: VulkanInfo.driverId == "AmdProprietary" || VulkanInfo.driverId == "AmdOpenSource"
@@ -274,7 +274,7 @@ Kirigami.ApplicationWindow {
 
                     Kirigami.InlineMessage {
                         Layout.fillWidth: true
-                        text: i18n("No OpenVR compatibility detected, Steam games won't be able to load VR.\nInstall xrizer or OpenComposite.")
+                        text: "No OpenVR compatibility detected, Steam games won't be able to load VR.\nInstall xrizer or OpenComposite."
                         type: Kirigami.MessageType.Warning
                         showCloseButton: true
                         visible: WivrnServer.openVRCompat.length == 0 && Settings.openvr == ""
@@ -282,7 +282,7 @@ Kirigami.ApplicationWindow {
 
                     Kirigami.InlineMessage {
                         Layout.fillWidth: true
-                        text: i18n("Steam is installed as a snap. Snaps are not compatible with DynaconVR.")
+                        text: "Steam is installed as a snap. Snaps are not compatible with DynaconVR."
                         type: Kirigami.MessageType.Warning
                         showCloseButton: true
                         visible: DashboardSettings.show_system_checks && Steam.snap
@@ -290,13 +290,13 @@ Kirigami.ApplicationWindow {
 
                     Kirigami.InlineMessage {
                         Layout.fillWidth: true
-                        text: i18n("Steam is installed as a flatpak but does not have sufficient permissions.")
+                        text: "Steam is installed as a flatpak but does not have sufficient permissions."
                         type: Kirigami.MessageType.Warning
                         showCloseButton: true
                         visible: DashboardSettings.show_system_checks && Steam.flatpakNeedPerm
                         actions: [
                             Kirigami.Action {
-                                text: i18n("Fix it")
+                                text: "Fix it"
                                 onTriggered: Steam.fixFlatpakPerm()
                             }
                         ]
@@ -305,13 +305,13 @@ Kirigami.ApplicationWindow {
                     Kirigami.InlineMessage {
                         id: config_restart
                         Layout.fillWidth: true
-                        text: i18n("Restart the server for configuration changes to take effect")
+                        text: "Restart the server for configuration changes to take effect"
                         type: Kirigami.MessageType.Information
                         showCloseButton: true
                         visible: false
                         actions: [
                             Kirigami.Action {
-                                text: i18nc("restart the server", "Restart now")
+                                text: "Restart now"
                                 onTriggered: {
                                     WivrnServer.restart_server();
                                     config_restart.visible = false;
@@ -336,13 +336,13 @@ Kirigami.ApplicationWindow {
                     Kirigami.InlineMessage {
                         id: message_failed_to_start
                         Layout.fillWidth: true
-                        text: i18n("Server failed to start")
+                        text: "Server failed to start"
                         type: Kirigami.MessageType.Error
                         showCloseButton: true
                         // visible: WivrnServer.serverStatus == WivrnServer.FailedToStart
                         actions: [
                             Kirigami.Action {
-                                text: i18n("Open server logs")
+                                text: "Open server logs"
                                 onTriggered: WivrnServer.open_server_logs()
                             }
                         ]
@@ -371,13 +371,13 @@ Kirigami.ApplicationWindow {
                     Layout.horizontalStretchFactor: 0
 
                     Kirigami.Heading {
-                        text: i18n("Server status")
+                        text: "Server status"
                         level: 1
                         type: Kirigami.Heading.Type.Primary
                     }
 
                     Controls.Switch {
-                        Kirigami.FormData.label: i18nc("whether the server is running, displayed in front of a checkbox", "Running")
+                        Kirigami.FormData.label: "Running"
                         id: switch_running
 
                         checked: true
@@ -390,7 +390,7 @@ Kirigami.ApplicationWindow {
                     }
 
                     RowLayout {
-                        Kirigami.FormData.label: i18nc("whether pairing is enabled, displayed in front of a checkbox", "Pairing")
+                        Kirigami.FormData.label: "Pairing"
                         enabled: root.server_started
                         Controls.Switch {
                             id: switch_pairing
@@ -410,21 +410,21 @@ Kirigami.ApplicationWindow {
                     }
 
                     Kirigami.Heading {
-                        text: i18n("Headset status")
+                        text: "Headset status"
                         level: 1
                         type: Kirigami.Heading.Type.Primary
                         enabled: root.server_started
                     }
 
                     RowLayout {
-                        Kirigami.FormData.label: i18nc("label for headset name/status under server running switch", "Headset")
+                        Kirigami.FormData.label: "Headset"
                         enabled: root.server_started
                         Controls.Label {
-                            text: WivrnServer.headsetConnected ? WivrnServer.systemName : i18n("Not connected")
+                            text: WivrnServer.headsetConnected ? WivrnServer.systemName : "Not connected"
                         }
 
                         Controls.Button {
-                            text: i18n("Disconnect")
+                            text: "Disconnect"
                             icon.name: "network-disconnect-symbolic"
                             onClicked: WivrnServer.disconnect_headset()
                             visible: root.server_started && WivrnServer.headsetConnected
@@ -433,31 +433,31 @@ Kirigami.ApplicationWindow {
 
                     // USB mode
                     Controls.Button {
-                        Kirigami.FormData.label: i18nc("label for USB status or connect button", "USB")
-                        text: i18nc("usb connect button", "Connect (wired)")
+                        Kirigami.FormData.label: "USB"
+                        text: "Connect (wired)"
                         onClicked: select_usb_device.connect()
                         enabled: root.server_started && !WivrnServer.headsetConnected
                         visible: Adb.adbInstalled && select_usb_device.connected_headset_count > 0
                     }
 
                     Controls.Label {
-                        Kirigami.FormData.label: i18nc("label for USB status or connect button", "USB")
+                        Kirigami.FormData.label: "USB"
                         visible: !Adb.adbInstalled && !WivrnServer.headsetConnected
                         enabled: root.server_started
-                        text: i18n("ADB is not installed")
+                        text: "ADB is not installed"
                     }
 
                     Controls.Label {
-                        Kirigami.FormData.label: i18nc("label for USB status or connect button", "USB")
+                        Kirigami.FormData.label: "USB"
                         visible: Adb.adbInstalled && select_usb_device.connected_headset_count == 0 && !WivrnServer.headsetConnected
                         enabled: root.server_started
-                        text: i18n("No headset is connected or your headset is not in developer mode");
+                        text: "No headset is connected or your headset is not in developer mode";
                         Layout.fillWidth: true
                         wrapMode: Text.Wrap
                     }
 
                     Kirigami.Heading {
-                        text: i18n("Configuration files")
+                        text: "Configuration files"
                         level: 1
                         type: Kirigami.Heading.Type.Primary
                         enabled: root.server_started
@@ -465,7 +465,7 @@ Kirigami.ApplicationWindow {
 
                     Controls.ComboBox {
                         id: config_combo
-                        Kirigami.FormData.label: i18n("Config files:")
+                        Kirigami.FormData.label: "Config files:"
                         enabled: root.server_started && root.configFileEntries.length > 0
                         model: root.configFileEntries
                         textRole: "path"
@@ -473,7 +473,7 @@ Kirigami.ApplicationWindow {
                             var active = activeConfigEntry();
                             if (active)
                                 return configEntryLabel(active.id) + " — " + active.path;
-                            return i18n("No config file found");
+                            return "No config file found";
                         }
                         delegate: Controls.ItemDelegate {
                             width: config_combo.width
@@ -526,7 +526,7 @@ Kirigami.ApplicationWindow {
                 level: 1
                 type: Kirigami.Heading.Type.Primary
                 wrapMode: Text.WordWrap
-                text: i18n("Steam information")
+                text: "Steam information"
                 visible: steam_info.visible
             }
             SteamLaunchOptions {
@@ -542,13 +542,13 @@ Kirigami.ApplicationWindow {
 
         actions: [
             Kirigami.Action {
-                text: i18n("Wizard")
+                text: "Wizard"
                 icon.name: "tools-wizard-symbolic"
                 onTriggered: root.pageStack.push(Qt.createComponent("WizardPage.qml").createObject())
                 enabled: root.server_started
             },
             Kirigami.Action {
-                text: i18n("Install the app")
+                text: "Install the app"
                 icon.name: "install-symbolic"
                 onTriggered: root.pageStack.push(Qt.createComponent("ApkInstallPage.qml").createObject())
                 enabled: root.server_started && Adb.adbInstalled
@@ -556,36 +556,36 @@ Kirigami.ApplicationWindow {
                     if (!root.server_started)
                         return "";
                     if (!Adb.adbInstalled)
-                        return i18n("ADB is not installed");
+                        return "ADB is not installed";
                     return "";
                 }
             },
             Kirigami.Action {
-                text: i18n("Headsets")
+                text: "Headsets"
                 icon.name: "item-symbolic"
                 onTriggered: root.pageStack.push(Qt.createComponent("HeadsetsPage.qml").createObject())
                 enabled: root.server_started
             },
             Kirigami.Action {
-                text: i18n("Settings")
+                text: "Settings"
                 icon.name: "settings-configure-symbolic"
                 onTriggered: root.pageStack.push(Qt.createComponent("SettingsPage.qml").createObject())
                 enabled: root.server_started
             },
             Kirigami.Action {
-                text: i18n("About")
+                text: "About"
                 icon.name: "help-about"
                 onTriggered: root.pageStack.push(Qt.createComponent("About.qml").createObject())
             },
             Kirigami.Action {
-                text: i18n("Troubleshoot")
+                text: "Troubleshoot"
                 icon.name: "help-contents-symbolic"
                 onTriggered: root.pageStack.push(Qt.createComponent("TroubleshootPage.qml").createObject())
             }
         ]
 
         footer: Controls.Label {
-            text: i18n("Version %1", ApkInstaller.currentVersion)
+            text: "Version %1".arg(ApkInstaller.currentVersion)
             horizontalAlignment: Text.AlignHCenter
             opacity: 0.6
             padding: Kirigami.Units.smallSpacing

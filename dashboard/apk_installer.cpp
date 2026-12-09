@@ -18,9 +18,9 @@
 
 #include "apk_installer.h"
 
-#include <KLocalization>
 #include <QCoroNetworkReply>
 #include <QCoroProcess>
+#include <QString>
 #include <nlohmann/json.hpp>
 
 #include "escape_sandbox.h"
@@ -112,7 +112,7 @@ QCoro::Task<> apk_installer::doInstallApk(QString serial) {
     std::filesystem::create_directories(apk_dir);
     if (not m_apkFile.open(QIODeviceBase::WriteOnly | QIODeviceBase::Truncate)) {
       qDebug() << "Cannot save APK file " << m_apkFile.fileName() << ": " << m_apkFile.errorString();
-      installStatusChanged(m_installStatus = i18n("Cannot save APK file: %1", m_apkFile.errorString()));
+      installStatusChanged(m_installStatus = QStringLiteral("Cannot save APK file: %1").arg(m_apkFile.errorString()));
       busyChanged(m_busy = false);
       co_return;
     }
@@ -144,9 +144,9 @@ QCoro::Task<> apk_installer::doInstallApk(QString serial) {
       bytesTotalChanged(m_bytesTotal);
 
       if (m_bytesTotal > 0)
-        installStatusChanged(m_installStatus = ki18n("Downloading APK: %1 MB / %2 MB").subs(m_bytesReceived / 1'000'000., 0, 'f', 1).subs(m_bytesTotal / 1'000'000., 0, 'f', 1).toString());
+        installStatusChanged(m_installStatus = QStringLiteral("Downloading APK: %1 MB / %2 MB").arg(m_bytesReceived / 1'000'000., 0, 'f', 1).arg(m_bytesTotal / 1'000'000., 0, 'f', 1));
       else
-        installStatusChanged(m_installStatus = ki18n("Downloading APK: %1 MB").subs(m_bytesReceived / 1'000'000., 0, 'f', 1).toString());
+        installStatusChanged(m_installStatus = QStringLiteral("Downloading APK: %1 MB").arg(m_bytesReceived / 1'000'000., 0, 'f', 1));
     };
 
     if (not m_apkFile.isOpen()) {
@@ -154,7 +154,7 @@ QCoro::Task<> apk_installer::doInstallApk(QString serial) {
       m_bytesReceived = 0;
       m_bytesTotal = -1;
 
-      installStatusChanged(m_installStatus = i18n("Download cancelled"));
+      installStatusChanged(m_installStatus = QStringLiteral("Download cancelled"));
       bytesReceivedChanged(m_bytesReceived);
       bytesTotalChanged(m_bytesTotal);
       busyChanged(m_busy = false);
@@ -168,7 +168,7 @@ QCoro::Task<> apk_installer::doInstallApk(QString serial) {
       m_bytesReceived = 0;
       m_bytesTotal = -1;
 
-      installStatusChanged(m_installStatus = i18n("Cannot download APK: %1", reply->errorString()));
+      installStatusChanged(m_installStatus = QStringLiteral("Cannot download APK: %1").arg(reply->errorString()));
       bytesReceivedChanged(m_bytesReceived);
       bytesTotalChanged(m_bytesTotal);
       busyChanged(m_busy = false);
@@ -189,10 +189,10 @@ QCoro::Task<> apk_installer::doInstallApk(QString serial) {
 
   auto co_adb_install = qCoro(*adb_install);
 
-  installStatusChanged(m_installStatus = i18n("Installing APK"));
+  installStatusChanged(m_installStatus = QStringLiteral("Installing APK"));
   if (not co_await co_adb_install.start()) {
     qDebug() << "adb failed to start:" << adb_install->error();
-    installStatusChanged(m_installStatus = i18n("adb failed to start: %1", adb_install->error()));
+    installStatusChanged(m_installStatus = QStringLiteral("adb failed to start: %1").arg(adb_install->error()));
     busyChanged(m_busy = false);
     co_return;
   }
@@ -201,19 +201,19 @@ QCoro::Task<> apk_installer::doInstallApk(QString serial) {
 
   if (adb_install->exitStatus() != QProcess::NormalExit) {
     qDebug() << "adb exited abnormally" << adb_install->error();
-    installStatusChanged(m_installStatus = i18n("adb exited abnormally: %1", adb_install->error()));
+    installStatusChanged(m_installStatus = QStringLiteral("adb exited abnormally: %1").arg(adb_install->error()));
     busyChanged(m_busy = false);
     co_return;
   }
 
   if (adb_install->exitCode() != 0) {
     qDebug() << "The 'adb install' command failed: exit code" << adb_install->exitCode();
-    installStatusChanged(m_installStatus = i18n("The 'adb install' command failed: exit code %1", adb_install->exitCode()));
+    installStatusChanged(m_installStatus = QStringLiteral("The 'adb install' command failed: exit code %1").arg(adb_install->exitCode()));
     busyChanged(m_busy = false);
     co_return;
   }
 
-  installStatusChanged(m_installStatus = i18n("Installation successful"));
+  installStatusChanged(m_installStatus = QStringLiteral("Installation successful"));
   busyChanged(m_busy = false);
 }
 

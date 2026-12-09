@@ -31,8 +31,6 @@
 #include <spdlog/spdlog.h>
 
 #include <atomic>
-#include <boost/locale/generator.hpp>
-#include <boost/locale/gnu_gettext.hpp>
 #include <chrono>
 #include <filesystem>
 #include <glm/glm.hpp>
@@ -163,8 +161,6 @@ class application : public singleton<application> {
   std::optional<configuration> config;
   std::optional<configuration> default_config;
 
-  boost::locale::generator gen;
-  boost::locale::gnu_gettext::messages_info messages_info;
   hmd_traits runtime_hmd_traits;
 
  private:
@@ -426,10 +422,4 @@ class application : public singleton<application> {
   // Unspecified or the extension is unavailable. Live: safe to call
   // mid-stream, no restart needed.
   static void apply_hand_tracking_frequency();
-
-  static boost::locale::gnu_gettext::messages_info& get_messages_info() {
-    return instance().messages_info;
-  }
-
-  void load_locale();
 };

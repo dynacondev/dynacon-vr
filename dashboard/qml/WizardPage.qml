@@ -11,7 +11,7 @@ import io.github.wivrn.wivrn
 
 Kirigami.ScrollablePage {
     id: wizard
-    title: i18n("Getting started")
+    title: "Getting started"
 
     // flickable.interactive: false
 
@@ -26,7 +26,7 @@ Kirigami.ScrollablePage {
             Component.onDestruction: console.log("page destroyed")
             actions: [
                 Kirigami.Action {
-                    text: i18n("Back")
+                    text: "Back"
                     icon.name: "go-previous"
                     onTriggered: pageStack.pop()
                 },
@@ -35,7 +35,7 @@ Kirigami.ScrollablePage {
                     onTriggered: pageStack.push(page_component.createObject(pageStack))
                 },
                 Kirigami.Action {
-                    text: i18n("Cancel")
+                    text: "Cancel"
                     onTriggered: wizard.cancel()
                 }
             ]
@@ -61,12 +61,12 @@ Kirigami.ScrollablePage {
             id: page_welcome
             Controls.Label {
                 font.pointSize: Kirigami.Theme.defaultFont.pointSize * 1.35
-                text: i18n("Welcome to DynaconVR")
+                text: "Welcome to DynaconVR"
             }
             Controls.Label {
                 Layout.fillWidth: true
                 wrapMode: Text.WordWrap
-                text: i18n("This wizard will help you set up DynaconVR on your headset and connect it to your computer.")
+                text: "This wizard will help you set up DynaconVR on your headset and connect it to your computer."
             }
 
             Item {
@@ -75,17 +75,17 @@ Kirigami.ScrollablePage {
 
             actions: [
                 Kirigami.Action {
-                    text: i18n("Back")
+                    text: "Back"
                     icon.name: "go-previous"
                     enabled: false
                 },
                 Kirigami.Action {
-                    text: i18n("Next")
+                    text: "Next"
                     icon.name: "go-next"
                     onTriggered: pageStack.push(page_install_component.createObject(pageStack))
                 },
                 Kirigami.Action {
-                    text: i18n("Cancel")
+                    text: "Cancel"
                     onTriggered: wizard.cancel()
                 }
             ]
@@ -109,14 +109,14 @@ Kirigami.ScrollablePage {
     }
     Kirigami.Dialog {
         id: devmode_dialog
-        title: i18n("How to enable developer mode")
+        title: "How to enable developer mode"
         showCloseButton: false
         padding: 2 * Kirigami.Units.largeSpacing
         ColumnLayout {
             Controls.Label {
                 Layout.fillWidth: true
                 wrapMode: Text.WordWrap
-                text: i18n("Follow the manufacturer's instructions below:")
+                text: "Follow the manufacturer's instructions below:"
             }
             Repeater {
                 model: devmode_url
@@ -134,41 +134,41 @@ Kirigami.ScrollablePage {
         WizardStep {
             Controls.Label {
                 font.pointSize: Kirigami.Theme.defaultFont.pointSize * 1.35
-                text: i18n("Install the DynaconVR app on your headset")
+                text: "Install the DynaconVR app on your headset"
             }
             Controls.Label {
                 Layout.fillWidth: true
                 wrapMode: Text.WordWrap
-                text: i18n("In order to use DynaconVR, you will have to install the client app on your headset.\nYou can either install it from the Meta store or directly over USB.")
+                text: "In order to use DynaconVR, you will have to install the client app on your headset.\nYou can either install it from the Meta store or directly over USB."
             }
 
             Controls.Label {
                 Layout.topMargin: 4 * Kirigami.Units.largeSpacing
                 font.pointSize: Kirigami.Theme.defaultFont.pointSize * 1.35
-                text: i18n("Install from the Meta store")
+                text: "Install from the Meta store"
             }
             BetterLabel {
                 Layout.fillWidth: true
-                text: i18n("For the Quest 2, 3, 3S, and Pro, you can get the app from the <a href=\"https://www.meta.com/experiences/7959676140827574/\">Meta store</a>.")
+                text: "For the Quest 2, 3, 3S, and Pro, you can get the app from the <a href=\"https://www.meta.com/experiences/7959676140827574/\">Meta store</a>."
             }
             Controls.Label {
                 Layout.fillWidth: true
                 wrapMode: Text.WordWrap
-                text: i18n("Checking latest release...")
+                text: "Checking latest release..."
                 visible: wizard.checking_newer
             }
 
             Controls.Label {
                 Layout.fillWidth: true
                 wrapMode: Text.WordWrap
-                text: i18n("A newer release is available: %1 → %2, the client app on the Meta store may not be compatible.", ApkInstaller.currentVersion, ApkInstaller.latestVersion)
+                text: "A newer release is available: %1 → %2, the client app on the Meta store may not be compatible.".arg(ApkInstaller.currentVersion).arg(ApkInstaller.latestVersion)
                 visible: wizard.newer_version
             }
 
             Controls.Label {
                 Layout.fillWidth: true
                 wrapMode: Text.WordWrap
-                text: i18n("This is a nightly build, the client app on the Meta store may not be compatible.")
+                text: "This is a nightly build, the client app on the Meta store may not be compatible."
                 visible: !wizard.is_tagged
             }
 
@@ -178,37 +178,37 @@ Kirigami.ScrollablePage {
                 Layout.bottomMargin: 4 * Kirigami.Units.largeSpacing
                 Layout.preferredWidth: 20 * Kirigami.Units.largeSpacing
                 horizontalAlignment: Qt.AlignHCenter
-                text: i18nc("displayed between 'meta store' and 'install over USB' in the wizard", "Or")
+                text: "Or"
             }
 
             Controls.Label {
                 Layout.bottomMargin: 2 * Kirigami.Units.largeSpacing
                 font.pointSize: Kirigami.Theme.defaultFont.pointSize * 1.35
-                text: i18n("Install over USB")
+                text: "Install over USB"
             }
 
             BetterLabel {
                 Layout.fillWidth: true
-                text: i18n("Checking latest release...")
+                text: "Checking latest release..."
                 visible: ApkInstaller.busy && !ApkInstaller.apkAvailable
             }
 
             BetterLabel {
                 Layout.fillWidth: true
-                text: i18n("No APK is available for this version")
+                text: "No APK is available for this version"
                 visible: !ApkInstaller.busy && !ApkInstaller.apkAvailable
             }
 
             BetterLabel {
                 Layout.fillWidth: true
-                text: i18n("Follow the instructions in the <a href=\"https://github.com/WiVRn/WiVRn/blob/master/docs/building.md#client-headset\">documentation</a> to build your own client.")
+                text: "Follow the instructions in the <a href=\"https://github.com/WiVRn/WiVRn/blob/master/docs/building.md#client-headset\">documentation</a> to build your own client."
                 visible: !ApkInstaller.busy && !ApkInstaller.apkAvailable
             }
 
             Controls.Label {
                 Layout.fillWidth: true
                 wrapMode: Text.WordWrap
-                text: i18n("ADB is not installed")
+                text: "ADB is not installed"
                 visible: device_list.count == 0 && !Adb.adbInstalled && ApkInstaller.apkAvailable
             }
 
@@ -216,7 +216,7 @@ Kirigami.ScrollablePage {
             Controls.Label {
                 Layout.fillWidth: true
                 wrapMode: Text.WordWrap
-                text: i18n("<p>No headset detected. Make sure that:\n<ul><li>The ADB udev rules are installed</li><li>The headset is in <a href=\"#\">developer mode</a></li></ul></p>")
+                text: "<p>No headset detected. Make sure that:\n<ul><li>The ADB udev rules are installed</li><li>The headset is in <a href=\"#\">developer mode</a></li></ul></p>"
                 onLinkActivated: devmode_dialog.open()
                 MouseArea {
                     anchors.fill: parent
@@ -250,17 +250,17 @@ Kirigami.ScrollablePage {
 
             actions: [
                 Kirigami.Action {
-                    text: i18n("Back")
+                    text: "Back"
                     icon.name: "go-previous"
                     onTriggered: pageStack.goBack()
                 },
                 Kirigami.Action {
-                    text: i18n("Next")
+                    text: "Next"
                     icon.name: "go-next"
                     onTriggered: pageStack.push(page_startwivrn_component.createObject(pageStack))
                 },
                 Kirigami.Action {
-                    text: i18n("Cancel")
+                    text: "Cancel"
                     onTriggered: wizard.cancel()
                 }
             ]
@@ -292,13 +292,13 @@ Kirigami.ScrollablePage {
                 Layout.fillWidth: true
                 wrapMode: Text.WordWrap
                 font.pointSize: Kirigami.Theme.defaultFont.pointSize * 1.35
-                text: i18n("Important information")
+                text: "Important information"
             }
 
             Controls.Label {
                 Layout.fillWidth: true
                 wrapMode: Text.WordWrap
-                text: i18n("DynaconVR entirely replaces SteamVR, you should not start SteamVR while DynaconVR is running.")
+                text: "DynaconVR entirely replaces SteamVR, you should not start SteamVR while DynaconVR is running."
             }
 
             SteamLaunchOptions {
@@ -310,23 +310,23 @@ Kirigami.ScrollablePage {
                 Layout.fillWidth: true
                 wrapMode: Text.WordWrap
                 font.pointSize: Kirigami.Theme.defaultFont.pointSize * 1.35
-                text: i18n("Start the DynaconVR app on your headset")
+                text: "Start the DynaconVR app on your headset"
                 Layout.topMargin: 2 * Kirigami.Units.largeSpacing
             }
             Controls.Label {
                 Layout.fillWidth: true
                 wrapMode: Text.WordWrap
-                text: i18n("To connect over WiFi, start the DynaconVR app on your headset, connect to \"%1\" and enter PIN \"%2\".", WivrnServer.hostname, WivrnServer.pin)
+                text: "To connect over WiFi, start the DynaconVR app on your headset, connect to \"%1\" and enter PIN \"%2\".".arg(WivrnServer.hostname).arg(WivrnServer.pin)
             }
 
             RowLayout {
                 Controls.Label {
                     Layout.fillWidth: true
                     wrapMode: Text.WordWrap
-                    text: i18n("To connect over USB, click on \"Connect by USB\".")
+                    text: "To connect over USB, click on \"Connect by USB\"."
                 }
                 Controls.Button {
-                    text: i18n("Connect by USB")
+                    text: "Connect by USB"
                     onClicked: select_usb_device.connect()
                     enabled: select_usb_device.connected_headset_count > 0
 
@@ -334,9 +334,9 @@ Kirigami.ScrollablePage {
                     Controls.ToolTip.delay: Kirigami.Units.toolTipDelay
                     Controls.ToolTip.text: {
                         if (!Adb.adbInstalled)
-                            return i18n("ADB is not installed");
+                            return "ADB is not installed";
                         if (select_usb_device.connected_headset_count == 0)
-                            return i18n("No headset is connected or your headset is not in developer mode");
+                            return "No headset is connected or your headset is not in developer mode";
                         return "";
                     }
                 }
@@ -346,16 +346,16 @@ Kirigami.ScrollablePage {
                 wrapMode: Text.WordWrap
                 Layout.topMargin: 4 * Kirigami.Units.largeSpacing
                 font.pointSize: Kirigami.Theme.defaultFont.pointSize * 1.35
-                text: i18n("Troubleshooting")
+                text: "Troubleshooting"
             }
             BetterLabel {
                 Layout.fillWidth: true
-                text: i18n("If you installed DynaconVR over USB on a Meta or Pico headset, the app is in the \"unknown sources\" section.")
+                text: "If you installed DynaconVR over USB on a Meta or Pico headset, the app is in the \"unknown sources\" section."
                 Layout.topMargin: Kirigami.Units.largeSpacing
             }
             BetterLabel {
                 Layout.fillWidth: true
-                text: i18n("If the server is not visible or the connection fails, check that ports 5353 (UDP) and 9757 (TCP and UDP) are open in your firewall.")
+                text: "If the server is not visible or the connection fails, check that ports 5353 (UDP) and 9757 (TCP and UDP) are open in your firewall."
                 Layout.topMargin: Kirigami.Units.largeSpacing
             }
             Item {
@@ -363,17 +363,17 @@ Kirigami.ScrollablePage {
             }
             actions: [
                 Kirigami.Action {
-                    text: i18n("Back")
+                    text: "Back"
                     icon.name: "go-previous"
                     onTriggered: pageStack.goBack()
                 },
                 Kirigami.Action {
-                    text: i18n("Skip")
+                    text: "Skip"
                     // icon.name: "go-next"
                     onTriggered: pageStack.push(page_connection_skipped_component.createObject(pageStack))
                 },
                 Kirigami.Action {
-                    text: i18n("Cancel")
+                    text: "Cancel"
                     onTriggered: wizard.cancel()
                 }
             ]
@@ -388,39 +388,39 @@ Kirigami.ScrollablePage {
                 Layout.fillWidth: true
                 wrapMode: Text.WordWrap
                 font.pointSize: Kirigami.Theme.defaultFont.pointSize * 1.35
-                text: i18n("Connection established")
+                text: "Connection established"
             }
             Controls.Label {
                 Layout.fillWidth: true
                 wrapMode: Text.WordWrap
-                text: i18n("Your headset is now connected.")
+                text: "Your headset is now connected."
             }
             Controls.Label {
                 Layout.fillWidth: true
                 wrapMode: Text.WordWrap
-                text: i18n("To connect another headset, make sure pairing is enabled in the dashboard before connecting.")
+                text: "To connect another headset, make sure pairing is enabled in the dashboard before connecting."
             }
             Controls.Label {
                 Layout.fillWidth: true
                 wrapMode: Text.WordWrap
-                text: i18n("When the headset is connected, select \"DynaconVR\" as the default audio output device for applications to use it.")
+                text: "When the headset is connected, select \"DynaconVR\" as the default audio output device for applications to use it."
             }
             Item {
                 Layout.fillHeight: true
             }
             actions: [
                 Kirigami.Action {
-                    text: i18n("Back")
+                    text: "Back"
                     icon.name: "go-previous"
                     onTriggered: pageStack.goBack()
                 },
                 Kirigami.Action {
-                    text: i18n("Next")
+                    text: "Next"
                     icon.name: "go-next"
                     enabled: false
                 },
                 Kirigami.Action {
-                    text: i18n("Finish")
+                    text: "Finish"
                     onTriggered: wizard.cancel()
                 }
             ]
@@ -435,29 +435,29 @@ Kirigami.ScrollablePage {
                 Layout.fillWidth: true
                 wrapMode: Text.WordWrap
                 font.pointSize: Kirigami.Theme.defaultFont.pointSize * 1.35
-                text: i18n("Finished")
+                text: "Finished"
             }
             Controls.Label {
                 Layout.fillWidth: true
                 wrapMode: Text.WordWrap
-                text: i18n("To connect another headset, make sure pairing is enabled in the dashboard before connecting.")
+                text: "To connect another headset, make sure pairing is enabled in the dashboard before connecting."
             }
             Item {
                 Layout.fillHeight: true
             }
             actions: [
                 Kirigami.Action {
-                    text: i18n("Back")
+                    text: "Back"
                     icon.name: "go-previous"
                     onTriggered: pageStack.goBack()
                 },
                 Kirigami.Action {
-                    text: i18n("Next")
+                    text: "Next"
                     icon.name: "go-next"
                     enabled: false
                 },
                 Kirigami.Action {
-                    text: i18n("Finish")
+                    text: "Finish"
                     onTriggered: wizard.cancel()
                 }
             ]

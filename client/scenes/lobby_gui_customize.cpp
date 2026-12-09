@@ -37,7 +37,6 @@
 #include "render/ui_theme.h"
 #include "render/ui_widgets.h"
 #include "utils/files.h"
-#include "utils/i18n.h"
 #include "utils/json_string.h"
 #include "vk/allocation.h"
 
@@ -197,7 +196,7 @@ void scenes::lobby::update_file_picker() {
           utils::write_whole_file(local_path, (std::span<const std::byte>)picked_file.file);
 
           environment_model model{
-              .name = _S("Locally loaded environment"),
+              .name = "Locally loaded environment",
               .author = "",
               .description = "",
               .screenshot_url = "",
@@ -209,7 +208,7 @@ void scenes::lobby::update_file_picker() {
 
           int n = 2;
           while (std::ranges::find(local_environments, model.name, &environment_model::name) != local_environments.end()) {
-            model.name = fmt::format(_F("Locally loaded environment ({})"), n++);
+            model.name = fmt::format("Locally loaded environment ({})", n++);
           }
 
           local_environments.push_back(model);
@@ -280,7 +279,7 @@ void scenes::lobby::update_file_picker() {
         });
   } catch (std::exception& e) {
     spdlog::warn("Cannot load local environment: {}", e.what());
-    load_environment_status = fmt::format(_F("Cannot load local environment: {}"), e.what());
+    load_environment_status = fmt::format("Cannot load local environment: {}", e.what());
   }
 }
 
@@ -307,7 +306,7 @@ void scenes::lobby::download_environment_list() {
         downloadable_environments = load_environment_json(handle.get_response(), WIVRN_ENVIRONMENTS_URL);
       } catch (std::exception& e) {
         spdlog::error("Cannot load environment list: {}", e.what());
-        downloadable_environment_list_status = fmt::format(_F("Cannot load environment list: {}"), e.what());
+        downloadable_environment_list_status = fmt::format("Cannot load environment list: {}", e.what());
       }
     });
   }
@@ -369,14 +368,14 @@ scenes::lobby::environment_item_action scenes::lobby::environment_item(environme
     subtitle += s;
   };
   if (model.author != "")
-    add_line(fmt::format(_F("Author: {}"), model.author));
+    add_line(fmt::format("Author: {}", model.author));
   if (model.description != "")
-    add_line(model.builtin ? std::string(_(model.description.c_str())) : model.description);
+    add_line(model.description);
   if (not model.builtin)
-    add_line(fmt::format(_F("Size: {:.1f} MB"), model.size * 1.0e-6));
+    add_line(fmt::format("Size: {:.1f} MB", model.size * 1.0e-6));
 
   const char* icon = model.local_gltf_path == "" ? ICON_FA_VIDEO : (model.builtin ? ICON_FA_TABLE_CELLS : ICON_FA_IMAGE);
-  const std::string title = model.builtin ? std::string(_(model.name.c_str())) : model.name;
+  const std::string title = model.name;
 
   ImGui::PushID(model.gltf_url.c_str());
   const float bh = ImGui::GetFrameHeight() * ui::metrics::control_height;
@@ -384,7 +383,7 @@ scenes::lobby::environment_item_action scenes::lobby::environment_item(environme
   const bool transferring = handle and handle->get_state() == libcurl::state::transferring;
 
   // measure the trailing control so the row body click area can exclude it
-  const std::string active_l = ui::icon_label(ICON_FA_CHECK, _C("chip displayed next to the selected environment in the settings", "Active"));
+  const std::string active_l = ui::icon_label(ICON_FA_CHECK, "Active");
   const ImVec2 active_sz = ui::chip_size(active_l);
   float trailing = 0;
   if (selected)
@@ -405,11 +404,11 @@ scenes::lobby::environment_item_action scenes::lobby::environment_item(environme
     const int64_t total = handle->get_content_length() > 0 ? handle->get_content_length() : model.size;
     const float fraction = total > 0 ? float(handle->get_progress()) / float(total) : -1.f;
     ImGui::SetCursorScreenPos(row.trailing(x, {bh, bh}));
-    if (ui::cancel_progress_button("##cancel", fraction, {bh, bh}, _S("Cancel")))
+    if (ui::cancel_progress_button("##cancel", fraction, {bh, bh}, "Cancel"))
       handle->cancel();
   } else if (local and not model.builtin) {
     ImGui::SetCursorScreenPos(row.trailing(x, {bh, bh}));
-    if (ui::icon_button(ICON_FA_TRASH, {bh, bh}, false, _S("Delete this model")))
+    if (ui::icon_button(ICON_FA_TRASH, {bh, bh}, false, "Delete this model"))
       action = environment_item_action::delete_model;
   }
 
@@ -417,9 +416,9 @@ scenes::lobby::environment_item_action scenes::lobby::environment_item(environme
   if (handle) {
     if (handle->get_state() == libcurl::state::error) {
       if (handle->get_curl_code() == CURLE_HTTP_RETURNED_ERROR)
-        load_environment_status = fmt::format(_F("HTTP error {} when downloading {}"), handle->get_response_code(), handle->get_url());
+        load_environment_status = fmt::format("HTTP error {} when downloading {}", handle->get_response_code(), handle->get_url());
       else
-        load_environment_status = fmt::format(_F("Curl error when downloading {}\n{}: {}"), handle->get_url(), magic_enum::enum_name(handle->get_curl_code()), curl_easy_strerror(handle->get_curl_code()));
+        load_environment_status = fmt::format("Curl error when downloading {}\n{}: {}", handle->get_url(), magic_enum::enum_name(handle->get_curl_code()), curl_easy_strerror(handle->get_curl_code()));
       handle->reset();
     } else if (handle->get_state() == libcurl::state::cancelled)
       handle->reset();
@@ -451,13 +450,13 @@ void scenes::lobby::environment_list(std::vector<environment_model>& models, boo
         break;
     }
     if (ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled) and (ImGui::GetItemFlags() & ImGuiItemFlags_Disabled))
-      imgui_ctx->tooltip(_("This feature is not supported by your headset"));
+      imgui_ctx->tooltip("This feature is not supported by your headset");
     ImGui::EndDisabled();
   }
 
   if (environment_to_be_deleted) {
-    const std::string msg = fmt::format(_cF("confirmation message", "Permanently delete {}?"), environment_to_be_deleted->name);
-    switch (wivrn::ui::confirm_modal("confirm delete model", _C("confirmation messagebox title", "Delete environment"), msg, _("Delete"), _("Cancel"), true)) {
+    const std::string msg = fmt::format("Permanently delete {}?", environment_to_be_deleted->name);
+    switch (wivrn::ui::confirm_modal("confirm delete model", "Delete environment", msg, "Delete", "Cancel", true)) {
       case 1:
         delete_environment(*environment_to_be_deleted);
         environment_to_be_deleted = nullptr;
@@ -509,20 +508,20 @@ void scenes::lobby::popup_load_environment(XrTime predicted_display_time) {
             setup_passthrough();
             config.save();
           } catch (std::exception& e) {
-            load_environment_status = fmt::format(_F("Cannot load environment: {}"), e.what());
+            load_environment_status = fmt::format("Cannot load environment: {}", e.what());
             spdlog::error("Cannot load environment: {}", e.what());
           }
 
           future_environment.reset();
         } else {
-          ImGui::Text("%s", _S("Loading environment"));
+          ImGui::Text("%s", "Loading environment");
           ImGui::ProgressBar(future_environment.get_progress());
         }
       }
 
       if (load_environment_status != "") {
         ImGui::Text("%s", load_environment_status.c_str());
-        if (ImGui::Button(_S("Close"))) {
+        if (ImGui::Button("Close")) {
           load_environment_status = "";
           ImGui::CloseCurrentPopup();
           popup_load_environment_display_time = 0;
@@ -554,13 +553,13 @@ libcurl::curl_handle* scenes::lobby::parse_environment_list() {
         if (index_transfer->get_curl_code() == CURLE_HTTP_RETURNED_ERROR) {
           spdlog::error("HTTP error {} when downloading index.json", index_transfer->get_response_code());
           downloadable_environment_list_status = fmt::format(
-              _F("HTTP error {} when downloading {}"),
+              "HTTP error {} when downloading {}",
               index_transfer->get_response_code(),
               "index.json");
         } else {
           spdlog::error("Curl error when downloading index.json: {}", curl_easy_strerror(index_transfer->get_curl_code()));
           downloadable_environment_list_status = fmt::format(
-              _F("Curl error when downloading {}\n{}: {}"),
+              "Curl error when downloading {}\n{}: {}",
               "index.json",
               magic_enum::enum_name(index_transfer->get_curl_code()),
               curl_easy_strerror(index_transfer->get_curl_code()));
@@ -578,7 +577,7 @@ void scenes::lobby::gui_customize(XrTime predicted_display_time) {
 
   namespace ui = wivrn::ui;
 
-  ui::page_header(_cS("page header title", "Environment"), _cS("page header subtitle", "Choose the environment your panels float in."));
+  ui::page_header("Environment", "Choose the environment your panels float in.");
 
   ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, ui::metrics::card_item_spacing);
 
@@ -591,15 +590,15 @@ void scenes::lobby::gui_customize(XrTime predicted_display_time) {
   ui::begin_list_card("##get_more");
   {
     const float bh = ImGui::GetFrameHeight() * ui::metrics::control_height;
-    const std::string browse = ui::icon_label(ICON_FA_UP_RIGHT_FROM_SQUARE, _C("button label to browse environments to download", "Browse"));
+    const std::string browse = ui::icon_label(ICON_FA_UP_RIGHT_FROM_SQUARE, "Browse");
     const float bw1 = ui::button_width(browse);
 
-    const std::string open = ui::icon_label(ICON_FA_FOLDER_OPEN, _C("button label to open an environment from a local gltf file", "Open"));
+    const std::string open = ui::icon_label(ICON_FA_FOLDER_OPEN, "Open");
     const float bw2 = ui::button_width(open);
 
     const float bw = ImMax(bw1, bw2);
 
-    const auto row1 = ui::begin_list_row("##getmore", ICON_FA_IMAGES, 0, _S("Get more environments"), _S("Download community-made spaces."), false, bw1 + ui::metrics::list_row_pad, 0, false, false);
+    const auto row1 = ui::begin_list_row("##getmore", ICON_FA_IMAGES, 0, "Get more environments", "Download community-made spaces.", false, bw1 + ui::metrics::list_row_pad, 0, false, false);
     ImGui::SetCursorScreenPos(row1.trailing(row1.max.x, {bw, bh}));
     if (ui::button(browse + "##browse", ui::button_style::secondary, {bw, 0})) {
       download_environment_list();
@@ -607,7 +606,7 @@ void scenes::lobby::gui_customize(XrTime predicted_display_time) {
     }
     ui::end_list_row();
 
-    const auto row2 = ui::begin_list_row("##localgltf", ICON_FA_CUBE, 0, _S("Open local glTF model"), _S("Open a local glTF file saved on your headset."), false, bw2 + ui::metrics::list_row_pad, 0, false, false);
+    const auto row2 = ui::begin_list_row("##localgltf", ICON_FA_CUBE, 0, "Open local glTF model", "Open a local glTF file saved on your headset.", false, bw2 + ui::metrics::list_row_pad, 0, false, false);
     ImGui::SetCursorScreenPos(row2.trailing(row2.max.x, {bw, bh}));
     if (ui::button(open + "##open", ui::button_style::secondary, {bw, 0}))
       lobby_file_picker_future = lobby_file_picker.open();
@@ -619,7 +618,7 @@ void scenes::lobby::gui_customize(XrTime predicted_display_time) {
   if (open_download_popup)
     ImGui::OpenPopup("download environment model");
 
-  if (ui::begin_modal("download environment model", _cS("popup window title", "Browse environments"), 1200)) {
+  if (ui::begin_modal("download environment model", "Browse environments", 1200)) {
     const float side = ImGui::GetFrameHeight() * ui::metrics::control_height;
     const float list_h = 760;
 
@@ -655,7 +654,7 @@ void scenes::lobby::gui_customize(XrTime predicted_display_time) {
 
           ImGui::Dummy({0, constants::gui::font_size_large});
           ImGui::SetCursorPosX((ImGui::GetWindowSize().x - side) / 2);
-          if (ui::icon_button(ICON_FA_ROTATE, {side, side}, false, _C("button label to re-deownload the environment list", "Refresh")))
+          if (ui::icon_button(ICON_FA_ROTATE, {side, side}, false, "Refresh"))
             download_environment_list();
         }
     }
@@ -664,7 +663,7 @@ void scenes::lobby::gui_customize(XrTime predicted_display_time) {
     ImGui::EndChild();
 
     ImGui::Dummy({0, ImGui::GetStyle().ItemSpacing.y});
-    const std::string close = _S("Close");
+    const std::string close = "Close";
     const float cw = ui::button_width(close);
     ImGui::SetCursorPosX(ImGui::GetCursorPosX() + ImGui::GetContentRegionAvail().x - cw);
     if (ui::button(close, ui::button_style::secondary, {cw, 0}))

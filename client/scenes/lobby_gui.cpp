@@ -28,7 +28,6 @@
 #include "render/ui_widgets.h"
 #include "scenes/stream.h"  // IWYU pragma: keep
 #include "utils/async.h"
-#include "utils/i18n.h"
 #include "utils/mapped_file.h"
 #if WIVRN_CLIENT_DEBUG_MENU
 #include "utils/ranges.h"
@@ -93,7 +92,7 @@ void scenes::lobby::gui_connecting(locked_notifiable<pin_request_data>& pin_requ
   const ImGuiStyle& style = ImGui::GetStyle();
   const auto& t = ui::current();
 
-  std::string close_button_label = _("Disconnect");
+  std::string close_button_label = "Disconnect";
 
   std::string status;
   if (next_scene and not restart_retry_pending()) {
@@ -103,7 +102,7 @@ void scenes::lobby::gui_connecting(locked_notifiable<pin_request_data>& pin_requ
   } else if (async_session.valid())
     status = async_session.get_progress();
   else if (restart_retry_pending() and not async_error)
-    status = _S("Server is restarting, reconnecting...");
+    status = "Server is restarting, reconnecting...";
   else if (async_error)
     status = *async_error;
   else {
@@ -112,16 +111,16 @@ void scenes::lobby::gui_connecting(locked_notifiable<pin_request_data>& pin_requ
   }
 
   if (async_error)
-    close_button_label = _("Close");
+    close_button_label = "Close";
 
   // minimum width as the status text changes between stages
   ImGui::Dummy({420, 0});
 
   ImGui::PushFont(nullptr, style.FontSizeBase * ui::metrics::font_modal_title);
   if (server_name == "")
-    ImGui::TextUnformatted(_S("Connection"));
+    ImGui::TextUnformatted("Connection");
   else
-    ImGui::TextUnformatted(fmt::format(_F("Connection to {}"), server_name).c_str());
+    ImGui::TextUnformatted(fmt::format("Connection to {}", server_name).c_str());
   ImGui::PopFont();
   ImGui::Dummy({0, style.ItemSpacing.y});
 
@@ -153,14 +152,14 @@ void scenes::lobby::gui_enter_pin(locked_notifiable<pin_request_data>& pin_reque
 
   // modal heading, matching begin_modal's title style
   ImGui::PushFont(nullptr, style.FontSizeBase * ui::metrics::font_modal_title);
-  ImGui::TextUnformatted(_S("Enter PIN"));
+  ImGui::TextUnformatted("Enter PIN");
   ImGui::PopFont();
   ImGui::Dummy({0, style.ItemSpacing.y});
 
   ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, ui::metrics::pin_entry_item_spacing);
 
   // PIN display: big digits, muted placeholder while empty
-  const std::string displayed_text = pin_buffer == "" ? _("PIN") : pin_buffer;
+  const std::string displayed_text = pin_buffer == "" ? "PIN" : pin_buffer;
   ImGui::PushFont(nullptr, constants::gui::font_size_large);
   const auto window = ImGui::GetCurrentWindow();
   const ImGuiID id = window->GetID("PIN");
@@ -181,7 +180,7 @@ void scenes::lobby::gui_enter_pin(locked_notifiable<pin_request_data>& pin_reque
   ImGui::PopStyleColor();
   ImGui::PopFont();
   if (ImGui::IsItemHovered())
-    imgui_ctx->tooltip(_("Input the PIN displayed on the dashboard"));
+    imgui_ctx->tooltip("Input the PIN displayed on the dashboard");
 
   using ui::metrics::pin_entry_key_size;
 
@@ -229,7 +228,7 @@ void scenes::lobby::gui_enter_pin(locked_notifiable<pin_request_data>& pin_reque
 void scenes::lobby::gui_connected(XrTime predicted_display_time) {
   assert(next_scene);
 
-  if (next_scene->apps.draw_gui(*imgui_ctx, _("Disconnect")) == app_launcher::Cancel) {
+  if (next_scene->apps.draw_gui(*imgui_ctx, "Disconnect") == app_launcher::Cancel) {
     next_scene->exit();
     disarm_server_restart_retry();
     current_tab = tab::server_list;
@@ -255,9 +254,9 @@ void scenes::lobby::gui_disconnected() {
 
   ImGui::PushFont(nullptr, style.FontSizeBase * ui::metrics::font_modal_title);
   if (server_name == "")
-    ImGui::TextUnformatted(_S("Disconnected"));
+    ImGui::TextUnformatted("Disconnected");
   else
-    ImGui::TextUnformatted(fmt::format(_F("Disconnected from {}"), server_name).c_str());
+    ImGui::TextUnformatted(fmt::format("Disconnected from {}", server_name).c_str());
   ImGui::PopFont();
   ImGui::Dummy({0, style.ItemSpacing.y});
 
@@ -266,7 +265,7 @@ void scenes::lobby::gui_disconnected() {
   ImGui::PopStyleColor();
   ImGui::Dummy({0, 12});
 
-  const std::string close_button_label = _("Close");
+  const std::string close_button_label = "Close";
   const float bw = ui::button_width(close_button_label);
   ImGui::SetCursorPosX(ImGui::GetCursorPosX() + ImGui::GetContentRegionAvail().x - bw);
   if (ui::button(close_button_label, ui::button_style::primary, {bw, 0}))
@@ -286,29 +285,29 @@ void scenes::lobby::gui_new_server() {
 
   const float w = ImGui::GetContentRegionAvail().x;
 
-  ImGui::TextUnformatted(_S("Name"));
+  ImGui::TextUnformatted("Name");
   if (ImGui::IsWindowAppearing())
     ImGui::SetKeyboardFocusHere();
-  ui::input_text("##name", add_server_window_prettyname, _cS("placeholder for the server name when adding/editing a server", "My gaming PC"), w);
+  ui::input_text("##name", add_server_window_prettyname, "My gaming PC", w);
   ImGui::Dummy({0, 6});
 
-  ImGui::TextUnformatted(_S("Address"));
-  ui::input_text("##hostname", add_server_window_hostname, _cS("placeholder for the server address when adding/editing a server", "192.168.1.10 or host.local"), w);
+  ImGui::TextUnformatted("Address");
+  ui::input_text("##hostname", add_server_window_hostname, "192.168.1.10 or host.local", w);
   ImGui::Dummy({0, 6});
 
-  ImGui::TextUnformatted(_S("Port"));
+  ImGui::TextUnformatted("Port");
   ui::input_int("##port", &add_server_window_port, 1, 1, 65535, w);
   ImGui::Dummy({0, 6});
 
-  ImGui::TextUnformatted(_S("TCP only"));
+  ImGui::TextUnformatted("TCP only");
   ImGui::SameLine();
   ui::toggle("##tcp", &add_server_tcp_only);
 
   ImGui::Dummy({0, 12});
 
   const float gap = ImGui::GetStyle().ItemSpacing.x;
-  const std::string cancel_l = _("Cancel");
-  const std::string save_l = _("Save");
+  const std::string cancel_l = "Cancel";
+  const std::string save_l = "Save";
   const float cancel_w = ui::button_width(cancel_l);
   const float save_w = ui::button_width(save_l);
   ImGui::SetCursorPosX(ImGui::GetCursorPosX() + ImGui::GetContentRegionAvail().x - cancel_w - save_w - gap);
@@ -350,10 +349,10 @@ void scenes::lobby::gui_server_list() {
   // header with an Add server button on the right
   const ImVec2 hstart = ImGui::GetCursorPos();
   const float header_avail = ImGui::GetContentRegionAvail().x;
-  ui::page_header(_cS("page header title", "Computers"), _cS("page header subtitle", "Pick a PC running the DynaconVR Server to stream from."));
+  ui::page_header("Computers", "Pick a PC running the DynaconVR Server to stream from.");
   const ImVec2 hend = ImGui::GetCursorPos();
 
-  const std::string add_label = _("Add server");
+  const std::string add_label = "Add server";
   const float add_w = ui::button_width(ICON_FA_PLUS, add_label);
   ImGui::SetCursorPos({hstart.x + header_avail - add_w, hstart.y});
   if (ui::button(ICON_FA_PLUS, add_label, ui::button_style::primary)) {
@@ -379,7 +378,7 @@ void scenes::lobby::gui_server_list() {
   {
     if (sorted_cookies.empty()) {
       ImGui::PushStyleColor(ImGuiCol_Text, t.text_muted);
-      ImGui::TextUnformatted(_S("Start a DynaconVR Server on your local network."));
+      ImGui::TextUnformatted("Start a DynaconVR Server on your local network.");
       ImGui::PopStyleColor();
     }
 
@@ -401,10 +400,10 @@ void scenes::lobby::gui_server_list() {
 
       // trailing controls [Auto chip] [Connect] [menu], measured up front to exclude from the row click area
       const char* c_icon = reachable ? ICON_FA_PLAY : (incompatible ? ICON_FA_TRIANGLE_EXCLAMATION : ICON_FA_MAGNIFYING_GLASS);
-      const std::string c_label = ui::icon_label(c_icon, reachable ? _("Connect") : (incompatible ? _C("button label when the server has an incompatible version", "Incompatible") : _C("button label when the server is known but not visible", "Searching…")));
-      const std::string c_tooltip = reachable ? std::string{} : (incompatible ? _("Incompatible server version") : _("Looking for this server on your network"));
+      const std::string c_label = ui::icon_label(c_icon, reachable ? "Connect" : (incompatible ? "Incompatible" : "Searching…"));
+      const std::string c_tooltip = reachable ? std::string{} : (incompatible ? "Incompatible server version" : "Looking for this server on your network");
       const float cw = ui::button_width(c_label);
-      const std::string chip_label = ui::icon_label(ICON_FA_BOLT, _C("chip displayed in server list when autoconnect is enabled", "Auto"));
+      const std::string chip_label = ui::icon_label(ICON_FA_BOLT, "Auto");
       const ImVec2 chip_sz = ui::chip_size(chip_label);
       float trailing = bh + gap + cw + (data.autoconnect ? gap + chip_sz.x : 0) + ui::metrics::list_row_pad;
 
@@ -423,9 +422,9 @@ void scenes::lobby::gui_server_list() {
       float x = row.max.x;
 
       // overflow menu
-      const std::string auto_l = _("Autoconnect");
-      const std::string edit_l = _C("item in action menu", "Edit server");
-      const std::string del_l = _C("item in action menu", "Delete server");
+      const std::string auto_l = "Autoconnect";
+      const std::string edit_l = "Edit server";
+      const std::string del_l = "Delete server";
       std::vector<ui::action_item> actions;
       ImGui::SetCursorScreenPos(row.trailing(x, {bh, bh}));
       if (data.manual) {
@@ -510,7 +509,7 @@ void scenes::lobby::gui_server_list() {
     wivrn::ui::end_modal();
   }
 
-  if (wivrn::ui::begin_modal("add or edit server", add_server_cookie.empty() ? _C("popup window title", "Add server") : _C("popup window title", "Edit server"), 620)) {
+  if (wivrn::ui::begin_modal("add or edit server", add_server_cookie.empty() ? "Add server" : "Edit server", 620)) {
     gui_new_server();
     wivrn::ui::end_modal();
   }
@@ -520,7 +519,7 @@ void scenes::lobby::gui_server_list() {
     if (auto it = config.servers.find(delete_server_cookie); it != config.servers.end())
       name = it->second.service.name;
 
-    switch (wivrn::ui::confirm_modal("delete server", _C("confirmation messagebox title", "Delete server"), fmt::format(_cF("confirmation message", "Remove \"{}\" from your saved computers?"), name), _("Delete"), _("Cancel"), true)) {
+    switch (wivrn::ui::confirm_modal("delete server", "Delete server", fmt::format("Remove \"{}\" from your saved computers?", name), "Delete", "Cancel", true)) {
       case 1:
         config.servers.erase(delete_server_cookie);
         config.save();
@@ -697,10 +696,10 @@ void scenes::lobby::gui_debug() {
     ImPlot::PushStyleColor(ImPlotCol_AxisBgActive, IM_COL32(0, 0, 0, 0));
     ImPlot::PushStyleColor(ImPlotCol_AxisBgHovered, IM_COL32(0, 0, 0, 0));
 
-    if (ImPlot::BeginPlot(_S("CPU time"), plot_size, ImPlotFlags_CanvasOnly)) {
+    if (ImPlot::BeginPlot("CPU time", plot_size, ImPlotFlags_CanvasOnly)) {
       auto color = ImPlot::GetColormapColor(0);
 
-      ImPlot::SetupAxes(nullptr, _S("CPU time [ms]"), ImPlotAxisFlags_NoDecorations, 0);
+      ImPlot::SetupAxes(nullptr, "CPU time [ms]", ImPlotAxisFlags_NoDecorations, 0);
       ImPlot::SetupAxesLimits(0, cpu_time.size() - 1, min_v, max_v, ImGuiCond_Always);
       ImPlotSpec spec;
       spec.LineColor = color;
@@ -709,16 +708,16 @@ void scenes::lobby::gui_debug() {
       spec.Flags = ImPlotLineFlags_Shaded;
       spec.Offset = offset;
 
-      ImPlot::PlotLine(_S("CPU time"), cpu_time.data(), cpu_time.size(), 1, 0, spec);
+      ImPlot::PlotLine("CPU time", cpu_time.data(), cpu_time.size(), 1, 0, spec);
       ImPlot::EndPlot();
     }
 
     ImGui::SameLine();
 
-    if (ImPlot::BeginPlot(_S("GPU time"), plot_size, ImPlotFlags_CanvasOnly)) {
+    if (ImPlot::BeginPlot("GPU time", plot_size, ImPlotFlags_CanvasOnly)) {
       auto color = ImPlot::GetColormapColor(1);
 
-      ImPlot::SetupAxes(nullptr, _S("GPU time [ms]"), ImPlotAxisFlags_NoDecorations, 0);
+      ImPlot::SetupAxes(nullptr, "GPU time [ms]", ImPlotAxisFlags_NoDecorations, 0);
       ImPlot::SetupAxesLimits(0, gpu_time.size() - 1, min_v, max_v, ImGuiCond_Always);
       ImPlotSpec spec;
       spec.LineColor = color;
@@ -726,7 +725,7 @@ void scenes::lobby::gui_debug() {
       spec.FillAlpha = 0.25;
       spec.Flags = ImPlotLineFlags_Shaded;
       spec.Offset = offset;
-      ImPlot::PlotLine(_S("GPU time"), gpu_time.data(), gpu_time.size(), 1, 0, spec);
+      ImPlot::PlotLine("GPU time", gpu_time.data(), gpu_time.size(), 1, 0, spec);
       ImPlot::EndPlot();
     }
     ImPlot::PopStyleColor(5);
@@ -772,14 +771,14 @@ void scenes::lobby::gui_kiosk() {
   // title on its own row, live connection stage below while dialling
   ImGui::PushFont(nullptr, constants::gui::font_size_large);
   // connected but no video yet: the simulation hasn't started
-  ImGui::TextUnformatted(next_scene ? _S("Waiting for Simulation") : _S("Waiting for Connection"));
+  ImGui::TextUnformatted(next_scene ? "Waiting for Simulation" : "Waiting for Connection");
   ImGui::PopFont();
 
   if (async_session.valid()) {
     // progress is empty until the worker thread sets its first stage
     const std::string progress = async_session.get_progress();
     ImGui::PushStyleColor(ImGuiCol_Text, t.text_muted);
-    ImGui::TextWrapped("%s", progress.empty() ? _S("Connecting…") : progress.c_str());
+    ImGui::TextWrapped("%s", progress.empty() ? "Connecting…" : progress.c_str());
     ImGui::PopStyleColor();
   }
 }
@@ -798,27 +797,27 @@ void scenes::lobby::gui_first_run() {
   std::array optional_features{
       item{
           .f = feature::microphone,
-          .text = _S("Enable the microphone?"),
+          .text = "Enable the microphone?",
           .supported = true,
       },
       item{
           .f = feature::hand_tracking,
-          .text = _S("Enable hand tracking?"),
+          .text = "Enable hand tracking?",
           .supported = system.hand_tracking_supported(),
       },
       item{
           .f = feature::eye_gaze,
-          .text = _S("Enable eye tracking?"),
+          .text = "Enable eye tracking?",
           .supported = application::get_eye_gaze_supported(),
       },
       item{
           .f = feature::face_tracking,
-          .text = _S("Enable face tracking?"),
+          .text = "Enable face tracking?",
           .supported = not std::holds_alternative<std::monostate>(face_tracker),
       },
       item{
           .f = feature::body_tracking,
-          .text = _S("Enable body tracking?"),
+          .text = "Enable body tracking?",
           .supported = system.body_tracker_supported() != xr::body_tracker_type::none,
       },
   };
@@ -826,7 +825,7 @@ void scenes::lobby::gui_first_run() {
   ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, {20, 40});
 
   ImGui::PushFont(nullptr, constants::gui::font_size_large);
-  CenterTextH(_("Welcome to DynaconVR"));
+  CenterTextH("Welcome to DynaconVR");
   ImGui::PopFont();
 
   while (optional_feature_index < optional_features.size() and
@@ -851,13 +850,13 @@ void scenes::lobby::gui_first_run() {
   float buttons_width = 2 * button_width + style.ItemSpacing.x;
   ImGui::SetCursorPosX((win_width - buttons_width) / 2);
 
-  if (ImGui::Button(_S("Yes"), wivrn::ui::metrics::button_size)) {
+  if (ImGui::Button("Yes", wivrn::ui::metrics::button_size)) {
     config.set_feature(optional_features[optional_feature_index].f, true);
   }
   imgui_ctx->vibrate_on_hover();
 
   ImGui::SameLine();
-  if (ImGui::Button(_S("No"), wivrn::ui::metrics::button_size)) {
+  if (ImGui::Button("No", wivrn::ui::metrics::button_size)) {
     config.set_feature(optional_features[optional_feature_index].f, false);
     optional_feature_index++;
   }
@@ -875,7 +874,7 @@ void scenes::lobby::gui_licenses() {
   namespace ui = wivrn::ui;
   const auto& t = ui::current();
 
-  ui::page_header(_S("Licenses"), _S("Open-source components bundled with DynaconVR."));
+  ui::page_header("Licenses", "Open-source components bundled with DynaconVR.");
 
   // Components shipping a license file, probed once
   static const std::vector<std::string> components = [] {
@@ -906,7 +905,7 @@ void scenes::lobby::gui_licenses() {
   for (const auto& c : components)
     items.push_back({c.c_str()});
 
-  if (ui::combo("##component", _C("name of the combobox to choose which component license to display in the licenses page", "Component"), items, &selected, ui::metrics::setting_control_width) or not license) {
+  if (ui::combo("##component", "Component", items, &selected, ui::metrics::setting_control_width) or not license) {
     selected_item = components[selected];
     try {
       license = std::make_unique<utils::mapped_file>(std::filesystem::path("assets://licenses") / selected_item);
@@ -1101,21 +1100,21 @@ std::vector<std::pair<int, XrCompositionLayerQuad>> scenes::lobby::draw_gui(XrTi
                            }});
     };
 
-    toggle_item(ICON_FA_MICROPHONE, _cS("tooltip for top bar item in the lobby", "Microphone"), feature::microphone);
+    toggle_item(ICON_FA_MICROPHONE, "Microphone", feature::microphone);
     if (system.hand_tracking_supported())
-      toggle_item(ICON_FA_HAND, _cS("tooltip for top bar item in the lobby", "Hand tracking"), feature::hand_tracking);
+      toggle_item(ICON_FA_HAND, "Hand tracking", feature::hand_tracking);
     if (application::get_eye_gaze_supported())
-      toggle_item(ICON_FA_EYE, _cS("tooltip for top bar item in the lobby", "Eye tracking"), feature::eye_gaze);
+      toggle_item(ICON_FA_EYE, "Eye tracking", feature::eye_gaze);
     if (system.face_tracker_supported() != xr::face_tracker_type::none)
-      toggle_item(ICON_FA_FACE_SMILE, _cS("tooltip for top bar item in the lobby", "Face tracking"), feature::face_tracking);
+      toggle_item(ICON_FA_FACE_SMILE, "Face tracking", feature::face_tracking);
     if (system.body_tracker_supported() != xr::body_tracker_type::none)
-      toggle_item(ICON_FA_PERSON, _cS("tooltip for top bar item in the lobby", "Body tracking"), feature::body_tracking);
+      toggle_item(ICON_FA_PERSON, "Body tracking", feature::body_tracking);
 
     if (auto bat = wivrn::gui::battery_status_indicator(instance.now()))
       top_items.push_back({wivrn::ui::chip_width(bat->label, false, side),
                            [bat = *bat, side] { wivrn::ui::chip(bat.label, bat.style, false, side); }});
 
-    const std::string conn = _C("status in the title bar", "Not connected");
+    const std::string conn = "Not connected";
     top_items.push_back({wivrn::ui::chip_width(conn, true, side),
                          [conn, side] { wivrn::ui::chip(conn, wivrn::ui::chip_style::muted, true, side); }});
 
@@ -1214,42 +1213,42 @@ std::vector<std::pair<int, XrCompositionLayerQuad>> scenes::lobby::draw_gui(XrTi
 
     wivrn::ui::begin_sidebar(TopBarH, TabWidth, 3);
     {
-      if (wivrn::ui::nav_item(ICON_FA_COMPUTER, _cS("tab label", "Computers"), current_tab == tab::server_list))
+      if (wivrn::ui::nav_item(ICON_FA_COMPUTER, "Computers", current_tab == tab::server_list))
         current_tab = tab::server_list;
 
-      wivrn::ui::nav_section(_cS("tab group", "SETTINGS"));
-      if (wivrn::ui::nav_item(ICON_FA_IMAGE, _cS("tab label", "Video"), current_tab == tab::video))
+      wivrn::ui::nav_section("SETTINGS");
+      if (wivrn::ui::nav_item(ICON_FA_IMAGE, "Video", current_tab == tab::video))
         current_tab = tab::video;
-      if (wivrn::ui::nav_item(ICON_FA_VOLUME_HIGH, _cS("tab label", "Audio"), current_tab == tab::audio))
+      if (wivrn::ui::nav_item(ICON_FA_VOLUME_HIGH, "Audio", current_tab == tab::audio))
         current_tab = tab::audio;
-      if (wivrn::ui::nav_item(ICON_FA_TOWER_BROADCAST, _cS("tab label", "Streaming"), current_tab == tab::streaming))
+      if (wivrn::ui::nav_item(ICON_FA_TOWER_BROADCAST, "Streaming", current_tab == tab::streaming))
         current_tab = tab::streaming;
-      if (wivrn::ui::nav_item(ICON_FA_WAND_MAGIC_SPARKLES, _cS("tab label", "Post-processing"), current_tab == tab::post_processing))
+      if (wivrn::ui::nav_item(ICON_FA_WAND_MAGIC_SPARKLES, "Post-processing", current_tab == tab::post_processing))
         current_tab = tab::post_processing;
-      if (wivrn::ui::nav_item(ICON_FA_KEYBOARD, _cS("tab label", "Devices"), current_tab == tab::devices))
+      if (wivrn::ui::nav_item(ICON_FA_KEYBOARD, "Devices", current_tab == tab::devices))
         current_tab = tab::devices;
-      if (wivrn::ui::nav_item(ICON_FA_LOCATION_CROSSHAIRS, _cS("tab label", "Tracking"), current_tab == tab::tracking))
+      if (wivrn::ui::nav_item(ICON_FA_LOCATION_CROSSHAIRS, "Tracking", current_tab == tab::tracking))
         current_tab = tab::tracking;
-      if (wivrn::ui::nav_item(ICON_FA_GEARS, _cS("tab label", "System"), current_tab == tab::system))
+      if (wivrn::ui::nav_item(ICON_FA_GEARS, "System", current_tab == tab::system))
         current_tab = tab::system;
 
-      wivrn::ui::nav_section(_cS("tab group", "PERSONALIZE"));
-      if (wivrn::ui::nav_item(ICON_FA_IMAGE, _cS("tab label", "Environment"), current_tab == tab::customize))
+      wivrn::ui::nav_section("PERSONALIZE");
+      if (wivrn::ui::nav_item(ICON_FA_IMAGE, "Environment", current_tab == tab::customize))
         current_tab = tab::customize;
-      if (wivrn::ui::nav_item(ICON_FA_PALETTE, _cS("tab label", "Theme"), current_tab == tab::theme))
+      if (wivrn::ui::nav_item(ICON_FA_PALETTE, "Theme", current_tab == tab::theme))
         current_tab = tab::theme;
 #if WIVRN_CLIENT_DEBUG_MENU
-      if (wivrn::ui::nav_item(ICON_FA_BUG_SLASH, _cS("tab label", "Debug"), current_tab == tab::debug))
+      if (wivrn::ui::nav_item(ICON_FA_BUG_SLASH, "Debug", current_tab == tab::debug))
         current_tab = tab::debug;
 #endif
 
       // pinned to the bottom
       wivrn::ui::sidebar_footer();
-      if (wivrn::ui::nav_item(ICON_FA_CIRCLE_INFO, _cS("tab label", "About"), current_tab == tab::about))
+      if (wivrn::ui::nav_item(ICON_FA_CIRCLE_INFO, "About", current_tab == tab::about))
         current_tab = tab::about;
-      if (wivrn::ui::nav_item(ICON_FA_SCALE_BALANCED, _cS("tab label", "Licenses"), current_tab == tab::licenses))
+      if (wivrn::ui::nav_item(ICON_FA_SCALE_BALANCED, "Licenses", current_tab == tab::licenses))
         current_tab = tab::licenses;
-      if (wivrn::ui::nav_item(ICON_FA_DOOR_OPEN, _cS("exit button in the lobby", "Exit"), current_tab == tab::exit))
+      if (wivrn::ui::nav_item(ICON_FA_DOOR_OPEN, "Exit", current_tab == tab::exit))
         current_tab = tab::exit;
     }
     wivrn::ui::end_sidebar();
@@ -1266,9 +1265,9 @@ std::vector<std::pair<int, XrCompositionLayerQuad>> scenes::lobby::draw_gui(XrTi
   if (not is_gui_visible(*imgui_ctx, predicted_display_time)) {
     ImGui::PushStyleColor(ImGuiCol_WindowBg, ImVec4{th.background.x, th.background.y, th.background.z, wivrn::ui::background_alpha()});
     if (system.hand_tracking_supported())
-      display_recentering_tip(*imgui_ctx, _("Press the grip button or put your palm up\nto move the main window"));
+      display_recentering_tip(*imgui_ctx, "Press the grip button or put your palm up\nto move the main window");
     else
-      display_recentering_tip(*imgui_ctx, _("Press the grip button to move the main window"));
+      display_recentering_tip(*imgui_ctx, "Press the grip button to move the main window");
     ImGui::PopStyleColor();  // ImGuiCol_WindowBg
   }
 

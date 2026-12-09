@@ -42,13 +42,12 @@ static constexpr std::optional<wivrn::ini::key_value> parse_key_value(std::strin
   if (equal_sign == std::string_view::npos)
     return {};
 
-  auto key = strip(line.substr(0, equal_sign));  // TODO locale
+  auto key = strip(line.substr(0, equal_sign));
   auto value = strip(line.substr(equal_sign + 1));
 
   return wivrn::ini::key_value{
       .section = section,
       .key = key,
-      .locale = "",
       .value = value,
   };
 }

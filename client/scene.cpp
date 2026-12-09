@@ -30,7 +30,6 @@
 #include "application.h"
 #include "render/scene_components.h"
 #include "utils/contains.h"
-#include "utils/i18n.h"
 #include "utils/overloaded.h"
 #include "utils/ranges.h"
 
@@ -68,7 +67,7 @@ scene::scene(key, const meta& current_meta, std::span<const vk::Format> supporte
   }
 
   if (swapchain_format == vk::Format::eUndefined)
-    throw std::runtime_error(_("No supported swapchain format"));
+    throw std::runtime_error("No supported swapchain format");
 
   auto views = system.view_configuration_views(viewconfig);
   depth_format = scene_renderer::find_usable_image_format(

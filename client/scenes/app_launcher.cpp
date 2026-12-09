@@ -33,7 +33,6 @@
 #include "render/ui_theme.h"
 #include "render/ui_widgets.h"
 #include "scenes/stream.h"
-#include "utils/i18n.h"
 #include "utils/ranges.h"
 
 using namespace std::chrono_literals;
@@ -146,17 +145,17 @@ app_launcher::clicked app_launcher::draw_gui(imgui_context& imgui_ctx, const std
   ImGui::BeginChild("launcher", {0, 0}, ImGuiChildFlags_AlwaysUseWindowPadding);
 
   const float header_top = ImGui::GetCursorPosY();
-  const std::string subtitle = _S("Pick an application to start streaming, or start one on the PC.");
+  const std::string subtitle = "Pick an application to start streaming, or start one on the PC.";
   if (server_name.empty())
-    ui::page_header(_cS("status in the title bar", "Connected"), subtitle);
+    ui::page_header("Connected", subtitle);
   else
-    ui::page_header(fmt::format(_F("Connected to {}"), server_name), subtitle);
+    ui::page_header(fmt::format("Connected to {}", server_name), subtitle);
   const float content_y = ImGui::GetCursorPosY();
 
   const bool has_apps = not apps->empty();
   int view = config.app_list_view ? 1 : 0;
   int size_idx = std::clamp<int>(config.app_icon_size, 0, 2);
-  const std::vector<std::string> size_opts = {_cS("icon size", "Small"), _cS("icon size", "Medium"), _cS("icon size", "Large")};
+  const std::vector<std::string> size_opts = {"Small", "Medium", "Large"};
   const std::vector<std::string> view_opts = {ICON_FA_TABLE_CELLS_LARGE, ICON_FA_LIST};
   const float gap = ImGui::GetStyle().ItemSpacing.x;
   const float view_w = ui::metrics::app_view_toggle_width;
@@ -193,7 +192,7 @@ app_launcher::clicked app_launcher::draw_gui(imgui_context& imgui_ctx, const std
 
   if (not has_apps) {
     ImGui::Spacing();
-    ImGui::TextUnformatted(_S("Waiting for an application on the server"));
+    ImGui::TextUnformatted("Waiting for an application on the server");
   } else {
     // only the grid/list scrolls, flush to the header edge with no extra inset
     ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, {0, 0});

@@ -82,7 +82,6 @@ text_rasterizer::text_rasterizer(vk::raii::Device& device, vk::raii::PhysicalDev
     AFontMatcher* font_matcher = AFontMatcher_create();
 
     AFontMatcher_setFamilyVariant(font_matcher, AFAMILY_VARIANT_DEFAULT);
-    AFontMatcher_setLocales(font_matcher, "fr-FR,en-GB");
     AFontMatcher_setStyle(font_matcher, AFONT_WEIGHT_NORMAL, false);
 
     AFont* font = AFontMatcher_match(font_matcher, "sans-serif", (uint16_t*)ws.c_str(), ws.size(), nullptr);

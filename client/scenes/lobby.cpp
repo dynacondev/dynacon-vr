@@ -53,7 +53,6 @@
 #include "stream.h"
 #include "utils/files.h"
 #include "utils/glm_cast.h"
-#include "utils/i18n.h"
 #include "wivrn_client.h"
 #include "wivrn_config.h"
 #include "wivrn_discover.h"
@@ -209,10 +208,10 @@ std::unique_ptr<wivrn_session> scenes::lobby::connect_to_session(wivrn_discover:
 
     auto protocol = service.txt.find("protocol");
     if (protocol == service.txt.end())
-      throw std::runtime_error(_("Incompatible DynaconVR Server: no protocol field in TXT"));
+      throw std::runtime_error("Incompatible DynaconVR Server: no protocol field in TXT");
 
     if (protocol->second != protocol_string)
-      throw std::runtime_error(fmt::format(_F("Incompatible DynaconVR Server protocol (client: {}, server: {})"), protocol_string, protocol->second));
+      throw std::runtime_error(fmt::format("Incompatible DynaconVR Server protocol (client: {}, server: {})", protocol_string, protocol->second));
   }
 
   // Only the automatically discovered servers already have their IP addresses available
@@ -225,7 +224,7 @@ std::unique_ptr<wivrn_session> scenes::lobby::connect_to_session(wivrn_discover:
     addrinfo* addresses;
     if (int err = getaddrinfo(service.hostname.c_str(), nullptr, &hint, &addresses)) {
       spdlog::error("Cannot resolve hostname {}: {}", service.hostname, gai_strerror(err));
-      throw std::runtime_error(fmt::format(_F("Cannot resolve hostname: {}"), _(gai_strerror(err))));
+      throw std::runtime_error(fmt::format("Cannot resolve hostname: {}", gai_strerror(err)));
     }
 
     for (auto i = addresses; i; i = i->ai_next) {
@@ -303,11 +302,11 @@ std::unique_ptr<wivrn_session> scenes::lobby::connect_to_session(wivrn_discover:
       return nullptr;
     } catch (handshake_error& e) {
       spdlog::warn("Error during handshake to {} ({}): {}", service.hostname, address_string, e.what());
-      std::string txt = fmt::format(_F("Cannot connect to {} ({}): {}"), service.hostname, address_string, e.what());
+      std::string txt = fmt::format("Cannot connect to {} ({}): {}", service.hostname, address_string, e.what());
       throw std::runtime_error(txt);
     } catch (std::exception& e) {
       spdlog::warn("Cannot connect to {} ({}): {}", service.hostname, address_string, e.what());
-      std::string txt = fmt::format(_F("Cannot connect to {} ({}): {}"), service.hostname, address_string, e.what());
+      std::string txt = fmt::format("Cannot connect to {} ({}): {}", service.hostname, address_string, e.what());
       if (not error.empty())
         error += "\n";
       error += txt;
@@ -400,7 +399,7 @@ void scenes::lobby::connect(const configuration::server_data& data, bool is_retr
 
   async_session = utils::async<std::unique_ptr<wivrn_session>, std::string>(
       [this](auto token, wivrn_discover::service service, bool manual) {
-        token.set_progress(_("Waiting for connection"));
+        token.set_progress("Waiting for connection");
         return connect_to_session(service, manual);
       },
       data.service,
@@ -1391,7 +1390,7 @@ void scenes::lobby::on_focused() {
 
   local_environments.push_back(
       environment_model{
-          .name = gettext_noop("Passthrough"),
+          .name = "Passthrough",
           .author = "",
           .description = "",
           .screenshot_url = "",
@@ -1403,7 +1402,7 @@ void scenes::lobby::on_focused() {
 
   local_environments.push_back(
       environment_model{
-          .name = gettext_noop("Default environment"),
+          .name = "Default environment",
           .author = "",
           .description = "",
           .screenshot_url = "",

@@ -45,7 +45,6 @@
 #include "inplace_vector.hpp"
 #include "spdlog/spdlog.h"
 #include "stream.h"
-#include "utils/i18n.h"
 #include "utils/named_thread.h"
 #include "utils/ranges.h"
 #include "wivrn_config.h"
@@ -250,11 +249,7 @@ std::shared_ptr<scenes::stream> scenes::stream::create(std::unique_ptr<wivrn_ses
   self->network_session = std::move(network_session);
 
   self->network_session->send_control([&]() {
-    from_headset::headset_info_packet info{
-        .language = application::get_messages_info().language,
-        .country = application::get_messages_info().country,
-        .variant = application::get_messages_info().variant,
-    };
+    from_headset::headset_info_packet info{};
 
     const auto& config = application::get_config();
 
@@ -1128,11 +1123,7 @@ void scenes::stream::render(const XrFrameState& frame_state) {
   last_video_t = frame_state.predictedDisplayTime;
 
   if (state_ == state::stalled) {
-    network_session->send_control(from_headset::get_application_list{
-        .language = application::get_messages_info().language,
-        .country = application::get_messages_info().country,
-        .variant = application::get_messages_info().variant,
-    });
+    network_session->send_control(from_headset::get_application_list{});
 
     next_gui_status = stream_tab::hidden;
     application::pop_scene();
@@ -4341,7 +4332,7 @@ void scenes::stream::render(const XrFrameState& frame_state) {
 
 void scenes::stream::update_video_stall_status(bool starved) {
   static constexpr XrDuration stall_threshold_ns = 1'000'000'000;
-  static const std::string stall_text = _("No video from the server - check the XR app on the PC");
+  static const std::string stall_text = "No video from the server - check the XR app on the PC";
   XrTime now = instance.now();
 
   if (not starved) {

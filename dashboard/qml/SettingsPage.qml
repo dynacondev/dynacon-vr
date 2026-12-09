@@ -11,7 +11,7 @@ import io.github.wivrn.wivrn
 
 Kirigami.ScrollablePage {
     id: settings
-    title: i18n("Settings")
+    title: "Settings"
 
     flickable.interactive: false // Make sure the Kirigami.ScrollablePage does not eat the vertical mouse dragging events
 
@@ -25,41 +25,41 @@ Kirigami.ScrollablePage {
 
             Kirigami.InlineMessage {
                 Layout.fillWidth: true
-                text: i18n("The current encoder configuration is not supported")
+                text: "The current encoder configuration is not supported"
                 type: Kirigami.MessageType.Information
                 visible: !Settings.simpleConfig
                 actions: [
                     Kirigami.Action {
-                        text: i18n("Reset")
+                        text: "Reset"
                         onTriggered: Settings.encoder = Settings.EncoderAuto
                     }
                 ]
             }
 
             RowLayout {
-                Kirigami.FormData.label: i18n("Encoder:")
+                Kirigami.FormData.label: "Encoder:"
                 enabled: Settings.simpleConfig
                 Controls.ComboBox {
                     id: encoder_combo
                     model: [
                         {
-                            label: i18nc("automatic encoder setup", "Auto"),
+                            label: "Auto",
                             encoder: Settings.EncoderAuto
                         },
                         {
-                            label: i18n("nvenc (NVIDIA GPUs)"),
+                            label: "nvenc (NVIDIA GPUs)",
                             encoder: Settings.Nvenc
                         },
                         {
-                            label: i18n("vaapi (AMD and Intel GPUs)"),
+                            label: "vaapi (AMD and Intel GPUs)",
                             encoder: Settings.Vaapi
                         },
                         {
-                            label: i18n("Vulkan (Any modern GPU)"),
+                            label: "Vulkan (Any modern GPU)",
                             encoder: Settings.Vulkan
                         },
                         {
-                            label: i18n("x264 (software encoding)"),
+                            label: "x264 (software encoding)",
                             encoder: Settings.X264
                         }
                     ]
@@ -76,7 +76,7 @@ Kirigami.ScrollablePage {
                     }
                 }
                 Kirigami.ContextualHelpButton {
-                    toolTipText: i18n("\"Auto\" will use hardware acceleration if it is available")
+                    toolTipText: "\"Auto\" will use hardware acceleration if it is available"
                 }
             }
 
@@ -86,12 +86,12 @@ Kirigami.ScrollablePage {
 
             SelectGame {
                 id: select_game
-                Kirigami.FormData.label: i18n("Autostart application:")
+                Kirigami.FormData.label: "Autostart application:"
             }
 
             Controls.CheckBox {
                 id: auto_connect_usb
-                text: i18n("Auto connect from USB")
+                text: "Auto connect from USB"
             }
 
             Kirigami.Separator {
@@ -99,47 +99,47 @@ Kirigami.ScrollablePage {
             }
 
             Kirigami.Heading {
-                text: i18n("Advanced options")
+                text: "Advanced options"
                 level: 1
                 type: Kirigami.Heading.Type.Primary
             }
             Controls.CheckBox {
                 id: show_system_checks
-                text: i18n("Check system configuration on start")
+                text: "Check system configuration on start"
             }
             RowLayout {
                 visible: Settings.hid_forwarding_supported
                 Controls.CheckBox {
                     id: hid_forwarding
-                    text: i18n("Expose forwarded input devices via uinput")
+                    text: "Expose forwarded input devices via uinput"
                 }
                 Kirigami.ContextualHelpButton {
-                    toolTipText: i18n("Replicate mouse, keyboard and gamepad connected to the headset as virtual devices on PC.\nReplicated devices will appear as if they were plugged to the PC, some keys may be reserved by the headset OS and not be available. Gamepad is also available without virtual devices for applications that access it through OpenXR.")
+                    toolTipText: "Replicate mouse, keyboard and gamepad connected to the headset as virtual devices on PC.\nReplicated devices will appear as if they were plugged to the PC, some keys may be reserved by the headset OS and not be available. Gamepad is also available without virtual devices for applications that access it through OpenXR."
                 }
             }
             Controls.CheckBox {
                 id: debug_gui
-                text: i18n("Enable debug window")
+                text: "Enable debug window"
                 visible: Settings.debug_gui_supported
             }
             RowLayout {
                 visible: Settings.steamvr_lh_supported
                 Controls.CheckBox {
                     id: steamvr_lh
-                    text: i18n("Enable SteamVR tracked devices support")
+                    text: "Enable SteamVR tracked devices support"
                 }
                 Kirigami.ContextualHelpButton {
-                    toolTipText: i18n("Allows the use of lighthouse-based controllers and trackers.\nRequires SteamVR to be installed.\nDevices must be be powered on before connecting to DynaconVR.\nAn external tool such as motoc is needed for calibration.")
+                    toolTipText: "Allows the use of lighthouse-based controllers and trackers.\nRequires SteamVR to be installed.\nDevices must be be powered on before connecting to DynaconVR.\nAn external tool such as motoc is needed for calibration."
                 }
             }
             Controls.CheckBox {
                 id: lh_max_extrapolation_enabled
                 visible: Settings.steamvr_lh_supported && steamvr_lh.checked
-                text: i18n("Clamp extrapolation for SteamVR tracked devices")
+                text: "Clamp extrapolation for SteamVR tracked devices"
             }
             RowLayout {
                 visible: Settings.steamvr_lh_supported && steamvr_lh.checked && lh_max_extrapolation_enabled.checked
-                Kirigami.FormData.label: i18n("SteamVR max pose extrapolation")
+                Kirigami.FormData.label: "SteamVR max pose extrapolation"
                 Controls.Slider {
                     id: lh_max_extrapolation
                     Layout.fillWidth: true
@@ -149,17 +149,17 @@ Kirigami.ScrollablePage {
                     value: Settings.lhMaxExtrapolation
                 }
                 Controls.Label {
-                    text: i18ncp("value display for SteamVR max pose extrapolation", "%1ms", "%1ms", lh_max_extrapolation.value)
+                    text: "%1ms".arg(lh_max_extrapolation.value)
                     Layout.preferredWidth: 35
                     Layout.alignment: Qt.AlignRight
                 }
                 Kirigami.ContextualHelpButton {
-                    toolTipText: i18n("Maximum time in milliseconds that poses may be extrapolated ahead for SteamVR tracked devices. Tune this value if you experience jittery or wobbly tracking.")
+                    toolTipText: "Maximum time in milliseconds that poses may be extrapolated ahead for SteamVR tracked devices. Tune this value if you experience jittery or wobbly tracking."
                 }
             }
             RowLayout {
                 visible: Settings.steamvr_lh_supported && steamvr_lh.checked
-                Kirigami.FormData.label: i18n("SteamVR joystick deadzone")
+                Kirigami.FormData.label: "SteamVR joystick deadzone"
                 Controls.Slider {
                     id: lh_stick_deadzone
                     Layout.fillWidth: true
@@ -174,7 +174,7 @@ Kirigami.ScrollablePage {
                     Layout.alignment: Qt.AlignRight
                 }
                 Kirigami.ContextualHelpButton {
-                    toolTipText: i18n("Deadzone to apply to joysticks on lighthouse-tracked controllers, such as Index.\nFor standalone controllers, deadzones may be adjusted via the headset's system settings.")
+                    toolTipText: "Deadzone to apply to joysticks on lighthouse-tracked controllers, such as Index.\nFor standalone controllers, deadzones may be adjusted via the headset's system settings."
                 }
             }
 
@@ -182,7 +182,7 @@ Kirigami.ScrollablePage {
                 id: adb_custom
                 Layout.row: 0
                 Layout.column: 0
-                text: i18n("Custom adb location")
+                text: "Custom adb location"
             }
 
             Dialogs.FileDialog {
@@ -193,7 +193,7 @@ Kirigami.ScrollablePage {
             }
 
             RowLayout {
-                Kirigami.FormData.label: i18n("Adb location:")
+                Kirigami.FormData.label: "Adb location:"
                 Layout.fillWidth: true
                 enabled: adb_custom.checked
                 Controls.TextField {
@@ -202,7 +202,7 @@ Kirigami.ScrollablePage {
                     Layout.fillWidth: true
                 }
                 Controls.Button {
-                    text: i18nc("browse a file to choose the adb binary", "Browse")
+                    text: "Browse"
                     onClicked: adb_browse.open()
                 }
             }
@@ -212,7 +212,7 @@ Kirigami.ScrollablePage {
 
                 function init() {
                     openvr_libs.append({
-                        "name": i18n("Default"),
+                        "name": "Default",
                         "value": "",
                         "is_custom": false
                     });
@@ -226,12 +226,12 @@ Kirigami.ScrollablePage {
                     }
 
                     openvr_libs.append({
-                        "name": i18nc("set a custom OpenVR compatibility library", "Custom"),
+                        "name": "Custom",
                         "is_custom": true
                     });
 
                     openvr_libs.append({
-                        "name": i18n("Disabled"),
+                        "name": "Disabled",
                         "value": "-",
                         "is_custom": false
                     });
@@ -247,7 +247,7 @@ Kirigami.ScrollablePage {
                 }
             }
             RowLayout {
-                Kirigami.FormData.label: i18n("OpenVR compatibility library:")
+                Kirigami.FormData.label: "OpenVR compatibility library:"
                 Layout.fillWidth: true
                 Controls.ComboBox {
                     id: openvr_combobox
@@ -277,12 +277,12 @@ Kirigami.ScrollablePage {
                 }
                 Controls.TextField {
                     id: openvr_text
-                    placeholderText: i18n("Library path, excluding bin/linux64/vrclient.so")
+                    placeholderText: "Library path, excluding bin/linux64/vrclient.so"
                     visible: !!openvr_combobox.model.get(openvr_combobox.currentIndex)?.is_custom
                     Layout.fillWidth: true
                 }
                 Controls.Button {
-                    text: i18nc("browse to choose the OpenVR compatibility to use", "Browse")
+                    text: "Browse"
                     visible: openvr_text.visible
                     onClicked: openvr_browse.open()
                 }

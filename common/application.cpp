@@ -71,7 +71,6 @@ std::string unescape(std::string_view in) {
 
 struct key_value {
   std::string_view key;
-  std::string_view locale;
   std::string_view value;
   key_value(std::string_view l) {
     auto pos = l.find_first_of("[ =");
@@ -80,25 +79,19 @@ struct key_value {
     key = l.substr(0, pos);
     l = l.substr(pos);
     if (l[0] == '[') {
-      pos = l.find(']');
-      if (pos == std::string_view::npos) {
-        key = std::string_view();
-        return;
-      }
-      locale = l.substr(1, pos - 1);
-      l = l.substr(pos + 1);
+      // Ignore localized entries like Name[de]
+      key = std::string_view();
+      return;
     }
     pos = l.find('=');
     if (pos == std::string_view::npos) {
       key = std::string_view();
-      locale = std::string_view();
       return;
     }
     l = l.substr(pos + 1);
     pos = l.find_first_not_of(" ");
     if (pos == std::string_view::npos) {
       key = std::string_view();
-      locale = std::string_view();
       return;
     }
     value = l.substr(pos);
@@ -146,7 +139,7 @@ std::optional<application> do_desktop_entry(const std::filesystem::path& filenam
       return res;
     }
     if (item.key == "Name")
-      res->name.emplace(item.locale, unescape(item.value));
+      res->name = unescape(item.value);
     if (item.key == "Exec")
       res->exec = unescape(item.value);
     if (item.key == "Path")
@@ -159,7 +152,7 @@ std::optional<application> do_desktop_entry(const std::filesystem::path& filenam
     }
   }
 
-  if (res->exec.empty() or not res->name.contains(""))
+  if (res->exec.empty() or res->name.empty())
     res.reset();
 
   return res;

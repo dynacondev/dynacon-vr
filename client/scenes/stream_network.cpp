@@ -25,7 +25,6 @@
 
 #include "application.h"
 #include "stream.h"
-#include "utils/i18n.h"
 #include "utils/named_thread.h"
 
 void scenes::stream::process_packets() {
@@ -92,7 +91,7 @@ void scenes::stream::operator()(to_headset::feature_control&& control) {
       hid_forwarding = control.state;
       if (not control.state and (application::get_config().forward_keyboard or application::get_config().forward_mouse or application::get_config().forward_gamepad)) {
         auto toast = gui_toast.lock();
-        toast->emplace(_("The server does not allow forwarded input devices"), true);
+        toast->emplace("The server does not allow forwarded input devices", true);
         gui_status_last_change = instance.now();
       }
       return;

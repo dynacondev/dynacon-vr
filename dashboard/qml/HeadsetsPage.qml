@@ -9,7 +9,7 @@ import io.github.wivrn.wivrn
 
 Kirigami.ScrollablePage {
     id: headsets
-    title: i18n("Headsets")
+    title: "Headsets"
 
     // flickable.interactive: false
 
@@ -26,18 +26,18 @@ Kirigami.ScrollablePage {
         var time_difference = (headsets.now.getTime() - then.getTime()) / 1000;
 
         if (time_difference < 60)
-            return i18np("Last connection: %1 second ago", "Last connection: %1 seconds ago", Math.round(time_difference));
+            return ((Math.round(time_difference)) === 1 ? "Last connection: %1 second ago" : "Last connection: %1 seconds ago").arg(Math.round(time_difference));
         if (time_difference < 3600)
-            return i18np("Last connection: %1 minute ago", "Last connection: %1 minutes ago", Math.round(time_difference / 60));
+            return ((Math.round(time_difference / 60)) === 1 ? "Last connection: %1 minute ago" : "Last connection: %1 minutes ago").arg(Math.round(time_difference / 60));
         if (time_difference < 86400)
-            return i18np("Last connection: %1 hour ago", "Last connection: %1 hours ago", Math.round(time_difference / 3600));
+            return ((Math.round(time_difference / 3600)) === 1 ? "Last connection: %1 hour ago" : "Last connection: %1 hours ago").arg(Math.round(time_difference / 3600));
 
-        return i18np("Last connection: %1 day ago", "Last connection: %1 days ago", Math.round(time_difference / 86400));
+        return ((Math.round(time_difference / 86400)) === 1 ? "Last connection: %1 day ago" : "Last connection: %1 days ago").arg(Math.round(time_difference / 86400));
     }
 
     Kirigami.PromptDialog {
         id: rename_headset
-        title: i18n("Rename headset")
+        title: "Rename headset"
 
         property string publicKey
         property alias headset_name: text_field.text
@@ -45,14 +45,14 @@ Kirigami.ScrollablePage {
         standardButtons: Kirigami.Dialog.NoButton
         customFooterActions: [
             Kirigami.Action {
-                text: i18n("Rename")
+                text: "Rename"
                 icon.name: "dialog-ok"
                 onTriggered: rename_headset.accept()
 
                 enabled: rename_headset.headset_name != ""
             },
             Kirigami.Action {
-                text: i18n("Cancel")
+                text: "Cancel"
                 icon.name: "dialog-cancel"
                 onTriggered: rename_headset.close()
             }
@@ -61,7 +61,7 @@ Kirigami.ScrollablePage {
             Controls.TextField {
                 id: text_field
                 Layout.fillWidth: true
-                placeholderText: i18n("Headset name…")
+                placeholderText: "Headset name…"
             }
         }
 
@@ -113,7 +113,7 @@ Kirigami.ScrollablePage {
                 Controls.Button {
                     Layout.column: 1
                     Layout.rowSpan: 2
-                    text: i18n("Rename")
+                    text: "Rename"
                     icon.name: "edit-symbolic"
                     onClicked: {
                         rename_headset.publicKey = headset.publicKey;
@@ -125,7 +125,7 @@ Kirigami.ScrollablePage {
                 Controls.Button {
                     Layout.column: 2
                     Layout.rowSpan: 2
-                    text: i18n("Remove")
+                    text: "Remove"
                     icon.name: "delete-symbolic"
                     onClicked: WivrnServer.revoke_key(headset.publicKey)
                 }
@@ -140,12 +140,12 @@ Kirigami.ScrollablePage {
             Layout.topMargin: 2 * Kirigami.Units.largeSpacing
             Layout.leftMargin: 2 * Kirigami.Units.largeSpacing
             Layout.rightMargin: 2 * Kirigami.Units.largeSpacing
-            text: i18n("Pairing enabled, PIN: %1", WivrnServer.pin)
+            text: "Pairing enabled, PIN: %1".arg(WivrnServer.pin)
             type: Kirigami.MessageType.Information
             visible: WivrnServer.pairingEnabled && !placeholder_message.visible
             actions: [
                 Kirigami.Action {
-                    text: i18n("Disable pairing")
+                    text: "Disable pairing"
                     onTriggered: WivrnServer.disable_pairing()
                 }
             ]
@@ -163,12 +163,12 @@ Kirigami.ScrollablePage {
 
             visible: parent.count == 0
 
-            text: WivrnServer.pairingEnabled ? i18n("Start the DynaconVR app on your headset and use the PIN: %1", WivrnServer.pin) : i18n("Enable pairing to allow your headset to connect to this computer")
+            text: WivrnServer.pairingEnabled ? "Start the DynaconVR app on your headset and use the PIN: %1".arg(WivrnServer.pin) : "Enable pairing to allow your headset to connect to this computer"
 
             // explanation: ""
 
             helpfulAction: Kirigami.Action {
-                text: i18n("Enable pairing")
+                text: "Enable pairing"
                 onTriggered: WivrnServer.enable_pairing()
                 enabled: !WivrnServer.pairingEnabled
             }
@@ -180,7 +180,7 @@ Kirigami.ScrollablePage {
         onAccepted: applicationWindow().pageStack.pop()
 
         Controls.Button {
-            text: i18nc("go back to the home page", "Back")
+            text: "Back"
             icon.name: "go-previous"
             Controls.DialogButtonBox.buttonRole: Controls.DialogButtonBox.AcceptRole
         }
@@ -188,7 +188,7 @@ Kirigami.ScrollablePage {
 
     actions: [
         Kirigami.Action {
-            text: i18n("Pair a new headset")
+            text: "Pair a new headset"
             icon.name: "list-add-symbolic"
             onTriggered: WivrnServer.enable_pairing()
             enabled: !WivrnServer.pairingEnabled

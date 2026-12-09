@@ -9,7 +9,7 @@ import io.github.wivrn.wivrn
 
 Kirigami.ScrollablePage {
     id: apk_install
-    title: i18n("Install the DynaconVR app on your headset")
+    title: "Install the DynaconVR app on your headset"
 
     flickable.interactive: false
 
@@ -38,17 +38,17 @@ Kirigami.ScrollablePage {
 
             text: {
                 if (ApkInstaller.busy && !ApkInstaller.apkAvailable)
-                    return i18n("Checking latest release...");
+                    return "Checking latest release...";
                 else if (!ApkInstaller.apkAvailable)
-                    return i18n("No APK is available for this version");
+                    return "No APK is available for this version";
                 else if (!Adb.adbInstalled)
-                    return i18n("ADB is not installed");
+                    return "ADB is not installed";
                 else
-                    return i18n("Connect a headset and make sure developer mode is enabled");
+                    return "Connect a headset and make sure developer mode is enabled";
             }
             explanation: {
                 if (!ApkInstaller.busy && !ApkInstaller.apkAvailable)
-                    return i18n("Follow the instructions in the <a href=\"https://github.com/WiVRn/WiVRn/blob/master/docs/building.md#client-headset\">documentation</a> to build your own client.");
+                    return "Follow the instructions in the <a href=\"https://github.com/WiVRn/WiVRn/blob/master/docs/building.md#client-headset\">documentation</a> to build your own client.";
                 else
                     return "";
             }
@@ -62,7 +62,7 @@ Kirigami.ScrollablePage {
         onAccepted: applicationWindow().pageStack.pop()
 
         Controls.Button {
-            text: i18nc("go back to the home page", "Back")
+            text: "Back"
             icon.name: "go-previous"
             Controls.DialogButtonBox.buttonRole: Controls.DialogButtonBox.AcceptRole
         }
