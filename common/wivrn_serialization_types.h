@@ -21,14 +21,12 @@
 #include <cstdint>
 #include <memory>
 
-namespace wivrn
-{
+namespace wivrn {
 
 // Intended to be the last element of a serializable type
 // contains the data referenced by spans
-struct data_holder
-{
-	std::shared_ptr<uint8_t[]> c;
+struct data_holder {
+  std::shared_ptr<uint8_t[]> c;
 };
 
-} // namespace wivrn
+}  // namespace wivrn

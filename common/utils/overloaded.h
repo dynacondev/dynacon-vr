@@ -19,13 +19,11 @@
 
 #pragma once
 
-namespace utils
-{
+namespace utils {
 template <class... Ts>
-struct overloaded : Ts...
-{
-	using Ts::operator()...;
+struct overloaded : Ts... {
+  using Ts::operator()...;
 };
 template <class... Ts>
 overloaded(Ts...) -> overloaded<Ts...>;
-} // namespace utils
+}  // namespace utils

@@ -19,61 +19,55 @@
 
 #include "accept_connection.h"
 
-#include "util/u_logging.h"
-#include "utils/overloaded.h"
+#include <sys/poll.h>
 
 #include "driver/configuration.h"
 #include "driver/wivrn_session.h"
+#include "util/u_logging.h"
+#include "utils/overloaded.h"
 #include "wivrn_ipc.h"
 #include "wivrn_sockets.h"
 
-#include <sys/poll.h>
+std::unique_ptr<wivrn::TCP> wivrn::accept_connection(wivrn_session& cnx, std::stop_token stop, std::function<void(wivrn_session&)> tick) {
+  wivrn_ipc_socket_monado->send(from_monado::headset_disconnected{});
 
-std::unique_ptr<wivrn::TCP> wivrn::accept_connection(wivrn_session & cnx, std::stop_token stop, std::function<void(wivrn_session &)> tick)
-{
-	wivrn_ipc_socket_monado->send(from_monado::headset_disconnected{});
+  wivrn::TCPListener listener(configuration().port);
 
-	wivrn::TCPListener listener(configuration().port);
+  pollfd fds[2]{
+      {.fd = listener.get_fd(), .events = POLLIN},
+      {.fd = wivrn_ipc_socket_monado->get_fd(), .events = POLLIN},
+  };
 
-	pollfd fds[2]{
-	        {.fd = listener.get_fd(), .events = POLLIN},
-	        {.fd = wivrn_ipc_socket_monado->get_fd(), .events = POLLIN},
-	};
+  while (not stop.stop_requested()) {
+    if (poll(fds, std::size(fds), 100) < 0) {
+      perror("poll");
+      return {};
+    }
 
-	while (not stop.stop_requested())
-	{
-		if (poll(fds, std::size(fds), 100) < 0)
-		{
-			perror("poll");
-			return {};
-		}
+    if (fds[0].revents & POLLIN) {
+      wivrn_ipc_socket_monado->send(from_monado::headset_connected{});
+      return std::make_unique<wivrn::TCP>(listener.accept().first);
+    }
 
-		if (fds[0].revents & POLLIN)
-		{
-			wivrn_ipc_socket_monado->send(from_monado::headset_connected{});
-			return std::make_unique<wivrn::TCP>(listener.accept().first);
-		}
+    if (fds[1].revents & POLLIN) {
+      auto packet = receive_from_main();
+      if (packet)
+        std::visit(utils::overloaded{
+                       [&cnx](to_monado::stop) {
+                         // gets handled in wivrn_session::reconnect since we return nullptr
+                         U_LOG_I("Received stop packet during reconnect, stopping");
+                         cnx.request_stop();
+                       },
+                       [](auto&&) {
+                         // Ignore request when no headset is connected
+                       },
+                   },
+                   *packet);
+    }
 
-		if (fds[1].revents & POLLIN)
-		{
-			auto packet = receive_from_main();
-			if (packet)
-				std::visit(utils::overloaded{
-				                   [&cnx](to_monado::stop) {
-					                   // gets handled in wivrn_session::reconnect since we return nullptr
-					                   U_LOG_I("Received stop packet during reconnect, stopping");
-					                   cnx.request_stop();
-				                   },
-				                   [](auto &&) {
-					                   // Ignore request when no headset is connected
-				                   },
-				           },
-				           *packet);
-		}
+    if (tick)
+      tick(cnx);
+  }
 
-		if (tick)
-			tick(cnx);
-	}
-
-	return {};
+  return {};
 }

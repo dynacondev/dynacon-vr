@@ -18,24 +18,23 @@
 
 #pragma once
 
+#include <variant>
+
 #include "android_face_tracker.h"
 #include "fb_face_tracker2.h"
 #include "htc_face_tracker.h"
 #include "pico_face_tracker.h"
 #include "xr/system.h"
 
-#include <variant>
-
-namespace xr
-{
+namespace xr {
 
 class instance;
 class session;
 
 using face_tracker = std::variant<std::monostate, xr::android_face_tracker, xr::fb_face_tracker2, xr::htc_face_tracker, xr::pico_face_tracker>;
 
-face_tracker make_face_tracker(xr::instance &, xr::system &, xr::session &);
+face_tracker make_face_tracker(xr::instance&, xr::system&, xr::session&);
 
-face_tracker_type face_tracker_supported(xr::instance &, xr::system &);
+face_tracker_type face_tracker_supported(xr::instance&, xr::system&);
 
-} // namespace xr
+}  // namespace xr

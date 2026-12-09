@@ -14,7 +14,7 @@ Kirigami.Page {
         ColumnLayout {
             Image {
                 id: img
-                source: Qt.resolvedUrl("wivrn.svg")
+                source: Qt.resolvedUrl("dynacon-vr.svg")
                 // rasterize well below the 512px natural size so the
                 // logo doesn't crowd the step content out
                 sourceSize.width: 240

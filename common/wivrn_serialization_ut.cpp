@@ -21,12 +21,10 @@
 
 using namespace wivrn;
 
-namespace
-{
+namespace {
 template <typename T>
-constexpr uint64_t hash(T s)
-{
-	return details::hash_context{}.feed(s);
+constexpr uint64_t hash(T s) {
+  return details::hash_context{}.feed(s);
 }
 
 static_assert(hash("test") == 0xf9e6e6ef197c2b25);
@@ -45,18 +43,16 @@ static_assert(serialization_type_hash<std::array<int, 42>>(0) == hash("array<int
 static_assert(serialization_type_hash<std::string>(0) == hash("string"));
 static_assert(serialization_type_hash<std::variant<int, float>>(0) == hash("variant<int32,float32>"));
 
-struct test
-{
-	int x;
-	float y;
+struct test {
+  int x;
+  float y;
 };
 static_assert(serialization_type_hash<test>(0) == hash("structure{int32,float32}"));
 
-enum test_enum : uint32_t
-{
-	foo,
-	bar,
-	foobar = 42
+enum test_enum : uint32_t {
+  foo,
+  bar,
+  foobar = 42
 };
 static_assert(serialization_type_hash<test_enum>(0) == hash("enum32{foo=0,bar=1,foobar=42}"));
-} // namespace
+}  // namespace

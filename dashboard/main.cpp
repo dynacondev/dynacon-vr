@@ -1,71 +1,64 @@
-#include "version.h"
 #include <KAboutData>
 #include <KIconTheme>
-#include <KLocalizedQmlContext>
-#include <KLocalizedString>
 #include <QApplication>
 #include <QCoroQml>
 #include <QCoroQmlTask>
 #include <QQmlApplicationEngine>
 #include <QQuickStyle>
+#include <QQuickWindow>
+#include <QStringLiteral>
 #include <QUrl>
 #include <QtQml>
 
-#include <QQuickWindow>
-#include <QStringLiteral>
+#include "version.h"
 
-int main(int argc, char * argv[])
-{
-	KIconTheme::initTheme();
-	QApplication app(argc, argv);
-	KLocalizedString::setApplicationDomain("wivrn-dashboard");
-	app.setOrganizationName(QStringLiteral("wivrn"));
+int main(int argc, char* argv[]) {
+  KIconTheme::initTheme();
+  QApplication app(argc, argv);
+  app.setOrganizationName(QStringLiteral("wivrn"));
 
-	KAboutData aboutData(
-	        QStringLiteral("wivrn-dashboard"),
-	        i18nc("@title", "DynaconVR"),
-	        wivrn::display_version(),
-	        i18n("DynaconVR Server"),
-	        KAboutLicense::GPL_V3,
-	        i18n("(c) 2022-2026 WiVRn development team"));
+  KAboutData aboutData(
+      QStringLiteral("wivrn-dashboard"),
+      QStringLiteral("DynaconVR"),
+      wivrn::display_version(),
+      QStringLiteral("DynaconVR Server"),
+      KAboutLicense::GPL_V3,
+      QStringLiteral("(c) 2022-2026 WiVRn development team"));
 
-	aboutData.setDesktopFileName(QStringLiteral("tech.dynacon.vr"));
-	aboutData.setOrganizationDomain("wivrn.github.io");
+  aboutData.setDesktopFileName(QStringLiteral("tech.dynacon.vr"));
+  aboutData.setOrganizationDomain("wivrn.github.io");
 
-	aboutData.setHomepage("https://github.com/WiVRn/WiVRn");
-	aboutData.setBugAddress("https://github.com/WiVRn/WiVRn/issues");
-	aboutData.setProgramLogo(QIcon(":/qml/wivrn.svg"));
+  aboutData.setHomepage("https://github.com/WiVRn/WiVRn");
+  aboutData.setBugAddress("https://github.com/WiVRn/WiVRn/issues");
+  aboutData.setProgramLogo(QIcon(":/qml/dynacon-vr.svg"));
 
-	aboutData.addComponent(
-	        i18n("Monado"),
-	        i18n("OpenXR runtime"),
-	        "",
-	        "https://monado.dev/",
-	        KAboutLicense::BSL_V1);
+  aboutData.addComponent(
+      QStringLiteral("Monado"),
+      QStringLiteral("OpenXR runtime"),
+      "",
+      "https://monado.dev/",
+      KAboutLicense::BSL_V1);
 
-	// Set aboutData as information about the app
-	KAboutData::setApplicationData(aboutData);
+  // Set aboutData as information about the app
+  KAboutData::setApplicationData(aboutData);
 
-	QCoro::Qml::registerTypes();
+  QCoro::Qml::registerTypes();
 
-	// Work around QTBUG-45105, QTBUG-46074, QTBUG-51112: flicker when resizing
-	QQuickWindow::setSceneGraphBackend(QString::fromLatin1("software"));
+  // Work around QTBUG-45105, QTBUG-46074, QTBUG-51112: flicker when resizing
+  QQuickWindow::setSceneGraphBackend(QString::fromLatin1("software"));
 
-	QApplication::setStyle(QStringLiteral("breeze"));
-	if (qEnvironmentVariableIsEmpty("QT_QUICK_CONTROLS_STYLE"))
-	{
-		QQuickStyle::setStyle(QStringLiteral("org.kde.desktop"));
-	}
+  QApplication::setStyle(QStringLiteral("breeze"));
+  if (qEnvironmentVariableIsEmpty("QT_QUICK_CONTROLS_STYLE")) {
+    QQuickStyle::setStyle(QStringLiteral("org.kde.desktop"));
+  }
 
-	QQmlApplicationEngine engine;
+  QQmlApplicationEngine engine;
 
-	KLocalization::setupLocalizedContext(&engine);
-	engine.loadFromModule("io.github.wivrn.wivrn", "Main");
+  engine.loadFromModule("io.github.wivrn.wivrn", "Main");
 
-	if (engine.rootObjects().isEmpty())
-	{
-		return -1;
-	}
+  if (engine.rootObjects().isEmpty()) {
+    return -1;
+  }
 
-	return app.exec();
+  return app.exec();
 }

@@ -19,24 +19,23 @@
 
 #pragma once
 
-#include "utils/handle.h"
-#include "wivrn_packets.h"
 #include <openxr/openxr.h>
 
-namespace xr
-{
+#include "utils/handle.h"
+#include "wivrn_packets.h"
+
+namespace xr {
 class instance;
 class session;
 
-class android_face_tracker : public utils::handle<XrFaceTrackerANDROID>
-{
-	PFN_xrGetFaceCalibrationStateANDROID xrGetFaceCalibrationStateANDROID{};
-	PFN_xrGetFaceStateANDROID xrGetFaceStateANDROID{};
+class android_face_tracker : public utils::handle<XrFaceTrackerANDROID> {
+  PFN_xrGetFaceCalibrationStateANDROID xrGetFaceCalibrationStateANDROID{};
+  PFN_xrGetFaceStateANDROID xrGetFaceStateANDROID{};
 
-public:
-	using packet_type = wivrn::from_headset::tracking::android_face;
-	android_face_tracker(instance & inst, session & s);
+ public:
+  using packet_type = wivrn::from_headset::tracking::android_face;
+  android_face_tracker(instance& inst, session& s);
 
-	void get_weights(XrTime, packet_type & out_expressions);
+  void get_weights(XrTime, packet_type& out_expressions);
 };
-} // namespace xr
+}  // namespace xr

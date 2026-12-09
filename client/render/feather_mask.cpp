@@ -18,7 +18,7 @@
 
 #include "render/feather_mask.h"
 
-#include "vk/shader.h"
+#include <spdlog/spdlog.h>
 
 #include <algorithm>
 #include <cassert>
@@ -27,28 +27,26 @@
 #include <cstddef>
 #include <cstring>
 #include <map>
-#include <spdlog/spdlog.h>
 #include <stdexcept>
 #include <vector>
 
-namespace
-{
-struct blur_push
-{
-	float texel[2];
-	float dir[2];
-	float spread;
-	float pad = 0;
+#include "vk/shader.h"
+
+namespace {
+struct blur_push {
+  float texel[2];
+  float dir[2];
+  float spread;
+  float pad = 0;
 };
 
 // Silhouette raster push block. Mirrors mask_mv.vert/frag.glsl: per-eye
 // mvp selected by gl_ViewIndex. 132B exceeds the 128-byte Vulkan minimum —
 // Adreno 740 (Quest 3) provides 256B; the ctor and ensure_hidden throw
 // loudly below when the device reports less.
-struct silhouette_mv_push
-{
-	std::array<glm::mat4, 2> mvp;
-	float opacity = 1;
+struct silhouette_mv_push {
+  std::array<glm::mat4, 2> mvp;
+  float opacity = 1;
 };
 static_assert(sizeof(silhouette_mv_push) == 132);
 static_assert(sizeof(silhouette_mv_push) <= 256);
@@ -57,12 +55,11 @@ static_assert(sizeof(silhouette_mv_push) <= 256);
 // pair + opacity + target size in pixels for the screen-space quad
 // expansion. 140B exceeds the 128-byte minimum; Adreno 740 provides
 // 256B (asserted where the band layout is built).
-struct band_push
-{
-	std::array<glm::mat4, 2> mvp;
-	float opacity = 1;
-	float vp_w = 0;
-	float vp_h = 0;
+struct band_push {
+  std::array<glm::mat4, 2> mvp;
+  float opacity = 1;
+  float vp_w = 0;
+  float vp_h = 0;
 };
 static_assert(sizeof(band_push) == 140);
 static_assert(sizeof(band_push) <= 256);
@@ -79,12 +76,11 @@ static_assert(sizeof(band_push) <= 256);
 // Erosion push block: source texel size, pass direction and box radius
 // (matches blur_push at 24 bytes, so all fullscreen passes share one
 // layout).
-struct erode_push
-{
-	float texel[2];
-	float dir[2];
-	float radius = 0;
-	float pad = 0;
+struct erode_push {
+  float texel[2];
+  float dir[2];
+  float radius = 0;
+  float pad = 0;
 };
 static_assert(sizeof(erode_push) == 24);
 
@@ -97,27 +93,23 @@ static_assert(sizeof(erode_push) == 24);
 // passes compose the exact box, so any feather width stays within a
 // texel of the ideal inset by construction. Clamped to the shader's
 // tap range (8).
-int erode_radius(float spread, float fullpx_per_texel)
-{
-	float bleed = 2.f * spread;
-	if (bleed * fullpx_per_texel < 1.f)
-		return 0;
-	int r = (int)std::ceil(bleed - 1e-6f);
-	return std::clamp(r, 0, 8);
+int erode_radius(float spread, float fullpx_per_texel) {
+  float bleed = 2.f * spread;
+  if (bleed * fullpx_per_texel < 1.f)
+    return 0;
+  int r = (int)std::ceil(bleed - 1e-6f);
+  return std::clamp(r, 0, 8);
 }
 
 // RAII section timer for the record() diagnostics (mask_stage_cpu): adds
 // the scoped wall time in milliseconds to *acc on destruction.
-struct section_clock
-{
-	std::chrono::steady_clock::time_point t0 = std::chrono::steady_clock::now();
-	double * acc;
-	explicit section_clock(double * a) :
-	        acc(a) {}
-	~section_clock()
-	{
-		*acc += std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count();
-	}
+struct section_clock {
+  std::chrono::steady_clock::time_point t0 = std::chrono::steady_clock::now();
+  double* acc;
+  explicit section_clock(double* a) : acc(a) {}
+  ~section_clock() {
+    *acc += std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count();
+  }
 };
 
 // Single-channel intermediates (mask alpha only): quarter the bytes of
@@ -136,3223 +128,3124 @@ constexpr vk::Format depth_format = vk::Format::eD24UnormS8Uint;
 // Downsample level extent (level 1 = half, level 2 = quarter): exact halving, so the 2x2 box
 // mapping stays exact. Shared with ensure_targets: sizes must match.
 // The mask extent is 64-quantized upstream, hence divisible throughout.
-vk::Extent2D level_extent(vk::Extent2D full, int level)
-{
-	uint32_t w = full.width;
-	uint32_t h = full.height;
-	for (int i = 0; i < level; ++i)
-	{
-		w = std::max(8u, w / 2);
-		h = std::max(8u, h / 2);
-	}
-	return {w, h};
+vk::Extent2D level_extent(vk::Extent2D full, int level) {
+  uint32_t w = full.width;
+  uint32_t h = full.height;
+  for (int i = 0; i < level; ++i) {
+    w = std::max(8u, w / 2);
+    h = std::max(8u, h / 2);
+  }
+  return {w, h};
 }
-} // namespace
+}  // namespace
 
-std::shared_ptr<vk::raii::PipelineCache> feather_mask_renderer::pipeline_cache(vk::raii::Device & device)
-{
-	static std::map<VkDevice, std::weak_ptr<vk::raii::PipelineCache>> caches;
-	VkDevice key = *device;
-	if (auto hit = caches[key].lock())
-		return hit;
-	auto built = std::make_shared<vk::raii::PipelineCache>(device, vk::PipelineCacheCreateInfo{}, nullptr);
-	caches[key] = built;
-	return built;
+std::shared_ptr<vk::raii::PipelineCache> feather_mask_renderer::pipeline_cache(vk::raii::Device& device) {
+  static std::map<VkDevice, std::weak_ptr<vk::raii::PipelineCache>> caches;
+  VkDevice key = *device;
+  if (auto hit = caches[key].lock())
+    return hit;
+  auto built = std::make_shared<vk::raii::PipelineCache>(device, vk::PipelineCacheCreateInfo{}, nullptr);
+  caches[key] = built;
+  return built;
 }
 
-void feather_mask_renderer::warm_pipelines(vk::raii::Device & device,
-                                           vk::raii::PhysicalDevice & physical_device,
-                                           vk::Format format)
-{
-	// Throwaway renderer: its pipeline compiles populate the shared
-	// cache above (and the page cache), so the first real group pays
-	// ~nothing. The descriptor pool etc. built here dies with the
-	// temporary.
-	feather_mask_renderer(device, physical_device, format);
+void feather_mask_renderer::warm_pipelines(vk::raii::Device& device,
+                                           vk::raii::PhysicalDevice& physical_device,
+                                           vk::Format format) {
+  // Throwaway renderer: its pipeline compiles populate the shared
+  // cache above (and the page cache), so the first real group pays
+  // ~nothing. The descriptor pool etc. built here dies with the
+  // temporary.
+  feather_mask_renderer(device, physical_device, format);
 }
 
-feather_mask_renderer::feather_mask_renderer(vk::raii::Device & device_,
-                                             vk::raii::PhysicalDevice & physical_device_,
-                                             vk::Format format_) :
-        device(device_),
-        physical_device(physical_device_),
-        format(format_),
-        pipe_cache(pipeline_cache(device_))
-{
-	vk::VertexInputBindingDescription binding{
-	        .binding = 0,
-	        .stride = sizeof(XrVector3f),
-	        .inputRate = vk::VertexInputRate::eVertex,
-	};
-	vk::VertexInputAttributeDescription attribute{
-	        .location = 0,
-	        .binding = 0,
-	        .format = vk::Format::eR32G32B32Sfloat,
-	        .offset = 0,
-	};
-	vk::PipelineVertexInputStateCreateInfo vertex_input{
-	        .vertexBindingDescriptionCount = 1,
-	        .pVertexBindingDescriptions = &binding,
-	        .vertexAttributeDescriptionCount = 1,
-	        .pVertexAttributeDescriptions = &attribute,
-	};
+feather_mask_renderer::feather_mask_renderer(vk::raii::Device& device_,
+                                             vk::raii::PhysicalDevice& physical_device_,
+                                             vk::Format format_) : device(device_),
+                                                                   physical_device(physical_device_),
+                                                                   format(format_),
+                                                                   pipe_cache(pipeline_cache(device_)) {
+  vk::VertexInputBindingDescription binding{
+      .binding = 0,
+      .stride = sizeof(XrVector3f),
+      .inputRate = vk::VertexInputRate::eVertex,
+  };
+  vk::VertexInputAttributeDescription attribute{
+      .location = 0,
+      .binding = 0,
+      .format = vk::Format::eR32G32B32Sfloat,
+      .offset = 0,
+  };
+  vk::PipelineVertexInputStateCreateInfo vertex_input{
+      .vertexBindingDescriptionCount = 1,
+      .pVertexBindingDescriptions = &binding,
+      .vertexAttributeDescriptionCount = 1,
+      .pVertexAttributeDescriptions = &attribute,
+  };
 
-	vk::PipelineInputAssemblyStateCreateInfo input_assembly{
-	        .topology = vk::PrimitiveTopology::eTriangleList,
-	};
+  vk::PipelineInputAssemblyStateCreateInfo input_assembly{
+      .topology = vk::PrimitiveTopology::eTriangleList,
+  };
 
-	vk::PipelineViewportStateCreateInfo viewport_state{
-	        .viewportCount = 1,
-	        .scissorCount = 1,
-	};
+  vk::PipelineViewportStateCreateInfo viewport_state{
+      .viewportCount = 1,
+      .scissorCount = 1,
+  };
 
-	vk::PipelineRasterizationStateCreateInfo rasterization{
-	        .polygonMode = vk::PolygonMode::eFill,
-	        .cullMode = vk::CullModeFlagBits::eNone,
-	        .frontFace = vk::FrontFace::eCounterClockwise,
-	        .lineWidth = 1,
-	};
+  vk::PipelineRasterizationStateCreateInfo rasterization{
+      .polygonMode = vk::PolygonMode::eFill,
+      .cullMode = vk::CullModeFlagBits::eNone,
+      .frontFace = vk::FrontFace::eCounterClockwise,
+      .lineWidth = 1,
+  };
 
-	vk::PipelineMultisampleStateCreateInfo multisample{
-	        .rasterizationSamples = vk::SampleCountFlagBits::e1,
-	};
+  vk::PipelineMultisampleStateCreateInfo multisample{
+      .rasterizationSamples = vk::SampleCountFlagBits::e1,
+  };
 
-	vk::PipelineColorBlendAttachmentState blend_attachment{
-	        .blendEnable = VK_FALSE,
-	        .colorWriteMask = vk::ColorComponentFlagBits::eR | vk::ColorComponentFlagBits::eG |
-	                          vk::ColorComponentFlagBits::eB | vk::ColorComponentFlagBits::eA,
-	};
-	vk::PipelineColorBlendStateCreateInfo blend{
-	        .attachmentCount = 1,
-	        .pAttachments = &blend_attachment,
-	};
+  vk::PipelineColorBlendAttachmentState blend_attachment{
+      .blendEnable = VK_FALSE,
+      .colorWriteMask = vk::ColorComponentFlagBits::eR | vk::ColorComponentFlagBits::eG |
+                        vk::ColorComponentFlagBits::eB | vk::ColorComponentFlagBits::eA,
+  };
+  vk::PipelineColorBlendStateCreateInfo blend{
+      .attachmentCount = 1,
+      .pAttachments = &blend_attachment,
+  };
 
-	vk::DynamicState dynamics[2] = {vk::DynamicState::eViewport, vk::DynamicState::eScissor};
-	vk::PipelineDynamicStateCreateInfo dynamic{
-	        .dynamicStateCount = 2,
-	        .pDynamicStates = dynamics,
-	};
+  vk::DynamicState dynamics[2] = {vk::DynamicState::eViewport, vk::DynamicState::eScissor};
+  vk::PipelineDynamicStateCreateInfo dynamic{
+      .dynamicStateCount = 2,
+      .pDynamicStates = dynamics,
+  };
 
-	// Same vertex input/assembly/viewport/rasterization/multisample/
-	// dynamic state throughout (reused locals); only blend
-	// and depth-stencil state vary (consumed by the MV variants below).
-	vk::PipelineColorBlendAttachmentState min_attachment{
-	        .blendEnable = VK_TRUE,
-	        .srcColorBlendFactor = vk::BlendFactor::eOne,
-	        .dstColorBlendFactor = vk::BlendFactor::eOne,
-	        .colorBlendOp = vk::BlendOp::eMin,
-	        .srcAlphaBlendFactor = vk::BlendFactor::eOne,
-	        .dstAlphaBlendFactor = vk::BlendFactor::eOne,
-	        .alphaBlendOp = vk::BlendOp::eMin,
-	        .colorWriteMask = vk::ColorComponentFlagBits::eR | vk::ColorComponentFlagBits::eG |
-	                          vk::ColorComponentFlagBits::eB | vk::ColorComponentFlagBits::eA,
-	};
-	vk::PipelineColorBlendStateCreateInfo min_blend{
-	        .attachmentCount = 1,
-	        .pAttachments = &min_attachment,
-	};
-	vk::PipelineDepthStencilStateCreateInfo depth_write{
-	        .depthTestEnable = VK_TRUE,
-	        .depthWriteEnable = VK_TRUE,
-	        // GREATER, not LESS: scene::projection_matrix is reversed-Z
-	        // (near = 1, far = 0), matching scene_renderer. LESS here
-	        // inverts the interference (behind cuts, front doesn't).
-	        .depthCompareOp = vk::CompareOp::eGreater,
-	        // Stencil write for the reversed two-pass raster (band skips
-	        // reversed groups, so this mark is never tested — REPLACE
-	        // stays, minimal diff).
-	        .stencilTestEnable = VK_TRUE,
-	        .front = {.failOp = vk::StencilOp::eKeep,
-	                  .passOp = vk::StencilOp::eReplace,
-	                  .depthFailOp = vk::StencilOp::eKeep,
-	                  .compareOp = vk::CompareOp::eAlways,
-	                  .compareMask = 0xFF,
-	                  .writeMask = 0xFF,
-	                  .reference = 1},
-	        .back = {.failOp = vk::StencilOp::eKeep,
-	                 .passOp = vk::StencilOp::eReplace,
-	                 .depthFailOp = vk::StencilOp::eKeep,
-	                 .compareOp = vk::CompareOp::eAlways,
-	                 .compareMask = 0xFF,
-	                 .writeMask = 0xFF,
-	                 .reference = 1},
-	};
-	// Stencil-mark twin of the binary raster (positives-only single
-	// pass): identical color overwrite, no depth test/write, stencil
-	// counts front-facing coverage (front INCR_AND_CLAMP, back Keep —
-	// backfaces still paint color but don't count, so closed-solid
-	// interiors read 1 and genuine two-surface overlaps read 2+).
-	// What `mark_cover` engages below — the band never reads depth,
-	// so the depth unit stays idle on this path (reversed groups keep
-	// the two-pass depth-tested path above).
-	vk::PipelineDepthStencilStateCreateInfo mark_cover_ds{
-	        .depthTestEnable = VK_FALSE,
-	        .depthWriteEnable = VK_FALSE,
-	        .stencilTestEnable = VK_TRUE,
-	        .front = {.failOp = vk::StencilOp::eKeep,
-	                  .passOp = vk::StencilOp::eIncrementAndClamp,
-	                  .depthFailOp = vk::StencilOp::eKeep,
-	                  .compareOp = vk::CompareOp::eAlways,
-	                  .compareMask = 0xFF,
-	                  .writeMask = 0xFF,
-	                  .reference = 1},
-	        .back = {.failOp = vk::StencilOp::eKeep,
-	                 .passOp = vk::StencilOp::eKeep,
-	                 .depthFailOp = vk::StencilOp::eKeep,
-	                 .compareOp = vk::CompareOp::eAlways,
-	                 .compareMask = 0xFF,
-	                 .writeMask = 0xFF,
-	                 .reference = 1},
-	};
-	vk::PipelineDepthStencilStateCreateInfo depth_test{
-	        .depthTestEnable = VK_TRUE,
-	        .depthWriteEnable = VK_FALSE,
-	        .depthCompareOp = vk::CompareOp::eGreater,
-	};
+  // Same vertex input/assembly/viewport/rasterization/multisample/
+  // dynamic state throughout (reused locals); only blend
+  // and depth-stencil state vary (consumed by the MV variants below).
+  vk::PipelineColorBlendAttachmentState min_attachment{
+      .blendEnable = VK_TRUE,
+      .srcColorBlendFactor = vk::BlendFactor::eOne,
+      .dstColorBlendFactor = vk::BlendFactor::eOne,
+      .colorBlendOp = vk::BlendOp::eMin,
+      .srcAlphaBlendFactor = vk::BlendFactor::eOne,
+      .dstAlphaBlendFactor = vk::BlendFactor::eOne,
+      .alphaBlendOp = vk::BlendOp::eMin,
+      .colorWriteMask = vk::ColorComponentFlagBits::eR | vk::ColorComponentFlagBits::eG |
+                        vk::ColorComponentFlagBits::eB | vk::ColorComponentFlagBits::eA,
+  };
+  vk::PipelineColorBlendStateCreateInfo min_blend{
+      .attachmentCount = 1,
+      .pAttachments = &min_attachment,
+  };
+  vk::PipelineDepthStencilStateCreateInfo depth_write{
+      .depthTestEnable = VK_TRUE,
+      .depthWriteEnable = VK_TRUE,
+      // GREATER, not LESS: scene::projection_matrix is reversed-Z
+      // (near = 1, far = 0), matching scene_renderer. LESS here
+      // inverts the interference (behind cuts, front doesn't).
+      .depthCompareOp = vk::CompareOp::eGreater,
+      // Stencil write for the reversed two-pass raster (band skips
+      // reversed groups, so this mark is never tested — REPLACE
+      // stays, minimal diff).
+      .stencilTestEnable = VK_TRUE,
+      .front = {.failOp = vk::StencilOp::eKeep,
+                .passOp = vk::StencilOp::eReplace,
+                .depthFailOp = vk::StencilOp::eKeep,
+                .compareOp = vk::CompareOp::eAlways,
+                .compareMask = 0xFF,
+                .writeMask = 0xFF,
+                .reference = 1},
+      .back = {.failOp = vk::StencilOp::eKeep,
+               .passOp = vk::StencilOp::eReplace,
+               .depthFailOp = vk::StencilOp::eKeep,
+               .compareOp = vk::CompareOp::eAlways,
+               .compareMask = 0xFF,
+               .writeMask = 0xFF,
+               .reference = 1},
+  };
+  // Stencil-mark twin of the binary raster (positives-only single
+  // pass): identical color overwrite, no depth test/write, stencil
+  // counts front-facing coverage (front INCR_AND_CLAMP, back Keep —
+  // backfaces still paint color but don't count, so closed-solid
+  // interiors read 1 and genuine two-surface overlaps read 2+).
+  // What `mark_cover` engages below — the band never reads depth,
+  // so the depth unit stays idle on this path (reversed groups keep
+  // the two-pass depth-tested path above).
+  vk::PipelineDepthStencilStateCreateInfo mark_cover_ds{
+      .depthTestEnable = VK_FALSE,
+      .depthWriteEnable = VK_FALSE,
+      .stencilTestEnable = VK_TRUE,
+      .front = {.failOp = vk::StencilOp::eKeep,
+                .passOp = vk::StencilOp::eIncrementAndClamp,
+                .depthFailOp = vk::StencilOp::eKeep,
+                .compareOp = vk::CompareOp::eAlways,
+                .compareMask = 0xFF,
+                .writeMask = 0xFF,
+                .reference = 1},
+      .back = {.failOp = vk::StencilOp::eKeep,
+               .passOp = vk::StencilOp::eKeep,
+               .depthFailOp = vk::StencilOp::eKeep,
+               .compareOp = vk::CompareOp::eAlways,
+               .compareMask = 0xFF,
+               .writeMask = 0xFF,
+               .reference = 1},
+  };
+  vk::PipelineDepthStencilStateCreateInfo depth_test{
+      .depthTestEnable = VK_TRUE,
+      .depthWriteEnable = VK_FALSE,
+      .depthCompareOp = vk::CompareOp::eGreater,
+  };
 
-	// Multiview raster path (one draw broadcasts to both eyes):
-	// CLEAR/STORE/OPTIMAL attachments plus viewMask=both. Uses
-	// mask_mv.vert/frag (plain gl_ViewIndex indexing, no mat3/ternary)
-	// with the 132B MVP-pair push (silhouette_mv_push shape); layout is
-	// dedicated here so the raster MV pipes never depend on the lazy
-	// hidden init.
-	if (physical_device.getProperties().limits.maxPushConstantsSize < sizeof(silhouette_mv_push))
-		throw std::runtime_error("feather silhouette multiview needs 132B push constants");
-	// D24S8 for the band stencil count + reversed depth (merged
-	// R16F precedent: loud throw, no silent fallback — without stencil
-	// the band cannot tell background from valid-behind pixels).
-	{
-		auto df = physical_device.getFormatProperties(depth_format);
-		if ((df.optimalTilingFeatures & vk::FormatFeatureFlagBits::eDepthStencilAttachment) == vk::FormatFeatureFlags{})
-			throw std::runtime_error("feather silhouette band needs D24S8 DEPTH_STENCIL_ATTACHMENT (stencil coverage mark)");
-	}
-	{
-		vk::PushConstantRange mv_push_range{
-		        .stageFlags = vk::ShaderStageFlagBits::eVertex | vk::ShaderStageFlagBits::eFragment,
-		        .offset = 0,
-		        .size = sizeof(silhouette_mv_push),
-		};
-		vk::PipelineLayoutCreateInfo mv_layout_info{
-		        .pushConstantRangeCount = 1,
-		        .pPushConstantRanges = &mv_push_range,
-		};
-		silhouette_mv_layout = vk::raii::PipelineLayout(device, mv_layout_info);
-	}
-	auto mv_vert = load_shader(device, "mask_mv.vert");
-	auto mv_frag = load_shader(device, "mask_mv.frag");
-	vk::PipelineShaderStageCreateInfo mv_stages[2] = {
-	        {
-	                .stage = vk::ShaderStageFlagBits::eVertex,
-	                .module = **mv_vert,
-	                .pName = "main",
-	        },
-	        {
-	                .stage = vk::ShaderStageFlagBits::eFragment,
-	                .module = **mv_frag,
-	                .pName = "main",
-	        },
-	};
-	uint32_t raster_mv_mask = 0b11, raster_mv_corr = 0b11;
-	vk::RenderPassMultiviewCreateInfo raster_mv_info{
-	        .subpassCount = 1,
-	        .pViewMasks = &raster_mv_mask,
-	        .correlationMaskCount = 1,
-	        .pCorrelationMasks = &raster_mv_corr,
-	};
-	vk::AttachmentDescription raster_mv_att{
-	        .format = format,
-	        .samples = vk::SampleCountFlagBits::e1,
-	        .loadOp = vk::AttachmentLoadOp::eClear,
-	        .storeOp = vk::AttachmentStoreOp::eStore,
-	        .initialLayout = vk::ImageLayout::eUndefined,
-	        .finalLayout = vk::ImageLayout::eColorAttachmentOptimal,
-	};
-	vk::AttachmentDescription raster_r8_mv_att{
-	        .format = blur_format,
-	        .samples = vk::SampleCountFlagBits::e1,
-	        .loadOp = vk::AttachmentLoadOp::eClear,
-	        .storeOp = vk::AttachmentStoreOp::eStore,
-	        .initialLayout = vk::ImageLayout::eUndefined,
-	        .finalLayout = vk::ImageLayout::eColorAttachmentOptimal,
-	};
-	vk::AttachmentReference raster_mv_ref{
-	        .attachment = 0,
-	        .layout = vk::ImageLayout::eColorAttachmentOptimal,
-	};
-	vk::SubpassDescription raster_mv_sub{
-	        .pipelineBindPoint = vk::PipelineBindPoint::eGraphics,
-	        .colorAttachmentCount = 1,
-	        .pColorAttachments = &raster_mv_ref,
-	};
-	renderpass_mv = vk::raii::RenderPass(device, vk::RenderPassCreateInfo{
-	        .pNext = &raster_mv_info,
-	        .attachmentCount = 1,
-	        .pAttachments = &raster_mv_att,
-	        .subpassCount = 1,
-	        .pSubpasses = &raster_mv_sub,
-	});
-	raster_r8_renderpass_mv = vk::raii::RenderPass(device, vk::RenderPassCreateInfo{
-	        .pNext = &raster_mv_info,
-	        .attachmentCount = 1,
-	        .pAttachments = &raster_r8_mv_att,
-	        .subpassCount = 1,
-	        .pSubpasses = &raster_mv_sub,
-	});
-	auto make_mv_depth_rp = [&](vk::Format color_format) {
-		vk::AttachmentDescription atts[2] = {
-		        {
-		                .format = color_format,
-		                .samples = vk::SampleCountFlagBits::e1,
-		                .loadOp = vk::AttachmentLoadOp::eClear,
-		                .storeOp = vk::AttachmentStoreOp::eStore,
-		                .initialLayout = vk::ImageLayout::eUndefined,
-		                .finalLayout = vk::ImageLayout::eColorAttachmentOptimal,
-		        },
-		        {
-		                .format = depth_format,
-		                .samples = vk::SampleCountFlagBits::e1,
-		                .loadOp = vk::AttachmentLoadOp::eClear,
-		                // Depth tile-local now (nothing reads working depth:
-		                // the band tests stencil + front-triangle clip;
-		                // reversed pass-1→pass-2 is intra-begin). Stencil
-		                // STOREs for the band LOAD (stencil CLEAR above).
-		                .storeOp = vk::AttachmentStoreOp::eDontCare,
-		                .stencilLoadOp = vk::AttachmentLoadOp::eClear,
-		                .stencilStoreOp = vk::AttachmentStoreOp::eStore,
-		                .initialLayout = vk::ImageLayout::eUndefined,
-		                .finalLayout = vk::ImageLayout::eDepthStencilAttachmentOptimal,
-		        },
-		};
-		vk::AttachmentReference mv_color_ref{
-		        .attachment = 0,
-		        .layout = vk::ImageLayout::eColorAttachmentOptimal,
-		};
-		vk::AttachmentReference mv_depth_ref{
-		        .attachment = 1,
-		        .layout = vk::ImageLayout::eDepthStencilAttachmentOptimal,
-		};
-		vk::SubpassDescription mv_depth_sub{
-		        .pipelineBindPoint = vk::PipelineBindPoint::eGraphics,
-		        .colorAttachmentCount = 1,
-		        .pColorAttachments = &mv_color_ref,
-		        .pDepthStencilAttachment = &mv_depth_ref,
-		};
-		return vk::raii::RenderPass(device, vk::RenderPassCreateInfo{
-		        .pNext = &raster_mv_info,
-		        .attachmentCount = 2,
-		        .pAttachments = atts,
-		        .subpassCount = 1,
-		        .pSubpasses = &mv_depth_sub,
-		});
-	};
-	raster_r8_depth_renderpass_mv = make_mv_depth_rp(blur_format);
-	auto make_raster_mv_variant = [&](vk::raii::RenderPass & rp, vk::PipelineColorBlendStateCreateInfo & bl,
-	                                 vk::PipelineDepthStencilStateCreateInfo * ds) {
-		vk::GraphicsPipelineCreateInfo info{
-		        .stageCount = 2,
-		        .pStages = mv_stages,
-		        .pVertexInputState = &vertex_input,
-		        .pInputAssemblyState = &input_assembly,
-		        .pViewportState = &viewport_state,
-		        .pRasterizationState = &rasterization,
-		        .pMultisampleState = &multisample,
-		        .pDepthStencilState = ds,
-		        .pColorBlendState = &bl,
-		        .pDynamicState = &dynamic,
-		        .layout = *silhouette_mv_layout,
-		        .renderPass = *rp,
-		};
-		return vk::raii::Pipeline(device, *pipeline_cache(device), info);
-	};
-	pipeline_mv = make_raster_mv_variant(renderpass_mv, blend, nullptr);
-	raster_r8_pipeline_mv = make_raster_mv_variant(raster_r8_renderpass_mv, blend, nullptr);
-	raster_r8_depth_pipeline_mv = make_raster_mv_variant(raster_r8_depth_renderpass_mv, blend, &depth_write);
-	raster_r8_reverse_pipeline_mv = make_raster_mv_variant(raster_r8_depth_renderpass_mv, min_blend, &depth_test);
-	raster_r8_mark_pipeline_mv = make_raster_mv_variant(raster_r8_depth_renderpass_mv, blend, &mark_cover_ds);
+  // Multiview raster path (one draw broadcasts to both eyes):
+  // CLEAR/STORE/OPTIMAL attachments plus viewMask=both. Uses
+  // mask_mv.vert/frag (plain gl_ViewIndex indexing, no mat3/ternary)
+  // with the 132B MVP-pair push (silhouette_mv_push shape); layout is
+  // dedicated here so the raster MV pipes never depend on the lazy
+  // hidden init.
+  if (physical_device.getProperties().limits.maxPushConstantsSize < sizeof(silhouette_mv_push))
+    throw std::runtime_error("feather silhouette multiview needs 132B push constants");
+  // D24S8 for the band stencil count + reversed depth (merged
+  // R16F precedent: loud throw, no silent fallback — without stencil
+  // the band cannot tell background from valid-behind pixels).
+  {
+    auto df = physical_device.getFormatProperties(depth_format);
+    if ((df.optimalTilingFeatures & vk::FormatFeatureFlagBits::eDepthStencilAttachment) == vk::FormatFeatureFlags{})
+      throw std::runtime_error("feather silhouette band needs D24S8 DEPTH_STENCIL_ATTACHMENT (stencil coverage mark)");
+  }
+  {
+    vk::PushConstantRange mv_push_range{
+        .stageFlags = vk::ShaderStageFlagBits::eVertex | vk::ShaderStageFlagBits::eFragment,
+        .offset = 0,
+        .size = sizeof(silhouette_mv_push),
+    };
+    vk::PipelineLayoutCreateInfo mv_layout_info{
+        .pushConstantRangeCount = 1,
+        .pPushConstantRanges = &mv_push_range,
+    };
+    silhouette_mv_layout = vk::raii::PipelineLayout(device, mv_layout_info);
+  }
+  auto mv_vert = load_shader(device, "mask_mv.vert");
+  auto mv_frag = load_shader(device, "mask_mv.frag");
+  vk::PipelineShaderStageCreateInfo mv_stages[2] = {
+      {
+          .stage = vk::ShaderStageFlagBits::eVertex,
+          .module = **mv_vert,
+          .pName = "main",
+      },
+      {
+          .stage = vk::ShaderStageFlagBits::eFragment,
+          .module = **mv_frag,
+          .pName = "main",
+      },
+  };
+  uint32_t raster_mv_mask = 0b11, raster_mv_corr = 0b11;
+  vk::RenderPassMultiviewCreateInfo raster_mv_info{
+      .subpassCount = 1,
+      .pViewMasks = &raster_mv_mask,
+      .correlationMaskCount = 1,
+      .pCorrelationMasks = &raster_mv_corr,
+  };
+  vk::AttachmentDescription raster_mv_att{
+      .format = format,
+      .samples = vk::SampleCountFlagBits::e1,
+      .loadOp = vk::AttachmentLoadOp::eClear,
+      .storeOp = vk::AttachmentStoreOp::eStore,
+      .initialLayout = vk::ImageLayout::eUndefined,
+      .finalLayout = vk::ImageLayout::eColorAttachmentOptimal,
+  };
+  vk::AttachmentDescription raster_r8_mv_att{
+      .format = blur_format,
+      .samples = vk::SampleCountFlagBits::e1,
+      .loadOp = vk::AttachmentLoadOp::eClear,
+      .storeOp = vk::AttachmentStoreOp::eStore,
+      .initialLayout = vk::ImageLayout::eUndefined,
+      .finalLayout = vk::ImageLayout::eColorAttachmentOptimal,
+  };
+  vk::AttachmentReference raster_mv_ref{
+      .attachment = 0,
+      .layout = vk::ImageLayout::eColorAttachmentOptimal,
+  };
+  vk::SubpassDescription raster_mv_sub{
+      .pipelineBindPoint = vk::PipelineBindPoint::eGraphics,
+      .colorAttachmentCount = 1,
+      .pColorAttachments = &raster_mv_ref,
+  };
+  renderpass_mv = vk::raii::RenderPass(device, vk::RenderPassCreateInfo{
+                                                   .pNext = &raster_mv_info,
+                                                   .attachmentCount = 1,
+                                                   .pAttachments = &raster_mv_att,
+                                                   .subpassCount = 1,
+                                                   .pSubpasses = &raster_mv_sub,
+                                               });
+  raster_r8_renderpass_mv = vk::raii::RenderPass(device, vk::RenderPassCreateInfo{
+                                                             .pNext = &raster_mv_info,
+                                                             .attachmentCount = 1,
+                                                             .pAttachments = &raster_r8_mv_att,
+                                                             .subpassCount = 1,
+                                                             .pSubpasses = &raster_mv_sub,
+                                                         });
+  auto make_mv_depth_rp = [&](vk::Format color_format) {
+    vk::AttachmentDescription atts[2] = {
+        {
+            .format = color_format,
+            .samples = vk::SampleCountFlagBits::e1,
+            .loadOp = vk::AttachmentLoadOp::eClear,
+            .storeOp = vk::AttachmentStoreOp::eStore,
+            .initialLayout = vk::ImageLayout::eUndefined,
+            .finalLayout = vk::ImageLayout::eColorAttachmentOptimal,
+        },
+        {
+            .format = depth_format,
+            .samples = vk::SampleCountFlagBits::e1,
+            .loadOp = vk::AttachmentLoadOp::eClear,
+            // Depth tile-local now (nothing reads working depth:
+            // the band tests stencil + front-triangle clip;
+            // reversed pass-1→pass-2 is intra-begin). Stencil
+            // STOREs for the band LOAD (stencil CLEAR above).
+            .storeOp = vk::AttachmentStoreOp::eDontCare,
+            .stencilLoadOp = vk::AttachmentLoadOp::eClear,
+            .stencilStoreOp = vk::AttachmentStoreOp::eStore,
+            .initialLayout = vk::ImageLayout::eUndefined,
+            .finalLayout = vk::ImageLayout::eDepthStencilAttachmentOptimal,
+        },
+    };
+    vk::AttachmentReference mv_color_ref{
+        .attachment = 0,
+        .layout = vk::ImageLayout::eColorAttachmentOptimal,
+    };
+    vk::AttachmentReference mv_depth_ref{
+        .attachment = 1,
+        .layout = vk::ImageLayout::eDepthStencilAttachmentOptimal,
+    };
+    vk::SubpassDescription mv_depth_sub{
+        .pipelineBindPoint = vk::PipelineBindPoint::eGraphics,
+        .colorAttachmentCount = 1,
+        .pColorAttachments = &mv_color_ref,
+        .pDepthStencilAttachment = &mv_depth_ref,
+    };
+    return vk::raii::RenderPass(device, vk::RenderPassCreateInfo{
+                                            .pNext = &raster_mv_info,
+                                            .attachmentCount = 2,
+                                            .pAttachments = atts,
+                                            .subpassCount = 1,
+                                            .pSubpasses = &mv_depth_sub,
+                                        });
+  };
+  raster_r8_depth_renderpass_mv = make_mv_depth_rp(blur_format);
+  auto make_raster_mv_variant = [&](vk::raii::RenderPass& rp, vk::PipelineColorBlendStateCreateInfo& bl,
+                                    vk::PipelineDepthStencilStateCreateInfo* ds) {
+    vk::GraphicsPipelineCreateInfo info{
+        .stageCount = 2,
+        .pStages = mv_stages,
+        .pVertexInputState = &vertex_input,
+        .pInputAssemblyState = &input_assembly,
+        .pViewportState = &viewport_state,
+        .pRasterizationState = &rasterization,
+        .pMultisampleState = &multisample,
+        .pDepthStencilState = ds,
+        .pColorBlendState = &bl,
+        .pDynamicState = &dynamic,
+        .layout = *silhouette_mv_layout,
+        .renderPass = *rp,
+    };
+    return vk::raii::Pipeline(device, *pipeline_cache(device), info);
+  };
+  pipeline_mv = make_raster_mv_variant(renderpass_mv, blend, nullptr);
+  raster_r8_pipeline_mv = make_raster_mv_variant(raster_r8_renderpass_mv, blend, nullptr);
+  raster_r8_depth_pipeline_mv = make_raster_mv_variant(raster_r8_depth_renderpass_mv, blend, &depth_write);
+  raster_r8_reverse_pipeline_mv = make_raster_mv_variant(raster_r8_depth_renderpass_mv, min_blend, &depth_test);
+  raster_r8_mark_pipeline_mv = make_raster_mv_variant(raster_r8_depth_renderpass_mv, blend, &mark_cover_ds);
 
-	// Blur render pass: fully overwritten every use (fullscreen triangle),
-	// so no clear and no prior contents needed.
-	vk::AttachmentDescription blur_attachment{
-	        .format = format,
-	        .samples = vk::SampleCountFlagBits::e1,
-	        // CLEAR: the V draw is scissored to the content box, so the
-	        // exterior must be defined here (mask 0). Interior and band
-	        // are fully overwritten by the draw below.
-	        .loadOp = vk::AttachmentLoadOp::eClear,
-	        .storeOp = vk::AttachmentStoreOp::eStore,
-	        .initialLayout = vk::ImageLayout::eUndefined,
-	        .finalLayout = vk::ImageLayout::eColorAttachmentOptimal,
-	};
-	vk::AttachmentReference blur_color_ref{
-	        .attachment = 0,
-	        .layout = vk::ImageLayout::eColorAttachmentOptimal,
-	};
-	vk::SubpassDescription blur_subpass{
-	        .pipelineBindPoint = vk::PipelineBindPoint::eGraphics,
-	        .colorAttachmentCount = 1,
-	        .pColorAttachments = &blur_color_ref,
-	};
-	// Multiview V-upscale blur pass (viewMask = both eyes, correlated): one
-	// fullscreen draw broadcasts to both layers. Fully overwritten
-	// every use, so no clear and no prior contents needed.
-	uint32_t mv_view_mask = 0b11, mv_corr_mask = 0b11;
-	vk::RenderPassMultiviewCreateInfo mv_rp_info{
-	        .subpassCount = 1,
-	        .pViewMasks = &mv_view_mask,
-	        .correlationMaskCount = 1,
-	        .pCorrelationMasks = &mv_corr_mask,
-	};
-	vk::RenderPassCreateInfo blur_rp_mv_info{
-	        .pNext = &mv_rp_info,
-	        .attachmentCount = 1,
-	        .pAttachments = &blur_attachment,
-	        .subpassCount = 1,
-	        .pSubpasses = &blur_subpass,
-	};
-	blur_renderpass_mv = vk::raii::RenderPass(device, blur_rp_mv_info);
+  // Blur render pass: fully overwritten every use (fullscreen triangle),
+  // so no clear and no prior contents needed.
+  vk::AttachmentDescription blur_attachment{
+      .format = format,
+      .samples = vk::SampleCountFlagBits::e1,
+      // CLEAR: the V draw is scissored to the content box, so the
+      // exterior must be defined here (mask 0). Interior and band
+      // are fully overwritten by the draw below.
+      .loadOp = vk::AttachmentLoadOp::eClear,
+      .storeOp = vk::AttachmentStoreOp::eStore,
+      .initialLayout = vk::ImageLayout::eUndefined,
+      .finalLayout = vk::ImageLayout::eColorAttachmentOptimal,
+  };
+  vk::AttachmentReference blur_color_ref{
+      .attachment = 0,
+      .layout = vk::ImageLayout::eColorAttachmentOptimal,
+  };
+  vk::SubpassDescription blur_subpass{
+      .pipelineBindPoint = vk::PipelineBindPoint::eGraphics,
+      .colorAttachmentCount = 1,
+      .pColorAttachments = &blur_color_ref,
+  };
+  // Multiview V-upscale blur pass (viewMask = both eyes, correlated): one
+  // fullscreen draw broadcasts to both layers. Fully overwritten
+  // every use, so no clear and no prior contents needed.
+  uint32_t mv_view_mask = 0b11, mv_corr_mask = 0b11;
+  vk::RenderPassMultiviewCreateInfo mv_rp_info{
+      .subpassCount = 1,
+      .pViewMasks = &mv_view_mask,
+      .correlationMaskCount = 1,
+      .pCorrelationMasks = &mv_corr_mask,
+  };
+  vk::RenderPassCreateInfo blur_rp_mv_info{
+      .pNext = &mv_rp_info,
+      .attachmentCount = 1,
+      .pAttachments = &blur_attachment,
+      .subpassCount = 1,
+      .pSubpasses = &blur_subpass,
+  };
+  blur_renderpass_mv = vk::raii::RenderPass(device, blur_rp_mv_info);
 
-	// PATCH (not root fix): morphological closing hides residual 1px
-	// pinholes without fixing the coverage divorce (triangle-ID + full
-	// closure remain the proper root solution). Fail-safe over-reveal.
-	// Merged dilate/erode/blur chain: one renderpass, 5
-	// subpasses, attachments [src, tmp] (A,B — identical specs, shared
-	// object). src enters live (LOAD); tmp is scratch at
-	// entry (DONT_CARE) and stored for the V upscale after (ends in tmp
-	// after 5 passes: A->B->A->B->A->B). All refs
-	// are GENERAL: sampler reads across subpasses need a samplable
-	// layout, and attachments unused in a subpass do NOT transition,
-	// so ATTACH refs would be illegally sampled. Tile residency (not
-	// compression) is the win inside; GMEM traffic stays compressed
-	// via the OPTIMAL raster passes outside.
-	vk::AttachmentDescription triple_attachments[2] = {
-	        {
-	                .format = blur_format,
-	                .samples = vk::SampleCountFlagBits::e1,
-	                .loadOp = vk::AttachmentLoadOp::eLoad,
-	                .storeOp = vk::AttachmentStoreOp::eDontCare,
-	                // GENERAL: subpass 0 samples src as a texture
-	                // (set 5, GENERAL descriptor) before src first
-	                // becomes an attachment in subpass 1 — the
-	                // automatic transition to the GENERAL subpass
-	                // refs is deferred to first attachment use, so
-	                // an initial SHADER_READ would still be live at
-	                // the subpass-0 draw (VUID-00344). The
-	                // post-raster/band/reveal barrier below delivers
-	                // src in GENERAL to match.
-	                .initialLayout = vk::ImageLayout::eGeneral,
-	                .finalLayout = vk::ImageLayout::eGeneral,
-	        },
-	        {
-	                .format = blur_format,
-	                .samples = vk::SampleCountFlagBits::e1,
-	                .loadOp = vk::AttachmentLoadOp::eDontCare,
-	                .storeOp = vk::AttachmentStoreOp::eStore,
-	                .initialLayout = vk::ImageLayout::eUndefined,
-	                .finalLayout = vk::ImageLayout::eGeneral,
-	        },
-	};
-	vk::AttachmentReference triple_color0{
-	        .attachment = 0,
-	        .layout = vk::ImageLayout::eGeneral,
-	};
-	vk::AttachmentReference triple_color1{
-	        .attachment = 1,
-	        .layout = vk::ImageLayout::eGeneral,
-	};
-	vk::SubpassDescription triple_subpasses[5] = {
-	        {
-	                .pipelineBindPoint = vk::PipelineBindPoint::eGraphics,
-	                .colorAttachmentCount = 1,
-	                .pColorAttachments = &triple_color1,
-	        },
-	        {
-	                .pipelineBindPoint = vk::PipelineBindPoint::eGraphics,
-	                .colorAttachmentCount = 1,
-	                .pColorAttachments = &triple_color0,
-	        },
-	        {
-	                .pipelineBindPoint = vk::PipelineBindPoint::eGraphics,
-	                .colorAttachmentCount = 1,
-	                .pColorAttachments = &triple_color1,
-	        },
-	        {
-	                .pipelineBindPoint = vk::PipelineBindPoint::eGraphics,
-	                .colorAttachmentCount = 1,
-	                .pColorAttachments = &triple_color0,
-	        },
-	        {
-	                .pipelineBindPoint = vk::PipelineBindPoint::eGraphics,
-	                .colorAttachmentCount = 1,
-	                .pColorAttachments = &triple_color1,
-	        },
-	};
-	vk::SubpassDependency triple_deps[4] = {
-	        {
-	                .srcSubpass = 0,
-	                .dstSubpass = 1,
-	                .srcStageMask = vk::PipelineStageFlagBits::eColorAttachmentOutput,
-	                .dstStageMask = vk::PipelineStageFlagBits::eFragmentShader | vk::PipelineStageFlagBits::eColorAttachmentOutput,
-	                .srcAccessMask = vk::AccessFlagBits::eColorAttachmentWrite,
-	                .dstAccessMask = vk::AccessFlagBits::eShaderRead | vk::AccessFlagBits::eColorAttachmentWrite,
-	        },
-	        {
-	                .srcSubpass = 1,
-	                .dstSubpass = 2,
-	                .srcStageMask = vk::PipelineStageFlagBits::eColorAttachmentOutput,
-	                .dstStageMask = vk::PipelineStageFlagBits::eFragmentShader | vk::PipelineStageFlagBits::eColorAttachmentOutput,
-	                .srcAccessMask = vk::AccessFlagBits::eColorAttachmentWrite,
-	                .dstAccessMask = vk::AccessFlagBits::eShaderRead | vk::AccessFlagBits::eColorAttachmentWrite,
-	        },
-	        {
-	                .srcSubpass = 2,
-	                .dstSubpass = 3,
-	                .srcStageMask = vk::PipelineStageFlagBits::eColorAttachmentOutput,
-	                .dstStageMask = vk::PipelineStageFlagBits::eFragmentShader | vk::PipelineStageFlagBits::eColorAttachmentOutput,
-	                .srcAccessMask = vk::AccessFlagBits::eColorAttachmentWrite,
-	                .dstAccessMask = vk::AccessFlagBits::eShaderRead | vk::AccessFlagBits::eColorAttachmentWrite,
-	        },
-	        {
-	                .srcSubpass = 3,
-	                .dstSubpass = 4,
-	                .srcStageMask = vk::PipelineStageFlagBits::eColorAttachmentOutput,
-	                .dstStageMask = vk::PipelineStageFlagBits::eFragmentShader | vk::PipelineStageFlagBits::eColorAttachmentOutput,
-	                .srcAccessMask = vk::AccessFlagBits::eColorAttachmentWrite,
-	                .dstAccessMask = vk::AccessFlagBits::eShaderRead | vk::AccessFlagBits::eColorAttachmentWrite,
-	        },
-	};
-	uint32_t triple_view_masks[5] = {0b11, 0b11, 0b11, 0b11, 0b11};
-	uint32_t triple_corr_mask = 0b11;
-	vk::RenderPassMultiviewCreateInfo triple_mv{
-	        .subpassCount = 5,
-	        .pViewMasks = triple_view_masks,
-	        .correlationMaskCount = 1,
-	        .pCorrelationMasks = &triple_corr_mask,
-	};
-	vk::RenderPassCreateInfo triple_rp_info{
-	        .pNext = &triple_mv,
-	        .attachmentCount = 2,
-	        .pAttachments = triple_attachments,
-	        .subpassCount = 5,
-	        .pSubpasses = triple_subpasses,
-	        .dependencyCount = 4,
-	        .pDependencies = triple_deps,
-	};
-	triple_rp = vk::raii::RenderPass(device, triple_rp_info);
+  // PATCH (not root fix): morphological closing hides residual 1px
+  // pinholes without fixing the coverage divorce (triangle-ID + full
+  // closure remain the proper root solution). Fail-safe over-reveal.
+  // Merged dilate/erode/blur chain: one renderpass, 5
+  // subpasses, attachments [src, tmp] (A,B — identical specs, shared
+  // object). src enters live (LOAD); tmp is scratch at
+  // entry (DONT_CARE) and stored for the V upscale after (ends in tmp
+  // after 5 passes: A->B->A->B->A->B). All refs
+  // are GENERAL: sampler reads across subpasses need a samplable
+  // layout, and attachments unused in a subpass do NOT transition,
+  // so ATTACH refs would be illegally sampled. Tile residency (not
+  // compression) is the win inside; GMEM traffic stays compressed
+  // via the OPTIMAL raster passes outside.
+  vk::AttachmentDescription triple_attachments[2] = {
+      {
+          .format = blur_format,
+          .samples = vk::SampleCountFlagBits::e1,
+          .loadOp = vk::AttachmentLoadOp::eLoad,
+          .storeOp = vk::AttachmentStoreOp::eDontCare,
+          // GENERAL: subpass 0 samples src as a texture
+          // (set 5, GENERAL descriptor) before src first
+          // becomes an attachment in subpass 1 — the
+          // automatic transition to the GENERAL subpass
+          // refs is deferred to first attachment use, so
+          // an initial SHADER_READ would still be live at
+          // the subpass-0 draw (VUID-00344). The
+          // post-raster/band/reveal barrier below delivers
+          // src in GENERAL to match.
+          .initialLayout = vk::ImageLayout::eGeneral,
+          .finalLayout = vk::ImageLayout::eGeneral,
+      },
+      {
+          .format = blur_format,
+          .samples = vk::SampleCountFlagBits::e1,
+          .loadOp = vk::AttachmentLoadOp::eDontCare,
+          .storeOp = vk::AttachmentStoreOp::eStore,
+          .initialLayout = vk::ImageLayout::eUndefined,
+          .finalLayout = vk::ImageLayout::eGeneral,
+      },
+  };
+  vk::AttachmentReference triple_color0{
+      .attachment = 0,
+      .layout = vk::ImageLayout::eGeneral,
+  };
+  vk::AttachmentReference triple_color1{
+      .attachment = 1,
+      .layout = vk::ImageLayout::eGeneral,
+  };
+  vk::SubpassDescription triple_subpasses[5] = {
+      {
+          .pipelineBindPoint = vk::PipelineBindPoint::eGraphics,
+          .colorAttachmentCount = 1,
+          .pColorAttachments = &triple_color1,
+      },
+      {
+          .pipelineBindPoint = vk::PipelineBindPoint::eGraphics,
+          .colorAttachmentCount = 1,
+          .pColorAttachments = &triple_color0,
+      },
+      {
+          .pipelineBindPoint = vk::PipelineBindPoint::eGraphics,
+          .colorAttachmentCount = 1,
+          .pColorAttachments = &triple_color1,
+      },
+      {
+          .pipelineBindPoint = vk::PipelineBindPoint::eGraphics,
+          .colorAttachmentCount = 1,
+          .pColorAttachments = &triple_color0,
+      },
+      {
+          .pipelineBindPoint = vk::PipelineBindPoint::eGraphics,
+          .colorAttachmentCount = 1,
+          .pColorAttachments = &triple_color1,
+      },
+  };
+  vk::SubpassDependency triple_deps[4] = {
+      {
+          .srcSubpass = 0,
+          .dstSubpass = 1,
+          .srcStageMask = vk::PipelineStageFlagBits::eColorAttachmentOutput,
+          .dstStageMask = vk::PipelineStageFlagBits::eFragmentShader | vk::PipelineStageFlagBits::eColorAttachmentOutput,
+          .srcAccessMask = vk::AccessFlagBits::eColorAttachmentWrite,
+          .dstAccessMask = vk::AccessFlagBits::eShaderRead | vk::AccessFlagBits::eColorAttachmentWrite,
+      },
+      {
+          .srcSubpass = 1,
+          .dstSubpass = 2,
+          .srcStageMask = vk::PipelineStageFlagBits::eColorAttachmentOutput,
+          .dstStageMask = vk::PipelineStageFlagBits::eFragmentShader | vk::PipelineStageFlagBits::eColorAttachmentOutput,
+          .srcAccessMask = vk::AccessFlagBits::eColorAttachmentWrite,
+          .dstAccessMask = vk::AccessFlagBits::eShaderRead | vk::AccessFlagBits::eColorAttachmentWrite,
+      },
+      {
+          .srcSubpass = 2,
+          .dstSubpass = 3,
+          .srcStageMask = vk::PipelineStageFlagBits::eColorAttachmentOutput,
+          .dstStageMask = vk::PipelineStageFlagBits::eFragmentShader | vk::PipelineStageFlagBits::eColorAttachmentOutput,
+          .srcAccessMask = vk::AccessFlagBits::eColorAttachmentWrite,
+          .dstAccessMask = vk::AccessFlagBits::eShaderRead | vk::AccessFlagBits::eColorAttachmentWrite,
+      },
+      {
+          .srcSubpass = 3,
+          .dstSubpass = 4,
+          .srcStageMask = vk::PipelineStageFlagBits::eColorAttachmentOutput,
+          .dstStageMask = vk::PipelineStageFlagBits::eFragmentShader | vk::PipelineStageFlagBits::eColorAttachmentOutput,
+          .srcAccessMask = vk::AccessFlagBits::eColorAttachmentWrite,
+          .dstAccessMask = vk::AccessFlagBits::eShaderRead | vk::AccessFlagBits::eColorAttachmentWrite,
+      },
+  };
+  uint32_t triple_view_masks[5] = {0b11, 0b11, 0b11, 0b11, 0b11};
+  uint32_t triple_corr_mask = 0b11;
+  vk::RenderPassMultiviewCreateInfo triple_mv{
+      .subpassCount = 5,
+      .pViewMasks = triple_view_masks,
+      .correlationMaskCount = 1,
+      .pCorrelationMasks = &triple_corr_mask,
+  };
+  vk::RenderPassCreateInfo triple_rp_info{
+      .pNext = &triple_mv,
+      .attachmentCount = 2,
+      .pAttachments = triple_attachments,
+      .subpassCount = 5,
+      .pSubpasses = triple_subpasses,
+      .dependencyCount = 4,
+      .pDependencies = triple_deps,
+  };
+  triple_rp = vk::raii::RenderPass(device, triple_rp_info);
 
-	auto blur_vert = load_shader(device, "blur.vert");
+  auto blur_vert = load_shader(device, "blur.vert");
 
-	vk::PipelineVertexInputStateCreateInfo blur_vertex_input{};
-	vk::PipelineInputAssemblyStateCreateInfo blur_input_assembly{
-	        .topology = vk::PrimitiveTopology::eTriangleList,
-	};
-	vk::PipelineViewportStateCreateInfo blur_viewport_state{
-	        .viewportCount = 1,
-	        .scissorCount = 1,
-	};
-	vk::PipelineRasterizationStateCreateInfo blur_rasterization{
-	        .polygonMode = vk::PolygonMode::eFill,
-	        .cullMode = vk::CullModeFlagBits::eNone,
-	        .frontFace = vk::FrontFace::eCounterClockwise,
-	        .lineWidth = 1,
-	};
-	vk::PipelineMultisampleStateCreateInfo blur_multisample{
-	        .rasterizationSamples = vk::SampleCountFlagBits::e1,
-	};
-	vk::PipelineColorBlendAttachmentState blur_blend_attachment{
-	        .blendEnable = VK_FALSE,
-	        .colorWriteMask = vk::ColorComponentFlagBits::eR | vk::ColorComponentFlagBits::eG |
-	                          vk::ColorComponentFlagBits::eB | vk::ColorComponentFlagBits::eA,
-	};
-	vk::PipelineColorBlendStateCreateInfo blur_blend{
-	        .attachmentCount = 1,
-	        .pAttachments = &blur_blend_attachment,
-	};
-	vk::DynamicState blur_dynamics[2] = {vk::DynamicState::eViewport, vk::DynamicState::eScissor};
-	vk::PipelineDynamicStateCreateInfo blur_dynamic{
-	        .dynamicStateCount = 2,
-	        .pDynamicStates = blur_dynamics,
-	};
+  vk::PipelineVertexInputStateCreateInfo blur_vertex_input{};
+  vk::PipelineInputAssemblyStateCreateInfo blur_input_assembly{
+      .topology = vk::PrimitiveTopology::eTriangleList,
+  };
+  vk::PipelineViewportStateCreateInfo blur_viewport_state{
+      .viewportCount = 1,
+      .scissorCount = 1,
+  };
+  vk::PipelineRasterizationStateCreateInfo blur_rasterization{
+      .polygonMode = vk::PolygonMode::eFill,
+      .cullMode = vk::CullModeFlagBits::eNone,
+      .frontFace = vk::FrontFace::eCounterClockwise,
+      .lineWidth = 1,
+  };
+  vk::PipelineMultisampleStateCreateInfo blur_multisample{
+      .rasterizationSamples = vk::SampleCountFlagBits::e1,
+  };
+  vk::PipelineColorBlendAttachmentState blur_blend_attachment{
+      .blendEnable = VK_FALSE,
+      .colorWriteMask = vk::ColorComponentFlagBits::eR | vk::ColorComponentFlagBits::eG |
+                        vk::ColorComponentFlagBits::eB | vk::ColorComponentFlagBits::eA,
+  };
+  vk::PipelineColorBlendStateCreateInfo blur_blend{
+      .attachmentCount = 1,
+      .pAttachments = &blur_blend_attachment,
+  };
+  vk::DynamicState blur_dynamics[2] = {vk::DynamicState::eViewport, vk::DynamicState::eScissor};
+  vk::PipelineDynamicStateCreateInfo blur_dynamic{
+      .dynamicStateCount = 2,
+      .pDynamicStates = blur_dynamics,
+  };
 
-	vk::DescriptorSetLayoutBinding sampler_binding{
-	        .binding = 0,
-	        .descriptorType = vk::DescriptorType::eCombinedImageSampler,
-	        .descriptorCount = 1,
-	        .stageFlags = vk::ShaderStageFlagBits::eFragment,
-	};
-	vk::DescriptorSetLayoutCreateInfo set_layout_info{
-	        .bindingCount = 1,
-	        .pBindings = &sampler_binding,
-	};
-	descriptor_layout = vk::raii::DescriptorSetLayout(device, set_layout_info);
+  vk::DescriptorSetLayoutBinding sampler_binding{
+      .binding = 0,
+      .descriptorType = vk::DescriptorType::eCombinedImageSampler,
+      .descriptorCount = 1,
+      .stageFlags = vk::ShaderStageFlagBits::eFragment,
+  };
+  vk::DescriptorSetLayoutCreateInfo set_layout_info{
+      .bindingCount = 1,
+      .pBindings = &sampler_binding,
+  };
+  descriptor_layout = vk::raii::DescriptorSetLayout(device, set_layout_info);
 
-	vk::PushConstantRange blur_push_range{
-	        .stageFlags = vk::ShaderStageFlagBits::eFragment,
-	        .offset = 0,
-	        .size = 24,
-	};
-	vk::PipelineLayoutCreateInfo blur_layout_info{
-	        .setLayoutCount = 1,
-	        .pSetLayouts = &*descriptor_layout,
-	        .pushConstantRangeCount = 1,
-	        .pPushConstantRanges = &blur_push_range,
-	};
-	blur_layout = vk::raii::PipelineLayout(device, blur_layout_info);
+  vk::PushConstantRange blur_push_range{
+      .stageFlags = vk::ShaderStageFlagBits::eFragment,
+      .offset = 0,
+      .size = 24,
+  };
+  vk::PipelineLayoutCreateInfo blur_layout_info{
+      .setLayoutCount = 1,
+      .pSetLayouts = &*descriptor_layout,
+      .pushConstantRangeCount = 1,
+      .pPushConstantRanges = &blur_push_range,
+  };
+  blur_layout = vk::raii::PipelineLayout(device, blur_layout_info);
 
-	// Fullscreen pipelines (multiview: one draw broadcasts to both
-	// eyes). Built here so warm_pipelines covers them like every
-	// other pipe.
-	auto blur_mv_frag = load_shader(device, "blur_mv.frag");
-	vk::PipelineShaderStageCreateInfo blur_mv_stages[2] = {
-	        {
-	                .stage = vk::ShaderStageFlagBits::eVertex,
-	                .module = **blur_vert,
-	                .pName = "main",
-	        },
-	        {
-	                .stage = vk::ShaderStageFlagBits::eFragment,
-	                .module = **blur_mv_frag,
-	                .pName = "main",
-	        },
-	};
-	vk::GraphicsPipelineCreateInfo blur_pipeline_mv_info{
-	        .stageCount = 2,
-	        .pStages = blur_mv_stages,
-	        .pVertexInputState = &blur_vertex_input,
-	        .pInputAssemblyState = &blur_input_assembly,
-	        .pViewportState = &blur_viewport_state,
-	        .pRasterizationState = &blur_rasterization,
-	        .pMultisampleState = &blur_multisample,
-	        .pColorBlendState = &blur_blend,
-	        .pDynamicState = &blur_dynamic,
-	        .layout = *blur_layout,
-	        .renderPass = *blur_renderpass_mv,
-	};
-	blur_pipeline_mv = vk::raii::Pipeline(device, *pipeline_cache(device), blur_pipeline_mv_info);
+  // Fullscreen pipelines (multiview: one draw broadcasts to both
+  // eyes). Built here so warm_pipelines covers them like every
+  // other pipe.
+  auto blur_mv_frag = load_shader(device, "blur_mv.frag");
+  vk::PipelineShaderStageCreateInfo blur_mv_stages[2] = {
+      {
+          .stage = vk::ShaderStageFlagBits::eVertex,
+          .module = **blur_vert,
+          .pName = "main",
+      },
+      {
+          .stage = vk::ShaderStageFlagBits::eFragment,
+          .module = **blur_mv_frag,
+          .pName = "main",
+      },
+  };
+  vk::GraphicsPipelineCreateInfo blur_pipeline_mv_info{
+      .stageCount = 2,
+      .pStages = blur_mv_stages,
+      .pVertexInputState = &blur_vertex_input,
+      .pInputAssemblyState = &blur_input_assembly,
+      .pViewportState = &blur_viewport_state,
+      .pRasterizationState = &blur_rasterization,
+      .pMultisampleState = &blur_multisample,
+      .pColorBlendState = &blur_blend,
+      .pDynamicState = &blur_dynamic,
+      .layout = *blur_layout,
+      .renderPass = *blur_renderpass_mv,
+  };
+  blur_pipeline_mv = vk::raii::Pipeline(device, *pipeline_cache(device), blur_pipeline_mv_info);
 
-	// Merged-dilate-erode-blur pipes (always multiview; subpass index baked in):
-	// dilate in subpasses 0/1 (box-max radius 1: closing half that fills
-	// exactly 1-texel dark holes), erode in 2/3 (box-min radius r+1, net
-	// inset r preserved), blur-H in 4. Same shaders, layout and
-	// sampler discipline as the standalone passes (nearest for dilate/erode).
-	// Built here so warm_pipelines covers them.
-	vk::PipelineVertexInputStateCreateInfo fullscreen_vertex_input{};
-	auto triple_blur_frag = load_shader(device, "blur_mv.frag");
-	vk::PipelineShaderStageCreateInfo triple_blur_stages[2] = {
-	        {
-	                .stage = vk::ShaderStageFlagBits::eVertex,
-	                .module = **blur_vert,
-	                .pName = "main",
-	        },
-	        {
-	                .stage = vk::ShaderStageFlagBits::eFragment,
-	                .module = **triple_blur_frag,
-	                .pName = "main",
-	        },
-	};
-	auto triple_erode_frag = load_shader(device, "erode1d_mv.frag");
-	vk::PipelineShaderStageCreateInfo triple_erode_stages[2] = {
-	        {
-	                .stage = vk::ShaderStageFlagBits::eVertex,
-	                .module = **blur_vert,
-	                .pName = "main",
-	        },
-	        {
-	                .stage = vk::ShaderStageFlagBits::eFragment,
-	                .module = **triple_erode_frag,
-	                .pName = "main",
-	        },
-	};
-	auto triple_dilate_frag = load_shader(device, "dilate1d_mv.frag");
-	vk::PipelineShaderStageCreateInfo triple_dilate_stages[2] = {
-	        {
-	                .stage = vk::ShaderStageFlagBits::eVertex,
-	                .module = **blur_vert,
-	                .pName = "main",
-	        },
-	        {
-	                .stage = vk::ShaderStageFlagBits::eFragment,
-	                .module = **triple_dilate_frag,
-	                .pName = "main",
-	        },
-	};
-	auto make_triple_pipe = [&](vk::PipelineShaderStageCreateInfo * triple_stages, uint32_t subpass) {
-		vk::GraphicsPipelineCreateInfo triple_pipe_info{
-		        .stageCount = 2,
-		        .pStages = triple_stages,
-		        .pVertexInputState = &fullscreen_vertex_input,
-		        .pInputAssemblyState = &blur_input_assembly,
-		        .pViewportState = &blur_viewport_state,
-		        .pRasterizationState = &blur_rasterization,
-		        .pMultisampleState = &blur_multisample,
-		        .pColorBlendState = &blur_blend,
-		        .pDynamicState = &blur_dynamic,
-		        .layout = *blur_layout,
-		        .renderPass = *triple_rp,
-		        .subpass = subpass,
-		};
-		return vk::raii::Pipeline(device, *pipeline_cache(device), triple_pipe_info);
-	};
-	triple_erode_0 = make_triple_pipe(triple_erode_stages, 2);
-	triple_erode_1 = make_triple_pipe(triple_erode_stages, 3);
-	triple_blur_h = make_triple_pipe(triple_blur_stages, 4);
-	triple_dilate_0 = make_triple_pipe(triple_dilate_stages, 0);
-	triple_dilate_1 = make_triple_pipe(triple_dilate_stages, 1);
+  // Merged-dilate-erode-blur pipes (always multiview; subpass index baked in):
+  // dilate in subpasses 0/1 (box-max radius 1: closing half that fills
+  // exactly 1-texel dark holes), erode in 2/3 (box-min radius r+1, net
+  // inset r preserved), blur-H in 4. Same shaders, layout and
+  // sampler discipline as the standalone passes (nearest for dilate/erode).
+  // Built here so warm_pipelines covers them.
+  vk::PipelineVertexInputStateCreateInfo fullscreen_vertex_input{};
+  auto triple_blur_frag = load_shader(device, "blur_mv.frag");
+  vk::PipelineShaderStageCreateInfo triple_blur_stages[2] = {
+      {
+          .stage = vk::ShaderStageFlagBits::eVertex,
+          .module = **blur_vert,
+          .pName = "main",
+      },
+      {
+          .stage = vk::ShaderStageFlagBits::eFragment,
+          .module = **triple_blur_frag,
+          .pName = "main",
+      },
+  };
+  auto triple_erode_frag = load_shader(device, "erode1d_mv.frag");
+  vk::PipelineShaderStageCreateInfo triple_erode_stages[2] = {
+      {
+          .stage = vk::ShaderStageFlagBits::eVertex,
+          .module = **blur_vert,
+          .pName = "main",
+      },
+      {
+          .stage = vk::ShaderStageFlagBits::eFragment,
+          .module = **triple_erode_frag,
+          .pName = "main",
+      },
+  };
+  auto triple_dilate_frag = load_shader(device, "dilate1d_mv.frag");
+  vk::PipelineShaderStageCreateInfo triple_dilate_stages[2] = {
+      {
+          .stage = vk::ShaderStageFlagBits::eVertex,
+          .module = **blur_vert,
+          .pName = "main",
+      },
+      {
+          .stage = vk::ShaderStageFlagBits::eFragment,
+          .module = **triple_dilate_frag,
+          .pName = "main",
+      },
+  };
+  auto make_triple_pipe = [&](vk::PipelineShaderStageCreateInfo* triple_stages, uint32_t subpass) {
+    vk::GraphicsPipelineCreateInfo triple_pipe_info{
+        .stageCount = 2,
+        .pStages = triple_stages,
+        .pVertexInputState = &fullscreen_vertex_input,
+        .pInputAssemblyState = &blur_input_assembly,
+        .pViewportState = &blur_viewport_state,
+        .pRasterizationState = &blur_rasterization,
+        .pMultisampleState = &blur_multisample,
+        .pColorBlendState = &blur_blend,
+        .pDynamicState = &blur_dynamic,
+        .layout = *blur_layout,
+        .renderPass = *triple_rp,
+        .subpass = subpass,
+    };
+    return vk::raii::Pipeline(device, *pipeline_cache(device), triple_pipe_info);
+  };
+  triple_erode_0 = make_triple_pipe(triple_erode_stages, 2);
+  triple_erode_1 = make_triple_pipe(triple_erode_stages, 3);
+  triple_blur_h = make_triple_pipe(triple_blur_stages, 4);
+  triple_dilate_0 = make_triple_pipe(triple_dilate_stages, 0);
+  triple_dilate_1 = make_triple_pipe(triple_dilate_stages, 1);
 
-	vk::SamplerCreateInfo sampler_info{
-	        .magFilter = vk::Filter::eLinear,
-	        .minFilter = vk::Filter::eLinear,
-	        .mipmapMode = vk::SamplerMipmapMode::eLinear,
-	        .addressModeU = vk::SamplerAddressMode::eClampToEdge,
-	        .addressModeV = vk::SamplerAddressMode::eClampToEdge,
-	        .addressModeW = vk::SamplerAddressMode::eClampToEdge,
-	        .mipLodBias = 0,
-	        .maxAnisotropy = 1,
-	        .compareEnable = VK_FALSE,
-	        .minLod = 0,
-	        .maxLod = 0,
-	};
-	sampler = vk::raii::Sampler(device, sampler_info);
-	// Point twin of the above for erode taps (identical output at
-	// texel centers, single fetch per tap instead of bilinear).
-	vk::SamplerCreateInfo nearest_info = sampler_info;
-	nearest_info.magFilter = vk::Filter::eNearest;
-	nearest_info.minFilter = vk::Filter::eNearest;
-	nearest_info.mipmapMode = vk::SamplerMipmapMode::eNearest;
-	sampler_nearest = vk::raii::Sampler(device, nearest_info);
+  vk::SamplerCreateInfo sampler_info{
+      .magFilter = vk::Filter::eLinear,
+      .minFilter = vk::Filter::eLinear,
+      .mipmapMode = vk::SamplerMipmapMode::eLinear,
+      .addressModeU = vk::SamplerAddressMode::eClampToEdge,
+      .addressModeV = vk::SamplerAddressMode::eClampToEdge,
+      .addressModeW = vk::SamplerAddressMode::eClampToEdge,
+      .mipLodBias = 0,
+      .maxAnisotropy = 1,
+      .compareEnable = VK_FALSE,
+      .minLod = 0,
+      .maxLod = 0,
+  };
+  sampler = vk::raii::Sampler(device, sampler_info);
+  // Point twin of the above for erode taps (identical output at
+  // texel centers, single fetch per tap instead of bilinear).
+  vk::SamplerCreateInfo nearest_info = sampler_info;
+  nearest_info.magFilter = vk::Filter::eNearest;
+  nearest_info.minFilter = vk::Filter::eNearest;
+  nearest_info.mipmapMode = vk::SamplerMipmapMode::eNearest;
+  sampler_nearest = vk::raii::Sampler(device, nearest_info);
 
-	vk::DescriptorPoolSize pool_size{
-	        .type = vk::DescriptorType::eCombinedImageSampler,
-	        .descriptorCount = 9,
-	};
-	vk::DescriptorPoolCreateInfo pool_info{
-	        .flags = vk::DescriptorPoolCreateFlagBits::eFreeDescriptorSet,
-	        .maxSets = 9,
-	        .poolSizeCount = 1,
-	        .pPoolSizes = &pool_size,
-	};
-	descriptor_pool = vk::raii::DescriptorPool(device, pool_info);
-	for (int i = 0; i < 9; ++i)
-	{
-		vk::DescriptorSetAllocateInfo set_alloc_info{
-		        .descriptorPool = *descriptor_pool,
-		        .descriptorSetCount = 1,
-		        .pSetLayouts = &*descriptor_layout,
-		};
-		descriptor_sets.emplace_back(std::move(device.allocateDescriptorSets(set_alloc_info)[0]));
-	}
+  vk::DescriptorPoolSize pool_size{
+      .type = vk::DescriptorType::eCombinedImageSampler,
+      .descriptorCount = 9,
+  };
+  vk::DescriptorPoolCreateInfo pool_info{
+      .flags = vk::DescriptorPoolCreateFlagBits::eFreeDescriptorSet,
+      .maxSets = 9,
+      .poolSizeCount = 1,
+      .pPoolSizes = &pool_size,
+  };
+  descriptor_pool = vk::raii::DescriptorPool(device, pool_info);
+  for (int i = 0; i < 9; ++i) {
+    vk::DescriptorSetAllocateInfo set_alloc_info{
+        .descriptorPool = *descriptor_pool,
+        .descriptorSetCount = 1,
+        .pSetLayouts = &*descriptor_layout,
+    };
+    descriptor_sets.emplace_back(std::move(device.allocateDescriptorSets(set_alloc_info)[0]));
+  }
 
-	// Marker cutout LOAD pass (RGBA8 multiview): LOAD twin of the
-	// V-upscale blur_renderpass_mv above; the cutout punch re-begins the
-	// submit framebuffer_mv under it (loadOp is not part of render-pass
-	// compatibility, so the framebuffer is shared).
-	{
-		uint32_t cut_view_mask = 0b11, cut_corr_mask = 0b11;
-		vk::RenderPassMultiviewCreateInfo cut_mv_info{
-		        .subpassCount = 1,
-		        .pViewMasks = &cut_view_mask,
-		        .correlationMaskCount = 1,
-		        .pCorrelationMasks = &cut_corr_mask,
-		};
-		vk::AttachmentDescription cut_attachment{
-		        .format = format,
-		        .samples = vk::SampleCountFlagBits::e1,
-		        .loadOp = vk::AttachmentLoadOp::eLoad,
-		        .storeOp = vk::AttachmentStoreOp::eStore,
-		        .initialLayout = vk::ImageLayout::eColorAttachmentOptimal,
-		        .finalLayout = vk::ImageLayout::eColorAttachmentOptimal,
-		};
-		vk::AttachmentReference cut_ref{
-		        .attachment = 0,
-		        .layout = vk::ImageLayout::eColorAttachmentOptimal,
-		};
-		vk::SubpassDescription cut_subpass{
-		        .pipelineBindPoint = vk::PipelineBindPoint::eGraphics,
-		        .colorAttachmentCount = 1,
-		        .pColorAttachments = &cut_ref,
-		};
-		vk::RenderPassCreateInfo cut_rp_info{
-		        .pNext = &cut_mv_info,
-		        .attachmentCount = 1,
-		        .pAttachments = &cut_attachment,
-		        .subpassCount = 1,
-		        .pSubpasses = &cut_subpass,
-		};
-		cutout_load_renderpass = vk::raii::RenderPass(device, cut_rp_info);
-	}
+  // Marker cutout LOAD pass (RGBA8 multiview): LOAD twin of the
+  // V-upscale blur_renderpass_mv above; the cutout punch re-begins the
+  // submit framebuffer_mv under it (loadOp is not part of render-pass
+  // compatibility, so the framebuffer is shared).
+  {
+    uint32_t cut_view_mask = 0b11, cut_corr_mask = 0b11;
+    vk::RenderPassMultiviewCreateInfo cut_mv_info{
+        .subpassCount = 1,
+        .pViewMasks = &cut_view_mask,
+        .correlationMaskCount = 1,
+        .pCorrelationMasks = &cut_corr_mask,
+    };
+    vk::AttachmentDescription cut_attachment{
+        .format = format,
+        .samples = vk::SampleCountFlagBits::e1,
+        .loadOp = vk::AttachmentLoadOp::eLoad,
+        .storeOp = vk::AttachmentStoreOp::eStore,
+        .initialLayout = vk::ImageLayout::eColorAttachmentOptimal,
+        .finalLayout = vk::ImageLayout::eColorAttachmentOptimal,
+    };
+    vk::AttachmentReference cut_ref{
+        .attachment = 0,
+        .layout = vk::ImageLayout::eColorAttachmentOptimal,
+    };
+    vk::SubpassDescription cut_subpass{
+        .pipelineBindPoint = vk::PipelineBindPoint::eGraphics,
+        .colorAttachmentCount = 1,
+        .pColorAttachments = &cut_ref,
+    };
+    vk::RenderPassCreateInfo cut_rp_info{
+        .pNext = &cut_mv_info,
+        .attachmentCount = 1,
+        .pAttachments = &cut_attachment,
+        .subpassCount = 1,
+        .pSubpasses = &cut_subpass,
+    };
+    cutout_load_renderpass = vk::raii::RenderPass(device, cut_rp_info);
+  }
 
-	// Depth reveal state (3d-depth-passthrough): single test
-	// MAX-blended over the quarter-res working alpha ahead of the blur
-	// chain (the blend unit does the OR — no work tap, which would be
-	// a feedback loop; R8 MIN-blend precedent from the reversed raster
-	// proves the blend path). R8 LOAD RP; ping-ponged sets (async mask
-	// CB may still read the other, merge precedent); 4B bias push.
-	{
-		uint32_t rev_view_mask = 0b11, rev_corr_mask = 0b11;
-		vk::RenderPassMultiviewCreateInfo rev_mv_info{
-		        .subpassCount = 1,
-		        .pViewMasks = &rev_view_mask,
-		        .correlationMaskCount = 1,
-		        .pCorrelationMasks = &rev_corr_mask,
-		};
-		vk::AttachmentDescription rev_r8_attachment{
-		        .format = blur_format,
-		        .samples = vk::SampleCountFlagBits::e1,
-		        .loadOp = vk::AttachmentLoadOp::eLoad,
-		        .storeOp = vk::AttachmentStoreOp::eStore,
-		        .initialLayout = vk::ImageLayout::eColorAttachmentOptimal,
-		        .finalLayout = vk::ImageLayout::eColorAttachmentOptimal,
-		};
-		vk::AttachmentReference rev_r8_ref{
-		        .attachment = 0,
-		        .layout = vk::ImageLayout::eColorAttachmentOptimal,
-		};
-		vk::SubpassDescription rev_r8_subpass{
-		        .pipelineBindPoint = vk::PipelineBindPoint::eGraphics,
-		        .colorAttachmentCount = 1,
-		        .pColorAttachments = &rev_r8_ref,
-		};
-		vk::RenderPassCreateInfo rev_r8_rp_info{
-		        .pNext = &rev_mv_info,
-		        .attachmentCount = 1,
-		        .pAttachments = &rev_r8_attachment,
-		        .subpassCount = 1,
-		        .pSubpasses = &rev_r8_subpass,
-		};
-		reveal_r8_rp = vk::raii::RenderPass(device, rev_r8_rp_info);
+  // Depth reveal state (3d-depth-passthrough): single test
+  // MAX-blended over the quarter-res working alpha ahead of the blur
+  // chain (the blend unit does the OR — no work tap, which would be
+  // a feedback loop; R8 MIN-blend precedent from the reversed raster
+  // proves the blend path). R8 LOAD RP; ping-ponged sets (async mask
+  // CB may still read the other, merge precedent); 4B bias push.
+  {
+    uint32_t rev_view_mask = 0b11, rev_corr_mask = 0b11;
+    vk::RenderPassMultiviewCreateInfo rev_mv_info{
+        .subpassCount = 1,
+        .pViewMasks = &rev_view_mask,
+        .correlationMaskCount = 1,
+        .pCorrelationMasks = &rev_corr_mask,
+    };
+    vk::AttachmentDescription rev_r8_attachment{
+        .format = blur_format,
+        .samples = vk::SampleCountFlagBits::e1,
+        .loadOp = vk::AttachmentLoadOp::eLoad,
+        .storeOp = vk::AttachmentStoreOp::eStore,
+        .initialLayout = vk::ImageLayout::eColorAttachmentOptimal,
+        .finalLayout = vk::ImageLayout::eColorAttachmentOptimal,
+    };
+    vk::AttachmentReference rev_r8_ref{
+        .attachment = 0,
+        .layout = vk::ImageLayout::eColorAttachmentOptimal,
+    };
+    vk::SubpassDescription rev_r8_subpass{
+        .pipelineBindPoint = vk::PipelineBindPoint::eGraphics,
+        .colorAttachmentCount = 1,
+        .pColorAttachments = &rev_r8_ref,
+    };
+    vk::RenderPassCreateInfo rev_r8_rp_info{
+        .pNext = &rev_mv_info,
+        .attachmentCount = 1,
+        .pAttachments = &rev_r8_attachment,
+        .subpassCount = 1,
+        .pSubpasses = &rev_r8_subpass,
+    };
+    reveal_r8_rp = vk::raii::RenderPass(device, rev_r8_rp_info);
 
-		vk::DescriptorSetLayoutBinding rev_bindings[2];
-		for (uint32_t i = 0; i < 2; ++i)
-		{
-			rev_bindings[i] = vk::DescriptorSetLayoutBinding{
-			        .binding = i,
-			        .descriptorType = vk::DescriptorType::eCombinedImageSampler,
-			        .descriptorCount = 1,
-			        .stageFlags = vk::ShaderStageFlagBits::eFragment,
-			};
-		}
-		reveal_layout = vk::raii::DescriptorSetLayout(device, vk::DescriptorSetLayoutCreateInfo{
-		                                                              .bindingCount = 2,
-		                                                              .pBindings = rev_bindings,
-		                                                      });
-		vk::DescriptorPoolSize rev_pool_size{
-		        .type = vk::DescriptorType::eCombinedImageSampler,
-		        .descriptorCount = 4,
-		};
-		vk::DescriptorPoolCreateInfo rev_pool_info{
-		        .flags = vk::DescriptorPoolCreateFlagBits::eFreeDescriptorSet,
-		        .maxSets = 2,
-		        .poolSizeCount = 1,
-		        .pPoolSizes = &rev_pool_size,
-		};
-		reveal_pool = vk::raii::DescriptorPool(device, rev_pool_info);
-		for (int i = 0; i < 2; ++i)
-		{
-			vk::DescriptorSetAllocateInfo rev_set_alloc{
-			        .descriptorPool = *reveal_pool,
-			        .descriptorSetCount = 1,
-			        .pSetLayouts = &*reveal_layout,
-			};
-			reveal_sets.emplace_back(std::move(device.allocateDescriptorSets(rev_set_alloc)[0]));
-		}
-		struct reveal_push
-		{
-			float bias = 0;
-		};
-		static_assert(sizeof(reveal_push) == 4);
-		vk::PushConstantRange rev_push_range{
-		        .stageFlags = vk::ShaderStageFlagBits::eFragment,
-		        .offset = 0,
-		        .size = sizeof(reveal_push),
-		};
-		vk::PipelineLayoutCreateInfo rev_layout_info{
-		        .setLayoutCount = 1,
-		        .pSetLayouts = &*reveal_layout,
-		        .pushConstantRangeCount = 1,
-		        .pPushConstantRanges = &rev_push_range,
-		};
-		reveal_pipeline_layout = vk::raii::PipelineLayout(device, rev_layout_info);
+    vk::DescriptorSetLayoutBinding rev_bindings[2];
+    for (uint32_t i = 0; i < 2; ++i) {
+      rev_bindings[i] = vk::DescriptorSetLayoutBinding{
+          .binding = i,
+          .descriptorType = vk::DescriptorType::eCombinedImageSampler,
+          .descriptorCount = 1,
+          .stageFlags = vk::ShaderStageFlagBits::eFragment,
+      };
+    }
+    reveal_layout = vk::raii::DescriptorSetLayout(device, vk::DescriptorSetLayoutCreateInfo{
+                                                              .bindingCount = 2,
+                                                              .pBindings = rev_bindings,
+                                                          });
+    vk::DescriptorPoolSize rev_pool_size{
+        .type = vk::DescriptorType::eCombinedImageSampler,
+        .descriptorCount = 4,
+    };
+    vk::DescriptorPoolCreateInfo rev_pool_info{
+        .flags = vk::DescriptorPoolCreateFlagBits::eFreeDescriptorSet,
+        .maxSets = 2,
+        .poolSizeCount = 1,
+        .pPoolSizes = &rev_pool_size,
+    };
+    reveal_pool = vk::raii::DescriptorPool(device, rev_pool_info);
+    for (int i = 0; i < 2; ++i) {
+      vk::DescriptorSetAllocateInfo rev_set_alloc{
+          .descriptorPool = *reveal_pool,
+          .descriptorSetCount = 1,
+          .pSetLayouts = &*reveal_layout,
+      };
+      reveal_sets.emplace_back(std::move(device.allocateDescriptorSets(rev_set_alloc)[0]));
+    }
+    struct reveal_push {
+      float bias = 0;
+    };
+    static_assert(sizeof(reveal_push) == 4);
+    vk::PushConstantRange rev_push_range{
+        .stageFlags = vk::ShaderStageFlagBits::eFragment,
+        .offset = 0,
+        .size = sizeof(reveal_push),
+    };
+    vk::PipelineLayoutCreateInfo rev_layout_info{
+        .setLayoutCount = 1,
+        .pSetLayouts = &*reveal_layout,
+        .pushConstantRangeCount = 1,
+        .pPushConstantRanges = &rev_push_range,
+    };
+    reveal_pipeline_layout = vk::raii::PipelineLayout(device, rev_layout_info);
 
-		vk::PipelineVertexInputStateCreateInfo rev_vertex_input{};
-		vk::PipelineInputAssemblyStateCreateInfo rev_input_assembly{
-		        .topology = vk::PrimitiveTopology::eTriangleList,
-		};
-		vk::PipelineViewportStateCreateInfo rev_viewport_state{
-		        .viewportCount = 1,
-		        .scissorCount = 1,
-		};
-		vk::PipelineRasterizationStateCreateInfo rev_rasterization{
-		        .polygonMode = vk::PolygonMode::eFill,
-		        .cullMode = vk::CullModeFlagBits::eNone,
-		        .frontFace = vk::FrontFace::eCounterClockwise,
-		        .lineWidth = 1,
-		};
-		vk::PipelineMultisampleStateCreateInfo rev_multisample{
-		        .rasterizationSamples = vk::SampleCountFlagBits::e1,
-		};
-		vk::PipelineColorBlendAttachmentState rev_max_attachment{
-		        .blendEnable = VK_TRUE,
-		        .srcColorBlendFactor = vk::BlendFactor::eOne,
-		        .dstColorBlendFactor = vk::BlendFactor::eOne,
-		        .colorBlendOp = vk::BlendOp::eMax,
-		        .srcAlphaBlendFactor = vk::BlendFactor::eOne,
-		        .dstAlphaBlendFactor = vk::BlendFactor::eOne,
-		        .alphaBlendOp = vk::BlendOp::eMax,
-		        .colorWriteMask = vk::ColorComponentFlagBits::eR | vk::ColorComponentFlagBits::eG |
-		                          vk::ColorComponentFlagBits::eB | vk::ColorComponentFlagBits::eA,
-		};
-		vk::PipelineColorBlendStateCreateInfo rev_max_blend{
-		        .attachmentCount = 1,
-		        .pAttachments = &rev_max_attachment,
-		};
-		vk::DynamicState rev_dynamics[2] = {vk::DynamicState::eViewport, vk::DynamicState::eScissor};
-		vk::PipelineDynamicStateCreateInfo rev_dynamic{
-		        .dynamicStateCount = 2,
-		        .pDynamicStates = rev_dynamics,
-		};
-		auto rev_vert = load_shader(device, "blur.vert");
-		auto rev_frag = load_shader(device, "depth_reveal_mv.frag");
-		vk::PipelineShaderStageCreateInfo rev_stages[2] = {
-		        {
-		                .stage = vk::ShaderStageFlagBits::eVertex,
-		                .module = **rev_vert,
-		                .pName = "main",
-		        },
-		        {
-		                .stage = vk::ShaderStageFlagBits::eFragment,
-		                .module = **rev_frag,
-		                .pName = "main",
-		        },
-		};
-		vk::GraphicsPipelineCreateInfo rev_r8_pipe_info{
-		        .stageCount = 2,
-		        .pStages = rev_stages,
-		        .pVertexInputState = &rev_vertex_input,
-		        .pInputAssemblyState = &rev_input_assembly,
-		        .pViewportState = &rev_viewport_state,
-		        .pRasterizationState = &rev_rasterization,
-		        .pMultisampleState = &rev_multisample,
-		        .pColorBlendState = &rev_max_blend,
-		        .pDynamicState = &rev_dynamic,
-		        .layout = *reveal_pipeline_layout,
-		        .renderPass = *reveal_r8_rp,
-		};
-		reveal_r8_pipeline = vk::raii::Pipeline(device, *pipeline_cache(device), rev_r8_pipe_info);
-	}
+    vk::PipelineVertexInputStateCreateInfo rev_vertex_input{};
+    vk::PipelineInputAssemblyStateCreateInfo rev_input_assembly{
+        .topology = vk::PrimitiveTopology::eTriangleList,
+    };
+    vk::PipelineViewportStateCreateInfo rev_viewport_state{
+        .viewportCount = 1,
+        .scissorCount = 1,
+    };
+    vk::PipelineRasterizationStateCreateInfo rev_rasterization{
+        .polygonMode = vk::PolygonMode::eFill,
+        .cullMode = vk::CullModeFlagBits::eNone,
+        .frontFace = vk::FrontFace::eCounterClockwise,
+        .lineWidth = 1,
+    };
+    vk::PipelineMultisampleStateCreateInfo rev_multisample{
+        .rasterizationSamples = vk::SampleCountFlagBits::e1,
+    };
+    vk::PipelineColorBlendAttachmentState rev_max_attachment{
+        .blendEnable = VK_TRUE,
+        .srcColorBlendFactor = vk::BlendFactor::eOne,
+        .dstColorBlendFactor = vk::BlendFactor::eOne,
+        .colorBlendOp = vk::BlendOp::eMax,
+        .srcAlphaBlendFactor = vk::BlendFactor::eOne,
+        .dstAlphaBlendFactor = vk::BlendFactor::eOne,
+        .alphaBlendOp = vk::BlendOp::eMax,
+        .colorWriteMask = vk::ColorComponentFlagBits::eR | vk::ColorComponentFlagBits::eG |
+                          vk::ColorComponentFlagBits::eB | vk::ColorComponentFlagBits::eA,
+    };
+    vk::PipelineColorBlendStateCreateInfo rev_max_blend{
+        .attachmentCount = 1,
+        .pAttachments = &rev_max_attachment,
+    };
+    vk::DynamicState rev_dynamics[2] = {vk::DynamicState::eViewport, vk::DynamicState::eScissor};
+    vk::PipelineDynamicStateCreateInfo rev_dynamic{
+        .dynamicStateCount = 2,
+        .pDynamicStates = rev_dynamics,
+    };
+    auto rev_vert = load_shader(device, "blur.vert");
+    auto rev_frag = load_shader(device, "depth_reveal_mv.frag");
+    vk::PipelineShaderStageCreateInfo rev_stages[2] = {
+        {
+            .stage = vk::ShaderStageFlagBits::eVertex,
+            .module = **rev_vert,
+            .pName = "main",
+        },
+        {
+            .stage = vk::ShaderStageFlagBits::eFragment,
+            .module = **rev_frag,
+            .pName = "main",
+        },
+    };
+    vk::GraphicsPipelineCreateInfo rev_r8_pipe_info{
+        .stageCount = 2,
+        .pStages = rev_stages,
+        .pVertexInputState = &rev_vertex_input,
+        .pInputAssemblyState = &rev_input_assembly,
+        .pViewportState = &rev_viewport_state,
+        .pRasterizationState = &rev_rasterization,
+        .pMultisampleState = &rev_multisample,
+        .pColorBlendState = &rev_max_blend,
+        .pDynamicState = &rev_dynamic,
+        .layout = *reveal_pipeline_layout,
+        .renderPass = *reveal_r8_rp,
+    };
+    reveal_r8_pipeline = vk::raii::Pipeline(device, *pipeline_cache(device), rev_r8_pipe_info);
+  }
 
-	// Explicit silhouette band pipes (one instanced quad per loop
-	// edge, order-independent nearest-edge-wins blend (outer MAX over
-	// the 0 background, inner MIN into the 1 interior),
-	// stencil-gated two-draw partition, no depth
-	// test anywhere, cull-none; multiview broadcast like every raster
-	// path here). R8 against band_r8_depth_rp (quarter-res working
-	// target): dedicated stencil-carrying LOAD twin with per-image
-	// cached framebuffers (see band_fb_for). Push-only layout (the
-	// file-scope band_push above); Adreno 740 provides 256B (same
-	// assertion as the silhouette layout above).
-	if (physical_device.getProperties().limits.maxPushConstantsSize < sizeof(band_push))
-		throw std::runtime_error("feather silhouette band needs 140B push constants");
-	{
-		vk::PushConstantRange band_push_range{
-		        .stageFlags = vk::ShaderStageFlagBits::eVertex,
-		        .offset = 0,
-		        .size = sizeof(band_push),
-		};
-		vk::PipelineLayoutCreateInfo band_layout_info{
-		        .pushConstantRangeCount = 1,
-		        .pPushConstantRanges = &band_push_range,
-		};
-		band_layout = vk::raii::PipelineLayout(device, band_layout_info);
-	}
-	auto band_vert = load_shader(device, "sil_band_mv.vert");
-	auto band_frag = load_shader(device, "sil_band_mv.frag");
-	auto band_inner_frag = load_shader(device, "sil_band_inner_mv.frag");
-	vk::PipelineShaderStageCreateInfo band_stages[2] = {
-	        {
-	                .stage = vk::ShaderStageFlagBits::eVertex,
-	                .module = **band_vert,
-	                .pName = "main",
-	        },
-	        {
-	                .stage = vk::ShaderStageFlagBits::eFragment,
-	                .module = **band_frag,
-	                .pName = "main",
-	        },
-	};
-	vk::PipelineShaderStageCreateInfo band_inner_stages[2] = {
-	        {
-	                .stage = vk::ShaderStageFlagBits::eVertex,
-	                .module = **band_vert,
-	                .pName = "main",
-	        },
-	        {
-	                .stage = vk::ShaderStageFlagBits::eFragment,
-	                .module = **band_inner_frag,
-	                .pName = "main",
-	        },
-	};
-	// Per-instance edge record (a/b/c0/c1, 4x vec3, 48B stride):
-	// gl_VertexIndex (0..3) selects the strip corner, gl_InstanceIndex
-	// the edge. No per-vertex binding; binding 0 stays unbound.
-	// Layout pin: the shader reads a/b/c0/c1 at 0/12/24/36
-	// (XrVector3f x4, no padding). Fail the build if the struct drifts.
-	static_assert(sizeof(passthrough_mesh::silhouette_edge) == 48);
-	static_assert(offsetof(passthrough_mesh::silhouette_edge, b) == 12);
-	static_assert(offsetof(passthrough_mesh::silhouette_edge, c0) == 24);
-	static_assert(offsetof(passthrough_mesh::silhouette_edge, c1) == 36);
-	vk::VertexInputBindingDescription band_binding{
-	        .binding = 1,
-	        .stride = sizeof(passthrough_mesh::silhouette_edge),
-	        .inputRate = vk::VertexInputRate::eInstance,
-	};
-	vk::VertexInputAttributeDescription band_attributes[4] = {
-	        {.location = 0, .binding = 1, .format = vk::Format::eR32G32B32Sfloat, .offset = 0},
-	        {.location = 1, .binding = 1, .format = vk::Format::eR32G32B32Sfloat, .offset = 12},
-	        {.location = 2, .binding = 1, .format = vk::Format::eR32G32B32Sfloat, .offset = 24},
-	        {.location = 3, .binding = 1, .format = vk::Format::eR32G32B32Sfloat, .offset = 36},
-	};
-	vk::PipelineVertexInputStateCreateInfo band_vertex_input{
-	        .vertexBindingDescriptionCount = 1,
-	        .pVertexBindingDescriptions = &band_binding,
-	        .vertexAttributeDescriptionCount = 4,
-	        .pVertexAttributeDescriptions = band_attributes,
-	};
-	vk::PipelineInputAssemblyStateCreateInfo band_input_assembly{
-	        .topology = vk::PrimitiveTopology::eTriangleStrip,
-	};
-	vk::PipelineViewportStateCreateInfo band_viewport_state{
-	        .viewportCount = 1,
-	        .scissorCount = 1,
-	};
-	auto make_band_rp = [&](vk::Format color_format) {
-		uint32_t band_view_mask = 0b11, band_corr_mask = 0b11;
-		vk::RenderPassMultiviewCreateInfo band_mv_info{
-		        .subpassCount = 1,
-		        .pViewMasks = &band_view_mask,
-		        .correlationMaskCount = 1,
-		        .pCorrelationMasks = &band_corr_mask,
-		};
-		vk::AttachmentDescription band_atts[2] = {
-		        {
-		                .format = color_format,
-		                .samples = vk::SampleCountFlagBits::e1,
-		                .loadOp = vk::AttachmentLoadOp::eLoad,
-		                .storeOp = vk::AttachmentStoreOp::eStore,
-		                .initialLayout = vk::ImageLayout::eColorAttachmentOptimal,
-		                .finalLayout = vk::ImageLayout::eColorAttachmentOptimal,
-		        },
-		        {
-		                // Stencil-carrying D/S slot: depth values are never
-		                // read (no depth test in any band pipe), so depth
-		                // LOADs are dropped; stencil LOADs the Pass-1 mark.
-		                .format = depth_format,
-		                .samples = vk::SampleCountFlagBits::e1,
-		                .loadOp = vk::AttachmentLoadOp::eDontCare,
-		                .storeOp = vk::AttachmentStoreOp::eDontCare,
-		                .stencilLoadOp = vk::AttachmentLoadOp::eLoad,
-		                .stencilStoreOp = vk::AttachmentStoreOp::eDontCare,
-		                .initialLayout = vk::ImageLayout::eDepthStencilAttachmentOptimal,
-		                .finalLayout = vk::ImageLayout::eDepthStencilAttachmentOptimal,
-		        },
-		};
-		vk::AttachmentReference band_color_ref{
-		        .attachment = 0,
-		        .layout = vk::ImageLayout::eColorAttachmentOptimal,
-		};
-		vk::AttachmentReference band_depth_ref{
-		        .attachment = 1,
-		        .layout = vk::ImageLayout::eDepthStencilAttachmentOptimal,
-		};
-		vk::SubpassDescription band_sub{
-		        .pipelineBindPoint = vk::PipelineBindPoint::eGraphics,
-		        .colorAttachmentCount = 1,
-		        .pColorAttachments = &band_color_ref,
-		        .pDepthStencilAttachment = &band_depth_ref,
-		};
-		return vk::raii::RenderPass(device, vk::RenderPassCreateInfo{
-		                                                .pNext = &band_mv_info,
-		                                                .attachmentCount = 2,
-		                                                .pAttachments = band_atts,
-		                                                .subpassCount = 1,
-		                                                .pSubpasses = &band_sub,
-		                                        });
-	};
-	band_r8_depth_rp = make_band_rp(blur_format);
-	auto band_stencil = [&](uint32_t compare_mask, uint32_t reference) {
-		vk::StencilOpState state{
-		        .failOp = vk::StencilOp::eKeep,
-		        .passOp = vk::StencilOp::eKeep,
-		        .depthFailOp = vk::StencilOp::eKeep,
-		        .compareOp = vk::CompareOp::eEqual,
-		        .compareMask = compare_mask,
-		        .writeMask = 0x00,
-		        .reference = reference,
-		};
-		return std::pair<vk::StencilOpState, vk::StencilOpState>{state, state};
-	};
-	// No depth test anywhere in the band (the partition is stencil +
-	// triangle clip, both exact); pDepthStencilState carries the
-	// stencil test only. Exact-equality tests over the front-facing
-	// coverage count: outer == 0 (uncovered), inner == 1 (single
-	// surface). Overlaps read 2+ and paint in neither draw (binary
-	// kept) — the mask 0xFF is load-bearing (0x01 would alias count 2
-	// into the outer test).
-	auto make_band_pipe = [&](vk::raii::RenderPass & rp, vk::PipelineShaderStageCreateInfo * stages,
-	                          uint32_t cmp_mask, uint32_t reference, vk::BlendOp blend_op) {
-		vk::PipelineRasterizationStateCreateInfo band_rasterization{
-		        .polygonMode = vk::PolygonMode::eFill,
-		        .cullMode = vk::CullModeFlagBits::eNone,
-		        .frontFace = vk::FrontFace::eCounterClockwise,
-		        .lineWidth = 1,
-		};
-		auto [stencil_front, stencil_back] = band_stencil(cmp_mask, reference);
-		vk::PipelineDepthStencilStateCreateInfo band_depth{
-		        .depthTestEnable = VK_FALSE,
-		        .depthWriteEnable = VK_FALSE,
-		        .stencilTestEnable = VK_TRUE,
-		        .front = stencil_front,
-		        .back = stencil_back,
-		};
-		vk::PipelineMultisampleStateCreateInfo band_multisample{
-		        .rasterizationSamples = vk::SampleCountFlagBits::e1,
-		};
-		// Nearest-edge-wins within each draw (order-independent):
-		// outer MAXes over the 0 background (nearest edge = highest
-		// cov), inner MINs into the 1 interior (nearest edge = lowest
-		// cov). Single-quad pixels are unaffected (MAX(0,cov) = cov,
-		// MIN(1,cov) = cov). Factors are One/One per the min_blend
-		// precedent (ignored for MIN/MAX ops).
-		vk::PipelineColorBlendAttachmentState band_blend_attachment{
-		        .blendEnable = VK_TRUE,
-		        .srcColorBlendFactor = vk::BlendFactor::eOne,
-		        .dstColorBlendFactor = vk::BlendFactor::eOne,
-		        .colorBlendOp = blend_op,
-		        .srcAlphaBlendFactor = vk::BlendFactor::eOne,
-		        .dstAlphaBlendFactor = vk::BlendFactor::eOne,
-		        .alphaBlendOp = blend_op,
-		        .colorWriteMask = vk::ColorComponentFlagBits::eR | vk::ColorComponentFlagBits::eG |
-		                          vk::ColorComponentFlagBits::eB | vk::ColorComponentFlagBits::eA,
-		};
-		vk::PipelineColorBlendStateCreateInfo band_blend{
-		        .attachmentCount = 1,
-		        .pAttachments = &band_blend_attachment,
-		};
-		vk::DynamicState band_dynamics[2] = {vk::DynamicState::eViewport, vk::DynamicState::eScissor};
-		vk::PipelineDynamicStateCreateInfo band_dynamic{
-		        .dynamicStateCount = 2,
-		        .pDynamicStates = band_dynamics,
-		};
-		vk::GraphicsPipelineCreateInfo band_pipe_info{
-		        .stageCount = 2,
-		        .pStages = stages,
-		        .pVertexInputState = &band_vertex_input,
-		        .pInputAssemblyState = &band_input_assembly,
-		        .pViewportState = &band_viewport_state,
-		        .pRasterizationState = &band_rasterization,
-		        .pMultisampleState = &band_multisample,
-		        .pDepthStencilState = &band_depth,
-		        .pColorBlendState = &band_blend,
-		        .pDynamicState = &band_dynamic,
-		        .layout = *band_layout,
-		        .renderPass = *rp,
-		};
-		return vk::raii::Pipeline(device, *pipe_cache, band_pipe_info);
-	};
-	// Outer (background only): stencil == 0, MAX (nearest edge wins).
-	band_r8_outer_pipeline = make_band_pipe(band_r8_depth_rp, band_stages, 0xFF, 0, vk::BlendOp::eMax);
-	// Inner (own surface only): stencil == 1 + front-triangle clip in
-	// the fragment (2+ = overlap interior, binary kept), MIN (nearest
-	// edge wins). No depth test, no bias — exact.
-	band_r8_inner_pipeline = make_band_pipe(band_r8_depth_rp, band_inner_stages, 0xFF, 1, vk::BlendOp::eMin);
-	spdlog::info("feather silhouette band pipes built (explicit loop, stencil outer-MAX + triangle-clip inner-MIN)");
+  // Explicit silhouette band pipes (one instanced quad per loop
+  // edge, order-independent nearest-edge-wins blend (outer MAX over
+  // the 0 background, inner MIN into the 1 interior),
+  // stencil-gated two-draw partition, no depth
+  // test anywhere, cull-none; multiview broadcast like every raster
+  // path here). R8 against band_r8_depth_rp (quarter-res working
+  // target): dedicated stencil-carrying LOAD twin with per-image
+  // cached framebuffers (see band_fb_for). Push-only layout (the
+  // file-scope band_push above); Adreno 740 provides 256B (same
+  // assertion as the silhouette layout above).
+  if (physical_device.getProperties().limits.maxPushConstantsSize < sizeof(band_push))
+    throw std::runtime_error("feather silhouette band needs 140B push constants");
+  {
+    vk::PushConstantRange band_push_range{
+        .stageFlags = vk::ShaderStageFlagBits::eVertex,
+        .offset = 0,
+        .size = sizeof(band_push),
+    };
+    vk::PipelineLayoutCreateInfo band_layout_info{
+        .pushConstantRangeCount = 1,
+        .pPushConstantRanges = &band_push_range,
+    };
+    band_layout = vk::raii::PipelineLayout(device, band_layout_info);
+  }
+  auto band_vert = load_shader(device, "sil_band_mv.vert");
+  auto band_frag = load_shader(device, "sil_band_mv.frag");
+  auto band_inner_frag = load_shader(device, "sil_band_inner_mv.frag");
+  vk::PipelineShaderStageCreateInfo band_stages[2] = {
+      {
+          .stage = vk::ShaderStageFlagBits::eVertex,
+          .module = **band_vert,
+          .pName = "main",
+      },
+      {
+          .stage = vk::ShaderStageFlagBits::eFragment,
+          .module = **band_frag,
+          .pName = "main",
+      },
+  };
+  vk::PipelineShaderStageCreateInfo band_inner_stages[2] = {
+      {
+          .stage = vk::ShaderStageFlagBits::eVertex,
+          .module = **band_vert,
+          .pName = "main",
+      },
+      {
+          .stage = vk::ShaderStageFlagBits::eFragment,
+          .module = **band_inner_frag,
+          .pName = "main",
+      },
+  };
+  // Per-instance edge record (a/b/c0/c1, 4x vec3, 48B stride):
+  // gl_VertexIndex (0..3) selects the strip corner, gl_InstanceIndex
+  // the edge. No per-vertex binding; binding 0 stays unbound.
+  // Layout pin: the shader reads a/b/c0/c1 at 0/12/24/36
+  // (XrVector3f x4, no padding). Fail the build if the struct drifts.
+  static_assert(sizeof(passthrough_mesh::silhouette_edge) == 48);
+  static_assert(offsetof(passthrough_mesh::silhouette_edge, b) == 12);
+  static_assert(offsetof(passthrough_mesh::silhouette_edge, c0) == 24);
+  static_assert(offsetof(passthrough_mesh::silhouette_edge, c1) == 36);
+  vk::VertexInputBindingDescription band_binding{
+      .binding = 1,
+      .stride = sizeof(passthrough_mesh::silhouette_edge),
+      .inputRate = vk::VertexInputRate::eInstance,
+  };
+  vk::VertexInputAttributeDescription band_attributes[4] = {
+      {.location = 0, .binding = 1, .format = vk::Format::eR32G32B32Sfloat, .offset = 0},
+      {.location = 1, .binding = 1, .format = vk::Format::eR32G32B32Sfloat, .offset = 12},
+      {.location = 2, .binding = 1, .format = vk::Format::eR32G32B32Sfloat, .offset = 24},
+      {.location = 3, .binding = 1, .format = vk::Format::eR32G32B32Sfloat, .offset = 36},
+  };
+  vk::PipelineVertexInputStateCreateInfo band_vertex_input{
+      .vertexBindingDescriptionCount = 1,
+      .pVertexBindingDescriptions = &band_binding,
+      .vertexAttributeDescriptionCount = 4,
+      .pVertexAttributeDescriptions = band_attributes,
+  };
+  vk::PipelineInputAssemblyStateCreateInfo band_input_assembly{
+      .topology = vk::PrimitiveTopology::eTriangleStrip,
+  };
+  vk::PipelineViewportStateCreateInfo band_viewport_state{
+      .viewportCount = 1,
+      .scissorCount = 1,
+  };
+  auto make_band_rp = [&](vk::Format color_format) {
+    uint32_t band_view_mask = 0b11, band_corr_mask = 0b11;
+    vk::RenderPassMultiviewCreateInfo band_mv_info{
+        .subpassCount = 1,
+        .pViewMasks = &band_view_mask,
+        .correlationMaskCount = 1,
+        .pCorrelationMasks = &band_corr_mask,
+    };
+    vk::AttachmentDescription band_atts[2] = {
+        {
+            .format = color_format,
+            .samples = vk::SampleCountFlagBits::e1,
+            .loadOp = vk::AttachmentLoadOp::eLoad,
+            .storeOp = vk::AttachmentStoreOp::eStore,
+            .initialLayout = vk::ImageLayout::eColorAttachmentOptimal,
+            .finalLayout = vk::ImageLayout::eColorAttachmentOptimal,
+        },
+        {
+            // Stencil-carrying D/S slot: depth values are never
+            // read (no depth test in any band pipe), so depth
+            // LOADs are dropped; stencil LOADs the Pass-1 mark.
+            .format = depth_format,
+            .samples = vk::SampleCountFlagBits::e1,
+            .loadOp = vk::AttachmentLoadOp::eDontCare,
+            .storeOp = vk::AttachmentStoreOp::eDontCare,
+            .stencilLoadOp = vk::AttachmentLoadOp::eLoad,
+            .stencilStoreOp = vk::AttachmentStoreOp::eDontCare,
+            .initialLayout = vk::ImageLayout::eDepthStencilAttachmentOptimal,
+            .finalLayout = vk::ImageLayout::eDepthStencilAttachmentOptimal,
+        },
+    };
+    vk::AttachmentReference band_color_ref{
+        .attachment = 0,
+        .layout = vk::ImageLayout::eColorAttachmentOptimal,
+    };
+    vk::AttachmentReference band_depth_ref{
+        .attachment = 1,
+        .layout = vk::ImageLayout::eDepthStencilAttachmentOptimal,
+    };
+    vk::SubpassDescription band_sub{
+        .pipelineBindPoint = vk::PipelineBindPoint::eGraphics,
+        .colorAttachmentCount = 1,
+        .pColorAttachments = &band_color_ref,
+        .pDepthStencilAttachment = &band_depth_ref,
+    };
+    return vk::raii::RenderPass(device, vk::RenderPassCreateInfo{
+                                            .pNext = &band_mv_info,
+                                            .attachmentCount = 2,
+                                            .pAttachments = band_atts,
+                                            .subpassCount = 1,
+                                            .pSubpasses = &band_sub,
+                                        });
+  };
+  band_r8_depth_rp = make_band_rp(blur_format);
+  auto band_stencil = [&](uint32_t compare_mask, uint32_t reference) {
+    vk::StencilOpState state{
+        .failOp = vk::StencilOp::eKeep,
+        .passOp = vk::StencilOp::eKeep,
+        .depthFailOp = vk::StencilOp::eKeep,
+        .compareOp = vk::CompareOp::eEqual,
+        .compareMask = compare_mask,
+        .writeMask = 0x00,
+        .reference = reference,
+    };
+    return std::pair<vk::StencilOpState, vk::StencilOpState>{state, state};
+  };
+  // No depth test anywhere in the band (the partition is stencil +
+  // triangle clip, both exact); pDepthStencilState carries the
+  // stencil test only. Exact-equality tests over the front-facing
+  // coverage count: outer == 0 (uncovered), inner == 1 (single
+  // surface). Overlaps read 2+ and paint in neither draw (binary
+  // kept) — the mask 0xFF is load-bearing (0x01 would alias count 2
+  // into the outer test).
+  auto make_band_pipe = [&](vk::raii::RenderPass& rp, vk::PipelineShaderStageCreateInfo* stages,
+                            uint32_t cmp_mask, uint32_t reference, vk::BlendOp blend_op) {
+    vk::PipelineRasterizationStateCreateInfo band_rasterization{
+        .polygonMode = vk::PolygonMode::eFill,
+        .cullMode = vk::CullModeFlagBits::eNone,
+        .frontFace = vk::FrontFace::eCounterClockwise,
+        .lineWidth = 1,
+    };
+    auto [stencil_front, stencil_back] = band_stencil(cmp_mask, reference);
+    vk::PipelineDepthStencilStateCreateInfo band_depth{
+        .depthTestEnable = VK_FALSE,
+        .depthWriteEnable = VK_FALSE,
+        .stencilTestEnable = VK_TRUE,
+        .front = stencil_front,
+        .back = stencil_back,
+    };
+    vk::PipelineMultisampleStateCreateInfo band_multisample{
+        .rasterizationSamples = vk::SampleCountFlagBits::e1,
+    };
+    // Nearest-edge-wins within each draw (order-independent):
+    // outer MAXes over the 0 background (nearest edge = highest
+    // cov), inner MINs into the 1 interior (nearest edge = lowest
+    // cov). Single-quad pixels are unaffected (MAX(0,cov) = cov,
+    // MIN(1,cov) = cov). Factors are One/One per the min_blend
+    // precedent (ignored for MIN/MAX ops).
+    vk::PipelineColorBlendAttachmentState band_blend_attachment{
+        .blendEnable = VK_TRUE,
+        .srcColorBlendFactor = vk::BlendFactor::eOne,
+        .dstColorBlendFactor = vk::BlendFactor::eOne,
+        .colorBlendOp = blend_op,
+        .srcAlphaBlendFactor = vk::BlendFactor::eOne,
+        .dstAlphaBlendFactor = vk::BlendFactor::eOne,
+        .alphaBlendOp = blend_op,
+        .colorWriteMask = vk::ColorComponentFlagBits::eR | vk::ColorComponentFlagBits::eG |
+                          vk::ColorComponentFlagBits::eB | vk::ColorComponentFlagBits::eA,
+    };
+    vk::PipelineColorBlendStateCreateInfo band_blend{
+        .attachmentCount = 1,
+        .pAttachments = &band_blend_attachment,
+    };
+    vk::DynamicState band_dynamics[2] = {vk::DynamicState::eViewport, vk::DynamicState::eScissor};
+    vk::PipelineDynamicStateCreateInfo band_dynamic{
+        .dynamicStateCount = 2,
+        .pDynamicStates = band_dynamics,
+    };
+    vk::GraphicsPipelineCreateInfo band_pipe_info{
+        .stageCount = 2,
+        .pStages = stages,
+        .pVertexInputState = &band_vertex_input,
+        .pInputAssemblyState = &band_input_assembly,
+        .pViewportState = &band_viewport_state,
+        .pRasterizationState = &band_rasterization,
+        .pMultisampleState = &band_multisample,
+        .pDepthStencilState = &band_depth,
+        .pColorBlendState = &band_blend,
+        .pDynamicState = &band_dynamic,
+        .layout = *band_layout,
+        .renderPass = *rp,
+    };
+    return vk::raii::Pipeline(device, *pipe_cache, band_pipe_info);
+  };
+  // Outer (background only): stencil == 0, MAX (nearest edge wins).
+  band_r8_outer_pipeline = make_band_pipe(band_r8_depth_rp, band_stages, 0xFF, 0, vk::BlendOp::eMax);
+  // Inner (own surface only): stencil == 1 + front-triangle clip in
+  // the fragment (2+ = overlap interior, binary kept), MIN (nearest
+  // edge wins). No depth test, no bias — exact.
+  band_r8_inner_pipeline = make_band_pipe(band_r8_depth_rp, band_inner_stages, 0xFF, 1, vk::BlendOp::eMin);
+  spdlog::info("feather silhouette band pipes built (explicit loop, stencil outer-MAX + triangle-clip inner-MIN)");
 }
 
-void feather_mask_renderer::set_mesh(const std::string & key, const passthrough_mesh::triangle_soup & soup)
-{
-	if (soup.indices.empty() or soup.vertices.empty())
-	{
-		remove_mesh(key);
-		return;
-	}
+void feather_mask_renderer::set_mesh(const std::string& key, const passthrough_mesh::triangle_soup& soup) {
+  if (soup.indices.empty() or soup.vertices.empty()) {
+    remove_mesh(key);
+    return;
+  }
 
-	// Rare path (map change): make sure no in-flight frame still reads the
-	// old buffers before replacing them.
-	device.waitIdle();
+  // Rare path (map change): make sure no in-flight frame still reads the
+  // old buffers before replacing them.
+  device.waitIdle();
 
-	mesh_buffers & mesh = meshes[key];
-	vk::DeviceSize vertex_bytes = soup.vertices.size() * sizeof(XrVector3f);
-	vk::DeviceSize index_bytes = soup.indices.size() * sizeof(uint32_t);
-	vk::DeviceSize total = vertex_bytes + index_bytes;
+  mesh_buffers& mesh = meshes[key];
+  vk::DeviceSize vertex_bytes = soup.vertices.size() * sizeof(XrVector3f);
+  vk::DeviceSize index_bytes = soup.indices.size() * sizeof(uint32_t);
+  vk::DeviceSize total = vertex_bytes + index_bytes;
 
-	// waitIdle'd above: fresh VMA allocations replace the old buffers
-	// outright (swap-assign destroys the prior entry after the swap —
-	// safe, no in-flight frame reads them).
-	mesh.staging_buffer = buffer_allocation{
-	        device,
-	        vk::BufferCreateInfo{
-	                .size = total,
-	                .usage = vk::BufferUsageFlagBits::eTransferSrc,
-	                .sharingMode = vk::SharingMode::eExclusive,
-	        },
-	        VmaAllocationCreateInfo{
-	                .flags = VMA_ALLOCATION_CREATE_HOST_ACCESS_SEQUENTIAL_WRITE_BIT,
-	                .usage = VMA_MEMORY_USAGE_AUTO,
-	        },
-	};
-	void * mapped = mesh.staging_buffer.map();
-	std::memcpy(mapped, soup.vertices.data(), vertex_bytes);
-	std::memcpy((char *)mapped + vertex_bytes, soup.indices.data(), index_bytes);
-	mesh.staging_buffer.unmap();
+  // waitIdle'd above: fresh VMA allocations replace the old buffers
+  // outright (swap-assign destroys the prior entry after the swap —
+  // safe, no in-flight frame reads them).
+  mesh.staging_buffer = buffer_allocation{
+      device,
+      vk::BufferCreateInfo{
+          .size = total,
+          .usage = vk::BufferUsageFlagBits::eTransferSrc,
+          .sharingMode = vk::SharingMode::eExclusive,
+      },
+      VmaAllocationCreateInfo{
+          .flags = VMA_ALLOCATION_CREATE_HOST_ACCESS_SEQUENTIAL_WRITE_BIT,
+          .usage = VMA_MEMORY_USAGE_AUTO,
+      },
+  };
+  void* mapped = mesh.staging_buffer.map();
+  std::memcpy(mapped, soup.vertices.data(), vertex_bytes);
+  std::memcpy((char*)mapped + vertex_bytes, soup.indices.data(), index_bytes);
+  mesh.staging_buffer.unmap();
 
-	mesh.vertex_buffer = buffer_allocation{
-	        device,
-	        vk::BufferCreateInfo{
-	                .size = vertex_bytes,
-	                .usage = vk::BufferUsageFlagBits::eVertexBuffer | vk::BufferUsageFlagBits::eTransferDst,
-	                .sharingMode = vk::SharingMode::eExclusive,
-	        },
-	        VmaAllocationCreateInfo{
-	                .usage = VMA_MEMORY_USAGE_AUTO,
-	        },
-	};
-	mesh.index_buffer = buffer_allocation{
-	        device,
-	        vk::BufferCreateInfo{
-	                .size = index_bytes,
-	                .usage = vk::BufferUsageFlagBits::eIndexBuffer | vk::BufferUsageFlagBits::eTransferDst,
-	                .sharingMode = vk::SharingMode::eExclusive,
-	        },
-	        VmaAllocationCreateInfo{
-	                .usage = VMA_MEMORY_USAGE_AUTO,
-	        },
-	};
-	mesh.pending_upload = {vertex_bytes, index_bytes};
-	mesh.index_count = (uint32_t)soup.indices.size();
-	// Explicit silhouette loop: position-keyed edge map from the
-	// post-closure soup (map-change only, same waitIdle cover).
-	// Inline positions, no storage buffers; empty soup clears.
-	{
-		auto [bedges, bstats] = passthrough_mesh::build_silhouette_edges(soup);
-		vk::DeviceSize edge_bytes = bedges.size() * sizeof(passthrough_mesh::silhouette_edge);
-		if (edge_bytes == 0)
-		{
-			mesh.edge_count = 0;
-			mesh.edge_pending_upload.reset();
-			mesh.edge_buffer = buffer_allocation{};
-			mesh.edge_staging_buffer = buffer_allocation{};
-		}
-		else
-		{
-			mesh.edge_staging_buffer = buffer_allocation{
-			        device,
-			        vk::BufferCreateInfo{
-			                .size = edge_bytes,
-			                .usage = vk::BufferUsageFlagBits::eTransferSrc,
-			                .sharingMode = vk::SharingMode::eExclusive,
-			        },
-			        VmaAllocationCreateInfo{
-			                .flags = VMA_ALLOCATION_CREATE_HOST_ACCESS_SEQUENTIAL_WRITE_BIT,
-			                .usage = VMA_MEMORY_USAGE_AUTO,
-			        },
-			};
-			void * edge_mapped = mesh.edge_staging_buffer.map();
-			std::memcpy(edge_mapped, bedges.data(), edge_bytes);
-			mesh.edge_staging_buffer.unmap();
-			mesh.edge_buffer = buffer_allocation{
-			        device,
-			        vk::BufferCreateInfo{
-			                .size = edge_bytes,
-			                .usage = vk::BufferUsageFlagBits::eVertexBuffer | vk::BufferUsageFlagBits::eTransferDst,
-			                .sharingMode = vk::SharingMode::eExclusive,
-			        },
-			        VmaAllocationCreateInfo{
-			                .usage = VMA_MEMORY_USAGE_AUTO,
-			        },
-			};
-			mesh.edge_pending_upload = edge_bytes;
-			mesh.edge_count = (uint32_t)bedges.size();
-			spdlog::info("feather silhouette loop: {} edges ({} boundary, {} non-manifold, {} inconsistent) for {}",
-			             bstats.edges, bstats.boundary, bstats.non_manifold, bstats.inconsistent, key);
-		}
-	}
-	// Model-space bounds for the stream-side frustum skip (upload-time
-	// only; per-frame tests transform the 8 corners by the draw MVP).
-	glm::vec3 lo{soup.vertices[0].x, soup.vertices[0].y, soup.vertices[0].z};
-	glm::vec3 hi = lo;
-	for (const auto & v: soup.vertices)
-	{
-		lo = glm::min(lo, glm::vec3(v.x, v.y, v.z));
-		hi = glm::max(hi, glm::vec3(v.x, v.y, v.z));
-	}
-	mesh.aabb_min = lo;
-	mesh.aabb_max = hi;
+  mesh.vertex_buffer = buffer_allocation{
+      device,
+      vk::BufferCreateInfo{
+          .size = vertex_bytes,
+          .usage = vk::BufferUsageFlagBits::eVertexBuffer | vk::BufferUsageFlagBits::eTransferDst,
+          .sharingMode = vk::SharingMode::eExclusive,
+      },
+      VmaAllocationCreateInfo{
+          .usage = VMA_MEMORY_USAGE_AUTO,
+      },
+  };
+  mesh.index_buffer = buffer_allocation{
+      device,
+      vk::BufferCreateInfo{
+          .size = index_bytes,
+          .usage = vk::BufferUsageFlagBits::eIndexBuffer | vk::BufferUsageFlagBits::eTransferDst,
+          .sharingMode = vk::SharingMode::eExclusive,
+      },
+      VmaAllocationCreateInfo{
+          .usage = VMA_MEMORY_USAGE_AUTO,
+      },
+  };
+  mesh.pending_upload = {vertex_bytes, index_bytes};
+  mesh.index_count = (uint32_t)soup.indices.size();
+  // Explicit silhouette loop: position-keyed edge map from the
+  // post-closure soup (map-change only, same waitIdle cover).
+  // Inline positions, no storage buffers; empty soup clears.
+  {
+    auto [bedges, bstats] = passthrough_mesh::build_silhouette_edges(soup);
+    vk::DeviceSize edge_bytes = bedges.size() * sizeof(passthrough_mesh::silhouette_edge);
+    if (edge_bytes == 0) {
+      mesh.edge_count = 0;
+      mesh.edge_pending_upload.reset();
+      mesh.edge_buffer = buffer_allocation{};
+      mesh.edge_staging_buffer = buffer_allocation{};
+    } else {
+      mesh.edge_staging_buffer = buffer_allocation{
+          device,
+          vk::BufferCreateInfo{
+              .size = edge_bytes,
+              .usage = vk::BufferUsageFlagBits::eTransferSrc,
+              .sharingMode = vk::SharingMode::eExclusive,
+          },
+          VmaAllocationCreateInfo{
+              .flags = VMA_ALLOCATION_CREATE_HOST_ACCESS_SEQUENTIAL_WRITE_BIT,
+              .usage = VMA_MEMORY_USAGE_AUTO,
+          },
+      };
+      void* edge_mapped = mesh.edge_staging_buffer.map();
+      std::memcpy(edge_mapped, bedges.data(), edge_bytes);
+      mesh.edge_staging_buffer.unmap();
+      mesh.edge_buffer = buffer_allocation{
+          device,
+          vk::BufferCreateInfo{
+              .size = edge_bytes,
+              .usage = vk::BufferUsageFlagBits::eVertexBuffer | vk::BufferUsageFlagBits::eTransferDst,
+              .sharingMode = vk::SharingMode::eExclusive,
+          },
+          VmaAllocationCreateInfo{
+              .usage = VMA_MEMORY_USAGE_AUTO,
+          },
+      };
+      mesh.edge_pending_upload = edge_bytes;
+      mesh.edge_count = (uint32_t)bedges.size();
+      spdlog::info("feather silhouette loop: {} edges ({} boundary, {} non-manifold, {} inconsistent) for {}",
+                   bstats.edges, bstats.boundary, bstats.non_manifold, bstats.inconsistent, key);
+    }
+  }
+  // Model-space bounds for the stream-side frustum skip (upload-time
+  // only; per-frame tests transform the 8 corners by the draw MVP).
+  glm::vec3 lo{soup.vertices[0].x, soup.vertices[0].y, soup.vertices[0].z};
+  glm::vec3 hi = lo;
+  for (const auto& v : soup.vertices) {
+    lo = glm::min(lo, glm::vec3(v.x, v.y, v.z));
+    hi = glm::max(hi, glm::vec3(v.x, v.y, v.z));
+  }
+  mesh.aabb_min = lo;
+  mesh.aabb_max = hi;
 }
 
-std::optional<std::pair<glm::vec3, glm::vec3>> feather_mask_renderer::mesh_bounds(const std::string & key) const
-{
-	auto it = meshes.find(key);
-	if (it == meshes.end())
-		return std::nullopt;
-	return std::make_pair(it->second.aabb_min, it->second.aabb_max);
+std::optional<std::pair<glm::vec3, glm::vec3>> feather_mask_renderer::mesh_bounds(const std::string& key) const {
+  auto it = meshes.find(key);
+  if (it == meshes.end())
+    return std::nullopt;
+  return std::make_pair(it->second.aabb_min, it->second.aabb_max);
 }
 
-void feather_mask_renderer::remove_mesh(const std::string & key)
-{
-	auto it = meshes.find(key);
-	if (it == meshes.end())
-		return;
-	// Same in-flight hazard as replace.
-	device.waitIdle();
-	meshes.erase(it);
+void feather_mask_renderer::remove_mesh(const std::string& key) {
+  auto it = meshes.find(key);
+  if (it == meshes.end())
+    return;
+  // Same in-flight hazard as replace.
+  device.waitIdle();
+  meshes.erase(it);
 }
 
-vk::ImageView feather_mask_renderer::submitted_view_array(vk::Image image) const
-{
-	// The array view is built unconditionally with every targets
-	// entry (and every hidden entry), so map presence alone proves
-	// the view is live.
-	if (auto it = targets.find(image); it != targets.end())
-		return *it->second.view_array;
-	if (auto ht = hidden_targets.find(image); ht != hidden_targets.end())
-		return *ht->second.view_array;
-	return vk::ImageView{};
+vk::ImageView feather_mask_renderer::submitted_view_array(vk::Image image) const {
+  // The array view is built unconditionally with every targets
+  // entry (and every hidden entry), so map presence alone proves
+  // the view is live.
+  if (auto it = targets.find(image); it != targets.end())
+    return *it->second.view_array;
+  if (auto ht = hidden_targets.find(image); ht != hidden_targets.end())
+    return *ht->second.view_array;
+  return vk::ImageView{};
 }
 
-feather_mask_renderer::depth_entry feather_mask_renderer::make_depth_entry(vk::Extent2D e)
-{
-	depth_entry entry;
-	vk::ImageCreateInfo image_info{
-	        .imageType = vk::ImageType::e2D,
-	        .format = depth_format,
-	        .extent = {e.width, e.height, 1},
-	        .mipLevels = 1,
-	        .arrayLayers = 2,
-	        .samples = vk::SampleCountFlagBits::e1,
-	        .tiling = vk::ImageTiling::eOptimal,
-	        .usage = vk::ImageUsageFlagBits::eDepthStencilAttachment,
-	        .sharingMode = vk::SharingMode::eExclusive,
-	        .initialLayout = vk::ImageLayout::eUndefined,
-	};
-	entry.image = image_allocation{
-	        device,
-	        image_info,
-	        VmaAllocationCreateInfo{
-	                .usage = VMA_MEMORY_USAGE_AUTO,
-	        },
-	        "feather output depth",
-	};
-	return entry;
+feather_mask_renderer::depth_entry feather_mask_renderer::make_depth_entry(vk::Extent2D e) {
+  depth_entry entry;
+  vk::ImageCreateInfo image_info{
+      .imageType = vk::ImageType::e2D,
+      .format = depth_format,
+      .extent = {e.width, e.height, 1},
+      .mipLevels = 1,
+      .arrayLayers = 2,
+      .samples = vk::SampleCountFlagBits::e1,
+      .tiling = vk::ImageTiling::eOptimal,
+      .usage = vk::ImageUsageFlagBits::eDepthStencilAttachment,
+      .sharingMode = vk::SharingMode::eExclusive,
+      .initialLayout = vk::ImageLayout::eUndefined,
+  };
+  entry.image = image_allocation{
+      device,
+      image_info,
+      VmaAllocationCreateInfo{
+          .usage = VMA_MEMORY_USAGE_AUTO,
+      },
+      "feather output depth",
+  };
+  return entry;
 }
 
 // Feather-owned hidden proximity field (P4: one proximity raster per frame).
 // (Re)created here in the waitIdle'd scene prewarm on extent change;
 // the mask record below renders into it.
-bool feather_mask_renderer::ensure_hidden_field(vk::Extent2D extent)
-{
-	if (hidden_sphere_extent_.width == extent.width and hidden_sphere_extent_.height == extent.height and
-	    hidden_sphere_extent_.width != 0)
-		return false;
-	// Rare path (first hidden frame, video resize): nothing outstanding
-	// (acquire + release pair within one frame, always paired below).
-	device.waitIdle();
-	hidden_sphere_depth_ = image_allocation{
-	        device,
-	        vk::ImageCreateInfo{
-	                .imageType = vk::ImageType::e2D,
-	                .format = depth_format,
-	                .extent = {extent.width, extent.height, 1},
-	                .mipLevels = 1,
-	                .arrayLayers = 2,
-	                .samples = vk::SampleCountFlagBits::e1,
-	                .tiling = vk::ImageTiling::eOptimal,
-	                .usage = vk::ImageUsageFlagBits::eDepthStencilAttachment,
-	                .sharingMode = vk::SharingMode::eExclusive,
-	                .initialLayout = vk::ImageLayout::eUndefined,
-	        },
-	        VmaAllocationCreateInfo{
-	                .usage = VMA_MEMORY_USAGE_AUTO,
-	        },
-	        "hidden proximity sphere depth",
-	};
-	hidden_sphere_view_array_ = vk::raii::ImageView(device, vk::ImageViewCreateInfo{
-	        .image = (VkImage)hidden_sphere_depth_,
-	        .viewType = vk::ImageViewType::e2DArray,
-	        .format = depth_format,
-	        .subresourceRange = {
-	                .aspectMask = vk::ImageAspectFlagBits::eDepth,
-	                .baseMipLevel = 0,
-	                .levelCount = 1,
-	                .baseArrayLayer = 0,
-	                .layerCount = 2,
-	        },
-	});
-	hidden_sphere_extent_ = extent;
-	spdlog::info("Hidden proximity field: {}x{}", extent.width, extent.height);
-	return true;
+bool feather_mask_renderer::ensure_hidden_field(vk::Extent2D extent) {
+  if (hidden_sphere_extent_.width == extent.width and hidden_sphere_extent_.height == extent.height and
+      hidden_sphere_extent_.width != 0)
+    return false;
+  // Rare path (first hidden frame, video resize): nothing outstanding
+  // (acquire + release pair within one frame, always paired below).
+  device.waitIdle();
+  hidden_sphere_depth_ = image_allocation{
+      device,
+      vk::ImageCreateInfo{
+          .imageType = vk::ImageType::e2D,
+          .format = depth_format,
+          .extent = {extent.width, extent.height, 1},
+          .mipLevels = 1,
+          .arrayLayers = 2,
+          .samples = vk::SampleCountFlagBits::e1,
+          .tiling = vk::ImageTiling::eOptimal,
+          .usage = vk::ImageUsageFlagBits::eDepthStencilAttachment,
+          .sharingMode = vk::SharingMode::eExclusive,
+          .initialLayout = vk::ImageLayout::eUndefined,
+      },
+      VmaAllocationCreateInfo{
+          .usage = VMA_MEMORY_USAGE_AUTO,
+      },
+      "hidden proximity sphere depth",
+  };
+  hidden_sphere_view_array_ = vk::raii::ImageView(device, vk::ImageViewCreateInfo{
+                                                              .image = (VkImage)hidden_sphere_depth_,
+                                                              .viewType = vk::ImageViewType::e2DArray,
+                                                              .format = depth_format,
+                                                              .subresourceRange = {
+                                                                  .aspectMask = vk::ImageAspectFlagBits::eDepth,
+                                                                  .baseMipLevel = 0,
+                                                                  .levelCount = 1,
+                                                                  .baseArrayLayer = 0,
+                                                                  .layerCount = 2,
+                                                              },
+                                                          });
+  hidden_sphere_extent_ = extent;
+  spdlog::info("Hidden proximity field: {}x{}", extent.width, extent.height);
+  return true;
 }
 
-void feather_mask_renderer::ensure_hidden(vk::Image image, vk::Extent2D extent)
-{
-	assert(hidden_sphere_extent_.width == extent.width and hidden_sphere_extent_.height == extent.height);
+void feather_mask_renderer::ensure_hidden(vk::Image image, vk::Extent2D extent) {
+  assert(hidden_sphere_extent_.width == extent.width and hidden_sphere_extent_.height == extent.height);
 
-	if (not hidden_ready)
-	{
-		// Multiview silhouette pushes (132B MVP pair) exceed the
-		// 128-byte Vulkan minimum: Adreno 740 (Quest 3) provides 256B. Throw loudly
-		// here — not silently on device — when unsupported (see the
-		// silhouette_mv_push note above the ctor).
-		if (physical_device.getProperties().limits.maxPushConstantsSize < sizeof(silhouette_mv_push))
-			throw std::runtime_error("hidden multiview needs 132B push constants");
-		hidden_ready = true;
-		// Unit-sphere verts (shared proximity-depth generator).
-		auto sphere = passthrough_mesh::unit_sphere_positions();
-		hidden_sphere_vert_count = (uint32_t)sphere.size();
-		hidden_sphere_verts_ = buffer_allocation{
-		        device,
-		        vk::BufferCreateInfo{
-		                .size = sphere.size() * sizeof(XrVector3f),
-		                .usage = vk::BufferUsageFlagBits::eVertexBuffer,
-		        },
-		        VmaAllocationCreateInfo{
-		                .flags = VMA_ALLOCATION_CREATE_HOST_ACCESS_SEQUENTIAL_WRITE_BIT,
-		                .usage = VMA_MEMORY_USAGE_AUTO,
-		        },
-		        "hidden proximity sphere",
-		};
-		std::memcpy(hidden_sphere_verts_.map(), sphere.data(), sphere.size() * sizeof(XrVector3f));
-		hidden_sphere_verts_.unmap();
-		// Unit-cylinder verts (body column, same depth-only pipe).
-		auto cylinder = passthrough_mesh::unit_cylinder_positions();
-		hidden_cylinder_vert_count = (uint32_t)cylinder.size();
-		hidden_cylinder_verts_ = buffer_allocation{
-		        device,
-		        vk::BufferCreateInfo{
-		                .size = cylinder.size() * sizeof(XrVector3f),
-		                .usage = vk::BufferUsageFlagBits::eVertexBuffer,
-		        },
-		        VmaAllocationCreateInfo{
-		                .flags = VMA_ALLOCATION_CREATE_HOST_ACCESS_SEQUENTIAL_WRITE_BIT,
-		                .usage = VMA_MEMORY_USAGE_AUTO,
-		        },
-		        "hidden proximity cylinder",
-		};
-		std::memcpy(hidden_cylinder_verts_.map(), cylinder.data(), cylinder.size() * sizeof(XrVector3f));
-		hidden_cylinder_verts_.unmap();
+  if (not hidden_ready) {
+    // Multiview silhouette pushes (132B MVP pair) exceed the
+    // 128-byte Vulkan minimum: Adreno 740 (Quest 3) provides 256B. Throw loudly
+    // here — not silently on device — when unsupported (see the
+    // silhouette_mv_push note above the ctor).
+    if (physical_device.getProperties().limits.maxPushConstantsSize < sizeof(silhouette_mv_push))
+      throw std::runtime_error("hidden multiview needs 132B push constants");
+    hidden_ready = true;
+    // Unit-sphere verts (shared proximity-depth generator).
+    auto sphere = passthrough_mesh::unit_sphere_positions();
+    hidden_sphere_vert_count = (uint32_t)sphere.size();
+    hidden_sphere_verts_ = buffer_allocation{
+        device,
+        vk::BufferCreateInfo{
+            .size = sphere.size() * sizeof(XrVector3f),
+            .usage = vk::BufferUsageFlagBits::eVertexBuffer,
+        },
+        VmaAllocationCreateInfo{
+            .flags = VMA_ALLOCATION_CREATE_HOST_ACCESS_SEQUENTIAL_WRITE_BIT,
+            .usage = VMA_MEMORY_USAGE_AUTO,
+        },
+        "hidden proximity sphere",
+    };
+    std::memcpy(hidden_sphere_verts_.map(), sphere.data(), sphere.size() * sizeof(XrVector3f));
+    hidden_sphere_verts_.unmap();
+    // Unit-cylinder verts (body column, same depth-only pipe).
+    auto cylinder = passthrough_mesh::unit_cylinder_positions();
+    hidden_cylinder_vert_count = (uint32_t)cylinder.size();
+    hidden_cylinder_verts_ = buffer_allocation{
+        device,
+        vk::BufferCreateInfo{
+            .size = cylinder.size() * sizeof(XrVector3f),
+            .usage = vk::BufferUsageFlagBits::eVertexBuffer,
+        },
+        VmaAllocationCreateInfo{
+            .flags = VMA_ALLOCATION_CREATE_HOST_ACCESS_SEQUENTIAL_WRITE_BIT,
+            .usage = VMA_MEMORY_USAGE_AUTO,
+        },
+        "hidden proximity cylinder",
+    };
+    std::memcpy(hidden_cylinder_verts_.map(), cylinder.data(), cylinder.size() * sizeof(XrVector3f));
+    hidden_cylinder_verts_.unmap();
 
-		// Sphere depth-only RP: CLEAR near (1.0) / STORE, ends in the
-		// attachment layout for the silhouette pass below.
-		vk::AttachmentDescription sphere_att{
-		        .format = depth_format,
-		        .samples = vk::SampleCountFlagBits::e1,
-		        .loadOp = vk::AttachmentLoadOp::eClear,
-		        .storeOp = vk::AttachmentStoreOp::eStore,
-		        .stencilLoadOp = vk::AttachmentLoadOp::eDontCare,
-		        .stencilStoreOp = vk::AttachmentStoreOp::eDontCare,
-		        .initialLayout = vk::ImageLayout::eUndefined,
-		        .finalLayout = vk::ImageLayout::eDepthStencilAttachmentOptimal,
-		};
-		vk::AttachmentReference sphere_ref{
-		        .attachment = 0,
-		        .layout = vk::ImageLayout::eDepthStencilAttachmentOptimal,
-		};
-		vk::SubpassDescription sphere_sub{
-		        .pipelineBindPoint = vk::PipelineBindPoint::eGraphics,
-		        .pDepthStencilAttachment = &sphere_ref,
-		};
-		uint32_t hmv_view_mask = 0b11, hmv_corr_mask = 0b11;
-		vk::RenderPassMultiviewCreateInfo hmv_rp_info{
-		        .subpassCount = 1,
-		        .pViewMasks = &hmv_view_mask,
-		        .correlationMaskCount = 1,
-		        .pCorrelationMasks = &hmv_corr_mask,
-		};
-		hidden_sphere_rp = vk::raii::RenderPass(device, vk::RenderPassCreateInfo{
-		                                                          .pNext = &hmv_rp_info,
-		                                                          .attachmentCount = 1,
-		                                                          .pAttachments = &sphere_att,
-		                                                          .subpassCount = 1,
-		                                                          .pSubpasses = &sphere_sub,
-		                                                  });
-		// Silhouette RP: color CLEAR/STORE/OPTIMAL (submitted image, nothing
-		// app-side re-reads it — keeps UBWC live) + proximity depth LOAD
-		// (written by the pass above), DONT_CARE store.
-		vk::AttachmentDescription hidden_atts[2] = {
-		        vk::AttachmentDescription{
-		                .format = format,
-		                .samples = vk::SampleCountFlagBits::e1,
-		                .loadOp = vk::AttachmentLoadOp::eClear,
-		                .storeOp = vk::AttachmentStoreOp::eStore,
-		                .initialLayout = vk::ImageLayout::eUndefined,
-		                .finalLayout = vk::ImageLayout::eColorAttachmentOptimal,
-		        },
-		        vk::AttachmentDescription{
-		                .format = depth_format,
-		                .samples = vk::SampleCountFlagBits::e1,
-		                .loadOp = vk::AttachmentLoadOp::eLoad,
-		                .storeOp = vk::AttachmentStoreOp::eDontCare,
-		                .stencilLoadOp = vk::AttachmentLoadOp::eDontCare,
-		                .stencilStoreOp = vk::AttachmentStoreOp::eDontCare,
-		                .initialLayout = vk::ImageLayout::eDepthStencilAttachmentOptimal,
-		                .finalLayout = vk::ImageLayout::eDepthStencilAttachmentOptimal,
-		        },
-		};
-		vk::AttachmentReference hidden_color_ref{
-		        .attachment = 0,
-		        .layout = vk::ImageLayout::eColorAttachmentOptimal,
-		};
-		vk::AttachmentReference hidden_depth_ref{
-		        .attachment = 1,
-		        .layout = vk::ImageLayout::eDepthStencilAttachmentOptimal,
-		};
-		vk::SubpassDescription hidden_sub{
-		        .pipelineBindPoint = vk::PipelineBindPoint::eGraphics,
-		        .colorAttachmentCount = 1,
-		        .pColorAttachments = &hidden_color_ref,
-		        .pDepthStencilAttachment = &hidden_depth_ref,
-		};
-		hidden_color_rp = vk::raii::RenderPass(device, vk::RenderPassCreateInfo{
-		                                                         .pNext = &hmv_rp_info,
-		                                                         .attachmentCount = 2,
-		                                                         .pAttachments = hidden_atts,
-		                                                         .subpassCount = 1,
-		                                                         .pSubpasses = &hidden_sub,
-		                                                 });
+    // Sphere depth-only RP: CLEAR near (1.0) / STORE, ends in the
+    // attachment layout for the silhouette pass below.
+    vk::AttachmentDescription sphere_att{
+        .format = depth_format,
+        .samples = vk::SampleCountFlagBits::e1,
+        .loadOp = vk::AttachmentLoadOp::eClear,
+        .storeOp = vk::AttachmentStoreOp::eStore,
+        .stencilLoadOp = vk::AttachmentLoadOp::eDontCare,
+        .stencilStoreOp = vk::AttachmentStoreOp::eDontCare,
+        .initialLayout = vk::ImageLayout::eUndefined,
+        .finalLayout = vk::ImageLayout::eDepthStencilAttachmentOptimal,
+    };
+    vk::AttachmentReference sphere_ref{
+        .attachment = 0,
+        .layout = vk::ImageLayout::eDepthStencilAttachmentOptimal,
+    };
+    vk::SubpassDescription sphere_sub{
+        .pipelineBindPoint = vk::PipelineBindPoint::eGraphics,
+        .pDepthStencilAttachment = &sphere_ref,
+    };
+    uint32_t hmv_view_mask = 0b11, hmv_corr_mask = 0b11;
+    vk::RenderPassMultiviewCreateInfo hmv_rp_info{
+        .subpassCount = 1,
+        .pViewMasks = &hmv_view_mask,
+        .correlationMaskCount = 1,
+        .pCorrelationMasks = &hmv_corr_mask,
+    };
+    hidden_sphere_rp = vk::raii::RenderPass(device, vk::RenderPassCreateInfo{
+                                                        .pNext = &hmv_rp_info,
+                                                        .attachmentCount = 1,
+                                                        .pAttachments = &sphere_att,
+                                                        .subpassCount = 1,
+                                                        .pSubpasses = &sphere_sub,
+                                                    });
+    // Silhouette RP: color CLEAR/STORE/OPTIMAL (submitted image, nothing
+    // app-side re-reads it — keeps UBWC live) + proximity depth LOAD
+    // (written by the pass above), DONT_CARE store.
+    vk::AttachmentDescription hidden_atts[2] = {
+        vk::AttachmentDescription{
+            .format = format,
+            .samples = vk::SampleCountFlagBits::e1,
+            .loadOp = vk::AttachmentLoadOp::eClear,
+            .storeOp = vk::AttachmentStoreOp::eStore,
+            .initialLayout = vk::ImageLayout::eUndefined,
+            .finalLayout = vk::ImageLayout::eColorAttachmentOptimal,
+        },
+        vk::AttachmentDescription{
+            .format = depth_format,
+            .samples = vk::SampleCountFlagBits::e1,
+            .loadOp = vk::AttachmentLoadOp::eLoad,
+            .storeOp = vk::AttachmentStoreOp::eDontCare,
+            .stencilLoadOp = vk::AttachmentLoadOp::eDontCare,
+            .stencilStoreOp = vk::AttachmentStoreOp::eDontCare,
+            .initialLayout = vk::ImageLayout::eDepthStencilAttachmentOptimal,
+            .finalLayout = vk::ImageLayout::eDepthStencilAttachmentOptimal,
+        },
+    };
+    vk::AttachmentReference hidden_color_ref{
+        .attachment = 0,
+        .layout = vk::ImageLayout::eColorAttachmentOptimal,
+    };
+    vk::AttachmentReference hidden_depth_ref{
+        .attachment = 1,
+        .layout = vk::ImageLayout::eDepthStencilAttachmentOptimal,
+    };
+    vk::SubpassDescription hidden_sub{
+        .pipelineBindPoint = vk::PipelineBindPoint::eGraphics,
+        .colorAttachmentCount = 1,
+        .pColorAttachments = &hidden_color_ref,
+        .pDepthStencilAttachment = &hidden_depth_ref,
+    };
+    hidden_color_rp = vk::raii::RenderPass(device, vk::RenderPassCreateInfo{
+                                                       .pNext = &hmv_rp_info,
+                                                       .attachmentCount = 2,
+                                                       .pAttachments = hidden_atts,
+                                                       .subpassCount = 1,
+                                                       .pSubpasses = &hidden_sub,
+                                                   });
 
-		// Multiview twins of the mask modules (mask_mv.vert/frag, 132B
-		// prefix of silhouette_mv_layout): same raster state as the cutout raster plus
-		// the proximity depth test.
-		auto hvert = load_shader(device, "mask_mv.vert");
-		auto hfrag = load_shader(device, "mask_mv.frag");
-		// Empty fragment: the proximity pipe is depth-only (no color
-		// attachment, color writes off).
-		auto hempty = load_shader(device, "empty.frag");
-		vk::PipelineShaderStageCreateInfo hstages[2] = {
-		        {
-		                .stage = vk::ShaderStageFlagBits::eVertex,
-		                .module = **hvert,
-		                .pName = "main",
-		        },
-		        {
-		                .stage = vk::ShaderStageFlagBits::eFragment,
-		                .module = **hfrag,
-		                .pName = "main",
-		        },
-		};
-		vk::PipelineShaderStageCreateInfo hfill_stages[2] = {
-		        {
-		                .stage = vk::ShaderStageFlagBits::eVertex,
-		                .module = **hvert,
-		                .pName = "main",
-		        },
-		        {
-		                .stage = vk::ShaderStageFlagBits::eFragment,
-		                .module = **hempty,
-		                .pName = "main",
-		        },
-		};
-		// vec3 positions, shared by mesh verts and proximity verts.
-		vk::VertexInputBindingDescription hbinding{
-		        .binding = 0,
-		        .stride = sizeof(float) * 3,
-		        .inputRate = vk::VertexInputRate::eVertex,
-		};
-		vk::VertexInputAttributeDescription hattribute{
-		        .location = 0,
-		        .binding = 0,
-		        .format = vk::Format::eR32G32B32Sfloat,
-		        .offset = 0,
-		};
-		vk::PipelineVertexInputStateCreateInfo hvertex_input{
-		        .vertexBindingDescriptionCount = 1,
-		        .pVertexBindingDescriptions = &hbinding,
-		        .vertexAttributeDescriptionCount = 1,
-		        .pVertexAttributeDescriptions = &hattribute,
-		};
-		vk::PipelineInputAssemblyStateCreateInfo hinput_assembly{
-		        .topology = vk::PrimitiveTopology::eTriangleList,
-		};
-		vk::PipelineViewportStateCreateInfo hviewport_state{
-		        .viewportCount = 1,
-		        .scissorCount = 1,
-		};
-		vk::PipelineMultisampleStateCreateInfo hmultisample{
-		        .rasterizationSamples = vk::SampleCountFlagBits::e1,
-		};
-		vk::DynamicState hdynamics[2] = {vk::DynamicState::eViewport, vk::DynamicState::eScissor};
-		vk::PipelineDynamicStateCreateInfo hdynamic{
-		        .dynamicStateCount = 2,
-		        .pDynamicStates = hdynamics,
-		};
-		// Sphere fill: cull-front keeps the inside/exit wall from any
-		// viewpoint; LESS min-accumulates the furthest exit across
-		// spheres (sound over-approximation — see record_hidden).
-		vk::PipelineRasterizationStateCreateInfo hsphere_raster{
-		        .polygonMode = vk::PolygonMode::eFill,
-		        .cullMode = vk::CullModeFlagBits::eFront,
-		        .frontFace = vk::FrontFace::eCounterClockwise,
-		        .lineWidth = 1,
-		};
-		vk::PipelineDepthStencilStateCreateInfo hsphere_depth{
-		        .depthTestEnable = VK_TRUE,
-		        .depthWriteEnable = VK_TRUE,
-		        .depthCompareOp = vk::CompareOp::eLess,
-		};
-		// Reuse the ctor-built silhouette MV layout (identical 132B
-		// silhouette_mv_push range): one layout for all MV mask pipes.
-		hidden_sphere_pipe = vk::raii::Pipeline(device, *pipe_cache,
-		                                        vk::GraphicsPipelineCreateInfo{
-		                                                .stageCount = 2,
-		                                                .pStages = hfill_stages,
-		                                                .pVertexInputState = &hvertex_input,
-		                                                .pInputAssemblyState = &hinput_assembly,
-		                                                .pViewportState = &hviewport_state,
-		                                                .pRasterizationState = &hsphere_raster,
-		                                                .pMultisampleState = &hmultisample,
-		                                                .pDepthStencilState = &hsphere_depth,
-		                                                .pColorBlendState = nullptr,
-		                                                .pDynamicState = &hdynamic,
-		                                                .layout = *silhouette_mv_layout,
-		                                                .renderPass = *hidden_sphere_rp,
-		                                        });
-		// Silhouette: cutout raster state verbatim (cull-none, blend-off
-		// overwrite) plus the proximity test (GREATER, no depth write).
-		vk::PipelineRasterizationStateCreateInfo hsil_raster{
-		        .polygonMode = vk::PolygonMode::eFill,
-		        .cullMode = vk::CullModeFlagBits::eNone,
-		        .frontFace = vk::FrontFace::eCounterClockwise,
-		        .lineWidth = 1,
-		};
-		vk::PipelineDepthStencilStateCreateInfo hsil_depth{
-		        .depthTestEnable = VK_TRUE,
-		        .depthWriteEnable = VK_FALSE,
-		        .depthCompareOp = vk::CompareOp::eGreater,
-		};
-		vk::PipelineColorBlendAttachmentState hsil_blend_att{
-		        .blendEnable = VK_FALSE,
-		        .colorWriteMask = vk::ColorComponentFlagBits::eR | vk::ColorComponentFlagBits::eG |
-		                          vk::ColorComponentFlagBits::eB | vk::ColorComponentFlagBits::eA,
-		};
-		vk::PipelineColorBlendStateCreateInfo hsil_blend{
-		        .attachmentCount = 1,
-		        .pAttachments = &hsil_blend_att,
-		};
-		hidden_silhouette_pipe = vk::raii::Pipeline(device, *pipe_cache,
-		                                            vk::GraphicsPipelineCreateInfo{
-		                                                    .stageCount = 2,
-		                                                    .pStages = hstages,
-		                                                    .pVertexInputState = &hvertex_input,
-		                                                    .pInputAssemblyState = &hinput_assembly,
-		                                                    .pViewportState = &hviewport_state,
-		                                                    .pRasterizationState = &hsil_raster,
-		                                                    .pMultisampleState = &hmultisample,
-		                                                    .pDepthStencilState = &hsil_depth,
-		                                                    .pColorBlendState = &hsil_blend,
-		                                                    .pDynamicState = &hdynamic,
-		                                                    .layout = *silhouette_mv_layout,
-		                                                    .renderPass = *hidden_color_rp,
-		                                            });
-	}
+    // Multiview twins of the mask modules (mask_mv.vert/frag, 132B
+    // prefix of silhouette_mv_layout): same raster state as the cutout raster plus
+    // the proximity depth test.
+    auto hvert = load_shader(device, "mask_mv.vert");
+    auto hfrag = load_shader(device, "mask_mv.frag");
+    // Empty fragment: the proximity pipe is depth-only (no color
+    // attachment, color writes off).
+    auto hempty = load_shader(device, "empty.frag");
+    vk::PipelineShaderStageCreateInfo hstages[2] = {
+        {
+            .stage = vk::ShaderStageFlagBits::eVertex,
+            .module = **hvert,
+            .pName = "main",
+        },
+        {
+            .stage = vk::ShaderStageFlagBits::eFragment,
+            .module = **hfrag,
+            .pName = "main",
+        },
+    };
+    vk::PipelineShaderStageCreateInfo hfill_stages[2] = {
+        {
+            .stage = vk::ShaderStageFlagBits::eVertex,
+            .module = **hvert,
+            .pName = "main",
+        },
+        {
+            .stage = vk::ShaderStageFlagBits::eFragment,
+            .module = **hempty,
+            .pName = "main",
+        },
+    };
+    // vec3 positions, shared by mesh verts and proximity verts.
+    vk::VertexInputBindingDescription hbinding{
+        .binding = 0,
+        .stride = sizeof(float) * 3,
+        .inputRate = vk::VertexInputRate::eVertex,
+    };
+    vk::VertexInputAttributeDescription hattribute{
+        .location = 0,
+        .binding = 0,
+        .format = vk::Format::eR32G32B32Sfloat,
+        .offset = 0,
+    };
+    vk::PipelineVertexInputStateCreateInfo hvertex_input{
+        .vertexBindingDescriptionCount = 1,
+        .pVertexBindingDescriptions = &hbinding,
+        .vertexAttributeDescriptionCount = 1,
+        .pVertexAttributeDescriptions = &hattribute,
+    };
+    vk::PipelineInputAssemblyStateCreateInfo hinput_assembly{
+        .topology = vk::PrimitiveTopology::eTriangleList,
+    };
+    vk::PipelineViewportStateCreateInfo hviewport_state{
+        .viewportCount = 1,
+        .scissorCount = 1,
+    };
+    vk::PipelineMultisampleStateCreateInfo hmultisample{
+        .rasterizationSamples = vk::SampleCountFlagBits::e1,
+    };
+    vk::DynamicState hdynamics[2] = {vk::DynamicState::eViewport, vk::DynamicState::eScissor};
+    vk::PipelineDynamicStateCreateInfo hdynamic{
+        .dynamicStateCount = 2,
+        .pDynamicStates = hdynamics,
+    };
+    // Sphere fill: cull-front keeps the inside/exit wall from any
+    // viewpoint; LESS min-accumulates the furthest exit across
+    // spheres (sound over-approximation — see record_hidden).
+    vk::PipelineRasterizationStateCreateInfo hsphere_raster{
+        .polygonMode = vk::PolygonMode::eFill,
+        .cullMode = vk::CullModeFlagBits::eFront,
+        .frontFace = vk::FrontFace::eCounterClockwise,
+        .lineWidth = 1,
+    };
+    vk::PipelineDepthStencilStateCreateInfo hsphere_depth{
+        .depthTestEnable = VK_TRUE,
+        .depthWriteEnable = VK_TRUE,
+        .depthCompareOp = vk::CompareOp::eLess,
+    };
+    // Reuse the ctor-built silhouette MV layout (identical 132B
+    // silhouette_mv_push range): one layout for all MV mask pipes.
+    hidden_sphere_pipe = vk::raii::Pipeline(device, *pipe_cache,
+                                            vk::GraphicsPipelineCreateInfo{
+                                                .stageCount = 2,
+                                                .pStages = hfill_stages,
+                                                .pVertexInputState = &hvertex_input,
+                                                .pInputAssemblyState = &hinput_assembly,
+                                                .pViewportState = &hviewport_state,
+                                                .pRasterizationState = &hsphere_raster,
+                                                .pMultisampleState = &hmultisample,
+                                                .pDepthStencilState = &hsphere_depth,
+                                                .pColorBlendState = nullptr,
+                                                .pDynamicState = &hdynamic,
+                                                .layout = *silhouette_mv_layout,
+                                                .renderPass = *hidden_sphere_rp,
+                                            });
+    // Silhouette: cutout raster state verbatim (cull-none, blend-off
+    // overwrite) plus the proximity test (GREATER, no depth write).
+    vk::PipelineRasterizationStateCreateInfo hsil_raster{
+        .polygonMode = vk::PolygonMode::eFill,
+        .cullMode = vk::CullModeFlagBits::eNone,
+        .frontFace = vk::FrontFace::eCounterClockwise,
+        .lineWidth = 1,
+    };
+    vk::PipelineDepthStencilStateCreateInfo hsil_depth{
+        .depthTestEnable = VK_TRUE,
+        .depthWriteEnable = VK_FALSE,
+        .depthCompareOp = vk::CompareOp::eGreater,
+    };
+    vk::PipelineColorBlendAttachmentState hsil_blend_att{
+        .blendEnable = VK_FALSE,
+        .colorWriteMask = vk::ColorComponentFlagBits::eR | vk::ColorComponentFlagBits::eG |
+                          vk::ColorComponentFlagBits::eB | vk::ColorComponentFlagBits::eA,
+    };
+    vk::PipelineColorBlendStateCreateInfo hsil_blend{
+        .attachmentCount = 1,
+        .pAttachments = &hsil_blend_att,
+    };
+    hidden_silhouette_pipe = vk::raii::Pipeline(device, *pipe_cache,
+                                                vk::GraphicsPipelineCreateInfo{
+                                                    .stageCount = 2,
+                                                    .pStages = hstages,
+                                                    .pVertexInputState = &hvertex_input,
+                                                    .pInputAssemblyState = &hinput_assembly,
+                                                    .pViewportState = &hviewport_state,
+                                                    .pRasterizationState = &hsil_raster,
+                                                    .pMultisampleState = &hmultisample,
+                                                    .pDepthStencilState = &hsil_depth,
+                                                    .pColorBlendState = &hsil_blend,
+                                                    .pDynamicState = &hdynamic,
+                                                    .layout = *silhouette_mv_layout,
+                                                    .renderPass = *hidden_color_rp,
+                                                });
+  }
 
-	auto tit = hidden_targets.find(image);
-	if (tit == hidden_targets.end() or tit->second.extent.width != (int32_t)extent.width or
-	    tit->second.extent.height != (int32_t)extent.height)
-	{
-		hidden_frame_targets tgt;
-		tgt.extent = extent;
-		// One multiview target: array color view (both layers) +
-		// layers=1 framebuffers (view mask routes both eyes); one draw
-		// broadcasts to both eyes. The proximity
-		// framebuffer bakes the feather-owned proximity field ARRAY view
-		// (see ensure_hidden_field); reset_targets() on field rebuild.
-		// Extent agreement is the scene's job — one quarter-res for
-		// mask and proximity field.
-		vk::ImageViewCreateInfo iv_info{
-		        .image = image,
-		        .viewType = vk::ImageViewType::e2DArray,
-		        .format = format,
-		        .subresourceRange = {
-		                .aspectMask = vk::ImageAspectFlagBits::eColor,
-		                .baseMipLevel = 0,
-		                .levelCount = 1,
-		                .baseArrayLayer = 0,
-		                .layerCount = 2,
-		        },
-		};
-		tgt.view_array = vk::raii::ImageView(device, iv_info);
-		vk::ImageView color_view = *tgt.view_array;
-		vk::ImageView sphere_view = *hidden_sphere_view_array_;
-		vk::ImageView color_atts[2] = {color_view, sphere_view};
-		vk::FramebufferCreateInfo color_fb{
-		        .renderPass = *hidden_color_rp,
-		        .attachmentCount = 2,
-		        .pAttachments = color_atts,
-		        .width = extent.width,
-		        .height = extent.height,
-		        .layers = 1,
-		};
-		tgt.framebuffer = vk::raii::Framebuffer(device, color_fb);
-		vk::FramebufferCreateInfo sphere_fb{
-		        .renderPass = *hidden_sphere_rp,
-		        .attachmentCount = 1,
-		        .pAttachments = &sphere_view,
-		        .width = extent.width,
-		        .height = extent.height,
-		        .layers = 1,
-		};
-		tgt.sphere_framebuffer = vk::raii::Framebuffer(device, sphere_fb);
-		hidden_targets[image] = std::move(tgt);
-	}
+  auto tit = hidden_targets.find(image);
+  if (tit == hidden_targets.end() or tit->second.extent.width != (int32_t)extent.width or
+      tit->second.extent.height != (int32_t)extent.height) {
+    hidden_frame_targets tgt;
+    tgt.extent = extent;
+    // One multiview target: array color view (both layers) +
+    // layers=1 framebuffers (view mask routes both eyes); one draw
+    // broadcasts to both eyes. The proximity
+    // framebuffer bakes the feather-owned proximity field ARRAY view
+    // (see ensure_hidden_field); reset_targets() on field rebuild.
+    // Extent agreement is the scene's job — one quarter-res for
+    // mask and proximity field.
+    vk::ImageViewCreateInfo iv_info{
+        .image = image,
+        .viewType = vk::ImageViewType::e2DArray,
+        .format = format,
+        .subresourceRange = {
+            .aspectMask = vk::ImageAspectFlagBits::eColor,
+            .baseMipLevel = 0,
+            .levelCount = 1,
+            .baseArrayLayer = 0,
+            .layerCount = 2,
+        },
+    };
+    tgt.view_array = vk::raii::ImageView(device, iv_info);
+    vk::ImageView color_view = *tgt.view_array;
+    vk::ImageView sphere_view = *hidden_sphere_view_array_;
+    vk::ImageView color_atts[2] = {color_view, sphere_view};
+    vk::FramebufferCreateInfo color_fb{
+        .renderPass = *hidden_color_rp,
+        .attachmentCount = 2,
+        .pAttachments = color_atts,
+        .width = extent.width,
+        .height = extent.height,
+        .layers = 1,
+    };
+    tgt.framebuffer = vk::raii::Framebuffer(device, color_fb);
+    vk::FramebufferCreateInfo sphere_fb{
+        .renderPass = *hidden_sphere_rp,
+        .attachmentCount = 1,
+        .pAttachments = &sphere_view,
+        .width = extent.width,
+        .height = extent.height,
+        .layers = 1,
+    };
+    tgt.sphere_framebuffer = vk::raii::Framebuffer(device, sphere_fb);
+    hidden_targets[image] = std::move(tgt);
+  }
 }
 
-void feather_mask_renderer::record_hidden(vk::raii::CommandBuffer & cmd,
+void feather_mask_renderer::record_hidden(vk::raii::CommandBuffer& cmd,
                                           vk::Image image,
                                           vk::Extent2D extent,
-                                          const std::vector<hidden_draw> & draws,
-                                          const std::vector<std::array<glm::mat4, 2>> & spheres,
-                                          const std::vector<std::array<glm::mat4, 2>> & cylinders,
-                                          hidden_cpu * cpu_stats,
-                                          const std::array<vk::Extent2D, 2> & full_extents)
-{
-	hidden_cpu local{};
-	section_clock raster_clk(&local.raster_ms);
+                                          const std::vector<hidden_draw>& draws,
+                                          const std::vector<std::array<glm::mat4, 2>>& spheres,
+                                          const std::vector<std::array<glm::mat4, 2>>& cylinders,
+                                          hidden_cpu* cpu_stats,
+                                          const std::array<vk::Extent2D, 2>& full_extents) {
+  hidden_cpu local{};
+  section_clock raster_clk(&local.raster_ms);
 
-	for (auto & [key, mesh]: meshes)
-		flush_upload(cmd, mesh);
-	ensure_hidden(image, extent);
-	auto & tgt = hidden_targets[image];
-	VkImage sphere_image = (VkImage)hidden_sphere_depth_;
+  for (auto& [key, mesh] : meshes)
+    flush_upload(cmd, mesh);
+  ensure_hidden(image, extent);
+  auto& tgt = hidden_targets[image];
+  VkImage sphere_image = (VkImage)hidden_sphere_depth_;
 
-	// Multiview: one draw broadcasts to both layers (viewMask=both) — the
-	// two per-eye passes collapse into two begins total. Push carries both
-	// MVPs; each invocation selects its own eye (exact, no cross-eye
-	// leakage). Scissors are the both-eyes union (one scissor covers both
-	// views): superset-safe, skip only when both eyes degenerate.
-	vk::Viewport full_vp{
-	        .x = 0,
-	        .y = 0,
-	        .width = (float)extent.width,
-	        .height = (float)extent.height,
-	        .minDepth = 0,
-	        .maxDepth = 1,
-	};
-	vk::Rect2D full_sc{.offset = {0, 0}, .extent = extent};
-	// Both-eyes union of the containing-cube boxes for a proximity MVP
-	// pair (unit sphere or unit cylinder — both are inscribed in
-	// [-1,1]^3, so the cube corners stay a rigorous superset either
-	// way). Per eye: rigorous superset while every corner is in front
-	// (+2px pad, float-domain clamp — see the UB note below); any corner
-	// at/behind the camera forces fullscreen for that eye (the eye-inside
-	// case always has one; a clipped box there would under-reveal,
-	// fail-unsafe).
-	// Returns false only when both eyes degenerate (fully off-screen).
-	auto field_union = [&](const std::array<glm::mat4, 2> & s, vk::Rect2D & out) {
-		bool got = false;
-		int32_t ax0 = 0, ay0 = 0, ax1 = 0, ay1 = 0;
-		for (int eye = 0; eye < 2; ++eye)
-		{
-			bool eye_full = false;
-			float sx0 = 0, sy0 = 0, sx1 = 0, sy1 = 0;
-			bool eye_any = false;
-			for (int corner = 0; corner < 8 and not eye_full; ++corner)
-			{
-				glm::vec4 q4((corner & 1) ? 1.f : -1.f, (corner & 2) ? 1.f : -1.f,
-				               (corner & 4) ? 1.f : -1.f, 1);
-				glm::vec4 c = s[eye] * q4;
-				if (c.w <= 1e-6f)
-				{
-					eye_full = true;
-					break;
-				}
-				float px = (c.x / c.w * 0.5f + 0.5f) * (float)extent.width;
-				float py = (c.y / c.w * 0.5f + 0.5f) * (float)extent.height;
-				if (not eye_any)
-				{
-					sx0 = sx1 = px;
-					sy0 = sy1 = py;
-					eye_any = true;
-				}
-				else
-				{
-					sx0 = std::min(sx0, px);
-					sx1 = std::max(sx1, px);
-					sy0 = std::min(sy0, py);
-					sy1 = std::max(sy1, py);
-				}
-			}
-			if (eye_full)
-			{
-				out = full_sc;
-				return true;
-			}
-			if (not eye_any)
-				continue;
-			// Float-domain clamp first: radii are config-controlled with no
-			// upper bound, and an out-of-range float->int cast is UB that
-			// resolves (x86) to INT_MIN => wrongful skip => under-reveal
-			// (fail-unsafe). Clamped floats cast exactly.
-			float fx0 = std::min(std::max(sx0 - 2.f, 0.f), (float)extent.width);
-			float fy0 = std::min(std::max(sy0 - 2.f, 0.f), (float)extent.height);
-			float fx1 = std::min(std::max(sx1 + 2.f, 0.f), (float)extent.width);
-			float fy1 = std::min(std::max(sy1 + 2.f, 0.f), (float)extent.height);
-			int32_t ix0 = (int32_t)std::floor(fx0);
-			int32_t iy0 = (int32_t)std::floor(fy0);
-			int32_t ix1 = (int32_t)std::ceil(fx1);
-			int32_t iy1 = (int32_t)std::ceil(fy1);
-			if (ix1 <= ix0 or iy1 <= iy0)
-				continue;
-			if (not got)
-			{
-				ax0 = ix0;
-				ay0 = iy0;
-				ax1 = ix1;
-				ay1 = iy1;
-				got = true;
-			}
-			else
-			{
-				ax0 = std::min(ax0, ix0);
-				ay0 = std::min(ay0, iy0);
-				ax1 = std::max(ax1, ix1);
-				ay1 = std::max(ay1, iy1);
-			}
-		}
-		if (not got)
-			return false;
-		out = vk::Rect2D{.offset = {ax0, ay0}, .extent = {(uint32_t)(ax1 - ax0), (uint32_t)(ay1 - ay0)}};
-		return true;
-	};
-	// Both-eyes union of a silhouette draw's per-eye pixel boxes (same
-	// full-res bounds scaled into the mask extent +1px pad, clamped).
-	// Skip only when both eyes degenerate.
-	auto draw_union = [&](const hidden_draw & d, vk::Rect2D & out) {
-		bool got = false;
-		int32_t ax0 = 0, ay0 = 0, ax1 = 0, ay1 = 0;
-		for (int eye = 0; eye < 2; ++eye)
-		{
-			float msx = (float)extent.width / (float)full_extents[eye].width;
-			float msy = (float)extent.height / (float)full_extents[eye].height;
-			int32_t x0 = (int32_t)std::max(0.f, d.px[eye][0] * msx - 1.f);
-			int32_t y0 = (int32_t)std::max(0.f, d.px[eye][1] * msy - 1.f);
-			int32_t x1 = (int32_t)std::min((float)extent.width, d.px[eye][2] * msx + 1.f);
-			int32_t y1 = (int32_t)std::min((float)extent.height, d.px[eye][3] * msy + 1.f);
-			if (x1 <= x0 or y1 <= y0)
-				continue;
-			if (not got)
-			{
-				ax0 = x0;
-				ay0 = y0;
-				ax1 = x1;
-				ay1 = y1;
-				got = true;
-			}
-			else
-			{
-				ax0 = std::min(ax0, x0);
-				ay0 = std::min(ay0, y0);
-				ax1 = std::max(ax1, x1);
-				ay1 = std::max(ay1, y1);
-			}
-		}
-		if (not got)
-			return false;
-		out = vk::Rect2D{.offset = {ax0, ay0}, .extent = {(uint32_t)(ax1 - ax0), (uint32_t)(ay1 - ay0)}};
-		return true;
-	};
-	// RP1: proximity field (sphere/cylinder exits, LESS over a
-	// near-clear). One multiview begin over the layers=1 framebuffer
-	// (view mask routes both eyes).
-	vk::ClearValue sphere_clear{};
-	sphere_clear.depthStencil = vk::ClearDepthStencilValue{1.f, 0};
-	vk::RenderPassBeginInfo sphere_begin{
-	        .renderPass = *hidden_sphere_rp,
-	        .framebuffer = *tgt.sphere_framebuffer,
-	        .renderArea = {.offset = {0, 0}, .extent = extent},
-	        .clearValueCount = 1,
-	        .pClearValues = &sphere_clear,
-	};
-	cmd.beginRenderPass(sphere_begin, vk::SubpassContents::eInline);
-	cmd.setViewport(0, full_vp);
-	cmd.bindPipeline(vk::PipelineBindPoint::eGraphics, *hidden_sphere_pipe);
-	cmd.bindVertexBuffers(0, (vk::Buffer)hidden_sphere_verts_, (vk::DeviceSize)0);
-	for (const auto & s: spheres)
-	{
-		vk::Rect2D scissor;
-		if (not field_union(s, scissor))
-			continue;
-		cmd.setScissor(0, scissor);
-		cmd.pushConstants<silhouette_mv_push>(*silhouette_mv_layout, vk::ShaderStageFlagBits::eVertex | vk::ShaderStageFlagBits::eFragment, 0,
-		                                 silhouette_mv_push{.mvp = {{s[0], s[1]}}, .opacity = 1});
-		cmd.draw(hidden_sphere_vert_count, 1, 0, 0);
-	}
-	// Body columns: same pipe/push, cylinder verts (same vec3 layout).
-	cmd.bindVertexBuffers(0, (vk::Buffer)hidden_cylinder_verts_, (vk::DeviceSize)0);
-	for (const auto & c: cylinders)
-	{
-		vk::Rect2D scissor;
-		if (not field_union(c, scissor))
-			continue;
-		cmd.setScissor(0, scissor);
-		cmd.pushConstants<silhouette_mv_push>(*silhouette_mv_layout, vk::ShaderStageFlagBits::eVertex | vk::ShaderStageFlagBits::eFragment, 0,
-		                                 silhouette_mv_push{.mvp = {{c[0], c[1]}}, .opacity = 1});
-		cmd.draw(hidden_cylinder_vert_count, 1, 0, 0);
-	}
-	cmd.endRenderPass();
+  // Multiview: one draw broadcasts to both layers (viewMask=both) — the
+  // two per-eye passes collapse into two begins total. Push carries both
+  // MVPs; each invocation selects its own eye (exact, no cross-eye
+  // leakage). Scissors are the both-eyes union (one scissor covers both
+  // views): superset-safe, skip only when both eyes degenerate.
+  vk::Viewport full_vp{
+      .x = 0,
+      .y = 0,
+      .width = (float)extent.width,
+      .height = (float)extent.height,
+      .minDepth = 0,
+      .maxDepth = 1,
+  };
+  vk::Rect2D full_sc{.offset = {0, 0}, .extent = extent};
+  // Both-eyes union of the containing-cube boxes for a proximity MVP
+  // pair (unit sphere or unit cylinder — both are inscribed in
+  // [-1,1]^3, so the cube corners stay a rigorous superset either
+  // way). Per eye: rigorous superset while every corner is in front
+  // (+2px pad, float-domain clamp — see the UB note below); any corner
+  // at/behind the camera forces fullscreen for that eye (the eye-inside
+  // case always has one; a clipped box there would under-reveal,
+  // fail-unsafe).
+  // Returns false only when both eyes degenerate (fully off-screen).
+  auto field_union = [&](const std::array<glm::mat4, 2>& s, vk::Rect2D& out) {
+    bool got = false;
+    int32_t ax0 = 0, ay0 = 0, ax1 = 0, ay1 = 0;
+    for (int eye = 0; eye < 2; ++eye) {
+      bool eye_full = false;
+      float sx0 = 0, sy0 = 0, sx1 = 0, sy1 = 0;
+      bool eye_any = false;
+      for (int corner = 0; corner < 8 and not eye_full; ++corner) {
+        glm::vec4 q4((corner & 1) ? 1.f : -1.f, (corner & 2) ? 1.f : -1.f,
+                     (corner & 4) ? 1.f : -1.f, 1);
+        glm::vec4 c = s[eye] * q4;
+        if (c.w <= 1e-6f) {
+          eye_full = true;
+          break;
+        }
+        float px = (c.x / c.w * 0.5f + 0.5f) * (float)extent.width;
+        float py = (c.y / c.w * 0.5f + 0.5f) * (float)extent.height;
+        if (not eye_any) {
+          sx0 = sx1 = px;
+          sy0 = sy1 = py;
+          eye_any = true;
+        } else {
+          sx0 = std::min(sx0, px);
+          sx1 = std::max(sx1, px);
+          sy0 = std::min(sy0, py);
+          sy1 = std::max(sy1, py);
+        }
+      }
+      if (eye_full) {
+        out = full_sc;
+        return true;
+      }
+      if (not eye_any)
+        continue;
+      // Float-domain clamp first: radii are config-controlled with no
+      // upper bound, and an out-of-range float->int cast is UB that
+      // resolves (x86) to INT_MIN => wrongful skip => under-reveal
+      // (fail-unsafe). Clamped floats cast exactly.
+      float fx0 = std::min(std::max(sx0 - 2.f, 0.f), (float)extent.width);
+      float fy0 = std::min(std::max(sy0 - 2.f, 0.f), (float)extent.height);
+      float fx1 = std::min(std::max(sx1 + 2.f, 0.f), (float)extent.width);
+      float fy1 = std::min(std::max(sy1 + 2.f, 0.f), (float)extent.height);
+      int32_t ix0 = (int32_t)std::floor(fx0);
+      int32_t iy0 = (int32_t)std::floor(fy0);
+      int32_t ix1 = (int32_t)std::ceil(fx1);
+      int32_t iy1 = (int32_t)std::ceil(fy1);
+      if (ix1 <= ix0 or iy1 <= iy0)
+        continue;
+      if (not got) {
+        ax0 = ix0;
+        ay0 = iy0;
+        ax1 = ix1;
+        ay1 = iy1;
+        got = true;
+      } else {
+        ax0 = std::min(ax0, ix0);
+        ay0 = std::min(ay0, iy0);
+        ax1 = std::max(ax1, ix1);
+        ay1 = std::max(ay1, iy1);
+      }
+    }
+    if (not got)
+      return false;
+    out = vk::Rect2D{.offset = {ax0, ay0}, .extent = {(uint32_t)(ax1 - ax0), (uint32_t)(ay1 - ay0)}};
+    return true;
+  };
+  // Both-eyes union of a silhouette draw's per-eye pixel boxes (same
+  // full-res bounds scaled into the mask extent +1px pad, clamped).
+  // Skip only when both eyes degenerate.
+  auto draw_union = [&](const hidden_draw& d, vk::Rect2D& out) {
+    bool got = false;
+    int32_t ax0 = 0, ay0 = 0, ax1 = 0, ay1 = 0;
+    for (int eye = 0; eye < 2; ++eye) {
+      float msx = (float)extent.width / (float)full_extents[eye].width;
+      float msy = (float)extent.height / (float)full_extents[eye].height;
+      int32_t x0 = (int32_t)std::max(0.f, d.px[eye][0] * msx - 1.f);
+      int32_t y0 = (int32_t)std::max(0.f, d.px[eye][1] * msy - 1.f);
+      int32_t x1 = (int32_t)std::min((float)extent.width, d.px[eye][2] * msx + 1.f);
+      int32_t y1 = (int32_t)std::min((float)extent.height, d.px[eye][3] * msy + 1.f);
+      if (x1 <= x0 or y1 <= y0)
+        continue;
+      if (not got) {
+        ax0 = x0;
+        ay0 = y0;
+        ax1 = x1;
+        ay1 = y1;
+        got = true;
+      } else {
+        ax0 = std::min(ax0, x0);
+        ay0 = std::min(ay0, y0);
+        ax1 = std::max(ax1, x1);
+        ay1 = std::max(ay1, y1);
+      }
+    }
+    if (not got)
+      return false;
+    out = vk::Rect2D{.offset = {ax0, ay0}, .extent = {(uint32_t)(ax1 - ax0), (uint32_t)(ay1 - ay0)}};
+    return true;
+  };
+  // RP1: proximity field (sphere/cylinder exits, LESS over a
+  // near-clear). One multiview begin over the layers=1 framebuffer
+  // (view mask routes both eyes).
+  vk::ClearValue sphere_clear{};
+  sphere_clear.depthStencil = vk::ClearDepthStencilValue{1.f, 0};
+  vk::RenderPassBeginInfo sphere_begin{
+      .renderPass = *hidden_sphere_rp,
+      .framebuffer = *tgt.sphere_framebuffer,
+      .renderArea = {.offset = {0, 0}, .extent = extent},
+      .clearValueCount = 1,
+      .pClearValues = &sphere_clear,
+  };
+  cmd.beginRenderPass(sphere_begin, vk::SubpassContents::eInline);
+  cmd.setViewport(0, full_vp);
+  cmd.bindPipeline(vk::PipelineBindPoint::eGraphics, *hidden_sphere_pipe);
+  cmd.bindVertexBuffers(0, (vk::Buffer)hidden_sphere_verts_, (vk::DeviceSize)0);
+  for (const auto& s : spheres) {
+    vk::Rect2D scissor;
+    if (not field_union(s, scissor))
+      continue;
+    cmd.setScissor(0, scissor);
+    cmd.pushConstants<silhouette_mv_push>(*silhouette_mv_layout, vk::ShaderStageFlagBits::eVertex | vk::ShaderStageFlagBits::eFragment, 0,
+                                          silhouette_mv_push{.mvp = {{s[0], s[1]}}, .opacity = 1});
+    cmd.draw(hidden_sphere_vert_count, 1, 0, 0);
+  }
+  // Body columns: same pipe/push, cylinder verts (same vec3 layout).
+  cmd.bindVertexBuffers(0, (vk::Buffer)hidden_cylinder_verts_, (vk::DeviceSize)0);
+  for (const auto& c : cylinders) {
+    vk::Rect2D scissor;
+    if (not field_union(c, scissor))
+      continue;
+    cmd.setScissor(0, scissor);
+    cmd.pushConstants<silhouette_mv_push>(*silhouette_mv_layout, vk::ShaderStageFlagBits::eVertex | vk::ShaderStageFlagBits::eFragment, 0,
+                                          silhouette_mv_push{.mvp = {{c[0], c[1]}}, .opacity = 1});
+    cmd.draw(hidden_cylinder_vert_count, 1, 0, 0);
+  }
+  cmd.endRenderPass();
 
-	// Proximity depth → silhouette test hazard (same attachment layout
-	// throughout, write then read). Both aspects (VUID-VkImageMemoryBarrier-
-	// image-03320: separateDepthStencilLayouts is not enabled, so a
-	// barrier on this D24S8 image must name depth AND stencil even
-	// though only depth is read here).
-	vk::ImageMemoryBarrier sph_bar{
-	        .srcAccessMask = vk::AccessFlagBits::eDepthStencilAttachmentWrite,
-	        .dstAccessMask = vk::AccessFlagBits::eDepthStencilAttachmentRead,
-	        .oldLayout = vk::ImageLayout::eDepthStencilAttachmentOptimal,
-	        .newLayout = vk::ImageLayout::eDepthStencilAttachmentOptimal,
-	        .srcQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED,
-	        .dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED,
-	        .image = sphere_image,
-	        .subresourceRange = {
-	                .aspectMask = vk::ImageAspectFlagBits::eDepth | vk::ImageAspectFlagBits::eStencil,
-	                .baseMipLevel = 0,
-	                .levelCount = 1,
-	                .baseArrayLayer = 0,
-	                .layerCount = 2,
-	        },
-	};
-	cmd.pipelineBarrier(vk::PipelineStageFlagBits::eLateFragmentTests,
-	                    vk::PipelineStageFlagBits::eEarlyFragmentTests, {}, {}, {}, sph_bar);
+  // Proximity depth → silhouette test hazard (same attachment layout
+  // throughout, write then read). Both aspects (VUID-VkImageMemoryBarrier-
+  // image-03320: separateDepthStencilLayouts is not enabled, so a
+  // barrier on this D24S8 image must name depth AND stencil even
+  // though only depth is read here).
+  vk::ImageMemoryBarrier sph_bar{
+      .srcAccessMask = vk::AccessFlagBits::eDepthStencilAttachmentWrite,
+      .dstAccessMask = vk::AccessFlagBits::eDepthStencilAttachmentRead,
+      .oldLayout = vk::ImageLayout::eDepthStencilAttachmentOptimal,
+      .newLayout = vk::ImageLayout::eDepthStencilAttachmentOptimal,
+      .srcQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED,
+      .dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED,
+      .image = sphere_image,
+      .subresourceRange = {
+          .aspectMask = vk::ImageAspectFlagBits::eDepth | vk::ImageAspectFlagBits::eStencil,
+          .baseMipLevel = 0,
+          .levelCount = 1,
+          .baseArrayLayer = 0,
+          .layerCount = 2,
+      },
+  };
+  cmd.pipelineBarrier(vk::PipelineStageFlagBits::eLateFragmentTests,
+                      vk::PipelineStageFlagBits::eEarlyFragmentTests, {}, {}, {}, sph_bar);
 
-	// RP2: silhouettes, kept only where nearer than the proximity exit
-	// (GREATER, no depth write). Hard near-field edge by design. One
-	// multiview begin over the layers=1 framebuffer (view mask routes
-	// both eyes). Per-draw scissor is
-	// the both-eyes union (submitted full-rect image: renderArea stays
-	// full, correctness).
-	vk::ClearValue hidden_clear{};
-	hidden_clear.color.float32.fill(0);
-	vk::RenderPassBeginInfo color_begin{
-	        .renderPass = *hidden_color_rp,
-	        .framebuffer = *tgt.framebuffer,
-	        .renderArea = {.offset = {0, 0}, .extent = extent},
-	        .clearValueCount = 1,
-	        .pClearValues = &hidden_clear,
-	};
-	cmd.beginRenderPass(color_begin, vk::SubpassContents::eInline);
-	cmd.setViewport(0, full_vp);
-	cmd.bindPipeline(vk::PipelineBindPoint::eGraphics, *hidden_silhouette_pipe);
-	for (const auto & d: draws)
-	{
-		auto mit = meshes.find(d.mesh);
-		if (mit == meshes.end() or mit->second.index_count == 0)
-			continue;
-		vk::Rect2D scissor;
-		if (not draw_union(d, scissor))
-			continue;
-		cmd.setScissor(0, scissor);
-		cmd.bindVertexBuffers(0, (vk::Buffer)mit->second.vertex_buffer, (vk::DeviceSize)0);
-		cmd.bindIndexBuffer((vk::Buffer)mit->second.index_buffer, 0, vk::IndexType::eUint32);
-		cmd.pushConstants<silhouette_mv_push>(*silhouette_mv_layout, vk::ShaderStageFlagBits::eVertex | vk::ShaderStageFlagBits::eFragment, 0,
-		                                 silhouette_mv_push{.mvp = {{d.mvp[0], d.mvp[1]}}, .opacity = d.opacity});
-		cmd.drawIndexed(mit->second.index_count, 1, 0, 0, 0);
-		++local.draws;
-	}
-	cmd.endRenderPass();
+  // RP2: silhouettes, kept only where nearer than the proximity exit
+  // (GREATER, no depth write). Hard near-field edge by design. One
+  // multiview begin over the layers=1 framebuffer (view mask routes
+  // both eyes). Per-draw scissor is
+  // the both-eyes union (submitted full-rect image: renderArea stays
+  // full, correctness).
+  vk::ClearValue hidden_clear{};
+  hidden_clear.color.float32.fill(0);
+  vk::RenderPassBeginInfo color_begin{
+      .renderPass = *hidden_color_rp,
+      .framebuffer = *tgt.framebuffer,
+      .renderArea = {.offset = {0, 0}, .extent = extent},
+      .clearValueCount = 1,
+      .pClearValues = &hidden_clear,
+  };
+  cmd.beginRenderPass(color_begin, vk::SubpassContents::eInline);
+  cmd.setViewport(0, full_vp);
+  cmd.bindPipeline(vk::PipelineBindPoint::eGraphics, *hidden_silhouette_pipe);
+  for (const auto& d : draws) {
+    auto mit = meshes.find(d.mesh);
+    if (mit == meshes.end() or mit->second.index_count == 0)
+      continue;
+    vk::Rect2D scissor;
+    if (not draw_union(d, scissor))
+      continue;
+    cmd.setScissor(0, scissor);
+    cmd.bindVertexBuffers(0, (vk::Buffer)mit->second.vertex_buffer, (vk::DeviceSize)0);
+    cmd.bindIndexBuffer((vk::Buffer)mit->second.index_buffer, 0, vk::IndexType::eUint32);
+    cmd.pushConstants<silhouette_mv_push>(*silhouette_mv_layout, vk::ShaderStageFlagBits::eVertex | vk::ShaderStageFlagBits::eFragment, 0,
+                                          silhouette_mv_push{.mvp = {{d.mvp[0], d.mvp[1]}}, .opacity = d.opacity});
+    cmd.drawIndexed(mit->second.index_count, 1, 0, 0, 0);
+    ++local.draws;
+  }
+  cmd.endRenderPass();
 
-	if (cpu_stats)
-		*cpu_stats = local;
+  if (cpu_stats)
+    *cpu_stats = local;
 }
 
-void feather_mask_renderer::ensure_targets(vk::Extent2D extent)
-{
-	if (targets_extent.width == extent.width and targets_extent.height == extent.height and
-	    targets_extent.width != 0)
-		return;
+void feather_mask_renderer::ensure_targets(vk::Extent2D extent) {
+  if (targets_extent.width == extent.width and targets_extent.height == extent.height and
+      targets_extent.width != 0)
+    return;
 
-	// Rare path (extent change): in-flight frames may still read
-	// the old images, mirroring setup_reprojection_swapchain.
-	device.waitIdle();
-	targets_extent = extent;
-	// Working images are recreated below: drop the cached reveal
-	// framebuffer (creation-only rebuild on next reveal record) and
-	// the band framebuffers (same waitIdle'd cover: this function
-	// waitIdles above, so no live CB references the old entries).
-	reveal_fb.clear();
-	reveal_fb_src = VK_NULL_HANDLE;
-	band_r8_fbs.clear();
-	// A/B intermediates at quarter mask resolution (the mask extent is
-	// 64-quantized upstream, hence evenly divisible). Raster and H run
-	// small, V writes the quarter-res submitted image (the compositor
-	// upscales to full).
-	vk::Extent2D quarter_targets = level_extent(extent, 2);
-	for (auto * target: {&target_a, &target_b})
-	{
-		// Views/framebuffers must die before the image they reference
-		// (the image assignment below destroys the old image).
-		target->view_array.clear();
-		target->raster_fb_mv.clear();
-		// Depth companions likewise (before the depth image assignment
-		// below destroys the old one). Blur-only target B never
-		// rasterizes, so it keeps no depth resources.
-		target->raster_depth_fb_mv.clear();
-		target->depth_view_array.clear();
-		bool needs_depth = (target == &target_a);
-		vk::ImageCreateInfo image_info{
-		        .imageType = vk::ImageType::e2D,
-		        .format = blur_format,
-		        .extent = {quarter_targets.width, quarter_targets.height, 1},
-		        .mipLevels = 1,
-		        .arrayLayers = 2,
-		        .samples = vk::SampleCountFlagBits::e1,
-		        .tiling = vk::ImageTiling::eOptimal,
-		        .usage = vk::ImageUsageFlagBits::eColorAttachment | vk::ImageUsageFlagBits::eSampled,
-		        .sharingMode = vk::SharingMode::eExclusive,
-		        .initialLayout = vk::ImageLayout::eUndefined,
-		};
-		target->image = image_allocation{
-		        device,
-		        image_info,
-		        VmaAllocationCreateInfo{
-		                .usage = VMA_MEMORY_USAGE_AUTO,
-		        },
-		        "feather blur target",
-		};
-		// Multiview sampling target: array view over both layers,
-		// sampled by the triple and V-upscale passes. Target A also
-		// gets the begun raster framebuffers below; target B is triple
-		// scratch (written via the shared triple FB, sampled via its
-		// view_array, never begun on its own).
-		target->view_array = vk::raii::ImageView(device,
-		        vk::ImageViewCreateInfo{
-		                .image = (vk::Image)target->image,
-		                .viewType = vk::ImageViewType::e2DArray,
-		                .format = blur_format,
-		                .subresourceRange = {
-		                        .aspectMask = vk::ImageAspectFlagBits::eColor,
-		                        .baseMipLevel = 0,
-		                        .levelCount = 1,
-		                        .baseArrayLayer = 0,
-		                        .layerCount = 2,
-		                },
-		        });
-		vk::ImageView raw_array = *target->view_array;
-		if (target == &target_a)
-		{
-			target->raster_fb_mv = vk::raii::Framebuffer(device,
-			        vk::FramebufferCreateInfo{
-			                .renderPass = *raster_r8_renderpass_mv,
-			                .attachmentCount = 1,
-			                .pAttachments = &raw_array,
-			                .width = quarter_targets.width,
-			                .height = quarter_targets.height,
-			                .layers = 1,
-			        });
-		}
-		if (needs_depth)
-		{
-			// Depth-tested raster companion: D24S8 image + array views
-			// + one layers=1 color+depth framebuffer (MV raster pass).
-			depth_entry depth = make_depth_entry(quarter_targets);
-			target->depth_image = std::move(depth.image);
-			target->depth_view_array = vk::raii::ImageView(device,
-			        vk::ImageViewCreateInfo{
-			                .image = (vk::Image)target->depth_image,
-			                .viewType = vk::ImageViewType::e2DArray,
-			                .format = depth_format,
-			                .subresourceRange = {
-			                        .aspectMask = vk::ImageAspectFlagBits::eDepth | vk::ImageAspectFlagBits::eStencil,
-			                        .baseMipLevel = 0,
-			                        .levelCount = 1,
-			                        .baseArrayLayer = 0,
-			                        .layerCount = 2,
-			                },
-			        });
-			{
-				vk::ImageView mv_atts[2] = {raw_array, *target->depth_view_array};
-				target->raster_depth_fb_mv = vk::raii::Framebuffer(device,
-				        vk::FramebufferCreateInfo{
-				                .renderPass = *raster_r8_depth_renderpass_mv,
-				                .attachmentCount = 2,
-				                .pAttachments = mv_atts,
-				                .width = quarter_targets.width,
-				                .height = quarter_targets.height,
-				                .layers = 1,
-				        });
-			}
-		}
-	}
-	spdlog::info("Feather mask blur targets: {}x{} (A/B at quarter)", extent.width, extent.height);
+  // Rare path (extent change): in-flight frames may still read
+  // the old images, mirroring setup_reprojection_swapchain.
+  device.waitIdle();
+  targets_extent = extent;
+  // Working images are recreated below: drop the cached reveal
+  // framebuffer (creation-only rebuild on next reveal record) and
+  // the band framebuffers (same waitIdle'd cover: this function
+  // waitIdles above, so no live CB references the old entries).
+  reveal_fb.clear();
+  reveal_fb_src = VK_NULL_HANDLE;
+  band_r8_fbs.clear();
+  // A/B intermediates at quarter mask resolution (the mask extent is
+  // 64-quantized upstream, hence evenly divisible). Raster and H run
+  // small, V writes the quarter-res submitted image (the compositor
+  // upscales to full).
+  vk::Extent2D quarter_targets = level_extent(extent, 2);
+  for (auto* target : {&target_a, &target_b}) {
+    // Views/framebuffers must die before the image they reference
+    // (the image assignment below destroys the old image).
+    target->view_array.clear();
+    target->raster_fb_mv.clear();
+    // Depth companions likewise (before the depth image assignment
+    // below destroys the old one). Blur-only target B never
+    // rasterizes, so it keeps no depth resources.
+    target->raster_depth_fb_mv.clear();
+    target->depth_view_array.clear();
+    bool needs_depth = (target == &target_a);
+    vk::ImageCreateInfo image_info{
+        .imageType = vk::ImageType::e2D,
+        .format = blur_format,
+        .extent = {quarter_targets.width, quarter_targets.height, 1},
+        .mipLevels = 1,
+        .arrayLayers = 2,
+        .samples = vk::SampleCountFlagBits::e1,
+        .tiling = vk::ImageTiling::eOptimal,
+        .usage = vk::ImageUsageFlagBits::eColorAttachment | vk::ImageUsageFlagBits::eSampled,
+        .sharingMode = vk::SharingMode::eExclusive,
+        .initialLayout = vk::ImageLayout::eUndefined,
+    };
+    target->image = image_allocation{
+        device,
+        image_info,
+        VmaAllocationCreateInfo{
+            .usage = VMA_MEMORY_USAGE_AUTO,
+        },
+        "feather blur target",
+    };
+    // Multiview sampling target: array view over both layers,
+    // sampled by the triple and V-upscale passes. Target A also
+    // gets the begun raster framebuffers below; target B is triple
+    // scratch (written via the shared triple FB, sampled via its
+    // view_array, never begun on its own).
+    target->view_array = vk::raii::ImageView(device,
+                                             vk::ImageViewCreateInfo{
+                                                 .image = (vk::Image)target->image,
+                                                 .viewType = vk::ImageViewType::e2DArray,
+                                                 .format = blur_format,
+                                                 .subresourceRange = {
+                                                     .aspectMask = vk::ImageAspectFlagBits::eColor,
+                                                     .baseMipLevel = 0,
+                                                     .levelCount = 1,
+                                                     .baseArrayLayer = 0,
+                                                     .layerCount = 2,
+                                                 },
+                                             });
+    vk::ImageView raw_array = *target->view_array;
+    if (target == &target_a) {
+      target->raster_fb_mv = vk::raii::Framebuffer(device,
+                                                   vk::FramebufferCreateInfo{
+                                                       .renderPass = *raster_r8_renderpass_mv,
+                                                       .attachmentCount = 1,
+                                                       .pAttachments = &raw_array,
+                                                       .width = quarter_targets.width,
+                                                       .height = quarter_targets.height,
+                                                       .layers = 1,
+                                                   });
+    }
+    if (needs_depth) {
+      // Depth-tested raster companion: D24S8 image + array views
+      // + one layers=1 color+depth framebuffer (MV raster pass).
+      depth_entry depth = make_depth_entry(quarter_targets);
+      target->depth_image = std::move(depth.image);
+      target->depth_view_array = vk::raii::ImageView(device,
+                                                     vk::ImageViewCreateInfo{
+                                                         .image = (vk::Image)target->depth_image,
+                                                         .viewType = vk::ImageViewType::e2DArray,
+                                                         .format = depth_format,
+                                                         .subresourceRange = {
+                                                             .aspectMask = vk::ImageAspectFlagBits::eDepth | vk::ImageAspectFlagBits::eStencil,
+                                                             .baseMipLevel = 0,
+                                                             .levelCount = 1,
+                                                             .baseArrayLayer = 0,
+                                                             .layerCount = 2,
+                                                         },
+                                                     });
+      {
+        vk::ImageView mv_atts[2] = {raw_array, *target->depth_view_array};
+        target->raster_depth_fb_mv = vk::raii::Framebuffer(device,
+                                                           vk::FramebufferCreateInfo{
+                                                               .renderPass = *raster_r8_depth_renderpass_mv,
+                                                               .attachmentCount = 2,
+                                                               .pAttachments = mv_atts,
+                                                               .width = quarter_targets.width,
+                                                               .height = quarter_targets.height,
+                                                               .layers = 1,
+                                                           });
+      }
+    }
+  }
+  spdlog::info("Feather mask blur targets: {}x{} (A/B at quarter)", extent.width, extent.height);
 }
 
-void feather_mask_renderer::flush_upload(vk::raii::CommandBuffer & cmd, mesh_buffers & mesh)
-{
-	if (mesh.pending_upload)
-	{
-		auto [vertex_bytes, index_bytes] = *mesh.pending_upload;
-		mesh.pending_upload.reset();
+void feather_mask_renderer::flush_upload(vk::raii::CommandBuffer& cmd, mesh_buffers& mesh) {
+  if (mesh.pending_upload) {
+    auto [vertex_bytes, index_bytes] = *mesh.pending_upload;
+    mesh.pending_upload.reset();
 
-		vk::BufferCopy vertex_copy{
-		        .srcOffset = 0,
-		        .dstOffset = 0,
-		        .size = vertex_bytes,
-		};
-		cmd.copyBuffer((vk::Buffer)mesh.staging_buffer, (vk::Buffer)mesh.vertex_buffer, vertex_copy);
-		vk::BufferCopy index_copy{
-		        .srcOffset = vertex_bytes,
-		        .dstOffset = 0,
-		        .size = index_bytes,
-		};
-		cmd.copyBuffer((vk::Buffer)mesh.staging_buffer, (vk::Buffer)mesh.index_buffer, index_copy);
+    vk::BufferCopy vertex_copy{
+        .srcOffset = 0,
+        .dstOffset = 0,
+        .size = vertex_bytes,
+    };
+    cmd.copyBuffer((vk::Buffer)mesh.staging_buffer, (vk::Buffer)mesh.vertex_buffer, vertex_copy);
+    vk::BufferCopy index_copy{
+        .srcOffset = vertex_bytes,
+        .dstOffset = 0,
+        .size = index_bytes,
+    };
+    cmd.copyBuffer((vk::Buffer)mesh.staging_buffer, (vk::Buffer)mesh.index_buffer, index_copy);
 
-		std::vector<vk::BufferMemoryBarrier> barriers = {
-		        vk::BufferMemoryBarrier{
-		                .srcAccessMask = vk::AccessFlagBits::eTransferWrite,
-		                .dstAccessMask = vk::AccessFlagBits::eVertexAttributeRead,
-		                .srcQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED,
-		                .dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED,
-		                .buffer = (vk::Buffer)mesh.vertex_buffer,
-		                .offset = 0,
-		                .size = vertex_bytes,
-		        },
-		        vk::BufferMemoryBarrier{
-		                .srcAccessMask = vk::AccessFlagBits::eTransferWrite,
-		                .dstAccessMask = vk::AccessFlagBits::eIndexRead,
-		                .srcQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED,
-		                .dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED,
-		                .buffer = (vk::Buffer)mesh.index_buffer,
-		                .offset = 0,
-		                .size = index_bytes,
-		        },
-		};
-		cmd.pipelineBarrier(vk::PipelineStageFlagBits::eTransfer,
-		                    vk::PipelineStageFlagBits::eVertexInput,
-		                    {},
-		                    {},
-		                    barriers,
-		                    {});
-	}
-	// Explicit silhouette loop upload (instance-rate vertex fetch).
-	if (mesh.edge_pending_upload)
-	{
-		vk::DeviceSize edge_bytes = *mesh.edge_pending_upload;
-		mesh.edge_pending_upload.reset();
-		vk::BufferCopy edge_copy{
-		        .srcOffset = 0,
-		        .dstOffset = 0,
-		        .size = edge_bytes,
-		};
-		cmd.copyBuffer((vk::Buffer)mesh.edge_staging_buffer, (vk::Buffer)mesh.edge_buffer, edge_copy);
-		vk::BufferMemoryBarrier edge_barrier{
-		        .srcAccessMask = vk::AccessFlagBits::eTransferWrite,
-		        .dstAccessMask = vk::AccessFlagBits::eVertexAttributeRead,
-		        .srcQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED,
-		        .dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED,
-		        .buffer = (vk::Buffer)mesh.edge_buffer,
-		        .offset = 0,
-		        .size = edge_bytes,
-		};
-		cmd.pipelineBarrier(vk::PipelineStageFlagBits::eTransfer,
-		                    vk::PipelineStageFlagBits::eVertexInput,
-		                    {},
-		                    {},
-		                    edge_barrier,
-		                    {});
-	}
+    std::vector<vk::BufferMemoryBarrier> barriers = {
+        vk::BufferMemoryBarrier{
+            .srcAccessMask = vk::AccessFlagBits::eTransferWrite,
+            .dstAccessMask = vk::AccessFlagBits::eVertexAttributeRead,
+            .srcQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED,
+            .dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED,
+            .buffer = (vk::Buffer)mesh.vertex_buffer,
+            .offset = 0,
+            .size = vertex_bytes,
+        },
+        vk::BufferMemoryBarrier{
+            .srcAccessMask = vk::AccessFlagBits::eTransferWrite,
+            .dstAccessMask = vk::AccessFlagBits::eIndexRead,
+            .srcQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED,
+            .dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED,
+            .buffer = (vk::Buffer)mesh.index_buffer,
+            .offset = 0,
+            .size = index_bytes,
+        },
+    };
+    cmd.pipelineBarrier(vk::PipelineStageFlagBits::eTransfer,
+                        vk::PipelineStageFlagBits::eVertexInput,
+                        {},
+                        {},
+                        barriers,
+                        {});
+  }
+  // Explicit silhouette loop upload (instance-rate vertex fetch).
+  if (mesh.edge_pending_upload) {
+    vk::DeviceSize edge_bytes = *mesh.edge_pending_upload;
+    mesh.edge_pending_upload.reset();
+    vk::BufferCopy edge_copy{
+        .srcOffset = 0,
+        .dstOffset = 0,
+        .size = edge_bytes,
+    };
+    cmd.copyBuffer((vk::Buffer)mesh.edge_staging_buffer, (vk::Buffer)mesh.edge_buffer, edge_copy);
+    vk::BufferMemoryBarrier edge_barrier{
+        .srcAccessMask = vk::AccessFlagBits::eTransferWrite,
+        .dstAccessMask = vk::AccessFlagBits::eVertexAttributeRead,
+        .srcQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED,
+        .dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED,
+        .buffer = (vk::Buffer)mesh.edge_buffer,
+        .offset = 0,
+        .size = edge_bytes,
+    };
+    cmd.pipelineBarrier(vk::PipelineStageFlagBits::eTransfer,
+                        vk::PipelineStageFlagBits::eVertexInput,
+                        {},
+                        {},
+                        edge_barrier,
+                        {});
+  }
 }
 
 void feather_mask_renderer::update_source(vk::ImageView view, uint32_t set, bool nearest,
-                                           vk::ImageLayout layout)
-{
-	vk::DescriptorImageInfo image_info{
-	        .sampler = nearest ? *sampler_nearest : *sampler,
-	        .imageView = view,
-	        .imageLayout = layout,
-	};
-	vk::WriteDescriptorSet write{
-	        .dstSet = *descriptor_sets[set],
-	        .dstBinding = 0,
-	        .descriptorCount = 1,
-	        .descriptorType = vk::DescriptorType::eCombinedImageSampler,
-	        .pImageInfo = &image_info,
-	};
-	std::array<vk::CopyDescriptorSet, 0> no_copies{};
-	device.updateDescriptorSets(write, no_copies);
+                                          vk::ImageLayout layout) {
+  vk::DescriptorImageInfo image_info{
+      .sampler = nearest ? *sampler_nearest : *sampler,
+      .imageView = view,
+      .imageLayout = layout,
+  };
+  vk::WriteDescriptorSet write{
+      .dstSet = *descriptor_sets[set],
+      .dstBinding = 0,
+      .descriptorCount = 1,
+      .descriptorType = vk::DescriptorType::eCombinedImageSampler,
+      .pImageInfo = &image_info,
+  };
+  std::array<vk::CopyDescriptorSet, 0> no_copies{};
+  device.updateDescriptorSets(write, no_copies);
 }
 
-void feather_mask_renderer::record(vk::raii::CommandBuffer & cmd,
+void feather_mask_renderer::record(vk::raii::CommandBuffer& cmd,
                                    vk::Image image,
                                    vk::Extent2D extent,
-                                   const std::vector<instance_draw> & draws,
+                                   const std::vector<instance_draw>& draws,
                                    bool rasterize,
                                    float feather_px,
-                                   const std::vector<std::array<glm::vec3, 6>> & cutouts,
-                                   const std::array<glm::mat4, 2> & cutout_mvp,
-                                   mask_stage_cpu * cpu_stats,
+                                   const std::vector<std::array<glm::vec3, 6>>& cutouts,
+                                   const std::array<glm::mat4, 2>& cutout_mvp,
+                                   mask_stage_cpu* cpu_stats,
                                    vk::Extent2D out_extent,
-                                   const depth_reveal * reveal)
-{
-	auto t_total0 = std::chrono::steady_clock::now();
-	double ms_raster = 0, ms_erode = 0, ms_blur = 0, ms_punch = 0, ms_depth = 0;
-	float box_frac = 1;
-	size_t n_draws = 0;
-	bool has_reversed = std::ranges::any_of(draws, [](const instance_draw & d) { return d.reverse; });
-	bool has_positive = std::ranges::any_of(draws, [](const instance_draw & d) { return !d.reverse; });
-	// Reversed-only raster is a provable no-op (MIN against clear 0 writes
-	// 0), so clear-only and let the cutout punch below run if armed. Depth
-	// engages when a reversed draw exists (two-pass use_depth) or when
-	// the band will stencil-test (positives-only mark_cover single pass);
-	// positive-only calls without the band rasterize as usual.
-	auto fill_stats = [&] {
-		if (cpu_stats)
-		{
-			cpu_stats->raster_ms = ms_raster;
-			cpu_stats->erode_ms = ms_erode;
-			cpu_stats->blur_ms = ms_blur;
-			cpu_stats->punch_ms = ms_punch;
-			cpu_stats->depth_ms = ms_depth;
-			cpu_stats->total_ms = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t_total0).count();
-			cpu_stats->draws = n_draws;
-			cpu_stats->box_frac = box_frac;
-		}
-	};
+                                   const depth_reveal* reveal) {
+  auto t_total0 = std::chrono::steady_clock::now();
+  double ms_raster = 0, ms_erode = 0, ms_blur = 0, ms_punch = 0, ms_depth = 0;
+  float box_frac = 1;
+  size_t n_draws = 0;
+  bool has_reversed = std::ranges::any_of(draws, [](const instance_draw& d) { return d.reverse; });
+  bool has_positive = std::ranges::any_of(draws, [](const instance_draw& d) { return !d.reverse; });
+  // Reversed-only raster is a provable no-op (MIN against clear 0 writes
+  // 0), so clear-only and let the cutout punch below run if armed. Depth
+  // engages when a reversed draw exists (two-pass use_depth) or when
+  // the band will stencil-test (positives-only mark_cover single pass);
+  // positive-only calls without the band rasterize as usual.
+  auto fill_stats = [&] {
+    if (cpu_stats) {
+      cpu_stats->raster_ms = ms_raster;
+      cpu_stats->erode_ms = ms_erode;
+      cpu_stats->blur_ms = ms_blur;
+      cpu_stats->punch_ms = ms_punch;
+      cpu_stats->depth_ms = ms_depth;
+      cpu_stats->total_ms = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t_total0).count();
+      cpu_stats->draws = n_draws;
+      cpu_stats->box_frac = box_frac;
+    }
+  };
 
-	auto set_full_viewport = [&](vk::Extent2D e) {
-		cmd.setViewport(0, vk::Viewport{
-		                        .x = 0,
-		                        .y = 0,
-		                        .width = (float)e.width,
-		                        .height = (float)e.height,
-		                        .minDepth = 0,
-		                        .maxDepth = 1,
-		                });
-		cmd.setScissor(0, vk::Rect2D{.offset = {0, 0}, .extent = e});
-	};
+  auto set_full_viewport = [&](vk::Extent2D e) {
+    cmd.setViewport(0, vk::Viewport{
+                           .x = 0,
+                           .y = 0,
+                           .width = (float)e.width,
+                           .height = (float)e.height,
+                           .minDepth = 0,
+                           .maxDepth = 1,
+                       });
+    cmd.setScissor(0, vk::Rect2D{.offset = {0, 0}, .extent = e});
+  };
 
-	// Same-queue read-after-write between passes. Standalone passes
-	// end OPTIMAL (UBWC on); the merged triple stays GENERAL across
-	// subpasses (cross-subpass sampling).
-	// Full-image range: the multiview chain reads both layers together
-	// (one barrier).
-	auto transfer_barrier = [&](vk::Image img, vk::ImageLayout old_layout, vk::ImageLayout new_layout,
-	                            vk::AccessFlags src_access, vk::AccessFlags dst_access,
-	                            vk::PipelineStageFlags src_stage, vk::PipelineStageFlags dst_stage) {
-	vk::ImageMemoryBarrier barrier{
-		        .srcAccessMask = src_access,
-		        .dstAccessMask = dst_access,
-		        .oldLayout = old_layout,
-		        .newLayout = new_layout,
-		        .image = img,
-		        .subresourceRange = {
-		                .aspectMask = vk::ImageAspectFlagBits::eColor,
-		                .levelCount = 1,
-		                .layerCount = 2,
-		        },
-		};
-		cmd.pipelineBarrier(src_stage, dst_stage, {}, {}, {}, barrier);
-	};
-	// Post-write: color write out, shader read in. old_layout is the
-	// pass's final layout (OPTIMAL from standalone passes, GENERAL
-	// from the merged triple only); new_layout is READ_ONLY except
-	// ahead of the merged triple, which lives GENERAL throughout
-	// (attachment-0 initial + all subpass refs + in-triple
-	// descriptors are GENERAL).
-	auto make_readable = [&](vk::Image img, vk::ImageLayout old_layout = vk::ImageLayout::eColorAttachmentOptimal,
-	                         vk::ImageLayout new_layout = vk::ImageLayout::eShaderReadOnlyOptimal) {
-		transfer_barrier(img,
-		                 old_layout,
-		                 new_layout,
-		                 vk::AccessFlagBits::eColorAttachmentWrite,
-		                 vk::AccessFlagBits::eShaderRead,
-		                 vk::PipelineStageFlagBits::eColorAttachmentOutput,
-		                 vk::PipelineStageFlagBits::eFragmentShader);
-	};
-	// Pre-write: prior reads out, color write in. oldLayout Undefined
-	// discards (always legal, no first-use tracking); every R8 target
-	// is fully overwritten (DONT_CARE load), and the discard drops the
-	// tile load on TBDR. Not used before raster (initial Undefined
-	// covers) or the OPTIMAL submit upscale.
-	auto make_writable = [&](vk::Image img) {
-		transfer_barrier(img,
-		                 vk::ImageLayout::eUndefined,
-		                 vk::ImageLayout::eColorAttachmentOptimal,
-		                 vk::AccessFlagBits::eShaderRead,
-		                 vk::AccessFlagBits::eColorAttachmentWrite,
-		                 vk::PipelineStageFlagBits::eFragmentShader,
-		                 vk::PipelineStageFlagBits::eColorAttachmentOutput);
-	};
+  // Same-queue read-after-write between passes. Standalone passes
+  // end OPTIMAL (UBWC on); the merged triple stays GENERAL across
+  // subpasses (cross-subpass sampling).
+  // Full-image range: the multiview chain reads both layers together
+  // (one barrier).
+  auto transfer_barrier = [&](vk::Image img, vk::ImageLayout old_layout, vk::ImageLayout new_layout,
+                              vk::AccessFlags src_access, vk::AccessFlags dst_access,
+                              vk::PipelineStageFlags src_stage, vk::PipelineStageFlags dst_stage) {
+    vk::ImageMemoryBarrier barrier{
+        .srcAccessMask = src_access,
+        .dstAccessMask = dst_access,
+        .oldLayout = old_layout,
+        .newLayout = new_layout,
+        .image = img,
+        .subresourceRange = {
+            .aspectMask = vk::ImageAspectFlagBits::eColor,
+            .levelCount = 1,
+            .layerCount = 2,
+        },
+    };
+    cmd.pipelineBarrier(src_stage, dst_stage, {}, {}, {}, barrier);
+  };
+  // Post-write: color write out, shader read in. old_layout is the
+  // pass's final layout (OPTIMAL from standalone passes, GENERAL
+  // from the merged triple only); new_layout is READ_ONLY except
+  // ahead of the merged triple, which lives GENERAL throughout
+  // (attachment-0 initial + all subpass refs + in-triple
+  // descriptors are GENERAL).
+  auto make_readable = [&](vk::Image img, vk::ImageLayout old_layout = vk::ImageLayout::eColorAttachmentOptimal,
+                           vk::ImageLayout new_layout = vk::ImageLayout::eShaderReadOnlyOptimal) {
+    transfer_barrier(img,
+                     old_layout,
+                     new_layout,
+                     vk::AccessFlagBits::eColorAttachmentWrite,
+                     vk::AccessFlagBits::eShaderRead,
+                     vk::PipelineStageFlagBits::eColorAttachmentOutput,
+                     vk::PipelineStageFlagBits::eFragmentShader);
+  };
+  // Pre-write: prior reads out, color write in. oldLayout Undefined
+  // discards (always legal, no first-use tracking); every R8 target
+  // is fully overwritten (DONT_CARE load), and the discard drops the
+  // tile load on TBDR. Not used before raster (initial Undefined
+  // covers) or the OPTIMAL submit upscale.
+  auto make_writable = [&](vk::Image img) {
+    transfer_barrier(img,
+                     vk::ImageLayout::eUndefined,
+                     vk::ImageLayout::eColorAttachmentOptimal,
+                     vk::AccessFlagBits::eShaderRead,
+                     vk::AccessFlagBits::eColorAttachmentWrite,
+                     vk::PipelineStageFlagBits::eFragmentShader,
+                     vk::PipelineStageFlagBits::eColorAttachmentOutput);
+  };
 
-	// Merged-triple framebuffer for this renderer's (src, tmp) image
-	// pair is fixed (A,B). Creation-only
-	// on first record — the pair never changes mid-stream (extent
-	// changes rebuild the images themselves, hence new handles), so no
-	// waitIdle is needed. Both layers, triple renderpass.
-	auto triple_fb_for = [&](vk::Image src_img, vk::Image tmp_img, vk::ImageView src_view, vk::ImageView tmp_view,
-	                          vk::Extent2D e) -> vk::Framebuffer {
-		if (triple_src != src_img or triple_tmp != tmp_img)
-		{
-			triple_src = src_img;
-			triple_tmp = tmp_img;
-			vk::ImageView attachments[2] = {src_view, tmp_view};
-			triple_fb = vk::raii::Framebuffer(device,
-			        vk::FramebufferCreateInfo{
-			                .renderPass = *triple_rp,
-			                .attachmentCount = 2,
-			                .pAttachments = attachments,
-			                .width = e.width,
-			                .height = e.height,
-			                .layers = 1,
-			        });
-		}
-		return *triple_fb;
-	};
+  // Merged-triple framebuffer for this renderer's (src, tmp) image
+  // pair is fixed (A,B). Creation-only
+  // on first record — the pair never changes mid-stream (extent
+  // changes rebuild the images themselves, hence new handles), so no
+  // waitIdle is needed. Both layers, triple renderpass.
+  auto triple_fb_for = [&](vk::Image src_img, vk::Image tmp_img, vk::ImageView src_view, vk::ImageView tmp_view,
+                           vk::Extent2D e) -> vk::Framebuffer {
+    if (triple_src != src_img or triple_tmp != tmp_img) {
+      triple_src = src_img;
+      triple_tmp = tmp_img;
+      vk::ImageView attachments[2] = {src_view, tmp_view};
+      triple_fb = vk::raii::Framebuffer(device,
+                                        vk::FramebufferCreateInfo{
+                                            .renderPass = *triple_rp,
+                                            .attachmentCount = 2,
+                                            .pAttachments = attachments,
+                                            .width = e.width,
+                                            .height = e.height,
+                                            .layers = 1,
+                                        });
+    }
+    return *triple_fb;
+  };
 
-	// Depth-reveal pass (3d-depth-passthrough, null reveal = skip):
-	// single sensor<copy+bias test MAX-blended over the working image
-	// (LOAD framebuffer, fullscreen, no content-box scissor — volume
-	// reveals live outside the silhouette box) ahead of the blur chain.
-	// The blend unit does the OR (no work tap: sampling the bound
-	// attachment would be a feedback loop). The reveal runs on the R8
-	// working target under reveal_r8_rp (framebuffer cached
-	// creation-only like triple_fb above).
-	struct reveal_push
-	{
-		float bias = 0;
-	};
-	auto reveal_fb_for = [&](vk::Image img, vk::ImageView view, vk::Extent2D e) -> vk::Framebuffer {
-		if (reveal_fb_src != img)
-		{
-			reveal_fb_src = img;
-			vk::ImageView att = view;
-			reveal_fb = vk::raii::Framebuffer(device,
-			        vk::FramebufferCreateInfo{
-			                .renderPass = *reveal_r8_rp,
-			                .attachmentCount = 1,
-			                .pAttachments = &att,
-			                .width = e.width,
-			                .height = e.height,
-			                .layers = 1,
-			        });
-		}
-		return *reveal_fb;
-	};
-	auto run_reveal = [&](vk::Image work_img, vk::Framebuffer work_fb, vk::RenderPass work_rp,
-	                      vk::Pipeline work_pipe, vk::Extent2D e) {
-		section_clock depth_clk(&ms_depth);
-		// WAW execution barrier (cutout-punch precedent): the raster
-		// wrote work_img as COLOR_ATTACHMENT; the LOAD pass below
-		// reads it back. Layout stays COLOR_ATTACHMENT on both sides.
-		transfer_barrier(work_img,
-		                 vk::ImageLayout::eColorAttachmentOptimal,
-		                 vk::ImageLayout::eColorAttachmentOptimal,
-		                 vk::AccessFlagBits::eColorAttachmentWrite,
-		                 vk::AccessFlagBits::eColorAttachmentWrite | vk::AccessFlagBits::eColorAttachmentRead,
-		                 vk::PipelineStageFlagBits::eColorAttachmentOutput,
-		                 vk::PipelineStageFlagBits::eColorAttachmentOutput);
-		reveal_parity = !reveal_parity;
-		vk::DescriptorSet rset = *reveal_sets[reveal_parity ? 1 : 0];
-		vk::DescriptorImageInfo sensor_info{
-		        .sampler = *sampler_nearest,
-		        .imageView = reveal->sensor_view,
-		        .imageLayout = vk::ImageLayout::eShaderReadOnlyOptimal,
-		};
-		vk::DescriptorImageInfo copy_info{
-		        .sampler = *sampler_nearest,
-		        .imageView = reveal->copy_view,
-		        .imageLayout = vk::ImageLayout::eShaderReadOnlyOptimal,
-		};
-		// Full footprint every record (Adreno partial-write rule).
-		std::array<vk::WriteDescriptorSet, 2> rev_writes = {{
-		        {
-		                .dstSet = rset,
-		                .dstBinding = 0,
-		                .descriptorCount = 1,
-		                .descriptorType = vk::DescriptorType::eCombinedImageSampler,
-		                .pImageInfo = &sensor_info,
-		        },
-		        {
-		                .dstSet = rset,
-		                .dstBinding = 1,
-		                .descriptorCount = 1,
-		                .descriptorType = vk::DescriptorType::eCombinedImageSampler,
-		                .pImageInfo = &copy_info,
-		        },
-		}};
-		device.updateDescriptorSets(rev_writes, {});
-		vk::RenderPassBeginInfo rev_begin{
-		        .renderPass = work_rp,
-		        .framebuffer = work_fb,
-		        .renderArea = {.offset = {0, 0}, .extent = e},
-		        .clearValueCount = 0,
-		        .pClearValues = nullptr,
-		};
-		cmd.beginRenderPass(rev_begin, vk::SubpassContents::eInline);
-		set_full_viewport(e);
-		cmd.bindPipeline(vk::PipelineBindPoint::eGraphics, work_pipe);
-		cmd.bindDescriptorSets(vk::PipelineBindPoint::eGraphics, *reveal_pipeline_layout, 0, rset, {});
-		cmd.pushConstants<reveal_push>(*reveal_pipeline_layout, vk::ShaderStageFlagBits::eFragment, 0,
-		                               reveal_push{.bias = reveal->bias});
-		cmd.draw(3, 1, 0, 0);
-		cmd.endRenderPass();
-	};
+  // Depth-reveal pass (3d-depth-passthrough, null reveal = skip):
+  // single sensor<copy+bias test MAX-blended over the working image
+  // (LOAD framebuffer, fullscreen, no content-box scissor — volume
+  // reveals live outside the silhouette box) ahead of the blur chain.
+  // The blend unit does the OR (no work tap: sampling the bound
+  // attachment would be a feedback loop). The reveal runs on the R8
+  // working target under reveal_r8_rp (framebuffer cached
+  // creation-only like triple_fb above).
+  struct reveal_push {
+    float bias = 0;
+  };
+  auto reveal_fb_for = [&](vk::Image img, vk::ImageView view, vk::Extent2D e) -> vk::Framebuffer {
+    if (reveal_fb_src != img) {
+      reveal_fb_src = img;
+      vk::ImageView att = view;
+      reveal_fb = vk::raii::Framebuffer(device,
+                                        vk::FramebufferCreateInfo{
+                                            .renderPass = *reveal_r8_rp,
+                                            .attachmentCount = 1,
+                                            .pAttachments = &att,
+                                            .width = e.width,
+                                            .height = e.height,
+                                            .layers = 1,
+                                        });
+    }
+    return *reveal_fb;
+  };
+  auto run_reveal = [&](vk::Image work_img, vk::Framebuffer work_fb, vk::RenderPass work_rp,
+                        vk::Pipeline work_pipe, vk::Extent2D e) {
+    section_clock depth_clk(&ms_depth);
+    // WAW execution barrier (cutout-punch precedent): the raster
+    // wrote work_img as COLOR_ATTACHMENT; the LOAD pass below
+    // reads it back. Layout stays COLOR_ATTACHMENT on both sides.
+    transfer_barrier(work_img,
+                     vk::ImageLayout::eColorAttachmentOptimal,
+                     vk::ImageLayout::eColorAttachmentOptimal,
+                     vk::AccessFlagBits::eColorAttachmentWrite,
+                     vk::AccessFlagBits::eColorAttachmentWrite | vk::AccessFlagBits::eColorAttachmentRead,
+                     vk::PipelineStageFlagBits::eColorAttachmentOutput,
+                     vk::PipelineStageFlagBits::eColorAttachmentOutput);
+    reveal_parity = !reveal_parity;
+    vk::DescriptorSet rset = *reveal_sets[reveal_parity ? 1 : 0];
+    vk::DescriptorImageInfo sensor_info{
+        .sampler = *sampler_nearest,
+        .imageView = reveal->sensor_view,
+        .imageLayout = vk::ImageLayout::eShaderReadOnlyOptimal,
+    };
+    vk::DescriptorImageInfo copy_info{
+        .sampler = *sampler_nearest,
+        .imageView = reveal->copy_view,
+        .imageLayout = vk::ImageLayout::eShaderReadOnlyOptimal,
+    };
+    // Full footprint every record (Adreno partial-write rule).
+    std::array<vk::WriteDescriptorSet, 2> rev_writes = {{
+        {
+            .dstSet = rset,
+            .dstBinding = 0,
+            .descriptorCount = 1,
+            .descriptorType = vk::DescriptorType::eCombinedImageSampler,
+            .pImageInfo = &sensor_info,
+        },
+        {
+            .dstSet = rset,
+            .dstBinding = 1,
+            .descriptorCount = 1,
+            .descriptorType = vk::DescriptorType::eCombinedImageSampler,
+            .pImageInfo = &copy_info,
+        },
+    }};
+    device.updateDescriptorSets(rev_writes, {});
+    vk::RenderPassBeginInfo rev_begin{
+        .renderPass = work_rp,
+        .framebuffer = work_fb,
+        .renderArea = {.offset = {0, 0}, .extent = e},
+        .clearValueCount = 0,
+        .pClearValues = nullptr,
+    };
+    cmd.beginRenderPass(rev_begin, vk::SubpassContents::eInline);
+    set_full_viewport(e);
+    cmd.bindPipeline(vk::PipelineBindPoint::eGraphics, work_pipe);
+    cmd.bindDescriptorSets(vk::PipelineBindPoint::eGraphics, *reveal_pipeline_layout, 0, rset, {});
+    cmd.pushConstants<reveal_push>(*reveal_pipeline_layout, vk::ShaderStageFlagBits::eFragment, 0,
+                                   reveal_push{.bias = reveal->bias});
+    cmd.draw(3, 1, 0, 0);
+    cmd.endRenderPass();
+  };
 
-	auto it = targets.find(image);
-	// Swapchain-image targets track the submitted quarter-res size;
-	// intermediates below track full extent.
-	if (it == targets.end() or it->second.extent.width != out_extent.width or it->second.extent.height != out_extent.height)
-	{
-		if (it != targets.end())
-		{
-			// The merge samples these array views cross-frame
-			// (a prior async merge CB may still fly on inline-fallback
-			// frames): never destroy a live entry out from under it.
-			// Rare path (submit resize) — the idle is affordable here,
-			// unlike on the frame path.
-			device.waitIdle();
-			targets.erase(it);
-		}
-		// NOTE: the view below is a named local, not an &* temporary: the
-		// framebuffer create-info stores the pointer, so the VkImageView
-		// must outlive the vk::raii::Framebuffer constructor call.
-		// (&* on a vk::raii handle takes the address of a returned
-		// temporary: freed stack read as an image view, GPU fault, silent
-		// fence hang. That exact bug froze the first mask frame.)
-		// Multiview submit target: array view over both layers plus
-		// one layers=1 framebuffer under blur_renderpass_mv. All mask
-		// output (raster, V upscale, cutout punch)
-		// is multiview: no per-eye framebuffers remain.
-		vk::raii::ImageView mv_array_view(device,
-		        vk::ImageViewCreateInfo{
-		                .image = image,
-		                .viewType = vk::ImageViewType::e2DArray,
-		                .format = format,
-		                .subresourceRange = {
-		                        .aspectMask = vk::ImageAspectFlagBits::eColor,
-		                        .baseMipLevel = 0,
-		                        .levelCount = 1,
-		                        .baseArrayLayer = 0,
-		                        .layerCount = 2,
-		                },
-		        });
-		vk::ImageView mv_raw_array = *mv_array_view;
-		vk::raii::Framebuffer mv_framebuffer(device,
-		        vk::FramebufferCreateInfo{
-		                .renderPass = *blur_renderpass_mv,
-		                .attachmentCount = 1,
-		                .pAttachments = &mv_raw_array,
-		                .width = out_extent.width,
-		                .height = out_extent.height,
-		                .layers = 1,
-		        });
-		it = targets.emplace(image, frame_targets(out_extent, std::move(mv_array_view), std::move(mv_framebuffer))).first;
-	}
+  auto it = targets.find(image);
+  // Swapchain-image targets track the submitted quarter-res size;
+  // intermediates below track full extent.
+  if (it == targets.end() or it->second.extent.width != out_extent.width or it->second.extent.height != out_extent.height) {
+    if (it != targets.end()) {
+      // The merge samples these array views cross-frame
+      // (a prior async merge CB may still fly on inline-fallback
+      // frames): never destroy a live entry out from under it.
+      // Rare path (submit resize) — the idle is affordable here,
+      // unlike on the frame path.
+      device.waitIdle();
+      targets.erase(it);
+    }
+    // NOTE: the view below is a named local, not an &* temporary: the
+    // framebuffer create-info stores the pointer, so the VkImageView
+    // must outlive the vk::raii::Framebuffer constructor call.
+    // (&* on a vk::raii handle takes the address of a returned
+    // temporary: freed stack read as an image view, GPU fault, silent
+    // fence hang. That exact bug froze the first mask frame.)
+    // Multiview submit target: array view over both layers plus
+    // one layers=1 framebuffer under blur_renderpass_mv. All mask
+    // output (raster, V upscale, cutout punch)
+    // is multiview: no per-eye framebuffers remain.
+    vk::raii::ImageView mv_array_view(device,
+                                      vk::ImageViewCreateInfo{
+                                          .image = image,
+                                          .viewType = vk::ImageViewType::e2DArray,
+                                          .format = format,
+                                          .subresourceRange = {
+                                              .aspectMask = vk::ImageAspectFlagBits::eColor,
+                                              .baseMipLevel = 0,
+                                              .levelCount = 1,
+                                              .baseArrayLayer = 0,
+                                              .layerCount = 2,
+                                          },
+                                      });
+    vk::ImageView mv_raw_array = *mv_array_view;
+    vk::raii::Framebuffer mv_framebuffer(device,
+                                         vk::FramebufferCreateInfo{
+                                             .renderPass = *blur_renderpass_mv,
+                                             .attachmentCount = 1,
+                                             .pAttachments = &mv_raw_array,
+                                             .width = out_extent.width,
+                                             .height = out_extent.height,
+                                             .layers = 1,
+                                         });
+    it = targets.emplace(image, frame_targets(out_extent, std::move(mv_array_view), std::move(mv_framebuffer))).first;
+  }
 
-	vk::ClearValue clear{};
-	clear.color.float32.fill(0);
-	// Shared empty descriptor offsets (all fullscreen passes bind a single
-	// set with no dynamic offsets).
-	std::array<uint32_t, 0> no_offsets{};
+  vk::ClearValue clear{};
+  clear.color.float32.fill(0);
+  // Shared empty descriptor offsets (all fullscreen passes bind a single
+  // set with no dynamic offsets).
+  std::array<uint32_t, 0> no_offsets{};
 
-	// Conservative per-draw screen bounds (both eyes merged, pixels at
-	// extent e): returns false when the box cannot clip (any AABB corner
-	// behind the camera — fall back to fullscreen); otherwise fills
-	// `box`, which may be empty (fully off-screen in both eyes — safe
-	// to skip the draw). Raster callers pass pad 0; band callers pad
-	// for the ±1px quads + square caps. Same NDC→pixel mapping as the
-	// group pass_scissor below. Missing mesh → empty (caller skips).
-	// A 1px outward guard is folded in (float rounding in the MVP
-	// chain, worst near-camera where x/w magnifies it), and the float
-	// edges clamp to [0, extent] BEFORE the int cast: all-front
-	// near-camera geometry can project to |NDC| >> 1 (x/w with w → 0+),
-	// far past int32 range — casting first is UB and in practice yields
-	// INT_MIN, i.e. a false empty box around a fullscreen object.
-	auto draw_screen_box = [&](const instance_draw & d, vk::Extent2D e, int32_t pad, vk::Rect2D & box) {
-		auto mit = meshes.find(d.mesh);
-		if (mit == meshes.end())
-		{
-			box = vk::Rect2D{{0, 0}, {0, 0}};
-			return true;
-		}
-		const glm::vec3 & mn = mit->second.aabb_min;
-		const glm::vec3 & mx = mit->second.aabb_max;
-		float uminx = 1e30f, uminy = 1e30f, umaxx = -1e30f, umaxy = -1e30f;
-		int behind = 0, front = 0;
-		for (int eye = 0; eye < 2; ++eye)
-		{
-			for (int corner = 0; corner < 8; ++corner)
-			{
-				glm::vec4 q((corner & 1) ? mx.x : mn.x, (corner & 2) ? mx.y : mn.y,
-				            (corner & 4) ? mx.z : mn.z, 1);
-				glm::vec4 c = d.mvp[eye] * q;
-				if (c.w <= 0)
-				{
-					++behind;
-					continue;
-				}
-				++front;
-				float nx = c.x / c.w, ny = c.y / c.w;
-				uminx = std::min(uminx, nx);
-				uminy = std::min(uminy, ny);
-				umaxx = std::max(umaxx, nx);
-				umaxy = std::max(umaxy, ny);
-			}
-		}
-		if (front == 0)
-		{
-			// Fully behind the camera: raster clips everything, band
-			// quads all collapse — nothing to draw or shade.
-			box = vk::Rect2D{{0, 0}, {0, 0}};
-			return true;
-		}
-		if (behind > 0)
-			return false; // straddle: cannot clip, fullscreen fallback
-		// floor/ceil (not truncation) on clamped floats: an empty box
-		// then proves no pixel is touched, so skipping the draw is
-		// exact. Only in-range edges take floor/ceil, where the int
-		// cast cannot overflow.
-		float fx0 = (uminx * 0.5f + 0.5f) * (float)e.width - 1 - (float)pad;
-		float fy0 = (uminy * 0.5f + 0.5f) * (float)e.height - 1 - (float)pad;
-		float fx1 = (umaxx * 0.5f + 0.5f) * (float)e.width + 1 + (float)pad;
-		float fy1 = (umaxy * 0.5f + 0.5f) * (float)e.height + 1 + (float)pad;
-		int32_t px0 = fx0 <= 0.f ? 0 : (fx0 >= (float)e.width ? (int32_t)e.width : (int32_t)std::floor(fx0));
-		int32_t py0 = fy0 <= 0.f ? 0 : (fy0 >= (float)e.height ? (int32_t)e.height : (int32_t)std::floor(fy0));
-		int32_t px1 = fx1 <= 0.f ? 0 : (fx1 >= (float)e.width ? (int32_t)e.width : (int32_t)std::ceil(fx1));
-		int32_t py1 = fy1 <= 0.f ? 0 : (fy1 >= (float)e.height ? (int32_t)e.height : (int32_t)std::ceil(fy1));
-		if (px1 <= px0 or py1 <= py0)
-			box = vk::Rect2D{{0, 0}, {0, 0}};
-		else
-			box = vk::Rect2D{{px0, py0}, {(uint32_t)(px1 - px0), (uint32_t)(py1 - py0)}};
-		return true;
-	};
-	auto draw_visible = [&](const instance_draw & d, vk::Extent2D e, int32_t pad = 0) {
-		vk::Rect2D box;
-		if (!draw_screen_box(d, e, pad, box))
-			return true;
-		return box.extent.width > 0 and box.extent.height > 0;
-	};
+  // Conservative per-draw screen bounds (both eyes merged, pixels at
+  // extent e): returns false when the box cannot clip (any AABB corner
+  // behind the camera — fall back to fullscreen); otherwise fills
+  // `box`, which may be empty (fully off-screen in both eyes — safe
+  // to skip the draw). Raster callers pass pad 0; band callers pad
+  // for the ±1px quads + square caps. Same NDC→pixel mapping as the
+  // group pass_scissor below. Missing mesh → empty (caller skips).
+  // A 1px outward guard is folded in (float rounding in the MVP
+  // chain, worst near-camera where x/w magnifies it), and the float
+  // edges clamp to [0, extent] BEFORE the int cast: all-front
+  // near-camera geometry can project to |NDC| >> 1 (x/w with w → 0+),
+  // far past int32 range — casting first is UB and in practice yields
+  // INT_MIN, i.e. a false empty box around a fullscreen object.
+  auto draw_screen_box = [&](const instance_draw& d, vk::Extent2D e, int32_t pad, vk::Rect2D& box) {
+    auto mit = meshes.find(d.mesh);
+    if (mit == meshes.end()) {
+      box = vk::Rect2D{{0, 0}, {0, 0}};
+      return true;
+    }
+    const glm::vec3& mn = mit->second.aabb_min;
+    const glm::vec3& mx = mit->second.aabb_max;
+    float uminx = 1e30f, uminy = 1e30f, umaxx = -1e30f, umaxy = -1e30f;
+    int behind = 0, front = 0;
+    for (int eye = 0; eye < 2; ++eye) {
+      for (int corner = 0; corner < 8; ++corner) {
+        glm::vec4 q((corner & 1) ? mx.x : mn.x, (corner & 2) ? mx.y : mn.y,
+                    (corner & 4) ? mx.z : mn.z, 1);
+        glm::vec4 c = d.mvp[eye] * q;
+        if (c.w <= 0) {
+          ++behind;
+          continue;
+        }
+        ++front;
+        float nx = c.x / c.w, ny = c.y / c.w;
+        uminx = std::min(uminx, nx);
+        uminy = std::min(uminy, ny);
+        umaxx = std::max(umaxx, nx);
+        umaxy = std::max(umaxy, ny);
+      }
+    }
+    if (front == 0) {
+      // Fully behind the camera: raster clips everything, band
+      // quads all collapse — nothing to draw or shade.
+      box = vk::Rect2D{{0, 0}, {0, 0}};
+      return true;
+    }
+    if (behind > 0)
+      return false;  // straddle: cannot clip, fullscreen fallback
+    // floor/ceil (not truncation) on clamped floats: an empty box
+    // then proves no pixel is touched, so skipping the draw is
+    // exact. Only in-range edges take floor/ceil, where the int
+    // cast cannot overflow.
+    float fx0 = (uminx * 0.5f + 0.5f) * (float)e.width - 1 - (float)pad;
+    float fy0 = (uminy * 0.5f + 0.5f) * (float)e.height - 1 - (float)pad;
+    float fx1 = (umaxx * 0.5f + 0.5f) * (float)e.width + 1 + (float)pad;
+    float fy1 = (umaxy * 0.5f + 0.5f) * (float)e.height + 1 + (float)pad;
+    int32_t px0 = fx0 <= 0.f ? 0 : (fx0 >= (float)e.width ? (int32_t)e.width : (int32_t)std::floor(fx0));
+    int32_t py0 = fy0 <= 0.f ? 0 : (fy0 >= (float)e.height ? (int32_t)e.height : (int32_t)std::floor(fy0));
+    int32_t px1 = fx1 <= 0.f ? 0 : (fx1 >= (float)e.width ? (int32_t)e.width : (int32_t)std::ceil(fx1));
+    int32_t py1 = fy1 <= 0.f ? 0 : (fy1 >= (float)e.height ? (int32_t)e.height : (int32_t)std::ceil(fy1));
+    if (px1 <= px0 or py1 <= py0)
+      box = vk::Rect2D{{0, 0}, {0, 0}};
+    else
+      box = vk::Rect2D{{px0, py0}, {(uint32_t)(px1 - px0), (uint32_t)(py1 - py0)}};
+    return true;
+  };
+  auto draw_visible = [&](const instance_draw& d, vk::Extent2D e, int32_t pad = 0) {
+    vk::Rect2D box;
+    if (!draw_screen_box(d, e, pad, box))
+      return true;
+    return box.extent.width > 0 and box.extent.height > 0;
+  };
 
-	// Silhouette raster shared by every path: one draw per (mesh,
-	// instance) broadcasts to both layers. Missing meshes (removed
-	// object racing a queued draw) skip defensively. NDC is
-	// resolution-independent, so the same draws serve full- and
-	// quarter-res target with only the viewport changing.
-	// Raster target bundle: color-only and depth (color+depth) MV
-	// framebuffers for one raster site. The caller engages depth
-	// whenever a reversed draw exists, and the mark pipe (stencil
-	// INCR count, no depth test) for positives-only band groups.
-	struct raster_site
-	{
-		vk::Framebuffer color_fb;
-		vk::Framebuffer depth_fb;
-		vk::Pipeline pipe;
-		vk::Pipeline depth_pipe;
-		vk::Pipeline rev_pipe;
-		vk::Pipeline mark_pipe;
-		vk::RenderPass rp;
-		vk::RenderPass depth_rp;
-	};
-	// Multiview silhouette raster: one draw broadcasts to both layers via
-	// mask_mv.vert (gl_ViewIndex selects the MVP). Same polarity passes as
-	// the depth path, same clears; one begin and one pipe bind per pass.
-	// mark_cover runs positives-only groups through the stencil-mark
-	// pipe in a single pass so the band below can partition on the
-	// mark (reversed groups keep the two-pass use_depth path and skip
-	// the band). Color output is identical either way (overwrite).
-	auto raster_silhouette_mv = [&](const raster_site & site, vk::Extent2D e, bool use_depth, bool mark = false) {
-		mark = mark and not use_depth;
-		bool fb_depth = use_depth or mark;
-		std::array<vk::ClearValue, 2> clears{};
-		clears[0].color.float32.fill(0);
-		clears[1].depthStencil = vk::ClearDepthStencilValue{0.f, 0};
-		vk::RenderPassBeginInfo begin_info{
-		        .renderPass = fb_depth ? site.depth_rp : site.rp,
-		        .framebuffer = fb_depth ? site.depth_fb : site.color_fb,
-		        .renderArea = {.offset = {0, 0}, .extent = e},
-		        .clearValueCount = fb_depth ? 2u : 1u,
-		        .pClearValues = clears.data(),
-		};
-		cmd.beginRenderPass(begin_info, vk::SubpassContents::eInline);
-		set_full_viewport(e);
-		for (int pass = 0; pass < (use_depth ? 2 : 1); ++pass)
-		{
-			bool rev_pass = use_depth && pass == 1;
-			cmd.bindPipeline(vk::PipelineBindPoint::eGraphics, rev_pass ? site.rev_pipe : (use_depth ? site.depth_pipe : (mark ? site.mark_pipe : site.pipe)));
-			for (const auto & d: draws)
-			{
-				if (d.reverse != rev_pass)
-					continue;
-				auto mit = meshes.find(d.mesh);
-				if (mit == meshes.end() or mit->second.index_count == 0)
-					continue;
-				// Fully off-screen in both eyes: clipping already yields
-				// nothing; skip the vertex cost (clear still runs above).
-				if (!draw_visible(d, e))
-					continue;
-				float v = d.reverse ? 1.f - d.opacity : d.opacity;
-				cmd.pushConstants<silhouette_mv_push>(*silhouette_mv_layout, vk::ShaderStageFlagBits::eVertex | vk::ShaderStageFlagBits::eFragment, 0,
-				                                  silhouette_mv_push{.mvp = {{d.mvp[0], d.mvp[1]}}, .opacity = v});
-				cmd.bindVertexBuffers(0, (vk::Buffer)mit->second.vertex_buffer, (vk::DeviceSize)0);
-				cmd.bindIndexBuffer((vk::Buffer)mit->second.index_buffer, 0, vk::IndexType::eUint32);
-				cmd.drawIndexed(mit->second.index_count, 1, 0, 0, 0);
-				++n_draws;
-			}
-		}
-		cmd.endRenderPass();
-	};
-	// Explicit silhouette band (closed-volume dynamic AA, quarter res):
-	// one instanced quad per baked loop edge on the just-rasterized
-	// target (LOAD re-begin, nearest-edge-wins color: outer MAX, inner
-	// MIN). Stencil counts front-facing
-	// coverage (Pass 1 INCRs once per front triangle); the two draws
-	// partition every case — outer paints background-only pixels
-	// (stencil == 0), inner paints single-covered own-surface pixels
-	// (stencil == 1 AND inside the edge's front triangle). Overlaps
-	// (2+) paint in neither (binary union kept). Occluded and
-	// front-over-behind quads fail the clip, so step overhangs and
-	// hidden back edges keep binary instead of darkening valid pixels.
-	// Back-viewed open sheets count 0 (backfaces don't INCR), so the
-	// outer draw alone repaints the binary ramp and the interior stays
-	// binary — fail-safe, no hole. INCR_AND_CLAMP saturates at 255
-	// instead of wrapping, so the ==0/==1 tests never alias a wrapped
-	// count — deep stacks keep binary.
-	// Kill-side failure is fail-safe (a dead quad leaves the binary
-	// raster underneath, never a hole). Reversed groups skip (cuts
-	// stay binary); band time folds into the raster stage diagnostics.
-	// Cached color+depth LOAD framebuffer per band site (creation-only
-	// per color image — never replace, see the header: the single-slot
-	// triple/reveal precedent would destroy a previous frame's entry
-	// while the async mask CB still references it). R8 working target
-	// only.
-	auto band_fb_for = [&](vk::Image img, vk::ImageView color_view, vk::ImageView depth_view, vk::Extent2D e) -> vk::Framebuffer {
-		auto & map = band_r8_fbs;
-		auto it = map.find(img);
-		if (it == map.end())
-		{
-			// Same image always bakes the same extent/views (header):
-			// no key on extent, no replace path. Stale extents are
-			// dropped under waitIdle (reset_targets, ensure_targets,
-			// submit-resize rebuild above), never here.
-			vk::ImageView atts[2] = {color_view, depth_view};
-			it = map.emplace(img, vk::raii::Framebuffer(device,
-			        vk::FramebufferCreateInfo{
-			                .renderPass = *band_r8_depth_rp,
-			                .attachmentCount = 2,
-			                .pAttachments = atts,
-			                .width = e.width,
-			                .height = e.height,
-			                .layers = 1,
-			        })).first;
-		}
-		return *it->second;
-	};
-	auto run_band = [&](vk::Image img, vk::Image depth_img, vk::ImageView color_view, vk::ImageView depth_view,
-	                    vk::Extent2D e) {
-		if (has_reversed)
-			return;
-		bool any = false;
-		for (const auto & d: draws)
-		{
-			if (d.reverse)
-				continue;
-			auto mit = meshes.find(d.mesh);
-			if (mit != meshes.end() and mit->second.edge_count > 0)
-			{
-				any = true;
-				break;
-			}
-		}
-		if (not any)
-			return;
-		section_clock band_clk(&ms_raster);
-		// Band scissor union (per-draw AABB boxes at the target extent,
-		// padded for the ±1px quads + square caps): shrinks renderArea
-		// (tile LOAD/STORE traffic on TBDR — outside renderArea is
-		// preserved, not reloaded) and fragments. Any straddling draw
-		// falls back to fullscreen (accumulators bypassed, never
-		// returned-through); fully-off-screen draws contribute
-		// nothing. Empty union → return before any barrier.
-		vk::Rect2D band_area{{0, 0}, e};
-		{
-			int32_t x0 = (int32_t)e.width, y0 = (int32_t)e.height, x1 = 0, y1 = 0;
-			bool full = false;
-			for (const auto & d: draws)
-			{
-				if (d.reverse)
-					continue;
-				auto mit = meshes.find(d.mesh);
-				if (mit == meshes.end() or mit->second.edge_count == 0)
-					continue;
-				vk::Rect2D box;
-				if (!draw_screen_box(d, e, 4, box))
-				{
-					full = true;
-					break;
-				}
-				if (box.extent.width == 0 or box.extent.height == 0)
-					continue;
-				x0 = std::min(x0, box.offset.x);
-				y0 = std::min(y0, box.offset.y);
-				x1 = std::max(x1, box.offset.x + (int32_t)box.extent.width);
-				y1 = std::max(y1, box.offset.y + (int32_t)box.extent.height);
-			}
-			// A straddling draw (any AABB corner behind either camera)
-			// cannot clip: keep the fullscreen fallback (band_area
-			// init). Only a truly empty union (every draw off-screen,
-			// none straddling) proves nothing paints and returns
-			// early.
-			if (not full)
-			{
-				if (x1 <= x0 or y1 <= y0)
-					return;
-				band_area = vk::Rect2D{{x0, y0}, {(uint32_t)(x1 - x0), (uint32_t)(y1 - y0)}};
-			}
-			// else: straddle fallback, band_area stays fullscreen.
-		}
-		transfer_barrier(img,
-		                 vk::ImageLayout::eColorAttachmentOptimal,
-		                 vk::ImageLayout::eColorAttachmentOptimal,
-		                 vk::AccessFlagBits::eColorAttachmentWrite,
-		                 vk::AccessFlagBits::eColorAttachmentWrite | vk::AccessFlagBits::eColorAttachmentRead,
-		                 vk::PipelineStageFlagBits::eColorAttachmentOutput,
-		                 vk::PipelineStageFlagBits::eColorAttachmentOutput);
-		// Stencil write→test hazard (hidden-path precedent): Pass 1
-		// marked coverage, the band below tests it. Both aspects
-		// (VUID-VkImageMemoryBarrier-image-03320:
-		// separateDepthStencilLayouts is not enabled, so a barrier
-		// on this D24S8 image must name depth AND stencil even
-		// though the band never reads depth); layout stays
-		// DEPTH_STENCIL_ATTACHMENT on both sides.
-		cmd.pipelineBarrier(vk::PipelineStageFlagBits::eLateFragmentTests,
-		                    vk::PipelineStageFlagBits::eEarlyFragmentTests, {}, {}, {},
-		                    vk::ImageMemoryBarrier{
-		                            .srcAccessMask = vk::AccessFlagBits::eDepthStencilAttachmentWrite,
-		                            .dstAccessMask = vk::AccessFlagBits::eDepthStencilAttachmentRead,
-		                            .oldLayout = vk::ImageLayout::eDepthStencilAttachmentOptimal,
-		                            .newLayout = vk::ImageLayout::eDepthStencilAttachmentOptimal,
-		                            .srcQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED,
-		                            .dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED,
-		                            .image = depth_img,
-		                            .subresourceRange = {
-		                                    .aspectMask = vk::ImageAspectFlagBits::eDepth | vk::ImageAspectFlagBits::eStencil,
-		                                    .levelCount = 1,
-		                                    .layerCount = 2,
-		                            },
-		                    });
-		vk::RenderPassBeginInfo band_begin{
-		        .renderPass = *band_r8_depth_rp,
-		        .framebuffer = band_fb_for(img, color_view, depth_view, e),
-		        .renderArea = band_area,
-		        .clearValueCount = 0,
-		};
-		cmd.beginRenderPass(band_begin, vk::SubpassContents::eInline);
-		set_full_viewport(e);
-		cmd.setScissor(0, band_area);
-		// Two draws partition every case: outer paints
-		// background-only pixels (stencil == 0); inner paints
-		// single-covered own-surface pixels (stencil == 1 AND inside
-		// the edge's front triangle — deterministic, depth-free).
-		// Draw order irrelevant
-		// (disjoint pixel sets: {s==0} vs {s==1 ∧ inside}).
-		vk::Pipeline band_pipes[2] = {
-		        *band_r8_outer_pipeline,
-		        *band_r8_inner_pipeline,
-		};
-		for (vk::Pipeline pipe: band_pipes)
-		{
-			cmd.bindPipeline(vk::PipelineBindPoint::eGraphics, pipe);
-			for (const auto & d: draws)
-			{
-				if (d.reverse)
-					continue;
-				auto mit = meshes.find(d.mesh);
-				if (mit == meshes.end() or mit->second.edge_count == 0)
-					continue;
-				// Pad 4 matches the union above: quads reach ~2px past
-				// the AABB, so only a pad-4-empty box proves no quad
-				// touches a pixel.
-				if (!draw_visible(d, e, 4))
-					continue;
-				cmd.pushConstants<band_push>(*band_layout, vk::ShaderStageFlagBits::eVertex, 0,
-				                             band_push{.mvp = {{d.mvp[0], d.mvp[1]}}, .opacity = d.opacity, .vp_w = (float)e.width, .vp_h = (float)e.height});
-				cmd.bindVertexBuffers(1, (vk::Buffer)mit->second.edge_buffer, (vk::DeviceSize)0);
-				cmd.draw(4, mit->second.edge_count, 0, 0);
-				++n_draws;
-			}
-		}
-		cmd.endRenderPass();
-	};
+  // Silhouette raster shared by every path: one draw per (mesh,
+  // instance) broadcasts to both layers. Missing meshes (removed
+  // object racing a queued draw) skip defensively. NDC is
+  // resolution-independent, so the same draws serve full- and
+  // quarter-res target with only the viewport changing.
+  // Raster target bundle: color-only and depth (color+depth) MV
+  // framebuffers for one raster site. The caller engages depth
+  // whenever a reversed draw exists, and the mark pipe (stencil
+  // INCR count, no depth test) for positives-only band groups.
+  struct raster_site {
+    vk::Framebuffer color_fb;
+    vk::Framebuffer depth_fb;
+    vk::Pipeline pipe;
+    vk::Pipeline depth_pipe;
+    vk::Pipeline rev_pipe;
+    vk::Pipeline mark_pipe;
+    vk::RenderPass rp;
+    vk::RenderPass depth_rp;
+  };
+  // Multiview silhouette raster: one draw broadcasts to both layers via
+  // mask_mv.vert (gl_ViewIndex selects the MVP). Same polarity passes as
+  // the depth path, same clears; one begin and one pipe bind per pass.
+  // mark_cover runs positives-only groups through the stencil-mark
+  // pipe in a single pass so the band below can partition on the
+  // mark (reversed groups keep the two-pass use_depth path and skip
+  // the band). Color output is identical either way (overwrite).
+  auto raster_silhouette_mv = [&](const raster_site& site, vk::Extent2D e, bool use_depth, bool mark = false) {
+    mark = mark and not use_depth;
+    bool fb_depth = use_depth or mark;
+    std::array<vk::ClearValue, 2> clears{};
+    clears[0].color.float32.fill(0);
+    clears[1].depthStencil = vk::ClearDepthStencilValue{0.f, 0};
+    vk::RenderPassBeginInfo begin_info{
+        .renderPass = fb_depth ? site.depth_rp : site.rp,
+        .framebuffer = fb_depth ? site.depth_fb : site.color_fb,
+        .renderArea = {.offset = {0, 0}, .extent = e},
+        .clearValueCount = fb_depth ? 2u : 1u,
+        .pClearValues = clears.data(),
+    };
+    cmd.beginRenderPass(begin_info, vk::SubpassContents::eInline);
+    set_full_viewport(e);
+    for (int pass = 0; pass < (use_depth ? 2 : 1); ++pass) {
+      bool rev_pass = use_depth && pass == 1;
+      cmd.bindPipeline(vk::PipelineBindPoint::eGraphics, rev_pass ? site.rev_pipe : (use_depth ? site.depth_pipe : (mark ? site.mark_pipe : site.pipe)));
+      for (const auto& d : draws) {
+        if (d.reverse != rev_pass)
+          continue;
+        auto mit = meshes.find(d.mesh);
+        if (mit == meshes.end() or mit->second.index_count == 0)
+          continue;
+        // Fully off-screen in both eyes: clipping already yields
+        // nothing; skip the vertex cost (clear still runs above).
+        if (!draw_visible(d, e))
+          continue;
+        float v = d.reverse ? 1.f - d.opacity : d.opacity;
+        cmd.pushConstants<silhouette_mv_push>(*silhouette_mv_layout, vk::ShaderStageFlagBits::eVertex | vk::ShaderStageFlagBits::eFragment, 0,
+                                              silhouette_mv_push{.mvp = {{d.mvp[0], d.mvp[1]}}, .opacity = v});
+        cmd.bindVertexBuffers(0, (vk::Buffer)mit->second.vertex_buffer, (vk::DeviceSize)0);
+        cmd.bindIndexBuffer((vk::Buffer)mit->second.index_buffer, 0, vk::IndexType::eUint32);
+        cmd.drawIndexed(mit->second.index_count, 1, 0, 0, 0);
+        ++n_draws;
+      }
+    }
+    cmd.endRenderPass();
+  };
+  // Explicit silhouette band (closed-volume dynamic AA, quarter res):
+  // one instanced quad per baked loop edge on the just-rasterized
+  // target (LOAD re-begin, nearest-edge-wins color: outer MAX, inner
+  // MIN). Stencil counts front-facing
+  // coverage (Pass 1 INCRs once per front triangle); the two draws
+  // partition every case — outer paints background-only pixels
+  // (stencil == 0), inner paints single-covered own-surface pixels
+  // (stencil == 1 AND inside the edge's front triangle). Overlaps
+  // (2+) paint in neither (binary union kept). Occluded and
+  // front-over-behind quads fail the clip, so step overhangs and
+  // hidden back edges keep binary instead of darkening valid pixels.
+  // Back-viewed open sheets count 0 (backfaces don't INCR), so the
+  // outer draw alone repaints the binary ramp and the interior stays
+  // binary — fail-safe, no hole. INCR_AND_CLAMP saturates at 255
+  // instead of wrapping, so the ==0/==1 tests never alias a wrapped
+  // count — deep stacks keep binary.
+  // Kill-side failure is fail-safe (a dead quad leaves the binary
+  // raster underneath, never a hole). Reversed groups skip (cuts
+  // stay binary); band time folds into the raster stage diagnostics.
+  // Cached color+depth LOAD framebuffer per band site (creation-only
+  // per color image — never replace, see the header: the single-slot
+  // triple/reveal precedent would destroy a previous frame's entry
+  // while the async mask CB still references it). R8 working target
+  // only.
+  auto band_fb_for = [&](vk::Image img, vk::ImageView color_view, vk::ImageView depth_view, vk::Extent2D e) -> vk::Framebuffer {
+    auto& map = band_r8_fbs;
+    auto it = map.find(img);
+    if (it == map.end()) {
+      // Same image always bakes the same extent/views (header):
+      // no key on extent, no replace path. Stale extents are
+      // dropped under waitIdle (reset_targets, ensure_targets,
+      // submit-resize rebuild above), never here.
+      vk::ImageView atts[2] = {color_view, depth_view};
+      it = map.emplace(img, vk::raii::Framebuffer(device,
+                                                  vk::FramebufferCreateInfo{
+                                                      .renderPass = *band_r8_depth_rp,
+                                                      .attachmentCount = 2,
+                                                      .pAttachments = atts,
+                                                      .width = e.width,
+                                                      .height = e.height,
+                                                      .layers = 1,
+                                                  }))
+               .first;
+    }
+    return *it->second;
+  };
+  auto run_band = [&](vk::Image img, vk::Image depth_img, vk::ImageView color_view, vk::ImageView depth_view,
+                      vk::Extent2D e) {
+    if (has_reversed)
+      return;
+    bool any = false;
+    for (const auto& d : draws) {
+      if (d.reverse)
+        continue;
+      auto mit = meshes.find(d.mesh);
+      if (mit != meshes.end() and mit->second.edge_count > 0) {
+        any = true;
+        break;
+      }
+    }
+    if (not any)
+      return;
+    section_clock band_clk(&ms_raster);
+    // Band scissor union (per-draw AABB boxes at the target extent,
+    // padded for the ±1px quads + square caps): shrinks renderArea
+    // (tile LOAD/STORE traffic on TBDR — outside renderArea is
+    // preserved, not reloaded) and fragments. Any straddling draw
+    // falls back to fullscreen (accumulators bypassed, never
+    // returned-through); fully-off-screen draws contribute
+    // nothing. Empty union → return before any barrier.
+    vk::Rect2D band_area{{0, 0}, e};
+    {
+      int32_t x0 = (int32_t)e.width, y0 = (int32_t)e.height, x1 = 0, y1 = 0;
+      bool full = false;
+      for (const auto& d : draws) {
+        if (d.reverse)
+          continue;
+        auto mit = meshes.find(d.mesh);
+        if (mit == meshes.end() or mit->second.edge_count == 0)
+          continue;
+        vk::Rect2D box;
+        if (!draw_screen_box(d, e, 4, box)) {
+          full = true;
+          break;
+        }
+        if (box.extent.width == 0 or box.extent.height == 0)
+          continue;
+        x0 = std::min(x0, box.offset.x);
+        y0 = std::min(y0, box.offset.y);
+        x1 = std::max(x1, box.offset.x + (int32_t)box.extent.width);
+        y1 = std::max(y1, box.offset.y + (int32_t)box.extent.height);
+      }
+      // A straddling draw (any AABB corner behind either camera)
+      // cannot clip: keep the fullscreen fallback (band_area
+      // init). Only a truly empty union (every draw off-screen,
+      // none straddling) proves nothing paints and returns
+      // early.
+      if (not full) {
+        if (x1 <= x0 or y1 <= y0)
+          return;
+        band_area = vk::Rect2D{{x0, y0}, {(uint32_t)(x1 - x0), (uint32_t)(y1 - y0)}};
+      }
+      // else: straddle fallback, band_area stays fullscreen.
+    }
+    transfer_barrier(img,
+                     vk::ImageLayout::eColorAttachmentOptimal,
+                     vk::ImageLayout::eColorAttachmentOptimal,
+                     vk::AccessFlagBits::eColorAttachmentWrite,
+                     vk::AccessFlagBits::eColorAttachmentWrite | vk::AccessFlagBits::eColorAttachmentRead,
+                     vk::PipelineStageFlagBits::eColorAttachmentOutput,
+                     vk::PipelineStageFlagBits::eColorAttachmentOutput);
+    // Stencil write→test hazard (hidden-path precedent): Pass 1
+    // marked coverage, the band below tests it. Both aspects
+    // (VUID-VkImageMemoryBarrier-image-03320:
+    // separateDepthStencilLayouts is not enabled, so a barrier
+    // on this D24S8 image must name depth AND stencil even
+    // though the band never reads depth); layout stays
+    // DEPTH_STENCIL_ATTACHMENT on both sides.
+    cmd.pipelineBarrier(vk::PipelineStageFlagBits::eLateFragmentTests,
+                        vk::PipelineStageFlagBits::eEarlyFragmentTests, {}, {}, {},
+                        vk::ImageMemoryBarrier{
+                            .srcAccessMask = vk::AccessFlagBits::eDepthStencilAttachmentWrite,
+                            .dstAccessMask = vk::AccessFlagBits::eDepthStencilAttachmentRead,
+                            .oldLayout = vk::ImageLayout::eDepthStencilAttachmentOptimal,
+                            .newLayout = vk::ImageLayout::eDepthStencilAttachmentOptimal,
+                            .srcQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED,
+                            .dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED,
+                            .image = depth_img,
+                            .subresourceRange = {
+                                .aspectMask = vk::ImageAspectFlagBits::eDepth | vk::ImageAspectFlagBits::eStencil,
+                                .levelCount = 1,
+                                .layerCount = 2,
+                            },
+                        });
+    vk::RenderPassBeginInfo band_begin{
+        .renderPass = *band_r8_depth_rp,
+        .framebuffer = band_fb_for(img, color_view, depth_view, e),
+        .renderArea = band_area,
+        .clearValueCount = 0,
+    };
+    cmd.beginRenderPass(band_begin, vk::SubpassContents::eInline);
+    set_full_viewport(e);
+    cmd.setScissor(0, band_area);
+    // Two draws partition every case: outer paints
+    // background-only pixels (stencil == 0); inner paints
+    // single-covered own-surface pixels (stencil == 1 AND inside
+    // the edge's front triangle — deterministic, depth-free).
+    // Draw order irrelevant
+    // (disjoint pixel sets: {s==0} vs {s==1 ∧ inside}).
+    vk::Pipeline band_pipes[2] = {
+        *band_r8_outer_pipeline,
+        *band_r8_inner_pipeline,
+    };
+    for (vk::Pipeline pipe : band_pipes) {
+      cmd.bindPipeline(vk::PipelineBindPoint::eGraphics, pipe);
+      for (const auto& d : draws) {
+        if (d.reverse)
+          continue;
+        auto mit = meshes.find(d.mesh);
+        if (mit == meshes.end() or mit->second.edge_count == 0)
+          continue;
+        // Pad 4 matches the union above: quads reach ~2px past
+        // the AABB, so only a pad-4-empty box proves no quad
+        // touches a pixel.
+        if (!draw_visible(d, e, 4))
+          continue;
+        cmd.pushConstants<band_push>(*band_layout, vk::ShaderStageFlagBits::eVertex, 0,
+                                     band_push{.mvp = {{d.mvp[0], d.mvp[1]}}, .opacity = d.opacity, .vp_w = (float)e.width, .vp_h = (float)e.height});
+        cmd.bindVertexBuffers(1, (vk::Buffer)mit->second.edge_buffer, (vk::DeviceSize)0);
+        cmd.draw(4, mit->second.edge_count, 0, 0);
+        ++n_draws;
+      }
+    }
+    cmd.endRenderPass();
+  };
 
+  // No silhouette draws (and no reversed cuts): clear-only, then the
+  // cutout punch below runs if armed. A depth reveal still runs on
+  // the cleared image (volume-only groups have no silhouettes).
+  if ((not rasterize or not has_positive) and not reveal) {
+    section_clock raster_clk(&ms_raster);
+    // Bypass: clear-only pass, transparent mask, full stack hot.
+    // Also covers reversed-only calls (a provable no-op: MIN against
+    // clear 0 writes 0); the cutout punch below still runs if armed.
+    // Single multiview clear.
+    vk::RenderPassBeginInfo begin_info{
+        .renderPass = *renderpass_mv,
+        .framebuffer = *it->second.framebuffer_mv,
+        .renderArea = {.offset = {0, 0}, .extent = out_extent},
+        .clearValueCount = 1,
+        .pClearValues = &clear,
+    };
+    cmd.beginRenderPass(begin_info, vk::SubpassContents::eInline);
+    cmd.endRenderPass();
+  } else {
+    // No meshes: nothing to raster, but cutouts still punch (the
+    // debug-only group has no meshes by design). The clear pass runs
+    // over empty draws, then the punch stamps.
+    // A depth reveal still runs (volume-only groups).
+    if (meshes.empty() and cutouts.empty() and not reveal) {
+      fill_stats();
+      return;
+    }
 
-	// No silhouette draws (and no reversed cuts): clear-only, then the
-	// cutout punch below runs if armed. A depth reveal still runs on
-	// the cleared image (volume-only groups have no silhouettes).
-	if ((not rasterize or not has_positive) and not reveal)
-	{
-		section_clock raster_clk(&ms_raster);
-		// Bypass: clear-only pass, transparent mask, full stack hot.
-		// Also covers reversed-only calls (a provable no-op: MIN against
-		// clear 0 writes 0); the cutout punch below still runs if armed.
-		// Single multiview clear.
-		vk::RenderPassBeginInfo begin_info{
-		        .renderPass = *renderpass_mv,
-		        .framebuffer = *it->second.framebuffer_mv,
-		        .renderArea = {.offset = {0, 0}, .extent = out_extent},
-		        .clearValueCount = 1,
-		        .pClearValues = &clear,
-		};
-		cmd.beginRenderPass(begin_info, vk::SubpassContents::eInline);
-		cmd.endRenderPass();
-	}
-	else
-	{
-		// No meshes: nothing to raster, but cutouts still punch (the
-		// debug-only group has no meshes by design). The clear pass runs
-		// over empty draws, then the punch stamps.
-		// A depth reveal still runs (volume-only groups).
-		if (meshes.empty() and cutouts.empty() and not reveal)
-		{
-			fill_stats();
-			return;
-		}
+    for (auto& [key, mesh] : meshes)
+      flush_upload(cmd, mesh);
+    ensure_targets(extent);
 
-		for (auto & [key, mesh]: meshes)
-			flush_upload(cmd, mesh);
-		ensure_targets(extent);
+    // Single quarter-res path: every group submits quarter res (V writes
+    // quarter pixels, the compositor upscales). Spread is in quarter-res
+    // texels; f=0 runs the same path with an identity blur and
+    // keeps the AA band.
+    float f = std::clamp(feather_px, 0.f, 32.f);
+    float spread = spread_for_feather(feather_px);
 
-		// Single quarter-res path: every group submits quarter res (V writes
-		// quarter pixels, the compositor upscales). Spread is in quarter-res
-		// texels; f=0 runs the same path with an identity blur and
-		// keeps the AA band.
-		float f = std::clamp(feather_px, 0.f, 32.f);
-		float spread = spread_for_feather(feather_px);
+    // Quarter-res working extent for the A/B intermediates (the mask
+    // extent is 64-quantized upstream, hence evenly divisible).
+    vk::Extent2D quarter_extent = level_extent(extent, 2);
 
-		// Quarter-res working extent for the A/B intermediates (the mask
-		// extent is 64-quantized upstream, hence evenly divisible).
-		vk::Extent2D quarter_extent = level_extent(extent, 2);
+    // Group content box (full working pixels): NDC bounds of every
+    // draw, both eyes, grown by a conservative support margin. The
+    // fullscreen image passes (erode/blur) scissor to it;
+    // scissor clips writes only, reads still see full neighborhoods,
+    // and the box covers total downstream support by construction.
+    // Raster and the V upscale stay fullscreen (coverage-defining and
+    // submit-defining respectively: zero risk there). Any
+    // behind-camera corner falls back to fullscreen for the group.
+    struct content_box {
+      float minx = 1e30f, miny = 1e30f, maxx = -1e30f, maxy = -1e30f;
+      bool behind = false;
+      bool empty = true;
+    };
+    content_box eye_box[2];
+    auto accumulate_box = [&](const instance_draw& d) {
+      auto mit = meshes.find(d.mesh);
+      if (mit == meshes.end())
+        return;
+      const glm::vec3& mn = mit->second.aabb_min;
+      const glm::vec3& mx = mit->second.aabb_max;
+      for (int eye = 0; eye < 2; ++eye) {
+        for (int corner = 0; corner < 8; ++corner) {
+          glm::vec4 q((corner & 1) ? mx.x : mn.x, (corner & 2) ? mx.y : mn.y,
+                      (corner & 4) ? mx.z : mn.z, 1);
+          glm::vec4 c = d.mvp[eye] * q;
+          if (c.w <= 0) {
+            eye_box[eye].behind = true;
+            continue;
+          }
+          float nx = c.x / c.w, ny = c.y / c.w;
+          eye_box[eye].minx = std::min(eye_box[eye].minx, nx);
+          eye_box[eye].miny = std::min(eye_box[eye].miny, ny);
+          eye_box[eye].maxx = std::max(eye_box[eye].maxx, nx);
+          eye_box[eye].maxy = std::max(eye_box[eye].maxy, ny);
+          eye_box[eye].empty = false;
+        }
+      }
+    };
+    for (const auto& d : draws)
+      accumulate_box(d);
+    // Support margin (full working pixels, conservative): the feather
+    // bleed itself plus blur/erode support plus rounding. Over-wide
+    // just costs area; under-wide would clip.
+    float box_margin = f + 8.f * spread + 8.f;
+    // Scissor rect for a pass extent: the both-eyes union mapped down
+    // from full working pixels, padded in pass texels. Degenerate or
+    // behind-camera groups fall back to fullscreen.
+    auto pass_scissor = [&](vk::Extent2D pe) {
+      float uminx = 1e30f, uminy = 1e30f, umaxx = -1e30f, umaxy = -1e30f;
+      for (int eye = 0; eye < 2; ++eye) {
+        if (eye_box[eye].behind or eye_box[eye].empty)
+          return vk::Rect2D{{0, 0}, pe};
+        uminx = std::min(uminx, eye_box[eye].minx);
+        uminy = std::min(uminy, eye_box[eye].miny);
+        umaxx = std::max(umaxx, eye_box[eye].maxx);
+        umaxy = std::max(umaxy, eye_box[eye].maxy);
+      }
+      float sx = (float)pe.width / (float)extent.width;
+      float sy = (float)pe.height / (float)extent.height;
+      // Mapped in two steps for clarity: full-px box, then scale.
+      float fx0 = (uminx * 0.5f + 0.5f) * (float)extent.width - box_margin;
+      float fy0 = (uminy * 0.5f + 0.5f) * (float)extent.height - box_margin;
+      float fx1 = (umaxx * 0.5f + 0.5f) * (float)extent.width + box_margin;
+      float fy1 = (umaxy * 0.5f + 0.5f) * (float)extent.height + box_margin;
+      int32_t px0 = std::max<int32_t>(0, (int32_t)(fx0 * sx) - 2);
+      int32_t py0 = std::max<int32_t>(0, (int32_t)(fy0 * sy) - 2);
+      int32_t px1 = std::min<int32_t>((int32_t)pe.width, (int32_t)(fx1 * sx) + 2);
+      int32_t py1 = std::min<int32_t>((int32_t)pe.height, (int32_t)(fy1 * sy) + 2);
+      if (px1 <= px0 or py1 <= py0)
+        return vk::Rect2D{{0, 0}, pe};
+      box_frac = std::min(box_frac, (float)(px1 - px0) * (float)(py1 - py0) / ((float)pe.width * (float)pe.height));
+      return vk::Rect2D{{px0, py0}, {(uint32_t)(px1 - px0), (uint32_t)(py1 - py0)}};
+    };
 
-		// Group content box (full working pixels): NDC bounds of every
-		// draw, both eyes, grown by a conservative support margin. The
-		// fullscreen image passes (erode/blur) scissor to it;
-		// scissor clips writes only, reads still see full neighborhoods,
-		// and the box covers total downstream support by construction.
-		// Raster and the V upscale stay fullscreen (coverage-defining and
-		// submit-defining respectively: zero risk there). Any
-		// behind-camera corner falls back to fullscreen for the group.
-		struct content_box
-		{
-			float minx = 1e30f, miny = 1e30f, maxx = -1e30f, maxy = -1e30f;
-			bool behind = false;
-			bool empty = true;
-		};
-		content_box eye_box[2];
-		auto accumulate_box = [&](const instance_draw & d) {
-			auto mit = meshes.find(d.mesh);
-			if (mit == meshes.end())
-				return;
-			const glm::vec3 & mn = mit->second.aabb_min;
-			const glm::vec3 & mx = mit->second.aabb_max;
-			for (int eye = 0; eye < 2; ++eye)
-			{
-				for (int corner = 0; corner < 8; ++corner)
-				{
-					glm::vec4 q((corner & 1) ? mx.x : mn.x, (corner & 2) ? mx.y : mn.y,
-					            (corner & 4) ? mx.z : mn.z, 1);
-					glm::vec4 c = d.mvp[eye] * q;
-					if (c.w <= 0)
-					{
-						eye_box[eye].behind = true;
-						continue;
-					}
-					float nx = c.x / c.w, ny = c.y / c.w;
-					eye_box[eye].minx = std::min(eye_box[eye].minx, nx);
-					eye_box[eye].miny = std::min(eye_box[eye].miny, ny);
-					eye_box[eye].maxx = std::max(eye_box[eye].maxx, nx);
-					eye_box[eye].maxy = std::max(eye_box[eye].maxy, ny);
-					eye_box[eye].empty = false;
-				}
-			}
-		};
-		for (const auto & d: draws)
-			accumulate_box(d);
-		// Support margin (full working pixels, conservative): the feather
-		// bleed itself plus blur/erode support plus rounding. Over-wide
-		// just costs area; under-wide would clip.
-		float box_margin = f + 8.f * spread + 8.f;
-		// Scissor rect for a pass extent: the both-eyes union mapped down
-		// from full working pixels, padded in pass texels. Degenerate or
-		// behind-camera groups fall back to fullscreen.
-		auto pass_scissor = [&](vk::Extent2D pe) {
-			float uminx = 1e30f, uminy = 1e30f, umaxx = -1e30f, umaxy = -1e30f;
-			for (int eye = 0; eye < 2; ++eye)
-			{
-				if (eye_box[eye].behind or eye_box[eye].empty)
-					return vk::Rect2D{{0, 0}, pe};
-				uminx = std::min(uminx, eye_box[eye].minx);
-				uminy = std::min(uminy, eye_box[eye].miny);
-				umaxx = std::max(umaxx, eye_box[eye].maxx);
-				umaxy = std::max(umaxy, eye_box[eye].maxy);
-			}
-			float sx = (float)pe.width / (float)extent.width;
-			float sy = (float)pe.height / (float)extent.height;
-			// Mapped in two steps for clarity: full-px box, then scale.
-			float fx0 = (uminx * 0.5f + 0.5f) * (float)extent.width - box_margin;
-			float fy0 = (uminy * 0.5f + 0.5f) * (float)extent.height - box_margin;
-			float fx1 = (umaxx * 0.5f + 0.5f) * (float)extent.width + box_margin;
-			float fy1 = (umaxy * 0.5f + 0.5f) * (float)extent.height + box_margin;
-			int32_t px0 = std::max<int32_t>(0, (int32_t)(fx0 * sx) - 2);
-			int32_t py0 = std::max<int32_t>(0, (int32_t)(fy0 * sy) - 2);
-			int32_t px1 = std::min<int32_t>((int32_t)pe.width, (int32_t)(fx1 * sx) + 2);
-			int32_t py1 = std::min<int32_t>((int32_t)pe.height, (int32_t)(fy1 * sy) + 2);
-			if (px1 <= px0 or py1 <= py0)
-				return vk::Rect2D{{0, 0}, pe};
-			box_frac = std::min(box_frac, (float)(px1 - px0) * (float)(py1 - py0) / ((float)pe.width * (float)pe.height));
-			return vk::Rect2D{{px0, py0}, {(uint32_t)(px1 - px0), (uint32_t)(py1 - py0)}};
-		};
+    // Raster happens below into quarter-res A; the V upscale writes the
+    // quarter-res submit image.
+    // Band runs on positives-only groups with loop edges (reversed
+    // skips inside run_band too): raster marks stencil so the band
+    // can partition on it. The edge check spares edgeless groups
+    // the depth/stencil target (same predicate run_band re-checks
+    // below). Color output identical either way.
+    bool any_band_edges = false;
+    for (const auto& d : draws) {
+      if (d.reverse)
+        continue;
+      auto mit = meshes.find(d.mesh);
+      if (mit != meshes.end() and mit->second.edge_count > 0) {
+        any_band_edges = true;
+        break;
+      }
+    }
+    bool mark_cover = has_positive and not has_reversed and any_band_edges;
+    {
+      // Stages 1+2+3: raster into quarter-res A via one multiview pass,
+      // then ONE multiview chain covers both eyes —
+      // erode H/V, blur H, V upscale. Same pushes and clears; the _mv
+      // fragment twins read each view's layer via gl_ViewIndex, so no
+      // per-eye state exists past the raster. One descriptor set per
+      // pass, each written once per frame.
+      blur_push base{
+          .texel = {1.f / quarter_extent.width, 1.f / quarter_extent.height},
+          .spread = spread,
+      };
+      // Internal-only feather (see header): separable box-min erode
+      // at quarter res (the blur input here), so the band below lands
+      // inside the silhouette for any feather width. PATCH: closing
+      // (box-max radius 1 first) hides residual exactly-1-texel dark
+      // holes; box-min radius r+1 restores the net inset r. Preserves
+      // straight edges/monotonic AA ramps, fail-safe over-reveal.
+      // Clamped to the shader's tap range (8).
+      int erode = std::min(erode_radius(spread, 4.f) + 1, 8);
+      {
+        section_clock raster_clk(&ms_raster);
+        raster_silhouette_mv({*target_a.raster_fb_mv, *target_a.raster_depth_fb_mv, *raster_r8_pipeline_mv, *raster_r8_depth_pipeline_mv, *raster_r8_reverse_pipeline_mv, *raster_r8_mark_pipeline_mv, *raster_r8_renderpass_mv, *raster_r8_depth_renderpass_mv}, quarter_extent, has_reversed, mark_cover);
+        // Explicit silhouette band on the quarter-res target (native res).
+        if (mark_cover)
+          run_band((vk::Image)target_a.image, (vk::Image)target_a.depth_image, *target_a.view_array, *target_a.depth_view_array, quarter_extent);
+      }
+      if (reveal)
+        run_reveal((vk::Image)target_a.image, reveal_fb_for((vk::Image)target_a.image, *target_a.view_array, quarter_extent), *reveal_r8_rp, *reveal_r8_pipeline, quarter_extent);
+      // Triple handshake: raster/band/reveal leave A COLOR_ATTACHMENT
+      // (raster always runs ahead of the triple in this branch, even
+      // with empty draws — the early return above and the clear-only
+      // bypass never reach here). Deliver GENERAL to match the
+      // triple's attachment-0 initial + GENERAL descriptors.
+      make_readable((vk::Image)target_a.image, vk::ImageLayout::eColorAttachmentOptimal, vk::ImageLayout::eGeneral);
+      // Merged chain (one renderpass, subpasses 0..4): dilate H into
+      // B, dilate V back into A, erode H into B, erode V back into A,
+      // blur H into B — tile-resident, ordered by subpass dependencies
+      // (no explicit barriers inside). Pushes, sets and sampler
+      // discipline identical to the standalone passes (nearest for
+      // dilate/erode taps, GENERAL descriptors inside). Closing
+      // (dilate then erode) fills 1-texel holes with net-zero shift
+      // on straight edges/ramps; the +1 on erode preserves the
+      // feather inset.
+      vk::Framebuffer triple_fb = triple_fb_for((vk::Image)target_a.image, (vk::Image)target_b.image, *target_a.view_array, *target_b.view_array, quarter_extent);
+      vk::ClearValue triple_clears[2]{};
+      vk::RenderPassBeginInfo begin_triple{
+          .renderPass = *triple_rp,
+          .framebuffer = triple_fb,
+          .renderArea = {.offset = {0, 0}, .extent = quarter_extent},
+          .clearValueCount = 2,
+          .pClearValues = triple_clears,
+      };
+      cmd.beginRenderPass(begin_triple, vk::SubpassContents::eInline);
+      set_full_viewport(quarter_extent);
+      cmd.setScissor(0, pass_scissor(quarter_extent));
+      {
+        section_clock erode_clk(&ms_erode);
+        update_source(*target_a.view_array, 5, true, vk::ImageLayout::eGeneral);
+        cmd.bindPipeline(vk::PipelineBindPoint::eGraphics, *triple_dilate_0);
+        std::array<vk::DescriptorSet, 1> sets_d0{*descriptor_sets[5]};
+        cmd.bindDescriptorSets(vk::PipelineBindPoint::eGraphics, *blur_layout, 0, sets_d0, no_offsets);
+        erode_push dpush_h{{1.f / quarter_extent.width, 1.f / quarter_extent.height}, {1, 0}, 1.f, 0};
+        cmd.pushConstants<erode_push>(*blur_layout, vk::ShaderStageFlagBits::eFragment, 0, dpush_h);
+        cmd.draw(3, 1, 0, 0);
+        cmd.nextSubpass(vk::SubpassContents::eInline);
+        update_source(*target_b.view_array, 6, true, vk::ImageLayout::eGeneral);
+        cmd.bindPipeline(vk::PipelineBindPoint::eGraphics, *triple_dilate_1);
+        std::array<vk::DescriptorSet, 1> sets_d1{*descriptor_sets[6]};
+        cmd.bindDescriptorSets(vk::PipelineBindPoint::eGraphics, *blur_layout, 0, sets_d1, no_offsets);
+        erode_push dpush_v{{1.f / quarter_extent.width, 1.f / quarter_extent.height}, {0, 1}, 1.f, 0};
+        cmd.pushConstants<erode_push>(*blur_layout, vk::ShaderStageFlagBits::eFragment, 0, dpush_v);
+        cmd.draw(3, 1, 0, 0);
+        cmd.nextSubpass(vk::SubpassContents::eInline);
+        update_source(*target_a.view_array, 7, true, vk::ImageLayout::eGeneral);
+        cmd.bindPipeline(vk::PipelineBindPoint::eGraphics, *triple_erode_0);
+        std::array<vk::DescriptorSet, 1> sets_e0{*descriptor_sets[7]};
+        cmd.bindDescriptorSets(vk::PipelineBindPoint::eGraphics, *blur_layout, 0, sets_e0, no_offsets);
+        erode_push epush_h{{1.f / quarter_extent.width, 1.f / quarter_extent.height}, {1, 0}, (float)erode, 0};
+        cmd.pushConstants<erode_push>(*blur_layout, vk::ShaderStageFlagBits::eFragment, 0, epush_h);
+        cmd.draw(3, 1, 0, 0);
+        cmd.nextSubpass(vk::SubpassContents::eInline);
+        update_source(*target_b.view_array, 8, true, vk::ImageLayout::eGeneral);
+        cmd.bindPipeline(vk::PipelineBindPoint::eGraphics, *triple_erode_1);
+        std::array<vk::DescriptorSet, 1> sets_e1{*descriptor_sets[8]};
+        cmd.bindDescriptorSets(vk::PipelineBindPoint::eGraphics, *blur_layout, 0, sets_e1, no_offsets);
+        erode_push epush_v{{1.f / quarter_extent.width, 1.f / quarter_extent.height}, {0, 1}, (float)erode, 0};
+        cmd.pushConstants<erode_push>(*blur_layout, vk::ShaderStageFlagBits::eFragment, 0, epush_v);
+        cmd.draw(3, 1, 0, 0);
+        cmd.nextSubpass(vk::SubpassContents::eInline);
+      }
+      {
+        section_clock blur_clk(&ms_blur);
+        update_source(*target_a.view_array, 0, false, vk::ImageLayout::eGeneral);
+        cmd.bindPipeline(vk::PipelineBindPoint::eGraphics, *triple_blur_h);
+        std::array<vk::DescriptorSet, 1> sets_h{*descriptor_sets[0]};
+        cmd.bindDescriptorSets(vk::PipelineBindPoint::eGraphics, *blur_layout, 0, sets_h, no_offsets);
+        blur_push push = base;
+        push.dir[0] = 1;
+        push.dir[1] = 0;
+        cmd.pushConstants<blur_push>(*blur_layout, vk::ShaderStageFlagBits::eFragment, 0, push);
+        cmd.draw(3, 1, 0, 0);
+        cmd.endRenderPass();
+      }
+      make_readable((vk::Image)target_b.image, vk::ImageLayout::eGeneral);
+      {
+        section_clock blur_v_clk(&ms_blur);
+        update_source(*target_b.view_array, 2);
+        vk::RenderPassBeginInfo begin_v{
+            .renderPass = *blur_renderpass_mv,
+            .framebuffer = *it->second.framebuffer_mv,
+            .renderArea = {.offset = {0, 0}, .extent = out_extent},
+            .clearValueCount = 1,
+            .pClearValues = &clear,
+        };
+        cmd.beginRenderPass(begin_v, vk::SubpassContents::eInline);
+        set_full_viewport(out_extent);
+        cmd.setScissor(0, pass_scissor(out_extent));
+        cmd.bindPipeline(vk::PipelineBindPoint::eGraphics, *blur_pipeline_mv);
+        std::array<vk::DescriptorSet, 1> sets_v{*descriptor_sets[2]};
+        cmd.bindDescriptorSets(vk::PipelineBindPoint::eGraphics, *blur_layout, 0, sets_v, no_offsets);
+        blur_push push_v = base;
+        push_v.dir[0] = 0;
+        push_v.dir[1] = 1;
+        cmd.pushConstants<blur_push>(*blur_layout, vk::ShaderStageFlagBits::eFragment, 0, push_v);
+        cmd.draw(3, 1, 0, 0);
+        cmd.endRenderPass();
+      }
+    }
+  }
 
-		// Raster happens below into quarter-res A; the V upscale writes the
-		// quarter-res submit image.
-		// Band runs on positives-only groups with loop edges (reversed
-		// skips inside run_band too): raster marks stencil so the band
-		// can partition on it. The edge check spares edgeless groups
-		// the depth/stencil target (same predicate run_band re-checks
-		// below). Color output identical either way.
-		bool any_band_edges = false;
-		for (const auto & d: draws)
-		{
-			if (d.reverse)
-				continue;
-			auto mit = meshes.find(d.mesh);
-			if (mit != meshes.end() and mit->second.edge_count > 0)
-			{
-				any_band_edges = true;
-				break;
-			}
-		}
-		bool mark_cover = has_positive and not has_reversed and any_band_edges;
-		{
-		// Stages 1+2+3: raster into quarter-res A via one multiview pass,
-		// then ONE multiview chain covers both eyes —
-		// erode H/V, blur H, V upscale. Same pushes and clears; the _mv
-		// fragment twins read each view's layer via gl_ViewIndex, so no
-		// per-eye state exists past the raster. One descriptor set per
-		// pass, each written once per frame.
-		blur_push base{
-		        .texel = {1.f / quarter_extent.width, 1.f / quarter_extent.height},
-		        .spread = spread,
-		};
-		// Internal-only feather (see header): separable box-min erode
-		// at quarter res (the blur input here), so the band below lands
-		// inside the silhouette for any feather width. PATCH: closing
-		// (box-max radius 1 first) hides residual exactly-1-texel dark
-		// holes; box-min radius r+1 restores the net inset r. Preserves
-		// straight edges/monotonic AA ramps, fail-safe over-reveal.
-		// Clamped to the shader's tap range (8).
-		int erode = std::min(erode_radius(spread, 4.f) + 1, 8);
-		{
-			section_clock raster_clk(&ms_raster);
-			raster_silhouette_mv({*target_a.raster_fb_mv, *target_a.raster_depth_fb_mv, *raster_r8_pipeline_mv, *raster_r8_depth_pipeline_mv, *raster_r8_reverse_pipeline_mv, *raster_r8_mark_pipeline_mv, *raster_r8_renderpass_mv, *raster_r8_depth_renderpass_mv}, quarter_extent, has_reversed, mark_cover);
-			// Explicit silhouette band on the quarter-res target (native res).
-			if (mark_cover)
-				run_band((vk::Image)target_a.image, (vk::Image)target_a.depth_image, *target_a.view_array, *target_a.depth_view_array, quarter_extent);
-		}
-		if (reveal)
-			run_reveal((vk::Image)target_a.image, reveal_fb_for((vk::Image)target_a.image, *target_a.view_array, quarter_extent), *reveal_r8_rp, *reveal_r8_pipeline, quarter_extent);
-		// Triple handshake: raster/band/reveal leave A COLOR_ATTACHMENT
-		// (raster always runs ahead of the triple in this branch, even
-		// with empty draws — the early return above and the clear-only
-		// bypass never reach here). Deliver GENERAL to match the
-		// triple's attachment-0 initial + GENERAL descriptors.
-		make_readable((vk::Image)target_a.image, vk::ImageLayout::eColorAttachmentOptimal, vk::ImageLayout::eGeneral);
-		// Merged chain (one renderpass, subpasses 0..4): dilate H into
-		// B, dilate V back into A, erode H into B, erode V back into A,
-		// blur H into B — tile-resident, ordered by subpass dependencies
-		// (no explicit barriers inside). Pushes, sets and sampler
-		// discipline identical to the standalone passes (nearest for
-		// dilate/erode taps, GENERAL descriptors inside). Closing
-		// (dilate then erode) fills 1-texel holes with net-zero shift
-		// on straight edges/ramps; the +1 on erode preserves the
-		// feather inset.
-		vk::Framebuffer triple_fb = triple_fb_for((vk::Image)target_a.image, (vk::Image)target_b.image, *target_a.view_array, *target_b.view_array, quarter_extent);
-		vk::ClearValue triple_clears[2]{};
-		vk::RenderPassBeginInfo begin_triple{
-		        .renderPass = *triple_rp,
-		        .framebuffer = triple_fb,
-		        .renderArea = {.offset = {0, 0}, .extent = quarter_extent},
-		        .clearValueCount = 2,
-		        .pClearValues = triple_clears,
-		};
-		cmd.beginRenderPass(begin_triple, vk::SubpassContents::eInline);
-		set_full_viewport(quarter_extent);
-		cmd.setScissor(0, pass_scissor(quarter_extent));
-		{
-			section_clock erode_clk(&ms_erode);
-			update_source(*target_a.view_array, 5, true, vk::ImageLayout::eGeneral);
-			cmd.bindPipeline(vk::PipelineBindPoint::eGraphics, *triple_dilate_0);
-			std::array<vk::DescriptorSet, 1> sets_d0{*descriptor_sets[5]};
-			cmd.bindDescriptorSets(vk::PipelineBindPoint::eGraphics, *blur_layout, 0, sets_d0, no_offsets);
-			erode_push dpush_h{{1.f / quarter_extent.width, 1.f / quarter_extent.height}, {1, 0}, 1.f, 0};
-			cmd.pushConstants<erode_push>(*blur_layout, vk::ShaderStageFlagBits::eFragment, 0, dpush_h);
-			cmd.draw(3, 1, 0, 0);
-			cmd.nextSubpass(vk::SubpassContents::eInline);
-			update_source(*target_b.view_array, 6, true, vk::ImageLayout::eGeneral);
-			cmd.bindPipeline(vk::PipelineBindPoint::eGraphics, *triple_dilate_1);
-			std::array<vk::DescriptorSet, 1> sets_d1{*descriptor_sets[6]};
-			cmd.bindDescriptorSets(vk::PipelineBindPoint::eGraphics, *blur_layout, 0, sets_d1, no_offsets);
-			erode_push dpush_v{{1.f / quarter_extent.width, 1.f / quarter_extent.height}, {0, 1}, 1.f, 0};
-			cmd.pushConstants<erode_push>(*blur_layout, vk::ShaderStageFlagBits::eFragment, 0, dpush_v);
-			cmd.draw(3, 1, 0, 0);
-			cmd.nextSubpass(vk::SubpassContents::eInline);
-			update_source(*target_a.view_array, 7, true, vk::ImageLayout::eGeneral);
-			cmd.bindPipeline(vk::PipelineBindPoint::eGraphics, *triple_erode_0);
-			std::array<vk::DescriptorSet, 1> sets_e0{*descriptor_sets[7]};
-			cmd.bindDescriptorSets(vk::PipelineBindPoint::eGraphics, *blur_layout, 0, sets_e0, no_offsets);
-			erode_push epush_h{{1.f / quarter_extent.width, 1.f / quarter_extent.height}, {1, 0}, (float)erode, 0};
-			cmd.pushConstants<erode_push>(*blur_layout, vk::ShaderStageFlagBits::eFragment, 0, epush_h);
-			cmd.draw(3, 1, 0, 0);
-			cmd.nextSubpass(vk::SubpassContents::eInline);
-			update_source(*target_b.view_array, 8, true, vk::ImageLayout::eGeneral);
-			cmd.bindPipeline(vk::PipelineBindPoint::eGraphics, *triple_erode_1);
-			std::array<vk::DescriptorSet, 1> sets_e1{*descriptor_sets[8]};
-			cmd.bindDescriptorSets(vk::PipelineBindPoint::eGraphics, *blur_layout, 0, sets_e1, no_offsets);
-			erode_push epush_v{{1.f / quarter_extent.width, 1.f / quarter_extent.height}, {0, 1}, (float)erode, 0};
-			cmd.pushConstants<erode_push>(*blur_layout, vk::ShaderStageFlagBits::eFragment, 0, epush_v);
-			cmd.draw(3, 1, 0, 0);
-			cmd.nextSubpass(vk::SubpassContents::eInline);
-		}
-		{
-			section_clock blur_clk(&ms_blur);
-			update_source(*target_a.view_array, 0, false, vk::ImageLayout::eGeneral);
-			cmd.bindPipeline(vk::PipelineBindPoint::eGraphics, *triple_blur_h);
-			std::array<vk::DescriptorSet, 1> sets_h{*descriptor_sets[0]};
-			cmd.bindDescriptorSets(vk::PipelineBindPoint::eGraphics, *blur_layout, 0, sets_h, no_offsets);
-			blur_push push = base;
-			push.dir[0] = 1;
-			push.dir[1] = 0;
-			cmd.pushConstants<blur_push>(*blur_layout, vk::ShaderStageFlagBits::eFragment, 0, push);
-			cmd.draw(3, 1, 0, 0);
-			cmd.endRenderPass();
-		}
-		make_readable((vk::Image)target_b.image, vk::ImageLayout::eGeneral);
-		{
-			section_clock blur_v_clk(&ms_blur);
-			update_source(*target_b.view_array, 2);
-		vk::RenderPassBeginInfo begin_v{
-		        .renderPass = *blur_renderpass_mv,
-		        .framebuffer = *it->second.framebuffer_mv,
-		        .renderArea = {.offset = {0, 0}, .extent = out_extent},
-		        .clearValueCount = 1,
-		        .pClearValues = &clear,
-		};
-		cmd.beginRenderPass(begin_v, vk::SubpassContents::eInline);
-		set_full_viewport(out_extent);
-		cmd.setScissor(0, pass_scissor(out_extent));
-		cmd.bindPipeline(vk::PipelineBindPoint::eGraphics, *blur_pipeline_mv);
-		std::array<vk::DescriptorSet, 1> sets_v{*descriptor_sets[2]};
-		cmd.bindDescriptorSets(vk::PipelineBindPoint::eGraphics, *blur_layout, 0, sets_v, no_offsets);
-		blur_push push_v = base;
-		push_v.dir[0] = 0;
-		push_v.dir[1] = 1;
-		cmd.pushConstants<blur_push>(*blur_layout, vk::ShaderStageFlagBits::eFragment, 0, push_v);
-		cmd.draw(3, 1, 0, 0);
-		cmd.endRenderPass();
-		}
-		}
-	}
+  // Marker window cutouts: crisp post-blur punch. Re-begins the finished
+  // swapchain framebuffer (multiview LOAD: framebuffer-compatible with
+  // the CLEAR passes above) and stamps each quad at FULL alpha (mask 1
+  // = reality window): holes show passthrough, not game. No blur pass
+  // touches them, so edges stay pixel-exact. One draw per quad
+  // broadcasts to both layers via the silhouette MV pipe (opacity 1:
+  // blend-off overwrite, identical to the retired per-eye punch).
+  // Debug only; rasterize=false (bypass) skips them with the silhouettes.
+  if (not cutouts.empty() and rasterize) {
+    // Execution barrier: the V upscale above wrote
+    // the swapchain image as COLOR_ATTACHMENT; the LOAD cutout pass
+    // below reads it. Without this a tile GPU may LOAD stale tiles.
+    vk::ImageMemoryBarrier cut_barrier{
+        .srcAccessMask = vk::AccessFlagBits::eColorAttachmentWrite,
+        .dstAccessMask = vk::AccessFlagBits::eColorAttachmentRead | vk::AccessFlagBits::eColorAttachmentWrite,
+        .oldLayout = vk::ImageLayout::eColorAttachmentOptimal,
+        .newLayout = vk::ImageLayout::eColorAttachmentOptimal,
+        .image = image,
+        .subresourceRange = {
+            .aspectMask = vk::ImageAspectFlagBits::eColor,
+            .levelCount = 1,
+            .layerCount = 2,
+        },
+    };
+    cmd.pipelineBarrier(vk::PipelineStageFlagBits::eColorAttachmentOutput,
+                        vk::PipelineStageFlagBits::eColorAttachmentOutput,
+                        {},
+                        {},
+                        {},
+                        cut_barrier);
+    // One vertex buffer for every quad, uploaded once: record() only
+    // records, so per-quad memcpys before submit would leave every
+    // draw reading the last quad. Grown on demand (debug path only).
+    vk::DeviceSize cut_need = sizeof(glm::vec3) * 6 * cutouts.size();
+    if (not cutout_verts or cutout_verts.size() < cut_need) {
+      cutout_verts = buffer_allocation{
+          device,
+          vk::BufferCreateInfo{
+              .size = cut_need,
+              .usage = vk::BufferUsageFlagBits::eVertexBuffer,
+          },
+          VmaAllocationCreateInfo{
+              .flags = VMA_ALLOCATION_CREATE_HOST_ACCESS_SEQUENTIAL_WRITE_BIT,
+              .usage = VMA_MEMORY_USAGE_AUTO,
+          },
+          "feather_mask cutout",
+      };
+    }
+    for (size_t qi = 0; qi < cutouts.size(); ++qi)
+      std::memcpy((char*)cutout_verts.map() + qi * sizeof(glm::vec3) * 6, cutouts[qi].data(), sizeof(glm::vec3) * 6);
+    // House idiom (cf. gpu_buffer): unmap flushes host writes for GPU read.
+    cutout_verts.unmap();
+    // Both-eyes union of one quad's pixel bounds (same NDC mapping
+    // the viewport itself uses, so alignment is exact by
+    // construction): fullscreen LOAD/STORE traffic for a small debug
+    // rect would cost a full image round-trip per group. Any corner
+    // behind the camera falls back to fullscreen for that quad.
+    // Bounds track the submitted (output) size, like the viewport
+    // below: NDC maps consistently at any size. False only when the
+    // quad is degenerate in both eyes (nothing to punch).
+    auto quad_union = [&](const std::array<glm::vec3, 6>& quad, vk::Rect2D& out) {
+      bool got = false;
+      int32_t ax0 = 0, ay0 = 0, ax1 = 0, ay1 = 0;
+      for (int eye = 0; eye < 2; ++eye) {
+        float minx = (float)out_extent.width, miny = (float)out_extent.height;
+        float maxx = 0, maxy = 0;
+        bool behind = false;
+        for (const auto& v : quad) {
+          glm::vec4 c = cutout_mvp[eye] * glm::vec4(v, 1);
+          if (c.w <= 0) {
+            behind = true;
+            break;
+          }
+          float px = (c.x / c.w * 0.5f + 0.5f) * (float)out_extent.width;
+          float py = (c.y / c.w * 0.5f + 0.5f) * (float)out_extent.height;
+          minx = std::min(minx, px);
+          miny = std::min(miny, py);
+          maxx = std::max(maxx, px);
+          maxy = std::max(maxy, py);
+        }
+        if (behind) {
+          out = vk::Rect2D{{0, 0}, out_extent};
+          return true;
+        }
+        int32_t x0 = std::clamp<int32_t>((int32_t)std::floor(minx) - 1, 0, (int32_t)out_extent.width);
+        int32_t y0 = std::clamp<int32_t>((int32_t)std::floor(miny) - 1, 0, (int32_t)out_extent.height);
+        int32_t x1 = std::clamp<int32_t>((int32_t)std::ceil(maxx) + 1, 0, (int32_t)out_extent.width);
+        int32_t y1 = std::clamp<int32_t>((int32_t)std::ceil(maxy) + 1, 0, (int32_t)out_extent.height);
+        if (x1 <= x0 or y1 <= y0)
+          continue;
+        if (not got) {
+          ax0 = x0;
+          ay0 = y0;
+          ax1 = x1;
+          ay1 = y1;
+          got = true;
+        } else {
+          ax0 = std::min(ax0, x0);
+          ay0 = std::min(ay0, y0);
+          ax1 = std::max(ax1, x1);
+          ay1 = std::max(ay1, y1);
+        }
+      }
+      if (not got)
+        return false;
+      out = vk::Rect2D{{ax0, ay0}, {(uint32_t)(ax1 - ax0), (uint32_t)(ay1 - ay0)}};
+      return true;
+    };
+    // renderArea must cover every draw below: union of all quad
+    // boxes (fullscreen when any quad falls back or all degenerate —
+    // over-wide just costs area, never correctness).
+    vk::Rect2D cut_area{{0, 0}, out_extent};
+    {
+      bool got = false;
+      int32_t ax0 = 0, ay0 = 0, ax1 = 0, ay1 = 0;
+      for (const auto& quad : cutouts) {
+        vk::Rect2D box;
+        if (not quad_union(quad, box))
+          continue;
+        if (box.extent.width == out_extent.width and box.extent.height == out_extent.height) {
+          got = false;
+          break;
+        }
+        if (not got) {
+          ax0 = box.offset.x;
+          ay0 = box.offset.y;
+          ax1 = box.offset.x + (int32_t)box.extent.width;
+          ay1 = box.offset.y + (int32_t)box.extent.height;
+          got = true;
+        } else {
+          ax0 = std::min(ax0, box.offset.x);
+          ay0 = std::min(ay0, box.offset.y);
+          ax1 = std::max(ax1, box.offset.x + (int32_t)box.extent.width);
+          ay1 = std::max(ay1, box.offset.y + (int32_t)box.extent.height);
+        }
+      }
+      if (got)
+        cut_area = vk::Rect2D{{ax0, ay0}, {(uint32_t)(ax1 - ax0), (uint32_t)(ay1 - ay0)}};
+    }
+    vk::RenderPassBeginInfo begin_cut{
+        .renderPass = *cutout_load_renderpass,
+        .framebuffer = *it->second.framebuffer_mv,
+        .renderArea = cut_area,
+        .clearValueCount = 0,
+    };
+    cmd.beginRenderPass(begin_cut, vk::SubpassContents::eInline);
+    set_full_viewport(out_extent);
+    cmd.bindPipeline(vk::PipelineBindPoint::eGraphics, *pipeline_mv);
+    cmd.bindVertexBuffers(0, (vk::Buffer)cutout_verts, (vk::DeviceSize)0);
+    cmd.pushConstants<silhouette_mv_push>(*silhouette_mv_layout, vk::ShaderStageFlagBits::eVertex | vk::ShaderStageFlagBits::eFragment, 0,
+                                          silhouette_mv_push{.mvp = {{cutout_mvp[0], cutout_mvp[1]}}, .opacity = 1});
+    section_clock punch_clk(&ms_punch);
+    for (size_t qi = 0; qi < cutouts.size(); ++qi) {
+      vk::Rect2D area;
+      if (not quad_union(cutouts[qi], area))
+        continue;
+      cmd.setScissor(0, area);
+      cmd.draw(6, 1, (uint32_t)(qi * 6), 0);
+    }
+    cmd.endRenderPass();
+  }
 
-	// Marker window cutouts: crisp post-blur punch. Re-begins the finished
-	// swapchain framebuffer (multiview LOAD: framebuffer-compatible with
-	// the CLEAR passes above) and stamps each quad at FULL alpha (mask 1
-	// = reality window): holes show passthrough, not game. No blur pass
-	// touches them, so edges stay pixel-exact. One draw per quad
-	// broadcasts to both layers via the silhouette MV pipe (opacity 1:
-	// blend-off overwrite, identical to the retired per-eye punch).
-	// Debug only; rasterize=false (bypass) skips them with the silhouettes.
-	if (not cutouts.empty() and rasterize)
-	{
-		// Execution barrier: the V upscale above wrote
-		// the swapchain image as COLOR_ATTACHMENT; the LOAD cutout pass
-		// below reads it. Without this a tile GPU may LOAD stale tiles.
-		vk::ImageMemoryBarrier cut_barrier{
-		        .srcAccessMask = vk::AccessFlagBits::eColorAttachmentWrite,
-		        .dstAccessMask = vk::AccessFlagBits::eColorAttachmentRead | vk::AccessFlagBits::eColorAttachmentWrite,
-		        .oldLayout = vk::ImageLayout::eColorAttachmentOptimal,
-		        .newLayout = vk::ImageLayout::eColorAttachmentOptimal,
-		        .image = image,
-		        .subresourceRange = {
-		                .aspectMask = vk::ImageAspectFlagBits::eColor,
-		                .levelCount = 1,
-		                .layerCount = 2,
-		        },
-		};
-		cmd.pipelineBarrier(vk::PipelineStageFlagBits::eColorAttachmentOutput,
-		                    vk::PipelineStageFlagBits::eColorAttachmentOutput,
-		                    {},
-		                    {},
-		                    {},
-		                    cut_barrier);
-		// One vertex buffer for every quad, uploaded once: record() only
-		// records, so per-quad memcpys before submit would leave every
-		// draw reading the last quad. Grown on demand (debug path only).
-		vk::DeviceSize cut_need = sizeof(glm::vec3) * 6 * cutouts.size();
-		if (not cutout_verts or cutout_verts.size() < cut_need)
-		{
-			cutout_verts = buffer_allocation{
-			        device,
-			        vk::BufferCreateInfo{
-			                .size = cut_need,
-			                .usage = vk::BufferUsageFlagBits::eVertexBuffer,
-			        },
-			        VmaAllocationCreateInfo{
-			                .flags = VMA_ALLOCATION_CREATE_HOST_ACCESS_SEQUENTIAL_WRITE_BIT,
-			                .usage = VMA_MEMORY_USAGE_AUTO,
-			        },
-			        "feather_mask cutout",
-			};
-		}
-		for (size_t qi = 0; qi < cutouts.size(); ++qi)
-			std::memcpy((char *)cutout_verts.map() + qi * sizeof(glm::vec3) * 6, cutouts[qi].data(), sizeof(glm::vec3) * 6);
-		// House idiom (cf. gpu_buffer): unmap flushes host writes for GPU read.
-		cutout_verts.unmap();
-		// Both-eyes union of one quad's pixel bounds (same NDC mapping
-		// the viewport itself uses, so alignment is exact by
-		// construction): fullscreen LOAD/STORE traffic for a small debug
-		// rect would cost a full image round-trip per group. Any corner
-		// behind the camera falls back to fullscreen for that quad.
-		// Bounds track the submitted (output) size, like the viewport
-		// below: NDC maps consistently at any size. False only when the
-		// quad is degenerate in both eyes (nothing to punch).
-		auto quad_union = [&](const std::array<glm::vec3, 6> & quad, vk::Rect2D & out) {
-			bool got = false;
-			int32_t ax0 = 0, ay0 = 0, ax1 = 0, ay1 = 0;
-			for (int eye = 0; eye < 2; ++eye)
-			{
-				float minx = (float)out_extent.width, miny = (float)out_extent.height;
-				float maxx = 0, maxy = 0;
-				bool behind = false;
-				for (const auto & v: quad)
-				{
-					glm::vec4 c = cutout_mvp[eye] * glm::vec4(v, 1);
-					if (c.w <= 0)
-					{
-						behind = true;
-						break;
-					}
-					float px = (c.x / c.w * 0.5f + 0.5f) * (float)out_extent.width;
-					float py = (c.y / c.w * 0.5f + 0.5f) * (float)out_extent.height;
-					minx = std::min(minx, px);
-					miny = std::min(miny, py);
-					maxx = std::max(maxx, px);
-					maxy = std::max(maxy, py);
-				}
-				if (behind)
-				{
-					out = vk::Rect2D{{0, 0}, out_extent};
-					return true;
-				}
-				int32_t x0 = std::clamp<int32_t>((int32_t)std::floor(minx) - 1, 0, (int32_t)out_extent.width);
-				int32_t y0 = std::clamp<int32_t>((int32_t)std::floor(miny) - 1, 0, (int32_t)out_extent.height);
-				int32_t x1 = std::clamp<int32_t>((int32_t)std::ceil(maxx) + 1, 0, (int32_t)out_extent.width);
-				int32_t y1 = std::clamp<int32_t>((int32_t)std::ceil(maxy) + 1, 0, (int32_t)out_extent.height);
-				if (x1 <= x0 or y1 <= y0)
-					continue;
-				if (not got)
-				{
-					ax0 = x0;
-					ay0 = y0;
-					ax1 = x1;
-					ay1 = y1;
-					got = true;
-				}
-				else
-				{
-					ax0 = std::min(ax0, x0);
-					ay0 = std::min(ay0, y0);
-					ax1 = std::max(ax1, x1);
-					ay1 = std::max(ay1, y1);
-				}
-			}
-			if (not got)
-				return false;
-			out = vk::Rect2D{{ax0, ay0}, {(uint32_t)(ax1 - ax0), (uint32_t)(ay1 - ay0)}};
-			return true;
-		};
-		// renderArea must cover every draw below: union of all quad
-		// boxes (fullscreen when any quad falls back or all degenerate —
-		// over-wide just costs area, never correctness).
-		vk::Rect2D cut_area{{0, 0}, out_extent};
-		{
-			bool got = false;
-			int32_t ax0 = 0, ay0 = 0, ax1 = 0, ay1 = 0;
-			for (const auto & quad: cutouts)
-			{
-				vk::Rect2D box;
-				if (not quad_union(quad, box))
-					continue;
-				if (box.extent.width == out_extent.width and box.extent.height == out_extent.height)
-				{
-					got = false;
-					break;
-				}
-				if (not got)
-				{
-					ax0 = box.offset.x;
-					ay0 = box.offset.y;
-					ax1 = box.offset.x + (int32_t)box.extent.width;
-					ay1 = box.offset.y + (int32_t)box.extent.height;
-					got = true;
-				}
-				else
-				{
-					ax0 = std::min(ax0, box.offset.x);
-					ay0 = std::min(ay0, box.offset.y);
-					ax1 = std::max(ax1, box.offset.x + (int32_t)box.extent.width);
-					ay1 = std::max(ay1, box.offset.y + (int32_t)box.extent.height);
-				}
-			}
-			if (got)
-				cut_area = vk::Rect2D{{ax0, ay0}, {(uint32_t)(ax1 - ax0), (uint32_t)(ay1 - ay0)}};
-		}
-		vk::RenderPassBeginInfo begin_cut{
-		        .renderPass = *cutout_load_renderpass,
-		        .framebuffer = *it->second.framebuffer_mv,
-		        .renderArea = cut_area,
-		        .clearValueCount = 0,
-		};
-		cmd.beginRenderPass(begin_cut, vk::SubpassContents::eInline);
-		set_full_viewport(out_extent);
-		cmd.bindPipeline(vk::PipelineBindPoint::eGraphics, *pipeline_mv);
-		cmd.bindVertexBuffers(0, (vk::Buffer)cutout_verts, (vk::DeviceSize)0);
-		cmd.pushConstants<silhouette_mv_push>(*silhouette_mv_layout, vk::ShaderStageFlagBits::eVertex | vk::ShaderStageFlagBits::eFragment, 0,
-		                                      silhouette_mv_push{.mvp = {{cutout_mvp[0], cutout_mvp[1]}}, .opacity = 1});
-		section_clock punch_clk(&ms_punch);
-		for (size_t qi = 0; qi < cutouts.size(); ++qi)
-		{
-			vk::Rect2D area;
-			if (not quad_union(cutouts[qi], area))
-				continue;
-			cmd.setScissor(0, area);
-			cmd.draw(6, 1, (uint32_t)(qi * 6), 0);
-		}
-		cmd.endRenderPass();
-	}
+  // All mask passes recorded (barrier below is submit bookkeeping, not
+  // mask work): stamp the diagnostics before leaving.
+  fill_stats();
 
-	// All mask passes recorded (barrier below is submit bookkeeping, not
-	// mask work): stamp the diagnostics before leaving.
-	fill_stats();
-
-	vk::ImageMemoryBarrier barrier{
-	        .srcAccessMask = vk::AccessFlagBits::eColorAttachmentWrite,
-	        .dstAccessMask = vk::AccessFlagBits::eMemoryRead,
-	        .oldLayout = vk::ImageLayout::eColorAttachmentOptimal,
-	        .newLayout = vk::ImageLayout::eColorAttachmentOptimal,
-	        .image = image,
-	        .subresourceRange = {
-	                .aspectMask = vk::ImageAspectFlagBits::eColor,
-	                .levelCount = 1,
-	                .layerCount = 2,
-	        },
-	};
-	cmd.pipelineBarrier(vk::PipelineStageFlagBits::eColorAttachmentOutput,
-	                    vk::PipelineStageFlagBits::eBottomOfPipe,
-	                    {},
-	                    {},
-	                    {},
-	                    barrier);
+  vk::ImageMemoryBarrier barrier{
+      .srcAccessMask = vk::AccessFlagBits::eColorAttachmentWrite,
+      .dstAccessMask = vk::AccessFlagBits::eMemoryRead,
+      .oldLayout = vk::ImageLayout::eColorAttachmentOptimal,
+      .newLayout = vk::ImageLayout::eColorAttachmentOptimal,
+      .image = image,
+      .subresourceRange = {
+          .aspectMask = vk::ImageAspectFlagBits::eColor,
+          .levelCount = 1,
+          .layerCount = 2,
+      },
+  };
+  cmd.pipelineBarrier(vk::PipelineStageFlagBits::eColorAttachmentOutput,
+                      vk::PipelineStageFlagBits::eBottomOfPipe,
+                      {},
+                      {},
+                      {},
+                      barrier);
 }

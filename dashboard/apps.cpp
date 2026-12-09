@@ -19,25 +19,23 @@
 
 #include "apps.h"
 
-#include "application.h"
-
 #include <ranges>
 
-Apps::Apps(QObject * parent)
-{
-	auto apps = wivrn::list_applications();
+#include "application.h"
 
-	for (const auto & [id, app]: apps)
-	{
-		m_apps.push_back(
-		        vrApp(
-		                QString::fromStdString(app.name.at("")),
-		                QString::fromStdString(app.exec)));
-	}
+Apps::Apps(QObject* parent) {
+  auto apps = wivrn::list_applications();
 
-	std::ranges::sort(m_apps, [](const vrApp & a, const vrApp & b) {
-		return a.name() < b.name();
-	});
+  for (const auto& [id, app] : apps) {
+    m_apps.push_back(
+        vrApp(
+            QString::fromStdString(app.name),
+            QString::fromStdString(app.exec)));
+  }
+
+  std::ranges::sort(m_apps, [](const vrApp& a, const vrApp& b) {
+    return a.name() < b.name();
+  });
 }
 
 #include "moc_apps.cpp"

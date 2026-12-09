@@ -19,78 +19,73 @@
 
 #pragma once
 
-#include "decoder/decoder.h"
-#include "vk/allocation.h"
-#include "wivrn_packets.h"
 #include <memory>
 #include <mutex>
 #include <span>
 #include <vector>
 #include <vulkan/vulkan_raii.hpp>
 
-namespace wivrn
-{
+#include "decoder/decoder.h"
+#include "vk/allocation.h"
+#include "wivrn_packets.h"
+
+namespace wivrn {
 class shard_accumulator;
 }
 
-extern "C"
-{
-	struct AVBufferRef;
-	struct AVCodecContext;
-	struct SwsContext;
+extern "C" {
+struct AVBufferRef;
+struct AVCodecContext;
+struct SwsContext;
 }
 
-namespace scenes
-{
+namespace scenes {
 class stream;
 }
 
-namespace wivrn::ffmpeg
-{
-class decoder : public wivrn::decoder
-{
-private:
-	struct ffmpeg_blit_handle;
-	static const int image_count = 12;
-	struct image
-	{
-		image_allocation image;
-		vk::SubresourceLayout layout;
-		uint64_t frame_index;
-		vk::raii::ImageView image_view = nullptr;
-		vk::ImageLayout current_layout = vk::ImageLayout::eUndefined;
-	};
+namespace wivrn::ffmpeg {
+class decoder : public wivrn::decoder {
+ private:
+  struct ffmpeg_blit_handle;
+  static const int image_count = 12;
+  struct image {
+    image_allocation image;
+    vk::SubresourceLayout layout;
+    uint64_t frame_index;
+    vk::raii::ImageView image_view = nullptr;
+    vk::ImageLayout current_layout = vk::ImageLayout::eUndefined;
+  };
 
-	vk::raii::Device & device;
-	vk::raii::Sampler rgb_sampler = nullptr;
+  vk::raii::Device& device;
+  vk::raii::Sampler rgb_sampler = nullptr;
 
-	std::array<image, image_count> decoded_images;
-	std::vector<int> free_images;
+  std::array<image, image_count> decoded_images;
+  std::vector<int> free_images;
 
-	std::unique_ptr<AVCodecContext, void (*)(AVCodecContext *)> codec;
-	std::unique_ptr<SwsContext, void (*)(SwsContext *)> sws;
-	std::vector<uint8_t> packet;
-	uint64_t frame_index;
-	std::weak_ptr<scenes::stream> weak_scene;
-	shard_accumulator * accumulator;
-	const vk::Extent2D extent;
+  std::unique_ptr<AVCodecContext, void (*)(AVCodecContext*)> codec;
+  std::unique_ptr<SwsContext, void (*)(SwsContext*)> sws;
+  std::vector<uint8_t> packet;
+  uint64_t frame_index;
+  std::weak_ptr<scenes::stream> weak_scene;
+  shard_accumulator* accumulator;
+  const vk::Extent2D extent;
 
-	std::mutex mutex;
+  std::mutex mutex;
 
-public:
-	decoder(vk::raii::Device & device,
-	        vk::raii::PhysicalDevice & physical_device,
-	        const wivrn::to_headset::video_stream_description & description,
-	        uint8_t stream_index,
-	        std::weak_ptr<scenes::stream> scene,
-	        shard_accumulator * accumulator);
+ public:
+  decoder(vk::raii::Device& device,
+          vk::raii::PhysicalDevice& physical_device,
+          const wivrn::to_headset::video_stream_description& description,
+          uint8_t stream_index,
+          std::weak_ptr<scenes::stream> scene,
+          shard_accumulator* accumulator);
 
-	void push_data(std::span<std::span<const uint8_t>> data, uint64_t frame_index, bool partial) override;
+  void push_data(std::span<std::span<const uint8_t>> data, uint64_t frame_index, bool partial) override;
 
-	void frame_completed(
-	        const wivrn::from_headset::feedback & feedback,
-	        const wivrn::to_headset::video_stream_data_shard::view_info_t & view_info) override;
+  void frame_completed(
+      const wivrn::from_headset::feedback& feedback,
+      const wivrn::to_headset::video_stream_data_shard::view_info_t& view_info) override;
 
-	static void supported_codecs(std::vector<wivrn::video_codec> &);
+  static void supported_codecs(std::vector<wivrn::video_codec>&);
 };
-} // namespace wivrn::ffmpeg
+}  // namespace wivrn::ffmpeg

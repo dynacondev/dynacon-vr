@@ -17,27 +17,23 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-#include "xr/check.h"
-#include "xr/to_string.h"
 #include <system_error>
 
-namespace
-{
-struct : std::error_category
-{
-	const char * name() const noexcept override
-	{
-		return "openxr";
-	}
+#include "xr/check.h"
+#include "xr/to_string.h"
 
-	std::string message(int condition) const override
-	{
-		return xr::to_string(static_cast<XrResult>(condition));
-	}
+namespace {
+struct : std::error_category {
+  const char* name() const noexcept override {
+    return "openxr";
+  }
+
+  std::string message(int condition) const override {
+    return xr::to_string(static_cast<XrResult>(condition));
+  }
 } openxr_error_category;
-} // namespace
+}  // namespace
 
-const std::error_category & xr::error_category()
-{
-	return openxr_error_category;
+const std::error_category& xr::error_category() {
+  return openxr_error_category;
 }

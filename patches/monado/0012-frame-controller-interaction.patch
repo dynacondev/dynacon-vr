@@ -87,7 +87,7 @@ index 462ffbf43..dbb0129a3 100644
 @@ -3258,6 +3258,263 @@
  			}
  		},
- 
+
 +		"/interaction_profiles/valve/frame_controller_valve": {
 +			"title": "Steam Frame Controller",
 +			"type": "tracked_controller",
@@ -367,17 +367,17 @@ index a5c5bd65f..404f617c9 100644
 @@ -832,6 +832,9 @@ enum xrt_device_name
  	XRT_DEVICE_TOUCH_CONTROLLER_QUEST_1_RIFT_S,
  	XRT_DEVICE_TOUCH_CONTROLLER_QUEST_2,
- 
+
 +	//! XR_VALVE_frame_controller_interaction
 +	XRT_DEVICE_FRAME_CONTROLLER,
 +
  	// XR_KHR_generic_controller
  	XRT_DEVICE_GENERIC_CONTROLLER,
- 
+
 @@ -1443,6 +1446,48 @@ enum xrt_input_name
  	XRT_INPUT_MAGNETRA2_GRIP_POSE                               = XRT_INPUT_NAME(0X150B, POSE),
  	XRT_INPUT_MAGNETRA2_AIM_POSE                                = XRT_INPUT_NAME(0X150C, POSE),
- 
+
 +	// XR_VALVE_frame_controller_interaction
 +	// Right controller: a, b, x, y, menu
 +	XRT_INPUT_FRAME_A_CLICK                               = XRT_INPUT_NAME(0x1600, BOOLEAN),
@@ -422,11 +422,11 @@ index a5c5bd65f..404f617c9 100644
 +
  	// clang-format on
  };
- 
+
 @@ -1681,6 +1726,9 @@ enum xrt_output_name
- 
+
  	XRT_OUTPUT_NAME_CONTACTGLOVE2_HAPTIC                        = XRT_OUTPUT_NAME(0x0C00, VIBRATION),
- 
+
 +	//! XR_VALVE_frame_controller_interaction
 +	XRT_OUTPUT_NAME_FRAME_HAPTIC                                = XRT_OUTPUT_NAME(0x0D00, VIBRATION),
 +
@@ -454,6 +454,5 @@ index e9be594f9..12b54fec4 100644
      # Experimental extensions, sorted alphabetically.
      ['XR_EXTX_overlay', 'XRT_FEATURE_OPENXR_OVERLAY'],
      ['XR_HTCX_vive_tracker_interaction', 'ALWAYS_DISABLED'],
--- 
+--
 2.55.0
-

@@ -22,6 +22,5 @@ index 9d677282d..ee65741a3 100644
  		if (action_context->X != path) {                                                                       \
  			action_context->X = path;                                                                      \
  			interaction_profile_changed = true;                                                            \
--- 
+--
 2.55.0
-

@@ -22,17 +22,18 @@
 #include <android_native_app_glue.h>
 #endif
 
-#include "utils/handle.h"
-#include <cstdint>
-#include <vulkan/vulkan_raii.hpp>
 #include <openxr/openxr.h>
 #include <openxr/openxr_platform.h>
+
+#include <cstdint>
 #include <optional>
 #include <string>
 #include <vector>
+#include <vulkan/vulkan_raii.hpp>
 
-namespace xr
-{
+#include "utils/handle.h"
+
+namespace xr {
 class instance;
 class session;
 class system;
@@ -51,94 +52,89 @@ class system;
 // lazily creates provider + swapchain + image views, start()/stop() bound
 // the runtime's per-frame cost to the debug toggle (off = zero cost).
 // Render thread only.
-class environment_depth
-{
-public:
-	// Latest acquired depth frame: index into the enumerated depth
-	// images, frustum bounds in meters (farZ < nearZ = infinite
-	// projection), per-eye depth-camera fov/pose, sensor capture
-	// timestamp (0 when the runtime reports ext v1 / no timestamp).
-	struct frame
-	{
-		uint32_t swapchain_index = 0;
-		float near_z = 0;
-		float far_z = 0;
-		XrFovf fov[2]{};
-		XrPosef pose[2]{};
-		XrTime capture_time = 0;
-	};
+class environment_depth {
+ public:
+  // Latest acquired depth frame: index into the enumerated depth
+  // images, frustum bounds in meters (farZ < nearZ = infinite
+  // projection), per-eye depth-camera fov/pose, sensor capture
+  // timestamp (0 when the runtime reports ext v1 / no timestamp).
+  struct frame {
+    uint32_t swapchain_index = 0;
+    float near_z = 0;
+    float far_z = 0;
+    XrFovf fov[2]{};
+    XrPosef pose[2]{};
+    XrTime capture_time = 0;
+  };
 
-	// Construct only when supported() (extension procs load in the
-	// init list and throw when absent, marker_tracker idiom).
-	environment_depth(instance &, session &, vk::raii::Device & device);
+  // Construct only when supported() (extension procs load in the
+  // init list and throw when absent, marker_tracker idiom).
+  environment_depth(instance&, session&, vk::raii::Device& device);
 
-	// Extension enabled AND runtime reports supportsEnvironmentDepth.
-	static bool supported(instance &, system &);
+  // Extension enabled AND runtime reports supportsEnvironmentDepth.
+  static bool supported(instance&, system&);
 
-	// Create provider + readable swapchain + depth image views.
-	// Idempotent; no-op when unsupported. Logs resolution on success.
-	void ensure();
+  // Create provider + readable swapchain + depth image views.
+  // Idempotent; no-op when unsupported. Logs resolution on success.
+  void ensure();
 
-	bool ready() const;
+  bool ready() const;
 
-	void start();
-	void stop();
-	bool started() const
-	{
-		return provider_started;
-	}
+  void start();
+  void stop();
+  bool started() const {
+    return provider_started;
+  }
 
-	// Lock the latest depth image for this frame. Must be called between
-	// begin_frame/end_frame, at most once per frame. Returns false with
-	// per-call logging when no frame is available yet (recently started)
-	// or on error; out is left untouched then.
-	bool acquire(XrSpace space, XrTime display_time, frame & out);
+  // Lock the latest depth image for this frame. Must be called between
+  // begin_frame/end_frame, at most once per frame. Returns false with
+  // per-call logging when no frame is available yet (recently started)
+  // or on error; out is left untouched then.
+  bool acquire(XrSpace space, XrTime display_time, frame& out);
 
-	// Depth-samplable view of an enumerated depth image (2-layer 2D
-	// array, D16). Valid while the provider lives.
-	vk::ImageView depth_view(uint32_t swapchain_index) const;
+  // Depth-samplable view of an enumerated depth image (2-layer 2D
+  // array, D16). Valid while the provider lives.
+  vk::ImageView depth_view(uint32_t swapchain_index) const;
 
-	uint32_t depth_width() const
-	{
-		return depth_w;
-	}
-	uint32_t depth_height() const
-	{
-		return depth_h;
-	}
+  uint32_t depth_width() const {
+    return depth_w;
+  }
+  uint32_t depth_height() const {
+    return depth_h;
+  }
 
-private:
-	instance * inst = nullptr;
-	session * sess = nullptr;
-	vk::raii::Device * device = nullptr;
-	uint32_t ext_version = 0;
-	bool logged_unsupported = false;
-	bool provider_started = false;
-	// Set on start: the runtime needs a frame to spin up, so the first
-	// acquire would transiently fail. The start frame skips acquire
-	// silently instead of logging it.
-	bool start_frame_pending = false;
+ private:
+  instance* inst = nullptr;
+  session* sess = nullptr;
+  vk::raii::Device* device = nullptr;
+  uint32_t ext_version = 0;
+  bool logged_unsupported = false;
+  bool provider_started = false;
+  // Set on start: the runtime needs a frame to spin up, so the first
+  // acquire would transiently fail. The start frame skips acquire
+  // silently instead of logging it.
+  bool start_frame_pending = false;
 
 #ifdef XR_META_ENVIRONMENT_DEPTH_EXTENSION_NAME
-	PFN_xrCreateEnvironmentDepthProviderMETA xrCreateEnvironmentDepthProviderMETA{};
-	PFN_xrDestroyEnvironmentDepthProviderMETA xrDestroyEnvironmentDepthProviderMETA{};
-	PFN_xrCreateEnvironmentDepthSwapchainMETA xrCreateEnvironmentDepthSwapchainMETA{};
-	PFN_xrDestroyEnvironmentDepthSwapchainMETA xrDestroyEnvironmentDepthSwapchainMETA{};
-	PFN_xrEnumerateEnvironmentDepthSwapchainImagesMETA xrEnumerateEnvironmentDepthSwapchainImagesMETA{};
-	PFN_xrGetEnvironmentDepthSwapchainStateMETA xrGetEnvironmentDepthSwapchainStateMETA{};
-	PFN_xrStartEnvironmentDepthProviderMETA xrStartEnvironmentDepthProviderMETA{};
-	PFN_xrStopEnvironmentDepthProviderMETA xrStopEnvironmentDepthProviderMETA{};
-	PFN_xrAcquireEnvironmentDepthImageMETA xrAcquireEnvironmentDepthImageMETA{};
+  PFN_xrCreateEnvironmentDepthProviderMETA xrCreateEnvironmentDepthProviderMETA{};
+  PFN_xrDestroyEnvironmentDepthProviderMETA xrDestroyEnvironmentDepthProviderMETA{};
+  PFN_xrCreateEnvironmentDepthSwapchainMETA xrCreateEnvironmentDepthSwapchainMETA{};
+  PFN_xrDestroyEnvironmentDepthSwapchainMETA xrDestroyEnvironmentDepthSwapchainMETA{};
+  PFN_xrEnumerateEnvironmentDepthSwapchainImagesMETA xrEnumerateEnvironmentDepthSwapchainImagesMETA{};
+  PFN_xrGetEnvironmentDepthSwapchainStateMETA xrGetEnvironmentDepthSwapchainStateMETA{};
+  PFN_xrStartEnvironmentDepthProviderMETA xrStartEnvironmentDepthProviderMETA{};
+  PFN_xrStopEnvironmentDepthProviderMETA xrStopEnvironmentDepthProviderMETA{};
+  PFN_xrAcquireEnvironmentDepthImageMETA xrAcquireEnvironmentDepthImageMETA{};
 
-	using provider_handle = utils::handle<XrEnvironmentDepthProviderMETA>;
-	using swapchain_handle = utils::handle<XrEnvironmentDepthSwapchainMETA>;
+  using provider_handle = utils::handle<XrEnvironmentDepthProviderMETA>;
+  using swapchain_handle = utils::handle<XrEnvironmentDepthSwapchainMETA>;
 
-	provider_handle provider;
-	swapchain_handle swapchain;
+  provider_handle provider;
+  swapchain_handle swapchain;
 
-	std::vector<XrSwapchainImageVulkanKHR> depth_images;
-	std::vector<vk::raii::ImageView> depth_views;
-	uint32_t depth_w = 0, depth_h = 0;
+  std::vector<XrSwapchainImageVulkanKHR> depth_images;
+  std::vector<vk::raii::ImageView> depth_views;
+  uint32_t depth_w = 0, depth_h = 0;
 #endif
 };
-} // namespace xr
+}  // namespace xr

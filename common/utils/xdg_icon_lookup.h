@@ -22,7 +22,6 @@
 #include <optional>
 #include <string>
 
-namespace wivrn
-{
-std::optional<std::filesystem::path> xdg_icon_lookup(const std::string & icon_name, int size, int scale = 1);
+namespace wivrn {
+std::optional<std::filesystem::path> xdg_icon_lookup(const std::string& icon_name, int size, int scale = 1);
 }

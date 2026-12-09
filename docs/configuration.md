@@ -1,43 +1,48 @@
-# Configurable items
+# Configurable Items
 
 Configuration is split between headset and server. Headset contains most configuration, while server has system specific items such as encoders and paths.
 Files are read from
+
 - `/usr/share/wivrn/config.json` (where `/usr` is selected at configure time with `CMAKE_INSTALL_PREFIX`)
 - `/etc/wivrn/config.json`
 - `$XDG_CONFIG_HOME/wivrn/config.json` or if `$XDG_CONFIG_HOME` is not set, `$HOME/.config/wivrn/config.json`.
 
 Files later in the list replace top-level values from previous ones.
 
-If you installed WiVRn from a flatpack, host files are also searched: `/run/host/usr/share/wivrn/config.json`, `/run/host/etc/wivrn/config.json` and the host `$HOST_XDG_CONFIG_HOME/wivrn/config.json` (usually `~/.config/wivrn/config.json`, read from outside the sandbox, logged with `(via host)`), all before the sandbox files. When the host does not export `XDG_CONFIG_HOME` (the usual default setup), `$HOME/.config` is used instead, since `$HOME` names the same location inside and outside the sandbox. The sandbox per-app config in `$HOME/.var/app/tech.dynacon.vr/config/wivrn/config.json` is read last, so dashboard edits win. The dashboard home page lists every searched location with its status, and opening any entry shows it in the file browser.
-
 All elements are optional and have default values.
 
 ## `bit-depth`
+
 Default value: 10-bit if supported by the selected codec, encoder and decoder. 8-bit otherwise.
 
 Bit depth of the video. 8-bit is supported by all encoders. 10-bit is supported by `vulkan`, `vaapi` and `nvenc` with `h265` or `av1` codecs.
 
 ## `encoder`
+
 The encoder to use, either a single string or object applied to all streams, or a list of string or objects with values for left, right, alpha and virtual depth (in that order).
 When a string it is used, it is equivalent to the `encoder` item of the object.
 
 WiVRn encodes each eye separately, and the alpha channel as one for both eyes. Each stream is processed independently, this may use resources more effectively and reduce latency. A fourth stream carries the warped virtual depth (stream-resolution side-by-side per eye, foveated with the same tables as color, 10-bit 2mm/LSB valid 0-1020 with far pinned to 1023) for depth-tested passthrough; it requires `h265` and is pinned to ~20% of the total bitrate. When H.265 Main10 is unavailable (headset or GPU) the depth stream is disabled with a warning and the share returns to color.
 
-### `encoder`
+### `encoder` Identifier
+
 Default value, in order: `vulkan` if supported, `nvenc` on Nvidia GPU, `vaapi` on all other GPU, else `x264`.
 
 Identifier of the encoder, one of
-* `x264`: software encoding
-* `nvenc`: Nvidia hardware encoding
-* `vaapi`: AMD/Intel hardware encoding
-* `vulkan`: Vulkan Video encode, cross-vendor hardware encoding
+
+- `x264`: software encoding
+- `nvenc`: Nvidia hardware encoding
+- `vaapi`: AMD/Intel hardware encoding
+- `vulkan`: Vulkan Video encode, cross-vendor hardware encoding
 
 ### `codec`
+
 Default value: best supported by both headset and encoder of `av1`, `h264`, `h265`.
 
 One of `h264`, `h265`, `av1`, `raw`.
 
 Not all encoders support every codec:
+
 - `x264` encoder only supports `h264` codec
 - `vulkan` encoder supports `h264` and `h265` codecs
 - `raw` encoder only supports `raw` codec
@@ -46,7 +51,9 @@ Not all encoders support every codec:
 If `nvenc` encoder is in use, you can refer to [nvidia website](https://developer.nvidia.com/video-encode-decode-support-matrix) to make sure that your GPU supports encoding with the desired codec.
 
 ### Examples
+
 1. Simple configuration
+
 ```json
 {
 	"encoder": {
@@ -55,9 +62,11 @@ If `nvenc` encoder is in use, you can refer to [nvidia website](https://develope
 	}
 }
 ```
+
 Use vaapi hardware encoding, h265 video codec (HEVC).
 
 2. Hardware + software encoder
+
 ```json
 {
 	"encoder": [
@@ -76,43 +85,50 @@ Use vaapi hardware encoding, h265 video codec (HEVC).
 	]
 }
 ```
+
 Creates a hardware encoder for left eye and transparency, and a software encoder for right eye.
 
 A list may also have 3 entries (left, right, alpha): the virtual depth
 stream then uses default selection (same backend as configured, H.265
 Main10 required; disabled with a warning when the headset or GPU lacks it).
 
-### `device`, only for vaapi
+### `device`, Only for Vaapi
+
 Default value: unset
 
 Manually specify the device for encoding, can be used to offload encode to an iGPU. Device shall be in the form "/dev/dri/renderD128".
 
+### `options` (Very Advanced), Only for Vaapi
 
-### `options` (very advanced), only for vaapi
 Default value: unset
 
 Json object of additional options to pass directly to ffmpeg `avcodec_open2`'s `option` parameter.
 
 ## `application`
+
 Default value: unset
 
 An application to start when connection with the headset is established, can be a string or an array of strings if parameters need to be provided.
 
-### Example
+### `application` Example
+
 ```json
 {
 	"application": ["steam", "steam://launch/275850/VR"]
 }
 ```
+
 Launch No Man's Sky in VR mode on Steam when connection with headset is established.
 
 ## `tcp-only`
+
 Default value: `false`
 
 Only use TCP for communications with the client, this may have increased latency.
 If `false` or unset, WiVRn will use both TCP and UDP.
 
-### Example
+### `tcp-only` Example
+
 ```json
 {
 	"tcp-only": true
@@ -120,6 +136,7 @@ If `false` or unset, WiVRn will use both TCP and UDP.
 ```
 
 ## `reprojection`
+
 Server-side depth reprojection: every frame carrying depth is
 reprojected from its known generation pose to the latest predicted
 pose before encode.
@@ -142,18 +159,21 @@ Stand-down reasons are counted in the 5 s `warp triage` log (`size`,
 `config`, `predict`, `degenerate`, `alpha`, `pack_standdown`).
 
 ### `enabled`
+
 Default value: `true`
 
 Master switch for the warp. `false` serves frames straight (no
 reprojection).
 
 ### `source-reverse-z`
+
 Default value: `true`
 
 Depth encoding of the submitting app: `true` = reverse-Z (X-Plane 12
 Vulkan). Normal-Z apps set `false` explicitly.
 
 ### `gpu-priority`
+
 Default value: `high`
 
 Device-global queue priority for the compositor, transfer and encode
@@ -164,7 +184,8 @@ needs OS privilege (CAP_SYS_NICE) and falls back to high, then
 default, when denied — the won tier is logged at startup. Silently
 default when the driver lacks support.
 
-### Example
+### `reprojection` Example
+
 ```json
 {
 	"reprojection": {
@@ -176,6 +197,7 @@ default when the driver lacks support.
 ```
 
 ## `publish-service`
+
 Default value: `avahi`
 
 How to publish the service over the network, `avahi` or null.
@@ -183,6 +205,7 @@ How to publish the service over the network, `avahi` or null.
 If set to null, service will not be published and address has to be entered manually on the headset.
 
 ## `early-start`
+
 Default value: `true`
 
 Start the OpenXR session at boot from the cached headset spec, so
@@ -200,6 +223,7 @@ is up. Applications attached to the early session do not survive
 the restart and need relaunching.
 
 ## `openvr-compat-path`
+
 Default value: unset
 
 Provides the path to the directory of an OpenVR compatibility tool (such as OpenComposite).
@@ -209,6 +233,7 @@ If unset, WiVRn will autodetect the path of such a tool as usual (see [the Steam
 If set to an null, WiVRn will not manage the OpenVR configuration.
 
 ## `hid-forwarding`
+
 Default value: `false`
 
 Only available when the `uinput` kernel module is loaded and the user has write access.
@@ -223,6 +248,7 @@ no permission and is always available. Only the digested controller state is for
 adaptive triggers or the touchpad are not available.
 
 ## `debug-gui`
+
 Default value: `false`
 
 Only available when built with `WIVRN_FEATURE_DEBUG_GUI`.
@@ -230,6 +256,7 @@ Only available when built with `WIVRN_FEATURE_DEBUG_GUI`.
 Enables the Monado debug gui.
 
 ## `use-steamvr-lh`
+
 Default value: `false`
 
 Only available when built with `WIVRN_FEATURE_STEAMVR_LIGHTHOUSE`.
@@ -237,6 +264,7 @@ Only available when built with `WIVRN_FEATURE_STEAMVR_LIGHTHOUSE`.
 Enables the driver to load SteamVR Lighthouse devices.
 
 ## `lh-max-extrapolation`
+
 Default value: unset
 
 Only available when built with `WIVRN_FEATURE_STEAMVR_LIGHTHOUSE`.
@@ -244,6 +272,7 @@ Only available when built with `WIVRN_FEATURE_STEAMVR_LIGHTHOUSE`.
 Maximum time in milliseconds that poses may be extrapolated ahead for SteamVR Lighthouse devices.
 
 ## `lh-stick-deadzone`
+
 Default value: `0`
 
 Only available when built with `WIVRN_FEATURE_STEAMVR_LIGHTHOUSE`
@@ -251,16 +280,19 @@ Only available when built with `WIVRN_FEATURE_STEAMVR_LIGHTHOUSE`
 Applies a deadzone to joysticks on SteamVR controllers (e.g. Index).
 
 ## `port`
+
 Default value: `9757`
 
 Change the TCP/UDP port used for the connection.
 
 ## `hostname`
+
 Default value: unset
 
 If set, overrides the name displayed in the server list.
 
 ## `fiducials`
+
 Default value: unset (feature disabled)
 
 Quest fiducial tracking. Each entry resolves its markers to one 6DoF
@@ -310,6 +342,7 @@ case-sensitive; any other QR code in view is reported in the headset
 Passthrough tab (red) to help you copy it verbatim into the config.
 
 ## `suppress-meta-boundary`
+
 Default value: `true`
 
 Suppress the Meta (OS) boundary while WiVRn passthrough is shown.
@@ -319,6 +352,7 @@ always shown in opaque VR regardless. The headset logs which verdict
 the server sent on every map receipt.
 
 ## `passthrough-until-lock`
+
 Default value: unset (disabled)
 
 Full flat passthrough until the named fiducial locks. Set to a fiducial
@@ -333,6 +367,7 @@ while fiducial filters reseat smoothly on the next sighting (next solve
 taken as truth, glided to without popping).
 
 ## `passthrough-fade-time`
+
 Default value: `2` (seconds)
 
 Smoothstep fade from full passthrough to VR once the
@@ -342,6 +377,7 @@ hold passthrough independently via min-combine: either source can
 demand it). `0` releases instantly.
 
 ## `startup-fade-time`
+
 Default value: `2` (seconds)
 
 Smoothstep fade from full passthrough to video whenever the video
@@ -353,6 +389,7 @@ always forces fullscreen passthrough while fading. `0` disables
 (instant cut).
 
 ## `alignment`
+
 Default value: unset (feature disabled)
 
 Cockpit/rig origin alignment. When set, the headset continuously
@@ -432,6 +469,7 @@ to copy verbatim into the config).
 > payloads and configure one fiducial per location.
 
 ## `passthrough`
+
 Default value: unset (no objects)
 
 Behavior objects placed from solved fiducial frames. Each entry
@@ -480,8 +518,7 @@ Each `passthrough` entry has:
   dangling references are dropped with a warning, and an object left
   with none is skipped)
 - `model-path`: path to a `.glb`/`.gltf` file on the server (optional,
-  models larger than 64MB are skipped). May be a host absolute path:
-  under flatpak the server reads it from outside the sandbox. Served
+  models larger than 64MB are skipped). Served
   to the headset on demand and cached by content hash.
 - `position`: `[x, y, z]` fiducial-to-object offset in meters
   (default `[0,0,0]`)

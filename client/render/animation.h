@@ -20,7 +20,6 @@
 
 #include <entt/entity/fwd.hpp>
 
-namespace renderer
-{
-void animate(entt::registry & registry, float dt);
+namespace renderer {
+void animate(entt::registry& registry, float dt);
 }

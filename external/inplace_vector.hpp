@@ -7,17 +7,17 @@
 #include <beman/inplace_vector/config.hpp>
 #endif
 
-#include <algorithm> // for rotate...
+#include <algorithm>  // for rotate...
 #include <array>
 #include <compare>
-#include <concepts> // for lots...
-#include <cstddef>  // for size_t
-#include <cstdint>  // for fixed-width integer types
-#include <iterator> // for reverse_iterator and iterator traits
-#include <limits>   // for numeric_limits
-#include <memory>   // for destroy
+#include <concepts>  // for lots...
+#include <cstddef>   // for size_t
+#include <cstdint>   // for fixed-width integer types
+#include <iterator>  // for reverse_iterator and iterator traits
+#include <limits>    // for numeric_limits
+#include <memory>    // for destroy
 #include <ranges>
-#include <type_traits> // for aligned_storage and all meta-functions
+#include <type_traits>  // for aligned_storage and all meta-functions
 
 // Artifact from previous implementation, can be used as hints for optimizer
 #define IV_EXPECT(EXPR)
@@ -29,10 +29,10 @@
 #endif
 
 #if BEMAN_INPLACE_VECTOR_NO_EXCEPTIONS()
-#include <cstdlib> // for abort
+#include <cstdlib>  // for abort
 #define BEMAN_IV_THROW_OR_ABORT(x) abort()
 #else
-#include <stdexcept> // for length_error
+#include <stdexcept>  // for length_error
 #define BEMAN_IV_THROW_OR_ABORT(x) throw x
 #endif
 #endif
@@ -56,7 +56,7 @@ using smallest_size_t
 
 // Index a random-access and sized range doing bound checks in debug builds
 template <std::ranges::random_access_range Rng, std::integral Index>
-static constexpr decltype(auto) index(Rng &&rng, Index i) noexcept
+static constexpr decltype(auto) index(Rng&& rng, Index i) noexcept
   requires(std::ranges::sized_range<Rng>)
 {
   IV_EXPECT(static_cast<ptrdiff_t>(i) < std::ranges::size(rng));
@@ -78,7 +78,7 @@ template <typename T, std::size_t N>
 concept satisfy_constexpr = N == 0 || satisfy_triviality<T>;
 
 template <typename T>
-concept lessthan_comparable = requires(const T &a, const T &b) {
+concept lessthan_comparable = requires(const T& a, const T& b) {
   { a < b } -> std::convertible_to<bool>;
 };
 
@@ -86,10 +86,11 @@ concept lessthan_comparable = requires(const T &a, const T &b) {
 namespace storage {
 
 // Storage for zero elements.
-template <class T> struct zero_sized {
-protected:
+template <class T>
+struct zero_sized {
+ protected:
   using size_type = uint8_t;
-  static constexpr T *storage_data() noexcept { return nullptr; }
+  static constexpr T* storage_data() noexcept { return nullptr; }
   static constexpr size_type storage_size() noexcept { return 0; }
   static constexpr void
   unsafe_set_size([[maybe_unused]] size_t new_size) noexcept {
@@ -97,31 +98,32 @@ protected:
               "tried to change size of empty storage to non-zero value");
   }
 
-public:
+ public:
   constexpr zero_sized() = default;
-  constexpr zero_sized(zero_sized const &) = default;
-  constexpr zero_sized &operator=(zero_sized const &) = default;
-  constexpr zero_sized(zero_sized &&) = default;
-  constexpr zero_sized &operator=(zero_sized &&) = default;
+  constexpr zero_sized(zero_sized const&) = default;
+  constexpr zero_sized& operator=(zero_sized const&) = default;
+  constexpr zero_sized(zero_sized&&) = default;
+  constexpr zero_sized& operator=(zero_sized&&) = default;
   constexpr ~zero_sized() = default;
 };
 
 // Storage for trivial types.
-template <class T, size_t N> struct trivial {
+template <class T, size_t N>
+struct trivial {
   static_assert(satisfy_triviality<T>,
                 "storage::trivial<T, C> requires Trivial<T>");
   static_assert(N != size_t{0}, "N  == 0, use zero_sized");
 
-protected:
+ protected:
   using size_type = smallest_size_t<N>;
 
-private:
+ private:
   using array_based_storage = std::array<std::remove_const_t<T>, N>;
   alignas(alignof(T)) array_based_storage storage_data_{};
   size_type storage_size_ = 0;
 
-protected:
-  constexpr const T *storage_data() const noexcept {
+ protected:
+  constexpr const T* storage_data() const noexcept {
     return storage_data_.data();
   }
   constexpr auto storage_data() noexcept { return storage_data_.data(); }
@@ -131,12 +133,12 @@ protected:
     storage_size_ = size_type(new_size);
   }
 
-public:
+ public:
   constexpr trivial() noexcept = default;
-  constexpr trivial(trivial const &) noexcept = default;
-  constexpr trivial &operator=(trivial const &) noexcept = default;
-  constexpr trivial(trivial &&) noexcept = default;
-  constexpr trivial &operator=(trivial &&) noexcept = default;
+  constexpr trivial(trivial const&) noexcept = default;
+  constexpr trivial& operator=(trivial const&) noexcept = default;
+  constexpr trivial(trivial&&) noexcept = default;
+  constexpr trivial& operator=(trivial&&) noexcept = default;
   constexpr ~trivial() = default;
 };
 
@@ -146,34 +148,36 @@ public:
 // which makes inplace_vector of non-trivial types non-constexpr-friendly.
 //
 // Note: This is not used if trivial union is supported.
-template <class T, size_t N> struct raw_byte_based_storage {
+template <class T, size_t N>
+struct raw_byte_based_storage {
   alignas(T) std::byte _d[sizeof(T) * N];
-  T *storage_data(size_t i) noexcept {
+  T* storage_data(size_t i) noexcept {
     IV_EXPECT(i < N);
-    return reinterpret_cast<T *>(_d) + i;
+    return reinterpret_cast<T*>(_d) + i;
   }
-  const T *storage_data(size_t i) const noexcept {
+  const T* storage_data(size_t i) const noexcept {
     IV_EXPECT(i < N);
-    return reinterpret_cast<const T *>(_d) + i;
+    return reinterpret_cast<const T*>(_d) + i;
   }
 };
 
 /// Storage for non-trivial elements.
-template <class T, size_t N> struct non_trivial {
+template <class T, size_t N>
+struct non_trivial {
   static_assert(!satisfy_triviality<T>,
                 "use storage::trivial for Trivial<T> elements");
   static_assert(N != size_t{0}, "use storage::zero for N==0");
 
-protected:
+ protected:
   using size_type = smallest_size_t<N>;
 
-private:
+ private:
   using byte_based_storage = raw_byte_based_storage<std::remove_const_t<T>, N>;
-  byte_based_storage storage_data_{}; // BUGBUG: test SIMD types
+  byte_based_storage storage_data_{};  // BUGBUG: test SIMD types
   size_type storage_size_ = 0;
 
-protected:
-  constexpr const T *storage_data() const noexcept {
+ protected:
+  constexpr const T* storage_data() const noexcept {
     return storage_data_.storage_data(0);
   }
   constexpr auto storage_data() noexcept {
@@ -185,12 +189,12 @@ protected:
     storage_size_ = size_type(new_size);
   }
 
-public:
+ public:
   constexpr non_trivial() noexcept = default;
-  constexpr non_trivial(non_trivial const &) noexcept = default;
-  constexpr non_trivial &operator=(non_trivial const &) noexcept = default;
-  constexpr non_trivial(non_trivial &&) noexcept = default;
-  constexpr non_trivial &operator=(non_trivial &&) noexcept = default;
+  constexpr non_trivial(non_trivial const&) noexcept = default;
+  constexpr non_trivial& operator=(non_trivial const&) noexcept = default;
+  constexpr non_trivial(non_trivial&&) noexcept = default;
+  constexpr non_trivial& operator=(non_trivial&&) noexcept = default;
 
   constexpr ~non_trivial()
     requires(std::is_trivially_destructible_v<T>)
@@ -206,11 +210,11 @@ using storage_for = std::conditional_t<
     !satisfy_constexpr<T, N>, non_trivial<T, N>,
     std::conditional_t<N == 0, zero_sized<T>, trivial<T, N>>>;
 
-} // namespace storage
+}  // namespace storage
 
 template <class T, size_t N>
 struct inplace_vector_base : private storage::storage_for<T, N> {
-protected:
+ protected:
   static_assert(std::is_nothrow_destructible_v<T>,
                 "T must be nothrow destructible");
 
@@ -219,12 +223,12 @@ protected:
   using base_t::storage_size;
   using base_t::unsafe_set_size;
 
-public:
+ public:
   using value_type = T;
-  using pointer = T *;
-  using const_pointer = const T *;
-  using reference = value_type &;
-  using const_reference = const value_type &;
+  using pointer = T*;
+  using const_pointer = const T*;
+  using reference = value_type&;
+  using const_reference = const value_type&;
   using size_type = size_t;
   using difference_type = std::ptrdiff_t;
   using iterator = pointer;
@@ -290,10 +294,10 @@ public:
   }
 
   // [containers.sequences.inplace_vector.data], data access
-  constexpr T *data() noexcept { return storage_data(); }
-  constexpr const T *data() const noexcept { return storage_data(); }
+  constexpr T* data() noexcept { return storage_data(); }
+  constexpr const T* data() const noexcept { return storage_data(); }
 
-protected: // Utilities
+ protected:  // Utilities
   constexpr void
   assert_iterator_in_range([[maybe_unused]] const_iterator it) noexcept {
     IV_EXPECT(begin() <= it && "iterator not in range");
@@ -311,8 +315,8 @@ protected: // Utilities
     assert_valid_iterator_pair(first, last);
   }
   constexpr void
-  unsafe_destroy(T *first,
-                 T *last) noexcept(std::is_nothrow_destructible_v<T>) {
+  unsafe_destroy(T* first,
+                 T* last) noexcept(std::is_nothrow_destructible_v<T>) {
     assert_iterator_pair_in_range(first, last);
     if constexpr (N > 0 && !std::is_trivially_destructible_v<T>) {
       for (; first != last; ++first)
@@ -320,11 +324,11 @@ protected: // Utilities
     }
   }
 
-public:
+ public:
   // [inplace.vector.modifiers], modifiers
 
   template <class... Args>
-  constexpr T &unchecked_emplace_back(Args &&...args)
+  constexpr T& unchecked_emplace_back(Args&&... args)
     requires(std::constructible_from<T, Args...>)
   {
     IV_EXPECT(size() < capacity() && "inplace_vector out-of-memory");
@@ -333,36 +337,37 @@ public:
     return this->back();
   }
 
-  template <class... Args> constexpr T *try_emplace_back(Args &&...args) {
+  template <class... Args>
+  constexpr T* try_emplace_back(Args&&... args) {
     if (size() == capacity()) [[unlikely]]
       return nullptr;
     return &unchecked_emplace_back(std::forward<Args>(args)...);
   }
 
-  constexpr T *try_push_back(const T &x)
-    requires(std::constructible_from<T, const T &>)
+  constexpr T* try_push_back(const T& x)
+    requires(std::constructible_from<T, const T&>)
   {
     return try_emplace_back(x);
   }
-  constexpr T *try_push_back(T &&x)
-    requires(std::constructible_from<T, T &&>)
+  constexpr T* try_push_back(T&& x)
+    requires(std::constructible_from<T, T&&>)
   {
-    return try_emplace_back(std::forward<T &&>(x));
+    return try_emplace_back(std::forward<T&&>(x));
   }
 
-  constexpr T &unchecked_push_back(const T &x)
-    requires(std::constructible_from<T, const T &>)
+  constexpr T& unchecked_push_back(const T& x)
+    requires(std::constructible_from<T, const T&>)
   {
     return unchecked_emplace_back(x);
   }
-  constexpr T &unchecked_push_back(T &&x)
-    requires(std::constructible_from<T, T &&>)
+  constexpr T& unchecked_push_back(T&& x)
+    requires(std::constructible_from<T, T&&>)
   {
-    return unchecked_emplace_back(std::forward<T &&>(x));
+    return unchecked_emplace_back(std::forward<T&&>(x));
   }
 
   template <details::container_compatible_range<T> R>
-  constexpr std::ranges::borrowed_iterator_t<R> try_append_range(R &&rg)
+  constexpr std::ranges::borrowed_iterator_t<R> try_append_range(R&& rg)
     requires(std::constructible_from<T, std::ranges::range_reference_t<R>>)
   {
     auto it = std::ranges::begin(rg);
@@ -398,18 +403,18 @@ public:
 
   constexpr void pop_back() {
     IV_EXPECT(size() > 0 && "pop_back from empty inplace_vector!");
-    if (size() > 0) { // UB fail-safe
+    if (size() > 0) {  // UB fail-safe
       unsafe_destroy(end() - 1, end());
       unsafe_set_size(size() - 1);
     }
   }
 
-  constexpr friend bool operator==(const inplace_vector_base &x,
-                                   const inplace_vector_base &y) {
+  constexpr friend bool operator==(const inplace_vector_base& x,
+                                   const inplace_vector_base& y) {
     return x.size() == y.size() && std::ranges::equal(x, y);
   }
 
-  constexpr void swap(inplace_vector_base &x) noexcept(
+  constexpr void swap(inplace_vector_base& x) noexcept(
       N == 0 || (std::is_nothrow_swappable_v<T> &&
                  std::is_nothrow_move_constructible_v<T>))
     requires(std::movable<T>)
@@ -420,14 +425,14 @@ public:
   }
 
   constexpr friend void
-  swap(inplace_vector_base &x, inplace_vector_base &y) noexcept(
+  swap(inplace_vector_base& x, inplace_vector_base& y) noexcept(
       N == 0 || (std::is_nothrow_swappable_v<T> &&
                  std::is_nothrow_move_constructible_v<T>)) {
     x.swap(y);
   }
 
-  constexpr friend auto operator<=>(const inplace_vector_base &x,
-                                    const inplace_vector_base &y)
+  constexpr friend auto operator<=>(const inplace_vector_base& x,
+                                    const inplace_vector_base& y)
     requires(details::lessthan_comparable<T>)
   {
     if constexpr (std::three_way_comparable<T>) {
@@ -451,37 +456,37 @@ public:
 
   constexpr inplace_vector_base() noexcept = default;
 
-  constexpr inplace_vector_base(const inplace_vector_base &x)
+  constexpr inplace_vector_base(const inplace_vector_base& x)
     requires(N == 0 || std::is_trivially_copy_constructible_v<T>)
   = default;
 
-  constexpr inplace_vector_base(const inplace_vector_base &x)
+  constexpr inplace_vector_base(const inplace_vector_base& x)
     requires(N != 0 && !std::is_trivially_copy_constructible_v<T> &&
              std::copyable<T>)
   {
-    for (auto &&e : x)
+    for (auto&& e : x)
       unchecked_emplace_back(e);
   }
 
-  constexpr inplace_vector_base(inplace_vector_base &&x)
+  constexpr inplace_vector_base(inplace_vector_base&& x)
     requires(N == 0 || std::is_trivially_move_constructible_v<T>)
   = default;
 
-  constexpr inplace_vector_base(inplace_vector_base &&x)
+  constexpr inplace_vector_base(inplace_vector_base&& x)
     requires(N != 0 && !std::is_trivially_move_constructible_v<T> &&
              std::movable<T>)
   {
-    for (auto &&e : x)
+    for (auto&& e : x)
       unchecked_emplace_back(std::move(e));
   }
 
-  constexpr inplace_vector_base &operator=(const inplace_vector_base &x)
+  constexpr inplace_vector_base& operator=(const inplace_vector_base& x)
     requires(N == 0 || (std::is_trivially_destructible_v<T> &&
                         std::is_trivially_copy_constructible_v<T> &&
                         std::is_trivially_copy_assignable_v<T>))
   = default;
 
-  constexpr inplace_vector_base &operator=(const inplace_vector_base &x)
+  constexpr inplace_vector_base& operator=(const inplace_vector_base& x)
     requires(N != 0 &&
              !(std::is_trivially_destructible_v<T> &&
                std::is_trivially_copy_constructible_v<T> &&
@@ -489,18 +494,18 @@ public:
              std::copyable<T>)
   {
     clear();
-    for (auto &&e : x)
+    for (auto&& e : x)
       unchecked_emplace_back(e);
     return *this;
   }
 
-  constexpr inplace_vector_base &operator=(inplace_vector_base &&x)
+  constexpr inplace_vector_base& operator=(inplace_vector_base&& x)
     requires(N == 0 || (std::is_trivially_destructible_v<T> &&
                         std::is_trivially_move_constructible_v<T> &&
                         std::is_trivially_move_assignable_v<T>))
   = default;
 
-  constexpr inplace_vector_base &operator=(inplace_vector_base &&x)
+  constexpr inplace_vector_base& operator=(inplace_vector_base&& x)
     requires(N != 0 &&
              !(std::is_trivially_destructible_v<T> &&
                std::is_trivially_move_constructible_v<T> &&
@@ -508,13 +513,13 @@ public:
              std::movable<T>)
   {
     clear();
-    for (auto &&e : x)
+    for (auto&& e : x)
       unchecked_emplace_back(std::move(e));
     return *this;
   }
 };
 
-} // namespace beman::inplace_vector::details
+}  // namespace beman::inplace_vector::details
 
 namespace beman::inplace_vector {
 
@@ -526,10 +531,10 @@ concept has_constexpr_support =
 template <class T, size_t N>
 struct inplace_vector : public details::inplace_vector_base<T, N> {
   using value_type = T;
-  using pointer = T *;
-  using const_pointer = const T *;
-  using reference = value_type &;
-  using const_reference = const value_type &;
+  using pointer = T*;
+  using const_pointer = const T*;
+  using reference = value_type&;
+  using const_reference = const value_type&;
   using size_type = size_t;
   using difference_type = std::ptrdiff_t;
   using iterator = pointer;
@@ -540,7 +545,7 @@ struct inplace_vector : public details::inplace_vector_base<T, N> {
   // [containers.sequences.inplace_vector.modifiers], modifiers
 
   template <class... Args>
-  constexpr T &emplace_back(Args &&...args)
+  constexpr T& emplace_back(Args&&... args)
     requires(std::constructible_from<T, Args...>)
   {
     if (!this->try_emplace_back(std::forward<Args>(args)...)) [[unlikely]] {
@@ -548,21 +553,21 @@ struct inplace_vector : public details::inplace_vector_base<T, N> {
     }
     return this->back();
   }
-  constexpr T &push_back(const T &x)
-    requires(std::constructible_from<T, const T &>)
+  constexpr T& push_back(const T& x)
+    requires(std::constructible_from<T, const T&>)
   {
     emplace_back(x);
     return this->back();
   }
-  constexpr T &push_back(T &&x)
-    requires(std::constructible_from<T, T &&>)
+  constexpr T& push_back(T&& x)
+    requires(std::constructible_from<T, T&&>)
   {
-    emplace_back(std::forward<T &&>(x));
+    emplace_back(std::forward<T&&>(x));
     return this->back();
   }
 
   template <details::container_compatible_range<T> R>
-  constexpr void append_range(R &&rg)
+  constexpr void append_range(R&& rg)
     requires(std::constructible_from<T, std::ranges::range_reference_t<R>>)
   {
     if constexpr (std::ranges::sized_range<R>) {
@@ -571,7 +576,7 @@ struct inplace_vector : public details::inplace_vector_base<T, N> {
         BEMAN_IV_THROW_OR_ABORT(std::bad_alloc());
       }
     }
-    for (auto &&e : rg) {
+    for (auto&& e : rg) {
       if (this->size() == this->capacity()) [[unlikely]] {
         BEMAN_IV_THROW_OR_ABORT(std::bad_alloc());
       }
@@ -580,7 +585,7 @@ struct inplace_vector : public details::inplace_vector_base<T, N> {
   }
 
   template <class... Args>
-  constexpr iterator emplace(const_iterator position, Args &&...args)
+  constexpr iterator emplace(const_iterator position, Args&&... args)
     requires(std::constructible_from<T, Args...> && std::movable<T>)
   {
     this->assert_iterator_in_range(position);
@@ -613,7 +618,7 @@ struct inplace_vector : public details::inplace_vector_base<T, N> {
   }
 
   template <details::container_compatible_range<T> R>
-  constexpr iterator insert_range(const_iterator position, R &&rg)
+  constexpr iterator insert_range(const_iterator position, R&& rg)
     requires(std::constructible_from<T, std::ranges::range_reference_t<R>> &&
              std::movable<T>)
   {
@@ -629,8 +634,8 @@ struct inplace_vector : public details::inplace_vector_base<T, N> {
     return insert_range(position, il);
   }
 
-  constexpr iterator insert(const_iterator position, size_type n, const T &x)
-    requires(std::constructible_from<T, const T &> && std::copyable<T>)
+  constexpr iterator insert(const_iterator position, size_type n, const T& x)
+    requires(std::constructible_from<T, const T&> && std::copyable<T>)
   {
     this->assert_iterator_in_range(position);
     auto b = this->end();
@@ -641,19 +646,19 @@ struct inplace_vector : public details::inplace_vector_base<T, N> {
     return pos;
   }
 
-  constexpr iterator insert(const_iterator position, const T &x)
-    requires(std::constructible_from<T, const T &> && std::copyable<T>)
+  constexpr iterator insert(const_iterator position, const T& x)
+    requires(std::constructible_from<T, const T&> && std::copyable<T>)
   {
     return insert(position, 1, x);
   }
 
-  constexpr iterator insert(const_iterator position, T &&x)
-    requires(std::constructible_from<T, T &&> && std::movable<T>)
+  constexpr iterator insert(const_iterator position, T&& x)
+    requires(std::constructible_from<T, T&&> && std::movable<T>)
   {
     return emplace(position, std::move(x));
   }
 
-  constexpr inplace_vector &operator=(std::initializer_list<T> il)
+  constexpr inplace_vector& operator=(std::initializer_list<T> il)
     requires(std::constructible_from<
                  T, std::ranges::range_reference_t<std::initializer_list<T>>> &&
              std::movable<T>)
@@ -671,14 +676,14 @@ struct inplace_vector : public details::inplace_vector_base<T, N> {
     insert(this->begin(), first, last);
   }
   template <details::container_compatible_range<T> R>
-  constexpr void assign_range(R &&rg)
+  constexpr void assign_range(R&& rg)
     requires(std::constructible_from<T, std::ranges::range_reference_t<R>> &&
              std::movable<T>)
   {
     assign(std::begin(rg), std::end(rg));
   }
-  constexpr void assign(size_type n, const T &u)
-    requires(std::constructible_from<T, const T &> && std::movable<T>)
+  constexpr void assign(size_type n, const T& u)
+    requires(std::constructible_from<T, const T&> && std::movable<T>)
   {
     this->clear();
     insert(this->begin(), n, u);
@@ -700,8 +705,8 @@ struct inplace_vector : public details::inplace_vector_base<T, N> {
     }
   }
 
-  constexpr void resize(size_type sz, const T &c)
-    requires(std::constructible_from<T, const T &> && std::copyable<T>)
+  constexpr void resize(size_type sz, const T& c)
+    requires(std::constructible_from<T, const T&> && std::copyable<T>)
   {
     if (sz == this->size())
       return;
@@ -715,7 +720,7 @@ struct inplace_vector : public details::inplace_vector_base<T, N> {
     }
   }
   constexpr void resize(size_type sz)
-    requires(std::constructible_from<T, T &&> && std::default_initializable<T>)
+    requires(std::constructible_from<T, T&&> && std::default_initializable<T>)
   {
     if (sz == this->size())
       return;
@@ -757,20 +762,20 @@ struct inplace_vector : public details::inplace_vector_base<T, N> {
     insert(this->begin(), il);
   }
 
-  constexpr inplace_vector(size_type n, const T &value)
-    requires(std::constructible_from<T, const T &> && std::copyable<T>)
+  constexpr inplace_vector(size_type n, const T& value)
+    requires(std::constructible_from<T, const T&> && std::copyable<T>)
   {
     insert(this->begin(), n, value);
   }
 
   constexpr explicit inplace_vector(size_type n)
-    requires(std::constructible_from<T, T &&> && std::default_initializable<T>)
+    requires(std::constructible_from<T, T&&> && std::default_initializable<T>)
   {
     for (size_type i = 0; i < n; ++i)
       emplace_back(T{});
   }
 
-  template <class InputIterator> // BUGBUG: why not std::ranges::input_iterator?
+  template <class InputIterator>  // BUGBUG: why not std::ranges::input_iterator?
   constexpr inplace_vector(InputIterator first, InputIterator last)
     requires(std::constructible_from<T, std::iter_reference_t<InputIterator>> &&
              std::movable<T>)
@@ -779,11 +784,11 @@ struct inplace_vector : public details::inplace_vector_base<T, N> {
   }
 
   template <details::container_compatible_range<T> R>
-  constexpr inplace_vector(details::from_range_t, R &&rg)
+  constexpr inplace_vector(details::from_range_t, R&& rg)
     requires(std::constructible_from<T, std::ranges::range_reference_t<R>> &&
              std::movable<T>)
   {
-    insert_range(this->begin(), std::forward<R &&>(rg));
+    insert_range(this->begin(), std::forward<R&&>(rg));
   }
 };
 
@@ -791,10 +796,10 @@ namespace freestanding {
 template <class T, size_t N>
 struct inplace_vector : public details::inplace_vector_base<T, N> {
   using value_type = T;
-  using pointer = T *;
-  using const_pointer = const T *;
-  using reference = value_type &;
-  using const_reference = const value_type &;
+  using pointer = T*;
+  using const_pointer = const T*;
+  using reference = value_type&;
+  using const_reference = const value_type&;
   using size_type = size_t;
   using difference_type = std::ptrdiff_t;
   using iterator = pointer;
@@ -805,23 +810,23 @@ struct inplace_vector : public details::inplace_vector_base<T, N> {
   // [containers.sequences.inplace_vector.modifiers], modifiers
 
   template <class... Args>
-  constexpr T &emplace_back(Args &&...args)
+  constexpr T& emplace_back(Args&&... args)
     requires(std::constructible_from<T, Args...>)
   = delete;
-  constexpr T &push_back(const T &x)
-    requires(std::constructible_from<T, const T &>)
+  constexpr T& push_back(const T& x)
+    requires(std::constructible_from<T, const T&>)
   = delete;
-  constexpr T &push_back(T &&x)
-    requires(std::constructible_from<T, T &&>)
+  constexpr T& push_back(T&& x)
+    requires(std::constructible_from<T, T&&>)
   = delete;
 
   template <details::container_compatible_range<T> R>
-  constexpr void append_range(R &&rg)
+  constexpr void append_range(R&& rg)
     requires(std::constructible_from<T, std::ranges::range_reference_t<R>>)
   = delete;
 
   template <class... Args>
-  constexpr iterator emplace(const_iterator position, Args &&...args)
+  constexpr iterator emplace(const_iterator position, Args&&... args)
     requires(std::constructible_from<T, Args...> && std::movable<T>)
   = delete;
 
@@ -833,7 +838,7 @@ struct inplace_vector : public details::inplace_vector_base<T, N> {
   = delete;
 
   template <details::container_compatible_range<T> R>
-  constexpr iterator insert_range(const_iterator position, R &&rg)
+  constexpr iterator insert_range(const_iterator position, R&& rg)
     requires(std::constructible_from<T, std::ranges::range_reference_t<R>> &&
              std::movable<T>)
   = delete;
@@ -845,19 +850,19 @@ struct inplace_vector : public details::inplace_vector_base<T, N> {
              std::movable<T>)
   = delete;
 
-  constexpr iterator insert(const_iterator position, size_type n, const T &x)
-    requires(std::constructible_from<T, const T &> && std::copyable<T>)
+  constexpr iterator insert(const_iterator position, size_type n, const T& x)
+    requires(std::constructible_from<T, const T&> && std::copyable<T>)
   = delete;
 
-  constexpr iterator insert(const_iterator position, const T &x)
-    requires(std::constructible_from<T, const T &> && std::copyable<T>)
+  constexpr iterator insert(const_iterator position, const T& x)
+    requires(std::constructible_from<T, const T&> && std::copyable<T>)
   = delete;
 
-  constexpr iterator insert(const_iterator position, T &&x)
-    requires(std::constructible_from<T, T &&> && std::movable<T>)
+  constexpr iterator insert(const_iterator position, T&& x)
+    requires(std::constructible_from<T, T&&> && std::movable<T>)
   = delete;
 
-  constexpr inplace_vector &operator=(std::initializer_list<T> il)
+  constexpr inplace_vector& operator=(std::initializer_list<T> il)
     requires(std::constructible_from<
                  T, std::ranges::range_reference_t<std::initializer_list<T>>> &&
              std::movable<T>)
@@ -869,12 +874,12 @@ struct inplace_vector : public details::inplace_vector_base<T, N> {
              std::movable<T>)
   = delete;
   template <details::container_compatible_range<T> R>
-  constexpr void assign_range(R &&rg)
+  constexpr void assign_range(R&& rg)
     requires(std::constructible_from<T, std::ranges::range_reference_t<R>> &&
              std::movable<T>)
   = delete;
-  constexpr void assign(size_type n, const T &u)
-    requires(std::constructible_from<T, const T &> && std::movable<T>)
+  constexpr void assign(size_type n, const T& u)
+    requires(std::constructible_from<T, const T&> && std::movable<T>)
   = delete;
   constexpr void assign(std::initializer_list<T> il)
     requires(std::constructible_from<
@@ -886,11 +891,11 @@ struct inplace_vector : public details::inplace_vector_base<T, N> {
 
   constexpr void reserve(size_type n) = delete;
 
-  constexpr void resize(size_type sz, const T &c)
-    requires(std::constructible_from<T, const T &> && std::copyable<T>)
+  constexpr void resize(size_type sz, const T& c)
+    requires(std::constructible_from<T, const T&> && std::copyable<T>)
   = delete;
   constexpr void resize(size_type sz)
-    requires(std::constructible_from<T, T &&> && std::default_initializable<T>)
+    requires(std::constructible_from<T, T&&> && std::default_initializable<T>)
   = delete;
 
   // element access
@@ -908,32 +913,32 @@ struct inplace_vector : public details::inplace_vector_base<T, N> {
              std::movable<T>)
   = delete;
 
-  constexpr inplace_vector(size_type n, const T &value)
-    requires(std::constructible_from<T, const T &> && std::copyable<T>)
+  constexpr inplace_vector(size_type n, const T& value)
+    requires(std::constructible_from<T, const T&> && std::copyable<T>)
   = delete;
 
   constexpr explicit inplace_vector(size_type n)
-    requires(std::constructible_from<T, T &&> && std::default_initializable<T>)
+    requires(std::constructible_from<T, T&&> && std::default_initializable<T>)
   = delete;
 
-  template <class InputIterator> // BUGBUG: why not std::ranges::input_iterator?
+  template <class InputIterator>  // BUGBUG: why not std::ranges::input_iterator?
   constexpr inplace_vector(InputIterator first, InputIterator last)
     requires(std::constructible_from<T, std::iter_reference_t<InputIterator>> &&
              std::movable<T>)
   = delete;
 
   template <details::container_compatible_range<T> R>
-  constexpr inplace_vector(beman::inplace_vector::details::from_range_t, R &&rg)
+  constexpr inplace_vector(beman::inplace_vector::details::from_range_t, R&& rg)
     requires(std::constructible_from<T, std::ranges::range_reference_t<R>> &&
              std::movable<T>)
   = delete;
 };
 
-} // namespace freestanding
+}  // namespace freestanding
 
 template <typename T, std::size_t N, typename U = T>
-constexpr std::size_t erase(details::inplace_vector_base<T, N> &c,
-                            const U &value) {
+constexpr std::size_t erase(details::inplace_vector_base<T, N>& c,
+                            const U& value) {
   auto it = std::remove(c.begin(), c.end(), value);
   auto r = std::distance(it, c.end());
   c.erase(it, c.end());
@@ -941,7 +946,7 @@ constexpr std::size_t erase(details::inplace_vector_base<T, N> &c,
 }
 
 template <typename T, std::size_t N, typename Predicate>
-constexpr std::size_t erase_if(details::inplace_vector_base<T, N> &c,
+constexpr std::size_t erase_if(details::inplace_vector_base<T, N>& c,
                                Predicate pred) {
   auto it = std::remove_if(c.begin(), c.end(), pred);
   auto r = std::distance(it, c.end());
@@ -949,8 +954,8 @@ constexpr std::size_t erase_if(details::inplace_vector_base<T, N> &c,
   return r;
 }
 
-} // namespace beman::inplace_vector
+}  // namespace beman::inplace_vector
 
 #undef IV_EXPECT
 
-#endif // BEMAN_INPLACE_VECTOR_INPLACE_VECTOR_HPP
+#endif  // BEMAN_INPLACE_VECTOR_INPLACE_VECTOR_HPP

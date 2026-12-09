@@ -18,14 +18,14 @@
 
 #pragma once
 
-#include <array>
-#include <cstdint>
-#include <glm/glm.hpp>
 #include <imgui.h>
 #include <openxr/openxr.h>
 
-namespace constants::gui
-{
+#include <array>
+#include <cstdint>
+#include <glm/glm.hpp>
+
+namespace constants::gui {
 // Minimum distance between a GUI layer and a fingertip/controller to register a click
 constexpr float min_controller_distance = -0.02;
 
@@ -43,11 +43,11 @@ constexpr float scroll_ratio = 10;
 constexpr float trigger_click_thd = 0.7;
 
 // Thresholds on the distance between the fingertip and GUI layers (positive: in front of the GUI, negative: behind the GUI)
-constexpr float palm_distance_close_thd_lo = 0.18;          // Distance to switch between touch and aim interaction
-constexpr float palm_distance_close_thd_hi = 0.22;          // Distance to switch between touch and aim interaction
-constexpr float fingertip_distance_touching_thd_hi = -0.01; // Distance to register a click
-constexpr float fingertip_distance_touching_thd_lo = -0.15; // Distance to register a click
-constexpr float fingertip_distance_stick_thd = -0.02;       // Max distance where the fingertip is moved to be on the GUI
+constexpr float palm_distance_close_thd_lo = 0.18;           // Distance to switch between touch and aim interaction
+constexpr float palm_distance_close_thd_hi = 0.22;           // Distance to switch between touch and aim interaction
+constexpr float fingertip_distance_touching_thd_hi = -0.01;  // Distance to register a click
+constexpr float fingertip_distance_touching_thd_lo = -0.15;  // Distance to register a click
+constexpr float fingertip_distance_stick_thd = -0.02;        // Max distance where the fingertip is moved to be on the GUI
 
 // Minimum scroll value to enable a controller
 constexpr float scroll_value_thd = 0.01;
@@ -71,18 +71,17 @@ constexpr glm::vec3 popup_position = {0, 0, 0.05};
 // world-space offset of a hover tooltip layer from the hovered item
 constexpr glm::vec3 tooltip_distance = {0, 0.004, 0.005};
 
-} // namespace constants::gui
+}  // namespace constants::gui
 
-namespace constants::lobby
-{
+namespace constants::lobby {
 // Position and orientation of the GUI layers
 constexpr auto gui_pitches = std::to_array<std::pair<float, float>>({
-        {-90, -90},
-        {-50, -90},
-        {-30, -12},
-        {30, -12},
-        {50, 78},
-        {90, 78},
+    {-90, -90},
+    {-50, -90},
+    {-30, -12},
+    {30, -12},
+    {50, 78},
+    {90, 78},
 });
 constexpr float keyboard_pitch = -0.6;
 constexpr glm::vec3 keyboard_position = {0, -0.3, 0.1};
@@ -112,10 +111,9 @@ constexpr int zindex_gui = 0;
 constexpr int zindex_controllers = 1;
 constexpr int zindex_tooltip = 2;
 constexpr int zindex_recenter_tip = 3;
-} // namespace constants::lobby
+}  // namespace constants::lobby
 
-namespace constants::stream
-{
+namespace constants::stream {
 constexpr float fade_delay = 3;
 constexpr float fade_duration = 0.25;
 
@@ -126,15 +124,15 @@ constexpr ImVec4 urgent_border_color = {8.f, .6f, 0.f, .8f};
 constexpr float dimming_scale = 0.4;
 constexpr float dimming_bias = 0.01;
 
-constexpr float gui_max_foveation_speed = 2; // Maximum speed (@ 1m) when changing the foveation distance with the thumbstick
+constexpr float gui_max_foveation_speed = 2;  // Maximum speed (@ 1m) when changing the foveation distance with the thumbstick
 constexpr float gui_min_foveation_distance = 0.5;
 constexpr float gui_max_foveation_distance = 100;
 
 constexpr float gui_min_foveation_pitch = -M_PI / 3;
 constexpr float gui_max_foveation_pitch = M_PI / 3;
 
-constexpr float gui_max_layer_speed = 10; // Maximum speed (@ 1m) when changing the GUI distance with the thumbstick
+constexpr float gui_max_layer_speed = 10;  // Maximum speed (@ 1m) when changing the GUI distance with the thumbstick
 constexpr float gui_min_layer_distance = 0.5;
 constexpr float gui_max_layer_distance = 3;
 
-} // namespace constants::stream
+}  // namespace constants::stream

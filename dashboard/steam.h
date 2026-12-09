@@ -18,25 +18,18 @@
 
 #pragma once
 
-#include <QObject>
 #include <QtQml/qqmlregistration.h>
 
-class steam : public QObject
-{
-public:
-	Q_OBJECT
-	QML_NAMED_ELEMENT(Steam)
-	QML_SINGLETON
+#include <QObject>
 
-	Q_PROPERTY(bool snap READ snap CONSTANT)
-	Q_PROPERTY(bool flatpakNeedPerm READ flatpakNeedPerm NOTIFY flatpakNeedPermChanged)
+class steam : public QObject {
+ public:
+  Q_OBJECT
+  QML_NAMED_ELEMENT(Steam)
+  QML_SINGLETON
 
-public:
-	bool snap() const;
-	bool flatpakNeedPerm() const;
+  Q_PROPERTY(bool snap READ snap CONSTANT)
 
-	Q_INVOKABLE void fixFlatpakPerm();
-
-Q_SIGNALS:
-	void flatpakNeedPermChanged();
+ public:
+  bool snap() const;
 };

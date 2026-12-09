@@ -18,14 +18,12 @@
 
 #pragma once
 template <typename T>
-struct class_from_member
-{
+struct class_from_member {
 };
 
 template <typename T, typename U>
-struct class_from_member<T U::*>
-{
-	using type = U;
+struct class_from_member<T U::*> {
+  using type = U;
 };
 
 template <typename pointer>

@@ -3,7 +3,6 @@ include(KDECMakeSettings)
 include(ECMFeatureSummary)
 include(ECMFindQmlModule)
 include(ECMQmlModule)
-include(I18n)
 
 ecm_find_qmlmodule(org.kde.kirigami REQUIRED)
 ecm_find_qmlmodule(org.kde.kirigamiaddons.formcard REQUIRED)
@@ -77,8 +76,6 @@ target_link_libraries(wivrn-dashboard
     Qt6::QuickControls2
     Qt6::Widgets
     KF6::CoreAddons
-    KF6::I18n
-    KF6::I18nQml
     KF6::IconThemes
     KF6::Kirigami
     QCoro::Core
@@ -102,5 +99,3 @@ install(FILES ../images/wivrn.svg
 install(FILES ${CMAKE_CURRENT_BINARY_DIR}/tech.dynacon.vr.desktop
 	DESTINATION share/applications
 )
-
-create_mo_files(wivrn-dashboard wivrn-dashboard "${CMAKE_CURRENT_SOURCE_DIR}/../locale")

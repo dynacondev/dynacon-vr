@@ -3,22 +3,26 @@
 Performance analysis for WiVRn: [Perfetto](https://perfetto.dev/) tracing.
 For general debugging see [docs/debugging.md](debugging.md).
 
-## Quick start
+## Quick Start
 
 Build with tracing (`server-tracing` preset = `server` + `WIVRN_USE_PERFETTO=ON`):
+
 ```bash
 cmake --preset server-tracing
 cmake --build build-server-tracing
 ```
 
 Self-contained **in-process** trace (no daemon, no script):
+
 ```bash
 WIVRN_TRACING=inprocess build-server-tracing/server/wivrn-server
 ```
+
 Connect the HMD, stream, disconnect. Each session writes a `wivrn-<timestamp>-<pid>.pftrace` in cwd;
 open it in <https://ui.perfetto.dev>.
 
 **System-backend** capture via the daemon + wrapper:
+
 ```bash
 WIVRN_TRACING=system wivrn-server     # one shell, with a client streaming
 tools/perfetto/wivrn_capture.py       # WiVRn-only; --full adds Monado + ftrace
@@ -28,11 +32,12 @@ tools/perfetto/wivrn_capture.py       # WiVRn-only; --full adds Monado + ftrace
 The Perfetto amalgamated SDK must be installed where CMake looks (`/usr/share/perfetto/sdk`, override
 with `-DPERFETTO_SDK_DIR=<dir>`); no automatic fetch.
 
-## HMD profiling
+## HMD Profiling
 
 ```bash
 adb shell setprop persist.traced.enable 1
 ```
+
 Then use the [Perfetto UI](https://ui.perfetto.dev/) → connect device. See the
 [Android tracing quickstart](https://perfetto.dev/docs/quickstart/android-tracing).
 
@@ -48,6 +53,7 @@ values warn and stay off.
 | `system+inprocess` | Both, independently → two separate traces (not merged). |
 
 In-process options:
+
 - `WIVRN_TRACING_FILE` — output path. A trace is written on **each client disconnect** and at server
   shutdown, so one run can produce several files. Unset → timestamped `wivrn-<timestamp>-<pid>.pftrace`
   in cwd. An explicit value expands `%t` (timestamp)/`%p` (pid) and gains a `-2`, `-3`, … suffix
@@ -57,6 +63,7 @@ In-process options:
 
 A headset must be streaming during the capture window. Confirm setup by raising Monado's log level
 (default `warn` hides the lines):
+
 ```bash
 XRT_LOG=info WIVRN_TRACING=system wivrn-server
 # → wivrn::trace: producer socket /run/user/<uid>/wivrn-perfetto-producer.sock
@@ -66,7 +73,6 @@ XRT_LOG=info WIVRN_TRACING=system wivrn-server
 > Perfetto's default socket is root-only, so WiVRn (and the wrapper) use
 > `$XDG_RUNTIME_DIR/wivrn-perfetto-{producer,consumer}.sock` (fallback `/tmp`). Override via
 > `PERFETTO_PRODUCER_SOCK_NAME`.
-
 
 ## Capturing — `wivrn_capture.py`
 
@@ -85,23 +91,24 @@ tools/perfetto/wivrn_capture.py -c custom.pbtx        # any Perfetto config
 `--cpu-only` strips any `linux.ftrace` block from the config. The wrapper auto-detects ftrace in the
 config and only then starts `traced_probes` + uses `sudo`.
 
-### Default vs `--full`
+### Default Vs `--full`
 
-| Aspect | default (`wivrn_trace_cfg.pbtx`) | `--full` (`wivrn_full_trace_cfg.pbtx`) |
-| ------ | -------------------------------- | -------------------------------------- |
-| track_event | WiVRn categories only       | every category, every producer |
-| ftrace | none                             | sched + freq + idle + IRQs + vblank |
-| Buffers | 64 MiB (track_event)            | 64 MiB track_event **+** 256 MiB system |
-| sudo   | no                               | yes (ftrace) |
-| Use for | encoder-pipeline questions      | "something outside WiVRn is doing X" |
+| Aspect      | default (`wivrn_trace_cfg.pbtx`) | `--full` (`wivrn_full_trace_cfg.pbtx`) |
+| ----------- | -------------------------------- | -------------------------------------- |
+| track_event | WiVRn categories only            | every category, every producer         |
+| ftrace      | none                             | sched + freq + idle + IRQs + vblank    |
+| Buffers     | 64 MiB (track_event)             | 64 MiB track_event **+** 256 MiB system |
+| sudo        | no                               | yes (ftrace)                           |
+| Use for     | encoder-pipeline questions       | "something outside WiVRn is doing X"   |
 
 `--full` isolates `track_event` in its own buffer so the high-rate ftrace stream can't evict the
 WiVRn/Monado slices, and defaults to a 5 s window (override with `--duration-ms`). If a trace is too
 big to load, drop the `irq/*` events from a copy of the config.
 
-### Manual capture
+### Manual Capture
 
 Drive Perfetto yourself against WiVRn's default socket pair:
+
 ```bash
 SOCK_DIR="${XDG_RUNTIME_DIR:-/tmp}"
 export PERFETTO_PRODUCER_SOCK_NAME="$SOCK_DIR/wivrn-perfetto-producer.sock"
@@ -111,21 +118,24 @@ traced --background                                    # add sudo + traced_probe
 WIVRN_TRACING=system wivrn-server                      # in another shell, streaming
 perfetto -c tools/perfetto/wivrn_trace_cfg.pbtx --txt -o trace.pftrace
 ```
+
 For ftrace configs, run `traced`/`traced_probes` under `sudo -E` and add
 `--set-socket-permissions "$USER:0660:$USER:0660"` to `traced`.
 
 ### Summaries
 
 `tools/perfetto/pftrace_summary.py` prints per-slice stats, or a side-by-side diff for two traces:
+
 ```bash
 tools/perfetto/pftrace_summary.py nvenc.pftrace                 # one trace
 tools/perfetto/pftrace_summary.py nvenc.pftrace vulkan.pftrace  # diff with Δmean
 ```
 
-## Tracing Monado too
+## Tracing Monado Too
 
 Monado's own `u_trace` (built on percetto) can join the same session. Build with
 `WIVRN_TRACE_MONADO=ON` (requires `WIVRN_USE_PERFETTO=ON`):
+
 ```bash
 cmake --preset server-tracing-monado
 cmake --build build-server-tracing-monado
@@ -141,7 +151,7 @@ tools/perfetto/wivrn_capture.py --full
 - Links a second Perfetto SDK copy (percetto's); both feed one `traced`. Leave off unless you need
   Monado spans.
 
-## Adding instrumentation
+## Adding Instrumentation
 
 Include `utils/wivrn_trace.h`; no `#ifdef` at call sites.
 

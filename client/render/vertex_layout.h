@@ -18,7 +18,6 @@
 
 #pragma once
 
-#include "utils/magic_hash.h"
 #include <cstddef>
 #include <glm/vec2.hpp>
 #include <glm/vec3.hpp>
@@ -28,68 +27,60 @@
 #include <vulkan/vulkan.hpp>
 #include <vulkan/vulkan_format_traits.hpp>
 
-namespace renderer
-{
-struct vertex_layout
-{
-	std::vector<vk::VertexInputBindingDescription> bindings;
-	std::vector<vk::VertexInputAttributeDescription> attributes;
-	std::vector<std::string> attribute_names;
+#include "utils/magic_hash.h"
 
-	void add_attribute(std::string name, vk::Format format, uint32_t binding, uint32_t location, vk::VertexInputRate input_rate, int array_size = 1)
-	{
-		size_t texel_size = vk::blockSize(format);
+namespace renderer {
+struct vertex_layout {
+  std::vector<vk::VertexInputBindingDescription> bindings;
+  std::vector<vk::VertexInputAttributeDescription> attributes;
+  std::vector<std::string> attribute_names;
 
-		uint32_t offset = 0;
+  void add_attribute(std::string name, vk::Format format, uint32_t binding, uint32_t location, vk::VertexInputRate input_rate, int array_size = 1) {
+    size_t texel_size = vk::blockSize(format);
 
-		if (auto iter = std::ranges::find(bindings, binding, &vk::VertexInputBindingDescription::binding); iter == bindings.end())
-			bindings.push_back(vk::VertexInputBindingDescription{
-			        .binding = binding,
-			        .stride = (uint32_t)(texel_size * array_size),
-			        .inputRate = input_rate,
-			});
-		else
-		{
-			offset = iter->stride;
-			iter->stride += texel_size * array_size;
-		}
+    uint32_t offset = 0;
 
-		for (int index = 0; index < array_size; index++)
-		{
-			attributes.push_back(vk::VertexInputAttributeDescription{
-			        .location = location + index,
-			        .binding = binding,
-			        .format = format,
-			        .offset = (uint32_t)(offset + index * texel_size),
-			});
+    if (auto iter = std::ranges::find(bindings, binding, &vk::VertexInputBindingDescription::binding); iter == bindings.end())
+      bindings.push_back(vk::VertexInputBindingDescription{
+          .binding = binding,
+          .stride = (uint32_t)(texel_size * array_size),
+          .inputRate = input_rate,
+      });
+    else {
+      offset = iter->stride;
+      iter->stride += texel_size * array_size;
+    }
 
-			if (array_size == 1)
-				attribute_names.push_back(name);
-			else
-				attribute_names.push_back(name + "_" + std::to_string(index));
-		}
-	}
+    for (int index = 0; index < array_size; index++) {
+      attributes.push_back(vk::VertexInputAttributeDescription{
+          .location = location + index,
+          .binding = binding,
+          .format = format,
+          .offset = (uint32_t)(offset + index * texel_size),
+      });
 
-	void add_vertex_attribute(std::string name, vk::Format format, uint32_t binding, uint32_t location, int array_size = 1)
-	{
-		add_attribute(std::move(name), format, binding, location, vk::VertexInputRate::eVertex, array_size);
-	}
+      if (array_size == 1)
+        attribute_names.push_back(name);
+      else
+        attribute_names.push_back(name + "_" + std::to_string(index));
+    }
+  }
 
-	bool operator==(const vertex_layout & other) const noexcept = default;
+  void add_vertex_attribute(std::string name, vk::Format format, uint32_t binding, uint32_t location, int array_size = 1) {
+    add_attribute(std::move(name), format, binding, location, vk::VertexInputRate::eVertex, array_size);
+  }
+
+  bool operator==(const vertex_layout& other) const noexcept = default;
 };
-} // namespace renderer
+}  // namespace renderer
 
-namespace std
-{
+namespace std {
 template <>
-struct hash<renderer::vertex_layout> : utils::magic_hash<renderer::vertex_layout>
-{};
+struct hash<renderer::vertex_layout> : utils::magic_hash<renderer::vertex_layout> {};
 
 template <>
-struct hash<vk::VertexInputBindingDescription> : utils::magic_hash<vk::VertexInputBindingDescription>
-{};
+struct hash<vk::VertexInputBindingDescription> : utils::magic_hash<vk::VertexInputBindingDescription> {};
 
 template <>
-struct hash<vk::VertexInputAttributeDescription> : utils::magic_hash<vk::VertexInputAttributeDescription>
-{};
-} // namespace std
+struct hash<vk::VertexInputAttributeDescription> : utils::magic_hash<vk::VertexInputAttributeDescription> {};
+}  // namespace std

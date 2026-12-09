@@ -23,14 +23,12 @@
 
 #ifdef __ANDROID__
 #include "android/audio.h"
-namespace wivrn
-{
+namespace wivrn {
 using audio = ::wivrn::android::audio;
 }
 #elif WIVRN_USE_PIPEWIRE
 #include "linux/audio.h"
-namespace wivrn
-{
+namespace wivrn {
 using audio = ::wivrn::linux_audio::audio;
 }
 #else
@@ -39,21 +37,19 @@ using audio = ::wivrn::linux_audio::audio;
 #include "wivrn_packets.h"
 #include "xr/instance.h"
 
-namespace wivrn
-{
-class audio
-{
-public:
-	audio(const audio &) = delete;
-	audio & operator=(const audio &) = delete;
-	audio(const wivrn::to_headset::audio_stream_description &, wivrn_session &, xr::instance &) {}
-	~audio() = default;
+namespace wivrn {
+class audio {
+ public:
+  audio(const audio&) = delete;
+  audio& operator=(const audio&) = delete;
+  audio(const wivrn::to_headset::audio_stream_description&, wivrn_session&, xr::instance&) {}
+  ~audio() = default;
 
-	void operator()(wivrn::audio_data &&) {}
-	void set_mic_state(bool running) {}
+  void operator()(wivrn::audio_data&&) {}
+  void set_mic_state(bool running) {}
 
-	static void get_audio_description(wivrn::from_headset::headset_info_packet & info) {}
+  static void get_audio_description(wivrn::from_headset::headset_info_packet& info) {}
 };
-} // namespace wivrn
+}  // namespace wivrn
 
 #endif

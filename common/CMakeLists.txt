@@ -1,8 +1,7 @@
 if (WIVRN_USE_SYSTEM_BOOST)
     add_library(Boost::pfr ALIAS Boost::headers)
 else()
-    set(BOOST_INCLUDE_LIBRARIES locale url pfr iostreams)
-    set(BOOST_LOCALE_ENABLE_ICU OFF)
+    set(BOOST_INCLUDE_LIBRARIES url pfr iostreams)
     FetchContent_MakeAvailable(boost)
 endif()
 
@@ -30,7 +29,6 @@ add_library(wivrn-common STATIC EXCLUDE_FROM_ALL
 if (WIVRN_BUILD_DASHBOARD OR WIVRN_BUILD_SERVER)
     add_library(wivrn-common-server STATIC EXCLUDE_FROM_ALL
         application.cpp
-        utils/flatpak.cpp
         utils/load_icon.cpp
         utils/ini.cpp
         utils/steam_info.cpp

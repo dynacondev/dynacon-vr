@@ -1,9 +1,9 @@
-# Vendored: Ceres tiny_solver.h
+# Vendored: Ceres Tiny_solver.h
 
 Single-header dense Levenberg-Marquardt solver for the fiducial board
 pose fusion (`client/xr/board_solver.cpp`).
 
-- Source: https://github.com/ceres-solver/ceres-solver/blob/master/include/ceres/tiny_solver.h
+- Source: <https://github.com/ceres-solver/ceres-solver/blob/master/include/ceres/tiny_solver.h>
 - Upstream rev at vendor time: `5ca5edf2a0b5` (master, 2026-10-10)
 - License: BSD-3-Clause (header retained below; also copied to the
   client license assets, see `client/CMakeLists.txt`)

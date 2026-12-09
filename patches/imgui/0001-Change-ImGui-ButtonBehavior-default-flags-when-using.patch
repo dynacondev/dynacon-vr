@@ -36,7 +36,7 @@ index da664cb8e..35e944c90 100644
 +    ImGuiMouseSource_VRController,      // Input is coming from a controller in virtual reality
      ImGuiMouseSource_COUNT
  };
- 
+
 diff --git a/imgui_demo.cpp b/imgui_demo.cpp
 index f9b3d0108..01da063ab 100644
 --- a/imgui_demo.cpp
@@ -44,7 +44,7 @@ index f9b3d0108..01da063ab 100644
 @@ -8023,6 +8023,11 @@ static void DemoWindowInputs()
              ImGui::Text("Mouse clicked count:");
              for (int i = 0; i < IM_COUNTOF(io.MouseDown); i++) if (io.MouseClickedCount[i] > 0) { ImGui::SameLine(); ImGui::Text("b%d: %d", i, io.MouseClickedCount[i]); }
- 
+
 +            const char* mouse_source_names[] = { "Mouse", "TouchScreen", "Pen", "VRHandTracking", "VRController" };
 +            IM_ASSERT(IM_ARRAYSIZE(mouse_source_names) == ImGuiMouseSource_COUNT && io.MouseSource >= 0 && io.MouseSource < ImGuiMouseSource_COUNT);
 +
@@ -58,7 +58,7 @@ index 6c324e7b0..70340b472 100644
 --- a/imgui_widgets.cpp
 +++ b/imgui_widgets.cpp
 @@ -561,7 +561,12 @@ bool ImGui::ButtonBehavior(const ImRect& bb, ImGuiID id, bool* out_hovered, bool
- 
+
      // Default behavior requires click + release inside bounding box
      if ((flags & ImGuiButtonFlags_PressedOnMask_) == 0)
 -        flags |= (item_flags & ImGuiItemFlags_ButtonRepeat) ? ImGuiButtonFlags_PressedOnClick : ImGuiButtonFlags_PressedOnDefault_;
@@ -68,9 +68,8 @@ index 6c324e7b0..70340b472 100644
 +        else
 +            flags |= ImGuiButtonFlags_PressedOnDefault_;
 +    }
- 
+
      ImGuiWindow* backup_hovered_window = g.HoveredWindow;
      const bool flatten_hovered_children = (flags & ImGuiButtonFlags_FlattenChildren) && g.HoveredWindow && g.HoveredWindow->RootWindow == window->RootWindow;
--- 
+--
 2.55.0
-

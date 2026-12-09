@@ -8,7 +8,7 @@ Kirigami.MenuDialog {
     property int connected_headset_count: 0
     property string connected_headset_serial: ""
 
-    title: i18n("Select your headset")
+    title: "Select your headset"
     showCloseButton: true
 
     Connections {

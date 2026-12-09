@@ -9,7 +9,7 @@ import io.github.wivrn.wivrn
 
 Kirigami.ScrollablePage {
     id: headsets
-    title: i18n("Headset statistics")
+    title: "Headset statistics"
 
     Connections {
         target: WivrnServer
@@ -25,7 +25,7 @@ Kirigami.ScrollablePage {
 	   //  anchors.fill: parent
 	   //  horizontalAlignment: Qt.AlignHCenter
 	   //  verticalAlignment: Qt.AlignVCenter
-	   //  text: i18n("Connected headset")
+	   //  text: "Connected headset"
     // }
 
     footer: Controls.DialogButtonBox {
@@ -33,7 +33,7 @@ Kirigami.ScrollablePage {
         onAccepted: applicationWindow().pageStack.pop()
 
         Controls.Button {
-            text: i18nc("go back to the home page", "Back")
+            text: "Back"
             icon.name: "go-previous"
             Controls.DialogButtonBox.buttonRole: Controls.DialogButtonBox.AcceptRole
         }

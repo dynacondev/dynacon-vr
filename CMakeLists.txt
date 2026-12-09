@@ -127,9 +127,9 @@ if (WIVRN_USE_SYSTEM_BOOST AND NEED_COMMON)
     # and the Boost config file looks up one per component, so requesting it fails
     # there with "Could NOT find a package configuration file provided by boost_url".
     if (WIVRN_BUILD_CLIENT)
-        find_package(Boost 1.84.0 REQUIRED COMPONENTS locale url iostreams)
+        find_package(Boost 1.84.0 REQUIRED COMPONENTS url iostreams)
     else()
-        find_package(Boost 1.75.0 REQUIRED COMPONENTS locale iostreams)
+        find_package(Boost 1.75.0 REQUIRED COMPONENTS iostreams)
     endif()
 endif()
 
@@ -169,7 +169,7 @@ if (WIVRN_BUILD_DASHBOARD OR WIVRN_BUILD_SERVER)
 endif()
 
 if (WIVRN_BUILD_DASHBOARD)
-    find_package(Qt6 REQUIRED COMPONENTS Core Quick Test Gui QuickControls2 Widgets Network)
+    find_package(Qt6 REQUIRED COMPONENTS Core Quick Gui QuickControls2 Widgets Network)
 
     if(Qt6_VERSION VERSION_GREATER_EQUAL 6.10.0)
         # QtCoro needs this for Qt 6.10 and (currently) doesn't do this by itself
@@ -181,15 +181,11 @@ if (WIVRN_BUILD_DASHBOARD)
     find_package(ECM 5.115 REQUIRED NO_MODULE)
     list(APPEND CMAKE_MODULE_PATH "${ECM_MODULE_PATH}")
 
-    find_package(KF6 REQUIRED COMPONENTS Kirigami I18n CoreAddons QQC2DesktopStyle IconThemes)
+    find_package(KF6 REQUIRED COMPONENTS Kirigami CoreAddons QQC2DesktopStyle IconThemes)
     find_package(KF6Kirigami)
     find_package(nlohmann_json REQUIRED)
     find_package(QCoro6 REQUIRED COMPONENTS Core Network Qml)
     qcoro_enable_coroutines()
-endif()
-
-if (WIVRN_BUILD_CLIENT OR WIVRN_BUILD_DASHBOARD)
-    find_package(Gettext REQUIRED)
 endif()
 
 if (WIVRN_USE_PIPEWIRE AND (WIVRN_BUILD_SERVER OR (WIVRN_BUILD_CLIENT AND NOT ANDROID)))
@@ -296,7 +292,6 @@ file(STRINGS monado-rev MONADO_REV)
 # Server dependencies
 FetchContent_Declare(monado
     GIT_REPOSITORY   https://gitlab.freedesktop.org/monado/monado.git
-    # The flatpak manifest is updated automatically
     GIT_TAG          ${MONADO_REV}
     PATCH_COMMAND    ${CMAKE_CURRENT_LIST_DIR}/patches/apply.sh ${MONADO_PATCHES}
     EXCLUDE_FROM_ALL

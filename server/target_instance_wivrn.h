@@ -21,26 +21,24 @@
 #include "server/ipc_server.h"
 #include "xrt/xrt_instance.h"
 
-namespace wivrn
-{
+namespace wivrn {
 class wivrn_session;
-class instance : public xrt_instance
-{
-	xrt_result_t is_system_available(bool *);
-	xrt_result_t create_system(
-	        xrt_system **,
-	        xrt_system_devices **,
-	        xrt_space_overseer **,
-	        xrt_system_compositor **);
+class instance : public xrt_instance {
+  xrt_result_t is_system_available(bool*);
+  xrt_result_t create_system(
+      xrt_system**,
+      xrt_system_devices**,
+      xrt_space_overseer**,
+      xrt_system_compositor**);
 
-	xrt_result_t get_prober(xrt_prober **);
+  xrt_result_t get_prober(xrt_prober**);
 
-	wivrn_session * session = nullptr;
-	ipc_server * server = nullptr;
+  wivrn_session* session = nullptr;
+  ipc_server* server = nullptr;
 
-public:
-	using base_t = xrt_instance;
-	instance();
-	void set_ipc_server(ipc_server *);
+ public:
+  using base_t = xrt_instance;
+  instance();
+  void set_ipc_server(ipc_server*);
 };
-} // namespace wivrn
+}  // namespace wivrn

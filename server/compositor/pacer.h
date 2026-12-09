@@ -19,8 +19,6 @@
 
 #pragma once
 
-#include "wivrn_packets.h"
-
 #include <condition_variable>
 #include <cstdint>
 #include <mutex>
@@ -29,74 +27,71 @@
 
 #include "main/comp_target.h"
 #include "util/u_var.h"
+#include "wivrn_packets.h"
 
-namespace wivrn
-{
+namespace wivrn {
 
 struct clock_offset;
 
-class pacer
-{
-public:
-	struct frame_info
-	{
-		int64_t frame_id;
-		int64_t present_ns;
-		int64_t predicted_display_time;
-	};
+class pacer {
+ public:
+  struct frame_info {
+    int64_t frame_id;
+    int64_t present_ns;
+    int64_t predicted_display_time;
+  };
 
-private:
-	mutable std::mutex mutex;
-	int64_t frame_duration_ns;
-	int64_t last_ns = 0;
-	int64_t frame_id = 0;
+ private:
+  mutable std::mutex mutex;
+  int64_t frame_duration_ns;
+  int64_t last_ns = 0;
+  int64_t frame_id = 0;
 
-	int64_t mean_wake_up_to_present_ns = 1'000'000;
-	int64_t safe_present_to_decoded_ns = 0;
-	int64_t mean_render_to_display_ns = 0;
+  int64_t mean_wake_up_to_present_ns = 1'000'000;
+  int64_t safe_present_to_decoded_ns = 0;
+  int64_t mean_render_to_display_ns = 0;
 
-	int64_t last_wake_up_ns = 0;
+  int64_t last_wake_up_ns = 0;
 
-	u_var_draggable_f32 client_margin_ms;
+  u_var_draggable_f32 client_margin_ms;
 
-	struct frame_time
-	{
-		int64_t frame_id = -1;
-		XrTime present = 0;
-		XrTime decoded = 0;
-	};
-	std::vector<frame_time> frame_times;
+  struct frame_time {
+    int64_t frame_id = -1;
+    XrTime present = 0;
+    XrTime decoded = 0;
+  };
+  std::vector<frame_time> frame_times;
 
-	std::mutex compute_mutex;
-	std::condition_variable compute_cv;
-	std::vector<frame_time> frame_times_compute;
-	std::jthread worker;
+  std::mutex compute_mutex;
+  std::condition_variable compute_cv;
+  std::vector<frame_time> frame_times_compute;
+  std::jthread worker;
 
-	std::array<frame_info, 8> in_flight_frames;
+  std::array<frame_info, 8> in_flight_frames;
 
-public:
-	pacer(uint64_t frame_duration);
-	~pacer();
+ public:
+  pacer(uint64_t frame_duration);
+  ~pacer();
 
-	uint64_t get_frame_duration() const;
-	void set_frame_duration(uint64_t frame_duration);
+  uint64_t get_frame_duration() const;
+  void set_frame_duration(uint64_t frame_duration);
 
-	void predict(
-	        int64_t & out_frame_id,
-	        int64_t & out_wake_up_time_ns,
-	        int64_t & out_desired_present_time_ns,
-	        int64_t & out_present_slop_ns,
-	        int64_t & out_predicted_display_time_ns);
+  void predict(
+      int64_t& out_frame_id,
+      int64_t& out_wake_up_time_ns,
+      int64_t& out_desired_present_time_ns,
+      int64_t& out_present_slop_ns,
+      int64_t& out_predicted_display_time_ns);
 
-	void on_feedback(const wivrn::from_headset::feedback &, const clock_offset &);
+  void on_feedback(const wivrn::from_headset::feedback&, const clock_offset&);
 
-	void mark_timing_point(
-	        comp_target_timing_point point,
-	        int64_t frame_id,
-	        int64_t when_ns);
+  void mark_timing_point(
+      comp_target_timing_point point,
+      int64_t frame_id,
+      int64_t when_ns);
 
-	frame_info present_to_info(int64_t present);
+  frame_info present_to_info(int64_t present);
 
-	void reset();
+  void reset();
 };
-} // namespace wivrn
+}  // namespace wivrn

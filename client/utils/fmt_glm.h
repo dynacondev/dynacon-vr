@@ -18,76 +18,70 @@
 
 #pragma once
 
-#include <glm/fwd.hpp>
 #include <spdlog/fmt/fmt.h>
+
+#include <glm/fwd.hpp>
 
 // /usr/include/fmt/chrono.h:2017
 
 template <glm::length_t L, typename T, glm::qualifier Q, typename Char>
-struct fmt::formatter<glm::vec<L, T, Q>, Char> //: fmt::formatter<T>
+struct fmt::formatter<glm::vec<L, T, Q>, Char>  //: fmt::formatter<T>
 {
-	// auto parse(basic_format_parse_context<Char>& ctx) const -> decltype(ctx.begin())
-	// {
-	// 	auto begin = ctx.begin(), end = ctx.end();
-	// 	// if (begin != end && *begin == 'L') {
-	// 		// ++begin;
-	// 		// localized = true;
-	// 	// }
-	// 	return begin;
-	// }
+  // auto parse(basic_format_parse_context<Char>& ctx) const -> decltype(ctx.begin())
+  // {
+  // 	auto begin = ctx.begin(), end = ctx.end();
+  // 	// if (begin != end && *begin == 'L') {
+  // 		// ++begin;
+  // 		// localized = true;
+  // 	// }
+  // 	return begin;
+  // }
 
-	auto parse(basic_format_parse_context<Char> & ctx) const // -> decltype(ctx.begin())
-	{
-		return ctx.begin();
-	}
+  auto parse(basic_format_parse_context<Char>& ctx) const  // -> decltype(ctx.begin())
+  {
+    return ctx.begin();
+  }
 
-	template <typename FormatContext>
-	auto format(const glm::vec<L, T, Q> & v, FormatContext & ctx) const -> decltype(ctx.out())
-	{
-		if constexpr (L == 1)
-		{
-			return fmt::format_to(ctx.out(), "[ {} ]", v.x);
-		}
+  template <typename FormatContext>
+  auto format(const glm::vec<L, T, Q>& v, FormatContext& ctx) const -> decltype(ctx.out()) {
+    if constexpr (L == 1) {
+      return fmt::format_to(ctx.out(), "[ {} ]", v.x);
+    }
 
-		if constexpr (L == 2)
-		{
-			return fmt::format_to(ctx.out(), "[ {}, {} ]", v.x, v.y);
-		}
+    if constexpr (L == 2) {
+      return fmt::format_to(ctx.out(), "[ {}, {} ]", v.x, v.y);
+    }
 
-		if constexpr (L == 3)
-		{
-			return fmt::format_to(ctx.out(), "[ {}, {}, {} ]", v.x, v.y, v.z);
-		}
+    if constexpr (L == 3) {
+      return fmt::format_to(ctx.out(), "[ {}, {}, {} ]", v.x, v.y, v.z);
+    }
 
-		if constexpr (L == 4)
-		{
-			return fmt::format_to(ctx.out(), "[ {}, {}, {}, {} ]", v.x, v.y, v.z, v.w);
-		}
+    if constexpr (L == 4) {
+      return fmt::format_to(ctx.out(), "[ {}, {}, {}, {} ]", v.x, v.y, v.z, v.w);
+    }
 
-		// return formatter<std::string_view>(
+    // return formatter<std::string_view>(
 
-		// auto time = std::tm();
-		// time.tm_wday = static_cast<int>(wd.c_encoding());
-		// detail::get_locale loc(localized, ctx.locale());
-		// auto w = detail::tm_writer<decltype(ctx.out()), Char>(loc, ctx.out(), time);
-		// w.on_abbr_weekday();
-		// return w.out();
-	}
+    // auto time = std::tm();
+    // time.tm_wday = static_cast<int>(wd.c_encoding());
+    // detail::get_locale loc(localized, ctx.locale());
+    // auto w = detail::tm_writer<decltype(ctx.out()), Char>(loc, ctx.out(), time);
+    // w.on_abbr_weekday();
+    // return w.out();
+  }
 };
 
 template <typename T, glm::qualifier Q, typename Char>
-struct fmt::formatter<glm::qua<T, Q>, Char>
-{
-	auto parse(basic_format_parse_context<Char> & ctx) const // -> decltype(ctx.begin())
-	{
-		return ctx.begin();
-	}
+struct fmt::formatter<glm::qua<T, Q>, Char> {
+  auto parse(basic_format_parse_context<Char>& ctx) const  // -> decltype(ctx.begin())
+  {
+    return ctx.begin();
+  }
 
-	template <typename FormatContext>
-	auto format(const glm::qua<T, Q> & q, FormatContext & ctx) const -> decltype(ctx.out())
-	{
-		return fmt::format_to(ctx.out(), "[ {}, {}, {}, {} ]", q.w, q.x, q.y, q.z);
-	}
+  template <typename FormatContext>
+  auto format(const glm::qua<T, Q>& q, FormatContext& ctx) const -> decltype(ctx.out()) {
+    return fmt::format_to(ctx.out(), "[ {}, {}, {}, {} ]", q.w, q.x, q.y, q.z);
+  }
 };
 
 /*

@@ -24,31 +24,26 @@
 #include <variant>
 #include <vector>
 
-namespace wivrn
-{
+namespace wivrn {
 
-namespace vdf
-{
-struct string
-{
-	std::string_view data;
+namespace vdf {
+struct string {
+  std::string_view data;
 
-	bool operator==(const char *) const;
+  bool operator==(const char*) const;
 };
 
-struct keyvalue
-{
-	string key;
-	std::variant<string, std::vector<keyvalue>> value;
+struct keyvalue {
+  string key;
+  std::variant<string, std::vector<keyvalue>> value;
 };
 
-struct root : public keyvalue
-{
-	root(const std::filesystem::path &);
+struct root : public keyvalue {
+  root(const std::filesystem::path&);
 
-private:
-	std::any opaque;
+ private:
+  std::any opaque;
 };
-} // namespace vdf
+}  // namespace vdf
 
-} // namespace wivrn
+}  // namespace wivrn

@@ -19,137 +19,129 @@
 
 #pragma once
 
-#include "decoder/decoder.h"
-#include "utils/sync_queue.h"
-#include "wivrn_packets.h"
+#include <media/NdkImage.h>
+#include <media/NdkImageReader.h>
+#include <media/NdkMediaCodec.h>
+#include <media/NdkMediaFormat.h>
+
 #include <functional>
 #include <memory>
 #include <span>
 #include <thread>
 #include <unordered_map>
-
-#include <media/NdkImage.h>
-#include <media/NdkImageReader.h>
-#include <media/NdkMediaCodec.h>
-#include <media/NdkMediaFormat.h>
 #include <vulkan/vulkan_raii.hpp>
 
-#define DEUGLIFY(x)                      \
-	struct x##_deleter               \
-	{                                \
-		void operator()(x * ptr) \
-		{                        \
-			x##_delete(ptr); \
-		}                        \
-	};                               \
-	using x##_ptr = std::unique_ptr<x, x##_deleter>;
+#include "decoder/decoder.h"
+#include "utils/sync_queue.h"
+#include "wivrn_packets.h"
+
+#define DEUGLIFY(x)           \
+  struct x##_deleter {        \
+    void operator()(x* ptr) { \
+      x##_delete(ptr);        \
+    }                         \
+  };                          \
+  using x##_ptr = std::unique_ptr<x, x##_deleter>;
 
 DEUGLIFY(AImage)
 DEUGLIFY(AImageReader)
 DEUGLIFY(AMediaCodec)
 
-namespace wivrn
-{
+namespace wivrn {
 class shard_accumulator;
 }
 
-namespace scenes
-{
+namespace scenes {
 class stream;
 }
 
-namespace wivrn::android
-{
-class decoder : public wivrn::decoder
-{
-public:
-	struct mapped_hardware_buffer;
+namespace wivrn::android {
+class decoder : public wivrn::decoder {
+ public:
+  struct mapped_hardware_buffer;
 
-	// One YCbCr format generation: conversion + sampler for a single
-	// AHB format. Shared by every mapped buffer with that format and
-	// by every blit handle mapped from them, so a renegotiation
-	// (decoder thread) can install a new generation while in-flight
-	// frames keep the old one alive — instead of destroying the
-	// conversion out from under live views (Adreno SEGV in
-	// updateDescriptorSets on the next verdict using a stale view).
-	struct ycbcr_generation
-	{
-		vk::raii::SamplerYcbcrConversion conversion = nullptr;
-		vk::raii::Sampler sampler = nullptr;
-	};
+  // One YCbCr format generation: conversion + sampler for a single
+  // AHB format. Shared by every mapped buffer with that format and
+  // by every blit handle mapped from them, so a renegotiation
+  // (decoder thread) can install a new generation while in-flight
+  // frames keep the old one alive — instead of destroying the
+  // conversion out from under live views (Adreno SEGV in
+  // updateDescriptorSets on the next verdict using a stale view).
+  struct ycbcr_generation {
+    vk::raii::SamplerYcbcrConversion conversion = nullptr;
+    vk::raii::Sampler sampler = nullptr;
+  };
 
-private:
-	uint8_t stream_index;
+ private:
+  uint8_t stream_index;
 
-	vk::raii::Device & device;
+  vk::raii::Device& device;
 
-	vk::AndroidHardwareBufferFormatPropertiesANDROID ahb_format;
-	// Live generation (decoder thread only, under hbm_mutex). The
-	// render thread must never read this per-frame: it races with
-	// renegotiation and may dangle. Use blit_handle::sampler (pinned
-	// by the handle's own vk_data) instead.
-	std::shared_ptr<ycbcr_generation> current_ycbcr;
+  vk::AndroidHardwareBufferFormatPropertiesANDROID ahb_format;
+  // Live generation (decoder thread only, under hbm_mutex). The
+  // render thread must never read this per-frame: it races with
+  // renegotiation and may dangle. Use blit_handle::sampler (pinned
+  // by the handle's own vk_data) instead.
+  std::shared_ptr<ycbcr_generation> current_ycbcr;
 
-	std::mutex hbm_mutex;
-	std::shared_ptr<AImageReader> image_reader;
+  std::mutex hbm_mutex;
+  std::shared_ptr<AImageReader> image_reader;
 
-	AMediaCodec_ptr media_codec;
-	std::weak_ptr<scenes::stream> weak_scene;
-	shard_accumulator * accumulator;
+  AMediaCodec_ptr media_codec;
+  std::weak_ptr<scenes::stream> weak_scene;
+  shard_accumulator* accumulator;
 
-	PFN_vkGetAndroidHardwareBufferPropertiesANDROID vkGetAndroidHardwareBufferPropertiesANDROID;
+  PFN_vkGetAndroidHardwareBufferPropertiesANDROID vkGetAndroidHardwareBufferPropertiesANDROID;
 
-	void on_image_available(AImageReader * reader);
-	static void on_image_available(void * context, AImageReader * reader);
+  void on_image_available(AImageReader* reader);
+  static void on_image_available(void* context, AImageReader* reader);
 
-	struct input_buffer
-	{
-		int32_t idx;
-		uint64_t frame_index = 0;
-		size_t data_size = 0;
-		size_t capacity = 0;
-		uint8_t * data = nullptr;
-	};
+  struct input_buffer {
+    int32_t idx;
+    uint64_t frame_index = 0;
+    size_t data_size = 0;
+    size_t capacity = 0;
+    uint8_t* data = nullptr;
+  };
 
-	utils::sync_queue<input_buffer> input_buffers;
-	input_buffer current_input_buffer; // Only accessed in network thread
-	utils::sync_queue<std::function<bool(void)>> jobs;
+  utils::sync_queue<input_buffer> input_buffers;
+  input_buffer current_input_buffer;  // Only accessed in network thread
+  utils::sync_queue<std::function<bool(void)>> jobs;
 
-	struct frame_info
-	{
-		wivrn::from_headset::feedback feedback;
-		wivrn::to_headset::video_stream_data_shard::view_info_t view_info;
-	};
-	utils::sync_queue<frame_info> frame_infos;
+  struct frame_info {
+    wivrn::from_headset::feedback feedback;
+    wivrn::to_headset::video_stream_data_shard::view_info_t view_info;
+  };
+  utils::sync_queue<frame_info> frame_infos;
 
-	std::thread worker;
-	static void on_media_error(AMediaCodec *, void * userdata, media_status_t error, int32_t actionCode, const char * detail);
-	static void on_media_format_changed(AMediaCodec *, void * userdata, AMediaFormat *);
-	static void on_media_input_available(AMediaCodec *, void * userdata, int32_t index);
-	static void on_media_output_available(AMediaCodec *, void * userdata, int32_t index, AMediaCodecBufferInfo * bufferInfo);
+  std::thread worker;
+  static void on_media_error(AMediaCodec*, void* userdata, media_status_t error, int32_t actionCode, const char* detail);
+  static void on_media_format_changed(AMediaCodec*, void* userdata, AMediaFormat*);
+  static void on_media_input_available(AMediaCodec*, void* userdata, int32_t index);
+  static void on_media_output_available(AMediaCodec*, void* userdata, int32_t index, AMediaCodecBufferInfo* bufferInfo);
 
-	std::unordered_map<AHardwareBuffer *, std::shared_ptr<mapped_hardware_buffer>> hardware_buffer_map;
-	vk::raii::RenderPass renderpass = nullptr;
+  std::unordered_map<AHardwareBuffer*, std::shared_ptr<mapped_hardware_buffer>> hardware_buffer_map;
+  vk::raii::RenderPass renderpass = nullptr;
 
-	std::shared_ptr<ycbcr_generation> create_sampler(const AHardwareBuffer_Desc & buffer_desc, vk::AndroidHardwareBufferFormatPropertiesANDROID & format_props);
-	std::shared_ptr<mapped_hardware_buffer> map_hardware_buffer(AImage *);
+  std::shared_ptr<ycbcr_generation> create_sampler(const AHardwareBuffer_Desc& buffer_desc, vk::AndroidHardwareBufferFormatPropertiesANDROID& format_props);
+  std::shared_ptr<mapped_hardware_buffer> map_hardware_buffer(AImage*);
 
-public:
-	decoder(vk::raii::Device & device,
-	        vk::raii::PhysicalDevice & physical_device,
-	        const wivrn::to_headset::video_stream_description & description,
-	        uint8_t stream_index,
-	        std::weak_ptr<scenes::stream> scene,
-	        shard_accumulator * accumulator);
-	~decoder();
+ public:
+  decoder(vk::raii::Device& device,
+          vk::raii::PhysicalDevice& physical_device,
+          const wivrn::to_headset::video_stream_description& description,
+          uint8_t stream_index,
+          std::weak_ptr<scenes::stream> scene,
+          shard_accumulator* accumulator);
+  ~decoder();
 
-	void push_data(std::span<std::span<const uint8_t>> data, uint64_t frame_index, bool partial) override;
+  void push_data(std::span<std::span<const uint8_t>> data, uint64_t frame_index, bool partial) override;
 
-	void frame_completed(
-	        const wivrn::from_headset::feedback & feedback,
-	        const wivrn::to_headset::video_stream_data_shard::view_info_t & view_info) override;
+  void frame_completed(
+      const wivrn::from_headset::feedback& feedback,
+      const wivrn::to_headset::video_stream_data_shard::view_info_t& view_info) override;
 
-	static void supported_codecs(std::vector<wivrn::video_codec> &);
+  static void supported_codecs(std::vector<wivrn::video_codec>&);
 };
 
-} // namespace wivrn::android
+}  // namespace wivrn::android
