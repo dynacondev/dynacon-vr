@@ -19,7 +19,6 @@
 #include "avahi.h"
 
 #include <QDBusInterface>
-
 #include <memory>
 
 #include "dashboard_utils.h"

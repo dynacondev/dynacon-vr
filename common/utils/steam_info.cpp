@@ -290,7 +290,7 @@ void read_steam_shortcuts(
 }
 
 wivrn::steam::steam(std::filesystem::path root) : root(std::move(root)),
-                                                                default_userid(guess_steam_userid(this->root)) {
+                                                  default_userid(guess_steam_userid(this->root)) {
 }
 
 std::vector<wivrn::steam> wivrn::steam::find_installations() {
@@ -311,8 +311,7 @@ std::vector<wivrn::steam> wivrn::steam::find_installations() {
   // Steam installations
   try_construct(h / ".steam/debian-installation")
       // system Steam
-      or try_construct(xdg_data_home() / "Steam")
-      or try_construct(h / ".local/share/Steam");
+      or try_construct(xdg_data_home() / "Steam") or try_construct(h / ".local/share/Steam");
 
   return res;
 }

@@ -35,8 +35,6 @@ Lighthouse driver support for use with lighthouse-tracked devices
 
 For a few dependencies it is possible to select system or embedded versions, check `WIVRN_USE_SYSTEM_xxx` in case you are missing dependencies.
 
-For more advanced options, check [CMakeLists.txt](../CMakeLists.txt).
-
 ### Profiling / Tracing Build
 
 To build the server with Perfetto tracing for local profiling, use the `server-tracing` preset (it is the `server` preset plus `WIVRN_USE_PERFETTO=ON`):
