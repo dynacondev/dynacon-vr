@@ -1,0 +1,7 @@
+load("@rules_cc//cc:cc_test.bzl", "cc_test")
+
+cc_test(
+    name = "monado_smoke_test",
+    srcs = ["monado_smoke_test.cc"],
+    deps = ["//third_party/monado"],
+)

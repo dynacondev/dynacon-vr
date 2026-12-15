@@ -1,0 +1,72 @@
+load("@rules_cc//cc:defs.bzl", "cc_binary")
+load("@rules_shell//shell:sh_test.bzl", "sh_test")
+
+package(default_visibility = ["//visibility:public"])
+
+platform(
+    name = "android_arm64",
+    constraint_values = [
+        "@platforms//os:android",
+        "@platforms//cpu:arm64",
+    ],
+)
+
+# Set via --define=android_validation_layer=1 (debugWithValidationLayer builds).
+config_setting(
+    name = "validation_layer",
+    values = {"define": "android_validation_layer=1"},
+)
+
+# Set via --define=android_asan=1.
+config_setting(
+    name = "asan",
+    values = {"define": "android_asan=1"},
+)
+
+# Minimal NDK end-to-end smoke: compiles against the android-29 sysroot and
+# links the same system libs as //client:native will (android, log), with the
+# same linkshared shape. No project sources or third-party deps involved.
+cc_binary(
+    name = "toolchain_smoke",
+    srcs = ["toolchain_smoke.cc"],
+    # Independent axes concatenate (+): each select has a single non-default
+    # key, so no ambiguity is possible in any --define combination.
+    copts = select({
+        ":asan": ["-fsanitize=address"],
+        "//conditions:default": [],
+    }) + select({
+        ":validation_layer": ["-DWIVRN_USE_ANDROID_VALIDATION_LAYER"],
+        "//conditions:default": [],
+    }),
+    linkopts = select({
+        ":asan": [
+            "-landroid",
+            "-llog",
+            "-fsanitize=address",
+        ],
+        "//conditions:default": [
+            "-landroid",
+            "-llog",
+        ],
+    }),
+    linkshared = True,
+    target_compatible_with = [
+        "@platforms//os:android",
+        "@platforms//cpu:arm64",
+    ],
+)
+
+# Asserts the smoke output is an ARM aarch64 shared object (runs on x86_64
+# hosts; linux-aarch64 hosts cannot provision the NDK/SDK at all — the failure
+# there is fetch/provisioning, not execution, since this sh_test runs od
+# on the host and never executes device code).
+sh_test(
+    name = "toolchain_smoke_test",
+    srcs = ["toolchain_smoke_test.sh"],
+    args = ["$(rootpath :toolchain_smoke)"],
+    data = [":toolchain_smoke"],
+    target_compatible_with = [
+        "@platforms//os:android",
+        "@platforms//cpu:arm64",
+    ],
+)

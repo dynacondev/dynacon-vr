@@ -1,1 +1,13 @@
 test --test_output=errors
+
+build:android_arm64 --platforms=//platforms:android_arm64
+
+# Host executes test actions by default. //platforms:toolchain_smoke_test is a
+# host-side sh_test: it only reads the built .so with `od`, never executing
+# device code (verified on macOS arm64; `file` is absent from CI images, hence
+# od). The extra_execution_platforms line below registers the target platform
+# for test execution (without it the test toolchain won't resolve under this
+# config). Plain cc_test targets produce host-runnable binaries; under this
+# config they produce Android ELF binaries that link but cannot execute on the
+# host (use `bazel build`, not `test`).
+test:android_arm64 --extra_execution_platforms=//platforms:android_arm64

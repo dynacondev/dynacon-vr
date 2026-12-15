@@ -1,0 +1,16 @@
+--- a/BUILD.bazel
++++ b/BUILD.bazel
+@@ -283,8 +283,13 @@
+     hdrs = glob(["src/common/*.h"]),
+     defines = ["HAVE_CONFIG_H"] + select({
++        # NOTE (DynaconVR): Bionic has no gettext/libintl; the NDK sysroot
++        # ships no libintl.h, so NLS must stay off (mirrors the windows entry).
++        "@platforms//os:android": [
++            "TUKLIB_GETTEXT=0",
++        ],
+         "@platforms//os:windows": [
+             "LZMA_API_STATIC",
+             "TUKLIB_GETTEXT=0",  # Disable libintl for windows
+         ],
+         "//conditions:default": [],
+     }),

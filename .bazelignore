@@ -1,0 +1,2 @@
+# Machine-local Android SDK tree (mise-provisioned symlink at third_party/android-sdk): never traverse it for packages or file watching. (third_party/ndk-cxx-runtime is deliberately NOT ignored: it holds only 4 hook-maintained symlinks that must stay addressable as filegroup srcs.)
+third_party/android-sdk

@@ -1,0 +1,26 @@
+load("@rules_shell//shell:sh_test.bzl", "sh_test")
+
+genrule(
+    name = "vk_layer_settings",
+    outs = ["vk_layer_settings.txt"],
+    cmd = """cat > $@ <<'EOF'
+khronos_validation.debug_action = VK_DBG_LAYER_ACTION_LOG_MSG,VK_DBG_LAYER_ACTION_BREAK
+khronos_validation.report_flags = error,warn
+khronos_validation.log_filename = stdout
+khronos_validation.disables =
+khronos_validation.enables = VK_VALIDATION_FEATURE_ENABLE_THREAD_SAFETY_EXT
+EOF""",
+)
+
+sh_test(
+    name = "vvl_smoke_test",
+    srcs = ["vvl_smoke_test.sh"],
+    args = [
+        "$(rootpath :vk_layer_settings)",
+        "$(rootpaths @vulkan_validation_layers//:android_libs)",
+    ],
+    data = [
+        ":vk_layer_settings",
+        "@vulkan_validation_layers//:android_libs",
+    ],
+)

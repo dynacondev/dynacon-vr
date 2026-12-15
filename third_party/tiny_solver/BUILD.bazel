@@ -1,0 +1,16 @@
+load("@rules_cc//cc:defs.bzl", "cc_library")
+
+genrule(
+    name = "fetch_header",
+    srcs = ["@tiny_solver_file//file"],
+    outs = ["tiny_solver.h"],
+    cmd = "cp \"$<\" \"$@\"",
+)
+
+cc_library(
+    name = "tiny_solver",
+    hdrs = [":fetch_header"],
+    includes = ["."],
+    visibility = ["//visibility:public"],
+    deps = ["@eigen"],
+)

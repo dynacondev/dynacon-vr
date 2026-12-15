@@ -1,8 +1,17 @@
 # * Backend Priority Order: Core, Aqua, Github, Package Manager (cargo, npm, pipx, conda, ubi)
 
+[env]
+ANDROID_BUILD_TOOLS = "36.0.0"
+ANDROID_NDK_VERSION = "29.0.14206865"
+
+
 [tools]
-"conda:clang" = "23.1.7"
-"aqua:bazelbuild/bazel" = "9.3.3" # Bazel via Bzlmod (MODULE.bazel)
+"core:python" = "3.15.3"                      # Used within rules_foreign_cc for monado as well as for some linting tools
+"core:java" = "temurin-25.0.5.1+2.0.LTS"      # Used for running sdkmanager to source ndk
+"aqua:bazelbuild/bazel" = "9.3.3"             # Bazel via Bzlmod (MODULE.bazel)
+"aqua:Kitware/CMake" = "4.4.3"                # CMake for rules_foreign_cc (OpenXR loader)
+"aqua:ninja-build/ninja" = "1.13.2"           # Ninja backend for rules_foreign_cc
+"vfox:mise-plugins/vfox-android-sdk" = "24.0" # Used for aquiring android sdk tools, which install the sdk using the mise postinstall script
 # Linting & Formatting
 "github:quasiflo/templatry" = "0.2.1"              # Used for generating config files
 "aqua:jdx/hk" = "2.16.0"                           # Used for linting, formatting & git hooks
@@ -16,38 +25,47 @@
 "github:kucherenko/jscpd" = "v5.4.3"               # Used for detecting code duplication
 "conda:clang-tools" = "23.1.7"                     # Used for clang-tidy for linting c++
 "conda:clang-format" = "23.1.7"                    # Used for formatting c++
+# Server/client native link libs (conda-forge, linux-only): FFmpeg (VAAPI + Linux-client decode), x264 + libva/libdrm (encoders), glib (dbus, always), avahi (server discovery, always), pipewire (audio, server + Linux client).
+"conda:ffmpeg" = { version = "9.1.0", os = ["linux"] }
+"conda:x264" = { version = "1!164.3095", os = ["linux"] }
+"conda:libva" = { version = "2.24.1", os = ["linux"] }
+"conda:libdrm" = { version = "2.4.134", os = ["linux"] }
+"conda:glib" = { version = "2.90.2", os = ["linux"] }
+"conda:avahi" = { version = "0.8", os = ["linux"] }
+"conda:pipewire" = { version = "1.6.12", os = ["linux"] }
 
 
-# [env]
-# ANDROID_BUILD_TOOLS = "36.0.0"
+[hooks]
+postinstall = """
+#!/usr/bin/env bash
+#* Installs required Android SDK components. Uses various envs set earlier in this file.
+#* vfox `android sdk` flow (works on mac + x86_64 linux; linux-aarch64 hosts
+#* cannot run NDK r29 at all, so provisioning is skipped there — see below).
+set -e
 
-# [tools]
-# #* Main
-# "core:java" = ["temurin-17.0.17+10"]           # 17 for Android client (Gradle 8.13 + docs jdk17-openjdk)
-# "aqua:Kitware/CMake" = "4.4.3"                 # Used for Linux builds, also covers Arch cmake dep
-# "aqua:ninja-build/ninja" = "1.13.2"            # Used for Linux builds
-# "vfox:mise-plugins/vfox-android-sdk" = "23.0"  # Used for aquiring android sdk tools, which install the sdk using the mise postinstall script
+if [ "$(uname -s)" = "Linux" ] && [ "$(uname -m)" = "aarch64" ]; then
+  echo "--> linux-aarch64: NDK r29 ships no arm64 host toolchain; skipping Android SDK provisioning (host-only builds are unaffected)."
+  exit 0
+fi
 
-# #* Android client build deps (Arch: git pkgconf glslang cmake jdk17-openjdk librsvg cli11 ktx-software-bin, see docs/building.md)
-# "github:KhronosGroup/glslang" = "16.6.0"       # glslangValidator for shaders (Arch glslang)
-# "conda:git" = "2.56.0"                         # Arch git (find_package(Git) for version stamping)
-# "conda:pkgconf" = "3.0.7"                      # Arch pkgconf (find_package(PkgConfig REQUIRED); note: provides pkgconf only, pkg-config comes from system brew/apt)
-# "conda:librsvg" = "2.62.4"                     # Arch librsvg (provides rsvg-convert for SVG rasterization + Gradle generatePngs)
-# "conda:cli11" = "2.7.2"                        # Arch cli11 (header-only, not needed for client-only but required for server/wivrnctl)
-# "aqua:KhronosGroup/KTX-Software" = { version = "4.4.2", os = ["linux"] } # Arch ktx-software-bin (ktx CLI for GenerateAssets.cmake); linux-only via mise, macOS needs manual KTX-Software-4.4.2-Darwin-arm64.pkg install from GitHub releases
-# opencode = "latest"
-# "aqua:BurntSushi/ripgrep" = "latest"
-
-# [hooks]
-# postinstall = """
-# #!/usr/bin/env bash
-# #* Installs required Android SDK components. Uses various envs set earlier in this file
-# set -e
-
-# echo "--> Installing Android SDK components inside mise tool directory..."
-# android sdk install \
-#   "build-tools;${ANDROID_BUILD_TOOLS}" \
-#   "platform-tools" \
-#   "cmake;3.31.5" \
-#   "tools"
-# """
+echo "--> Installing Android SDK components inside mise tool directory..."
+android sdk install \
+  "platforms;android-34" \
+  "build-tools;${ANDROID_BUILD_TOOLS}" \
+  "platform-tools" \
+  "ndk;${ANDROID_NDK_VERSION}"
+# Stable workspace path for Bazel's NDK/SDK repository rules (they need a
+# literal path; ANDROID_HOME is plugin-managed and version-dependent).
+# $WORKSPACE_ROOT/third_party/android-sdk -> $ANDROID_HOME
+ROOT="$(git rev-parse --show-toplevel 2>/dev/null || pwd)"
+ln -sfn "$ANDROID_HOME" "$ROOT/third_party/android-sdk"
+# Stable path for the NDK static C++ runtime (the toolchain does not link it
+# into executables; host prebuilt dir differs per machine: linux-x86_64 vs
+# darwin-x86_64, so discover it instead of hardcoding).
+HOST_TAG="$(ls "$ANDROID_HOME/ndk/$ANDROID_NDK_VERSION/toolchains/llvm/prebuilt")"
+SYSROOT_LIB="$ANDROID_HOME/ndk/$ANDROID_NDK_VERSION/toolchains/llvm/prebuilt/$HOST_TAG/sysroot/usr/lib/aarch64-linux-android"
+mkdir -p "$ROOT/third_party/ndk-cxx-runtime"
+ln -sfn "$SYSROOT_LIB/libc++_static.a" "$SYSROOT_LIB/libc++abi.a" "$ROOT/third_party/ndk-cxx-runtime/"
+# System stubs live in the per-API subdir (matches the extension's api_level).
+ln -sfn "$SYSROOT_LIB/29/libandroid.so" "$SYSROOT_LIB/29/liblog.so" "$ROOT/third_party/ndk-cxx-runtime/"
+"""

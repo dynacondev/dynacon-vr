@@ -7,7 +7,6 @@ Build-Depends:
  debhelper-compat (= 13),
  cmake (>= 3.25),
  pkg-config,
- glslang-tools,
  libavahi-client-dev,
  libavahi-glib-dev,
  libavcodec-dev,

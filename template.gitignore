@@ -1,3 +1,9 @@
 gradle.properties
 ks.keystore
 .gradle
+!patches/**/*.patch
+# Machine-local Android SDK symlink (created by mise postinstall hook).
+# No trailing slash: the path itself is a symlink, which dir-patterns miss.
+/third_party/android-sdk
+# Machine-local NDK runtime symlinks (created by mise postinstall hook)
+/third_party/ndk-cxx-runtime/

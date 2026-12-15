@@ -1,0 +1,12 @@
+load("@rules_cc//cc:cc_test.bzl", "cc_test")
+
+# Compiles + links the hermetic Perfetto SDK the way //server will
+# (PERFETTO_DEFINE_CATEGORIES + tracks + an in-process session, mirroring
+# server/utils/wivrn_trace.cpp). No daemon, no GPU: the session starts and
+# stops in-process only.
+cc_test(
+    name = "perfetto_smoke_test",
+    srcs = ["perfetto_smoke_test.cc"],
+    copts = ["-w"],
+    deps = ["//third_party/perfetto"],
+)

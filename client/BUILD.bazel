@@ -1,0 +1,41 @@
+load("@rules_cc//cc:defs.bzl", "cc_library")
+
+package(default_visibility = ["//visibility:public"])
+
+# wivrn-imgui equivalent (old-build/client/CMakeLists.txt:214-237): imgui core + freetype backend + vulkan backend + implot, built as one static lib with a single consistent ABI (IMGUI_USE_WCHAR32 changes ImWchar width across imgui, implot, backend, and every consumer such as client/render/imgui_impl.cpp).
+# The defines propagate to dependents (CMake PUBLIC). The header shims provide the -I roots transitively (no `includes` here by design): <imgui.h> and <backends/...> via @imgui//:imgui_hdrs, <implot.h> via @implot//:implot_hdrs.
+cc_library(
+    name = "imgui",
+    srcs = [
+        "@imgui//:core_srcs",
+        "@imgui//:freetype_srcs",
+        "@imgui//:vulkan_backend_srcs",
+        "@implot//:srcs",
+    ],
+    hdrs = [
+        "@imgui//:core_hdrs",
+        "@imgui//:freetype_hdrs",
+        "@imgui//:vulkan_backend_hdrs",
+        "@implot//:hdrs",
+    ],
+    defines = [
+        "IMGUI_ENABLE_FREETYPE",
+        "IMGUI_USE_WCHAR32",
+    ],
+    # Vulkan backend calls vk* directly: host links the hermetic source-built loader (same 1.4.328.1 line as the headers — every host consumer pays a full loader build, intentional for hermeticity); Android links the NDK stub (like -landroid at //client:native). The loader never builds for Android. Final binaries bundling this lib need //third_party:ndk_cxx_runtime on their own link (as the smoke tests do); it is not propagated here.
+    linkopts = select({
+        "@platforms//os:android": ["-lvulkan"],
+        "//conditions:default": [],
+    }),
+    deps = [
+        "@freetype",
+        # HarfBuzz rides with FreeType (BCR freetype edge + future text shaping).
+        "@harfbuzz",
+        "@imgui//:imgui_hdrs",
+        "@implot//:implot_hdrs",
+        "@vulkan_headers",
+    ] + select({
+        "@platforms//os:android": [],
+        "//conditions:default": ["//third_party/vulkan_loader:vulkan_loader_build"],
+    }),
+)

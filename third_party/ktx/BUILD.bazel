@@ -1,0 +1,65 @@
+load("@rules_cc//cc:defs.bzl", "cc_library")
+load("@rules_foreign_cc//foreign_cc:defs.bzl", "cmake")
+
+_COMMON_CACHE_ENTRIES = {
+    "BUILD_SHARED_LIBS": "OFF",
+    "BUILD_TESTING": "OFF",
+    "CMAKE_BUILD_TYPE": "Release",
+    "KTX_FEATURE_GL_UPLOAD": "OFF",
+    "KTX_FEATURE_LOADTEST_APPS": "OFF",
+    "KTX_FEATURE_TESTS": "OFF",
+    "KTX_FEATURE_TOOLS": "OFF",
+    "KTX_FEATURE_VK_UPLOAD": "ON",
+}
+
+cmake(
+    name = "ktx_build",
+    cache_entries = _COMMON_CACHE_ENTRIES,
+    install = True,
+    lib_source = "@ktx_src//:src",
+    out_static_libs = ["libktx.a"],
+    resource_size = "large",
+    visibility = ["//visibility:public"],
+)
+
+# NOTE: ANDROID_ABI is KTX's own cross-compile signal. Without it, CPU_ARCHITECTURE comes out x86_64 on x86_64 hosts, KTX picks the AVX2 astc-encoder backend, and clang rejects -mavx2 for the aarch64 target.
+cmake(
+    name = "ktx_build_android",
+    cache_entries = _COMMON_CACHE_ENTRIES | {
+        "ANDROID_ABI": "arm64-v8a",
+    },
+    install = True,
+    lib_source = "@ktx_src//:src",
+    out_static_libs = ["libktx.a"],
+    resource_size = "large",
+    target_compatible_with = ["@platforms//os:android"],
+    visibility = ["//visibility:public"],
+)
+
+cc_library(
+    name = "ktx_source",
+    visibility = ["//visibility:public"],
+    deps = [
+        ":ktx_build",
+        "@ktx_src//:ktx_headers",
+    ],
+)
+
+cc_library(
+    name = "ktx_source_android",
+    visibility = ["//visibility:public"],
+    deps = [
+        ":ktx_build_android",
+        "@ktx_src//:ktx_headers",
+    ],
+)
+
+# Canonical label for all consumers (//client, later //server): source-built static libktx.a on every platform. No prebuilt, no system leg.
+cc_library(
+    name = "ktx",
+    visibility = ["//visibility:public"],
+    deps = select({
+        "@platforms//os:android": [":ktx_source_android"],
+        "//conditions:default": [":ktx_source"],
+    }),
+)

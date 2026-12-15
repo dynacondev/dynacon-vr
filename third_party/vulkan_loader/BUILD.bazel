@@ -1,0 +1,54 @@
+load("@rules_foreign_cc//foreign_cc:defs.bzl", "cmake")
+
+# Hermetic Vulkan-Loader built from source. Provides libvulkan.so for host-side links (monado's FindVulkan pre-seed, //server's final link) without any host SDK.
+exports_files([
+    "VulkanHeadersConfig.cmake",
+    "VulkanHeadersConfigVersion.cmake",
+])
+
+cmake(
+    name = "vulkan_loader_build",
+    cache_entries = {
+        "BUILD_TESTS": "OFF",
+        "BUILD_WERROR": "OFF",
+        "BUILD_WSI_DIRECTFB_SUPPORT": "OFF",
+        "BUILD_WSI_WAYLAND_SUPPORT": "OFF",
+        "BUILD_WSI_XCB_SUPPORT": "OFF",
+        "BUILD_WSI_XLIB_SUPPORT": "OFF",
+        "BUILD_WSI_XLIB_XRANDR_SUPPORT": "OFF",
+        "CMAKE_BUILD_TYPE": "Release",
+        "LOADER_CODEGEN": "OFF",
+        "VULKAN_HEADERS_INCLUDE_DIR": "$$EXT_BUILD_ROOT/external/+http_archive+vulkan_headers/include",
+        "VulkanHeaders_ROOT": "$$EXT_BUILD_ROOT/third_party/vulkan_loader",
+    },
+    data = [
+        ":VulkanHeadersConfig.cmake",
+        ":VulkanHeadersConfigVersion.cmake",
+        "@vulkan_headers//:src",
+    ],
+    install = True,
+    lib_source = "@vulkan_loader_src//:src",
+    out_shared_libs = [
+        "libvulkan.so",
+        "libvulkan.so.1",
+    ],
+    resource_size = "large",
+    visibility = ["//visibility:public"],
+)
+
+# Single-file alias for the loader .so so foreign_cc `cache_entries` in other packages can use $(location) (multi-output targets can't)
+genrule(
+    name = "loader_lib",
+    srcs = [":vulkan_loader_build"],
+    outs = ["libvulkan.so.1"],
+    cmd = """
+      for f in $(execpaths :vulkan_loader_build); do
+        case "$$f" in
+          */lib/libvulkan.so.1) cp "$$f" "$@" && exit 0 ;;
+        esac
+      done
+      echo "libvulkan.so.1 not found" >&2
+      exit 1
+    """,
+    visibility = ["//visibility:public"],
+)

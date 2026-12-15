@@ -1,0 +1,6 @@
+# Canonical label for consumers
+alias(
+    name = "perfetto",
+    actual = "@perfetto_cpp_sdk//:perfetto",
+    visibility = ["//visibility:public"],
+)
