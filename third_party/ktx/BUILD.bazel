@@ -1,5 +1,6 @@
 load("@rules_cc//cc:defs.bzl", "cc_library")
 load("@rules_foreign_cc//foreign_cc:defs.bzl", "cmake")
+load("@rules_shell//shell:sh_binary.bzl", "sh_binary")
 
 _COMMON_CACHE_ENTRIES = {
     "BUILD_SHARED_LIBS": "OFF",
@@ -62,4 +63,56 @@ cc_library(
         "@platforms//os:android": [":ktx_source_android"],
         "//conditions:default": [":ktx_source"],
     }),
+)
+
+# Hermetic ktx CLI built from source (4.4.2, same line as the lib builds
+# above). Only the `ktxtools` target (OUTPUT_NAME ktx) is built: everything it
+# links is either already built for the lib (ktx, astc-encoder) or vendored
+# in-tree (imageio over lodepng/jpgd/tinyexr, fmt, cxxopts) — no fetches on
+# this path. Fully static (BUILD_SHARED_LIBS OFF), so it runs anywhere.
+# Host-only by design: asset genrules consume it as a tool on the exec
+# configuration; Android never needs it.
+cmake(
+    name = "ktx_tool_build",
+    cache_entries = _COMMON_CACHE_ENTRIES | {
+        # Tools declare cxx_std_17, but the LLVM toolchain defaults to C++23
+        # (compile features never lower the standard) and KTX 4.4.2's tools
+        # code + vendored fmt predate Clang 19's consteval enforcement (P2564).
+        # Pin 17 to match the tools' own declared level (how upstream builds).
+        "CMAKE_CXX_STANDARD": "17",
+        "KTX_FEATURE_TOOLS": "ON",
+        "KTX_FEATURE_TOOLS_CTS": "OFF",
+        # Tarball path (no .git in the http_archive): skip git describe and
+        # stamp the known version (upstream supports this exact knob).
+        "KTX_GIT_VERSION_FULL": "v4.4.2",
+    },
+    install = True,
+    lib_source = "@ktx_src//:src",
+    out_binaries = ["ktx"],
+    resource_size = "large",
+    visibility = ["//visibility:public"],
+)
+
+sh_binary(
+    name = "ktx_cli",
+    srcs = ["ktx.sh"],
+    data = [":ktx_tool_build"],
+    visibility = ["//visibility:public"],
+)
+
+# Single-file alias for the CLI so genrules in other packages can use $(location) (multi-output targets can't). Copies the hermetic binary out of the install tree and marks it executable.
+genrule(
+    name = "ktx_bin",
+    srcs = [":ktx_tool_build"],
+    outs = ["ktx_bin"],
+    cmd = """
+      for f in $(execpaths :ktx_tool_build); do
+        case "$$f" in
+          */bin/ktx) cp "$$f" "$@" && chmod +x "$@" && exit 0 ;;
+        esac
+      done
+      echo "ktx not found" >&2
+      exit 1
+    """,
+    visibility = ["//visibility:public"],
 )
