@@ -33,6 +33,7 @@ ANDROID_NDK_VERSION = "29.0.14206865"
 "conda:glib" = { version = "2.90.2", os = ["linux"] }
 "conda:avahi" = { version = "0.8", os = ["linux"] }
 "conda:pipewire" = { version = "1.6.12", os = ["linux"] }
+"conda:librsvg" = "2.62.4"                                # librsvg (provides rsvg-convert for SVG rasterization of icons)
 
 
 [hooks]
