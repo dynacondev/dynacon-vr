@@ -108,6 +108,9 @@ cmake(
         "libdrv_vp2.a",
         "libaux_vive.a",
     ],
+    out_shared_libs = [
+        "libmonado.so",
+    ],
     # Also install Monado's generated headers (configured xrt_config_*.h,
     # generated xrt_macro_lists.h.inc and IPC generated headers) into the
     # declared include output tree. rules_foreign_cc adds <target>/include to
@@ -121,6 +124,7 @@ for h in xrt_config_build.h xrt_config_drivers.h xrt_config_have.h xrt_config_vu
 done
 find $$BUILD_TMPDIR -name '*_generated.h' -exec cp {} $$INSTALLDIR/include/ \\;
 find $$BUILD_TMPDIR -name '*.h.inc' ! -name 'xrt_macro_lists.h.inc' -exec cp {} $$INSTALLDIR/include/ \\;
+find $$BUILD_TMPDIR -name 'libmonado.so' -exec cp -L {} $$INSTALLDIR/lib/libmonado.so \\;
 """,
     resource_size = "large",
     targets = [
@@ -145,6 +149,7 @@ find $$BUILD_TMPDIR -name '*.h.inc' ! -name 'xrt_macro_lists.h.inc' -exec cp {} 
         "xrt-external-nanopb",
         "drv_steamvr_lh",
         "drv_solarxr",
+        "monado",
     ],
     visibility = ["//visibility:public"],
     deps = [

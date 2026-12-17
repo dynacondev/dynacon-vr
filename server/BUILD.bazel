@@ -3,6 +3,8 @@ load("//tools:dynacon_vr_copts.bzl", "DYNACON_VR_ASAN_COPTS", "DYNACON_VR_ASAN_L
 load("//tools:dynacon_vr_shaders.bzl", "dynacon_vr_shaders")
 load("//tools:git_version.bzl", "git_version")
 
+exports_files(["dist/openxr_manifest.in.json"])
+
 package(default_visibility = ["//visibility:public"])
 
 _LINUX_ONLY = ["@platforms//os:linux"]
@@ -179,6 +181,7 @@ cc_binary(
         "-Wno-gnu-zero-variadic-macro-arguments",
         "-Wno-nested-anon-types",
     ] + DYNACON_VR_RELEASE_COPTS + DYNACON_VR_ASAN_COPTS,
+    data = ["//:openxr_wivrn_dev_manifest"],
     defines = [
         "JSON_DIAGNOSTICS=1",
         "VULKAN_HPP_NO_CONSTRUCTORS",

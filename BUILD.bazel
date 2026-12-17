@@ -5,3 +5,21 @@ exports_files([
     "LICENSE",
     "LICENSE-OFL-1.1",
 ])
+
+genrule(
+    name = "openxr_wivrn_dev_manifest",
+    srcs = ["//server:dist/openxr_manifest.in.json"],
+    outs = ["openxr_wivrn-dev.json"],
+    cmd = """
+      lib=""
+      for f in $(locations //third_party/monado:monado_build); do
+        case "$$f" in
+          */libmonado.so) lib="$$f"; break ;;
+        esac
+      done
+      [ -n "$$lib" ] || { echo "libmonado.so not found in monado build outputs" >&2; exit 1; }
+      lib="$$(readlink -f "$$lib")"
+      sed -e "s|@target_path@|$$lib|" -e 's|@extra_fields@||' $(execpath //server:dist/openxr_manifest.in.json) > $@
+    """,
+    tools = ["//third_party/monado:monado_build"],
+)
