@@ -14,7 +14,7 @@ for f in "$@"; do
     */usr/include/libnotify/notification.h) headers=$((headers + 1)) ;;
     */usr/include/libnotify/notify-enum-types.h) headers=$((headers + 1)) ;;
     */usr/include/libnotify/notify-features.h) headers=$((headers + 1)) ;;
-    */usr/lib/x86_64-linux-gnu/libnotify.so.4.0.0) lib="$f" ;;
+    */usr/lib/*-linux-gnu/libnotify.so.4.0.0) lib="$f" ;;
   esac
 done
 [ "$headers" -eq 4 ] || { echo "expected 4 headers, got $headers" >&2; exit 1; }

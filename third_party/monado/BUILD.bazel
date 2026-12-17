@@ -14,8 +14,8 @@ cmake(
         "BUILD_TESTING": "OFF",
         # C++23 like old-build's global standard: the lighthouse driver uses
         # C++20 <semaphore> (binary_semaphore); the toolchain default (17)
-        # rejects it. (Old-build sets 23 globally; wivrn-server alone drops
-        # to 20 — that select lands with //server.)
+        # rejects it. Old-build's target_compile_features(cxx_std_20) on
+        # wivrn-server only raises the floor, so //server stays C++23 too.
         "CMAKE_CXX_STANDARD": "23",
         "GIT_DESC": "unknown",
         "GLSLANGVALIDATOR_COMMAND": "$$EXT_BUILD_ROOT/$(execpath //third_party/glslang:validator_bin)",
@@ -84,12 +84,14 @@ cmake(
     install = False,
     lib_source = "@monado_src//:src",
     out_static_libs = [
+        "libaux_htc.a",
         "libaux_math.a",
         "libaux_os.a",
         "libaux_render.a",
         "libaux_render_cache.a",
         "libaux_shaders.a",
         "libaux_util.a",
+        "libaux_util_debug_gui.a",
         "libaux_util_process.a",
         "libaux_util_sink.a",
         "libaux_vk.a",
@@ -106,15 +108,30 @@ cmake(
         "libdrv_vp2.a",
         "libaux_vive.a",
     ],
-    postfix_script = "mkdir -p $$INSTALLDIR/lib && find $$BUILD_TMPDIR -path '*/CMakeFiles*' -prune -o -name 'lib*.a' -exec cp {} $$INSTALLDIR/lib \\; # portable: no cp -t (GNU-only)",
+    # Also install Monado's generated headers (configured xrt_config_*.h,
+    # generated xrt_macro_lists.h.inc and IPC generated headers) into the
+    # declared include output tree. rules_foreign_cc adds <target>/include to
+    # the CcInfo system includes, so //server sees them as if the old CMake
+    # build's build-dir include path (xrt-interfaces) were present.
+    postfix_script = """
+mkdir -p $$INSTALLDIR/lib $$INSTALLDIR/include/xrt
+find $$BUILD_TMPDIR -path '*/CMakeFiles*' -prune -o -name 'lib*.a' -exec cp {} $$INSTALLDIR/lib \\; # portable: no cp -t (GNU-only)
+for h in xrt_config_build.h xrt_config_drivers.h xrt_config_have.h xrt_config_vulkan.h xrt_openxr_config.h xrt_macro_lists.h.inc; do
+  find $$BUILD_TMPDIR -name "$$h" -exec cp {} $$INSTALLDIR/include/xrt/ \\;
+done
+find $$BUILD_TMPDIR -name '*_generated.h' -exec cp {} $$INSTALLDIR/include/ \\;
+find $$BUILD_TMPDIR -name '*.h.inc' ! -name 'xrt_macro_lists.h.inc' -exec cp {} $$INSTALLDIR/include/ \\;
+""",
     resource_size = "large",
     targets = [
+        "aux_htc",
         "aux_math",
         "aux_os",
         "aux_render",
         "aux_render_cache",
         "aux_shaders",
         "aux_util",
+        "aux_util_debug_gui",
         "aux_util_process",
         "aux_util_sink",
         "aux_vk",

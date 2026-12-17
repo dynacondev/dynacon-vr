@@ -308,13 +308,20 @@ _deb = use_repo_rule("//third_party:deb_repository.bzl", "deb_repository")
 _deb(
     name = "libnotify",
     build_file = "//third_party:libnotify.BUILD",
+    # Both amd64 and arm64 packages are extracted into one tree so host links
+    # work on either Linux architecture (third_party/libnotify.BUILD selects
+    # the matching usr/lib/<triple> path by target CPU).
     sha256 = [
         "00faff691fcfc7df906fea00733493ef85197a0a478412dd355af269bc6e4b5e",
         "efa71fadaf02f91f68b0c1b70bc631e8c92de327d40a97db30a6ac8ba5f81217",
+        "34b24ee99bb073df4b9824b0b598446dbd6fc2ad1de3207cc92b5153d8dc4344",
+        "ede7b37dde8cb9bedac275b8db9d27bb5a011942a6e133f70b88d1b763fad577",
     ],
     urls = [
         "https://ftp.debian.org/debian/pool/main/libn/libnotify/libnotify4_0.8.1-1_amd64.deb",
         "https://ftp.debian.org/debian/pool/main/libn/libnotify/libnotify-dev_0.8.1-1_amd64.deb",
+        "https://ftp.debian.org/debian/pool/main/libn/libnotify/libnotify4_0.8.1-1_arm64.deb",
+        "https://ftp.debian.org/debian/pool/main/libn/libnotify/libnotify-dev_0.8.1-1_arm64.deb",
     ],
 )
 

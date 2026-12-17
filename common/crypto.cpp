@@ -26,6 +26,7 @@
 #include <openssl/params.h>
 #include <openssl/pem.h>
 
+#include <array>
 #include <stdexcept>
 #include <string>
 

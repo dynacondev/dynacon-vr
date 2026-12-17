@@ -6,4 +6,5 @@ sh_test(
     srcs = ["libnotify_smoke_test.sh"],
     args = ["$(rootpaths @libnotify//:smoke_files)"],
     data = ["@libnotify//:smoke_files"],
+    target_compatible_with = ["@platforms//os:linux"],
 )

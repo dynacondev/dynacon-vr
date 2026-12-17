@@ -1,9 +1,11 @@
 """Shared C++ compile posture (mirrors old-build/CMakeLists.txt global flags)."""
 
 DYNACON_VR_COPTS = [
-    # Global C++23 posture (old CMake; wivrn-server used C++20). Explicit:
-    # the hermetic LLVM toolchain already defaults to C++23, but the NDK
-    # toolchain defaults to C++17 — user copts come after toolchain flags.
+    # Global C++23 posture (old CMake sets CMAKE_CXX_STANDARD 23; the server's
+    # target_compile_features(cxx_std_20) only raises a floor, it does not
+    # downgrade). Explicit: the hermetic LLVM toolchain already defaults to
+    # C++23, but the NDK toolchain defaults to C++17 — user copts come after
+    # toolchain flags.
     "-std=c++23",
     # NOTE: -DNDEBUG is release/opt-only — see DYNACON_VR_RELEASE_COPTS below.
     # Debug variants keep assertions and the client's #ifndef NDEBUG debug-report
@@ -50,6 +52,10 @@ DYNACON_VR_COPTS = [
     # CMake NDK toolchain did not); our JNI helpers legitimately use C++20
     # paren-init of aggregates while targeting C++23.
     "-Wno-c++20-extensions",
+    # Newer Clang treats __COUNTER__ in glib/pipewire's headers as a C2y
+    # extension under -pedantic in NDEBUG/opt builds (e.g. G_UNLIKELY in
+    # gstring.h); old CMake built against older headers/toolchains without it.
+    "-Wno-c2y-extensions",
     # Old presets + Gradle build with WIVRN_WERROR=ON.
     "-Werror",
 ]

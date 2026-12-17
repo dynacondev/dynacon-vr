@@ -21,6 +21,7 @@
 #include <CLI/CLI.hpp>
 #include <chrono>
 #include <format>
+#include <iostream>
 #include <ranges>
 #include <string_view>
 #include <type_traits>

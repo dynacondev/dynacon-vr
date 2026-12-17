@@ -1,0 +1,13 @@
+load("@rules_cc//cc:defs.bzl", "cc_binary")
+load("//tools:dynacon_vr_copts.bzl", "DYNACON_VR_COPTS", "DYNACON_VR_RELEASE_COPTS")
+
+package(default_visibility = ["//visibility:public"])
+
+cc_binary(
+    name = "dcvrctl",
+    srcs = ["main.cpp"],
+    copts = DYNACON_VR_COPTS + DYNACON_VR_RELEASE_COPTS,
+    linkopts = ["-lsystemd"],
+    target_compatible_with = ["@platforms//os:linux"],
+    deps = ["@cli11"],
+)

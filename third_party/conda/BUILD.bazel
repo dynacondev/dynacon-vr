@@ -1,0 +1,156 @@
+# Native link libraries provisioned through mise conda-forge tools
+# (.config/mise.toml [tools] + postinstall hook) and wrapped for Bazel.
+# Generated per-package include trees and the runtime/sonames closure are
+# gitignored; see the postinstall hook for the ldd-closure contract and
+# third_party/conda/conda_libs.bzl for the header wrapper macro.
+load(":conda_libs.bzl", "conda_library")
+
+package(default_visibility = ["//visibility:public"])
+
+conda_library(
+    name = "glib",
+    srcs = [
+        "glib/lib/libgio-2.0.so.0",
+        "glib/lib/libglib-2.0.so.0",
+        "glib/lib/libgmodule-2.0.so.0",
+        "glib/lib/libgobject-2.0.so.0",
+    ],
+    hdrs = glob(
+        [
+            "glib/include/**/*.h",
+            "glib/lib/glib-2.0/include/*.h",
+        ],
+        allow_empty = True,
+    ),
+    includes = [
+        "glib/include",
+        "glib/include/gio-unix-2.0",
+        "glib/include/glib-2.0",
+        "glib/lib/glib-2.0/include",
+    ],
+)
+
+conda_library(
+    name = "avahi",
+    srcs = [
+        "avahi/lib/libavahi-client.so.3",
+        "avahi/lib/libavahi-common.so.3",
+        "avahi/lib/libavahi-glib.so.1",
+    ],
+    hdrs = glob(
+        [
+            "avahi/include/avahi-client/*.h",
+            "avahi/include/avahi-common/*.h",
+            "avahi/include/avahi-glib/*.h",
+        ],
+        allow_empty = True,
+    ),
+    includes = ["avahi/include"],
+    deps = [":glib"],
+)
+
+conda_library(
+    name = "ffmpeg",
+    srcs = [
+        "ffmpeg/lib/libavcodec.so.63",
+        "ffmpeg/lib/libavutil.so.61",
+    ],
+    hdrs = glob(
+        [
+            "ffmpeg/include/libavcodec/**/*.h",
+            "ffmpeg/include/libavutil/**/*.h",
+        ],
+        allow_empty = True,
+    ),
+    includes = ["ffmpeg/include"],
+    deps = [":libdrm"],
+)
+
+conda_library(
+    name = "libdrm",
+    srcs = ["libdrm/lib/libdrm.so.2"],
+    hdrs = glob(
+        ["libdrm/include/**/*.h"],
+        allow_empty = True,
+    ),
+    # Server headers include both <libdrm/drm_fourcc.h> and <drm_fourcc.h>.
+    includes = [
+        "libdrm/include",
+        "libdrm/include/libdrm",
+    ],
+)
+
+conda_library(
+    name = "x264",
+    srcs = ["x264/lib/libx264.so.164"],
+    hdrs = glob(
+        ["x264/include/*.h"],
+        allow_empty = True,
+    ),
+    includes = ["x264/include"],
+)
+
+conda_library(
+    name = "pipewire",
+    srcs = ["pipewire/lib/libpipewire-0.3.so.0"],
+    hdrs = glob(
+        [
+            "pipewire/include/pipewire-0.3/**/*.h",
+            "pipewire/include/spa-0.2/**/*.h",
+        ],
+        allow_empty = True,
+    ),
+    includes = [
+        "pipewire/include/pipewire-0.3",
+        "pipewire/include/spa-0.2",
+    ],
+)
+
+conda_library(
+    name = "librsvg",
+    srcs = [
+        "librsvg/lib/libcairo.so.2",
+        "librsvg/lib/librsvg-2.so.2",
+    ],
+    hdrs = glob(
+        [
+            "librsvg/include/librsvg-2.0/**/*.h",
+            "librsvg/include/cairo/**/*.h",
+            "librsvg/include/gdk-pixbuf-2.0/**/*.h",
+        ],
+        allow_empty = True,
+    ),
+    includes = [
+        "librsvg/include/cairo",
+        "librsvg/include/gdk-pixbuf-2.0",
+        "librsvg/include/librsvg-2.0",
+    ],
+    deps = [
+        ":glib",
+        ":libpng",
+    ],
+)
+
+# libpng lives in the conda:librsvg prefix (the rsvg runtime closure ships it).
+conda_library(
+    name = "libpng",
+    srcs = ["librsvg/lib/libpng16.so.16"],
+    hdrs = glob(
+        [
+            "librsvg/include/png*.h",
+            "librsvg/include/libpng16/**/*.h",
+        ],
+        allow_empty = True,
+    ),
+    includes = ["librsvg/include"],
+)
+
+conda_library(
+    name = "libarchive",
+    srcs = ["libarchive/lib/libarchive.so.13"],
+    hdrs = glob(
+        ["libarchive/include/*.h"],
+        allow_empty = True,
+    ),
+    includes = ["libarchive/include"],
+)

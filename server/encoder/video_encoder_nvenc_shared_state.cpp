@@ -19,7 +19,9 @@
 
 #include "video_encoder_nvenc_shared_state.h"
 
-#include <bits/unique_lock.h>
+#include <mutex>
+#include <stdexcept>
+#include <string>
 
 #include "util/u_logging.h"
 

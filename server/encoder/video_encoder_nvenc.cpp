@@ -33,6 +33,7 @@ bool operator==(const GUID& l, const GUID& r) {
 }
 
 #include <algorithm>
+#include <exception>
 #include <stdexcept>
 
 #define NVENC_CHECK_NOENCODER(x)                        \

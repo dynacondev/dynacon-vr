@@ -1,20 +1,20 @@
 load("@rules_cc//cc:defs.bzl", "cc_library")
-load("//tools:git_version.bzl", "git_version")
 load("//tools:dynacon_vr_config.bzl", "dynacon_vr_config")
 load("//tools:dynacon_vr_copts.bzl", "DYNACON_VR_ASAN_COPTS", "DYNACON_VR_COPTS", "DYNACON_VR_RELEASE_COPTS")
+load("//tools:git_version.bzl", "git_version")
 
 package(default_visibility = ["//visibility:public"])
 
-# wivrn_config.h: every feature flag is OFF in the client build (encoders,
-# pipewire and V4L2 are server-side or Linux-only; the debug-GUI/renderdoc and
-# lighthouse/solarxr driver gates are server-side too). The ImGui demo window
-# and client debug menu ride --define switches (old defaults OFF) via the
-# dynacon_vr_config rule below — single-sourced so the header never fights a
-# command-line -D. NOTE for the future Linux-client stage: old defaults are
-# PIPEWIRE=ON and V4L2=ON on linux-aarch64, so those two need select()s then
-# (extend the rule); the encoder flags have zero readers in client/ (verified)
-# and stay OFF. Install prefix / compat search path / environments URL carry
-# the old CMake defaults (client-safe: only the header carries them).
+# wivrn_config.h: single-sourced feature flags. Defaults mirror the old CMake
+# server preset (encoders/PipeWire/Lighthouse/SolarXR ON, V4L2/debug-GUI/
+# RenderDoc OFF). The header is shared by //common/#client/#server; today the
+# client only reads PipeWire inside an #ifndef __ANDROID__ branch and reads
+# V4L2/RenderDoc (both still 0), so Android is unaffected, but this shared
+# default needs revisiting when the Linux client wires its own backends.
+# The client debug menu still rides its --define switch via the rule below.
+# Follow-up: wire --define + select() for the server flags (noted in
+# //server/BUILD.bazel). Install prefix / compat search path / environments
+# URL carry the old CMake defaults.
 dynacon_vr_config(
     name = "dynacon_vr_config_h",
     src = "wivrn_config.h.in",
@@ -64,8 +64,38 @@ cc_library(
     linkstatic = True,
 )
 
-# dynacon-vr-common (was old-build/common/CMakeLists.txt wivrn-common, minus the
-# server/dashboard-only wivrn-common-server which never compiles here):
+# dynacon-vr-common-server (was wivrn-common-server): application discovery,
+# .desktop/icon loading, INI/VDF/Steam metadata helpers. Only the server links
+# it for now (dashboard later); librsvg/cairo/png/libarchive come from the
+# mise-provisioned conda wrappers, nlohmann_json/Boost.iostreams from BCR.
+cc_library(
+    name = "dynacon-vr-common-server",
+    srcs = [
+        "application.cpp",
+        "utils/ini.cpp",
+        "utils/load_icon.cpp",
+        "utils/steam_info.cpp",
+        "utils/vdf.cpp",
+        "utils/xdg_icon_lookup.cpp",
+    ],
+    hdrs = [":common_hdrs"],
+    copts = DYNACON_VR_COPTS + DYNACON_VR_RELEASE_COPTS + DYNACON_VR_ASAN_COPTS,
+    includes = ["."],
+    # Static like old CMake; the conda link libs are Linux-only anyway.
+    linkstatic = True,
+    target_compatible_with = ["@platforms//os:linux"],
+    deps = [
+        ":dynacon-vr-common-base",
+        "//third_party/conda:libarchive",
+        "//third_party/conda:libpng",
+        "//third_party/conda:librsvg",
+        "@boost.iostreams//:boost.iostreams",
+        "@nlohmann_json//:json",
+    ],
+)
+
+# dynacon-vr-common (was old-build/common/CMakeLists.txt wivrn-common;
+# wivrn-common-server is the separate target above):
 # Vulkan headers are the single hermetic 1.4.328.1 line on every platform
 # (replaces the old system-headers/1.3.268.0-Android-download split);
 # VMA_VULKAN_VERSION=1001000 carries the old Android-only define.
@@ -89,6 +119,8 @@ cc_library(
         "//conditions:default": [],
     }),
     includes = ["."],
+    # See dynacon-vr-common-base: old CMake STATIC + no host .so links.
+    linkstatic = True,
     deps = [
         ":dynacon-vr-common-base",
         "//third_party/vendored",
@@ -96,6 +128,4 @@ cc_library(
         "@openssl//:crypto",
         "@vulkan_headers",
     ],
-    # See dynacon-vr-common-base: old CMake STATIC + no host .so links.
-    linkstatic = True,
 )

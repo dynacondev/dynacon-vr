@@ -1,6 +1,6 @@
 load("@rules_cc//cc:defs.bzl", "cc_binary", "cc_library")
 load("//tools:dynacon_vr_copts.bzl", "DYNACON_VR_ASAN_COPTS", "DYNACON_VR_ASAN_LINKOPTS", "DYNACON_VR_COPTS", "DYNACON_VR_RELEASE_COPTS")
-load(":shaders.bzl", "dynacon_vr_shaders")
+load("//tools:dynacon_vr_shaders.bzl", "dynacon_vr_shaders")
 
 package(default_visibility = ["//visibility:public"])
 
@@ -47,12 +47,13 @@ cc_library(
 )
 
 # Vulkan shaders (mirrors old-build/cmake/CompileGLSL.cmake via
-# client/shaders.bzl): client Vulkan 1.0 target env, OPTIMIZE on.
+# //tools:dynacon_vr_shaders.bzl): client Vulkan 1.0 target env, OPTIMIZE on.
 # Named `dynacon_vr`; generated header is dynacon_vr_shaders.h.
 dynacon_vr_shaders(
-    name = "dynacon_vr",
+    name = "dynacon_vr_shaders",
     srcs = glob(["shaders/*.glsl"]),
     incs = glob(["shaders/*.inc"]),
+    out_name = "dynacon_vr",
     target_env = "vulkan1.0",
 )
 
@@ -79,7 +80,11 @@ cc_binary(
             "decoder/v4l2/**",
             "linux/**",
         ],
-    ) + [":dynacon_vr_cpp", ":dynacon_vr_h"],
+    ) + [
+        ":dynacon_vr_shaders_cpp",
+        ":dynacon_vr_shaders_h",
+    ],
+    additional_linker_inputs = ["android/exported_symbols.txt"],
     copts = DYNACON_VR_COPTS + DYNACON_VR_RELEASE_COPTS + DYNACON_VR_ASAN_COPTS,
     defines = [
         "GLM_ENABLE_EXPERIMENTAL",
@@ -95,7 +100,7 @@ cc_binary(
     # test) + NDK media/audio + Vulkan stubs from the NDK sysroot; the
     # version script + ANativeActivity_onCreate replicate the old link.
     linkopts = [
-        "-Wl,--version-script,$(location :android/exported_symbols.txt)",
+        "-Wl,--version-script,$(execpath :android/exported_symbols.txt)",
         "-Wl,--no-undefined-version",
         "-Wl,--undefined=ANativeActivity_onCreate",
         "-landroid",
@@ -105,7 +110,6 @@ cc_binary(
         "-lvulkan",
         "-flto=thin",
     ] + DYNACON_VR_ASAN_LINKOPTS,
-    additional_linker_inputs = ["android/exported_symbols.txt"],
     linkshared = True,
     target_compatible_with = [
         "@platforms//os:android",
@@ -114,12 +118,12 @@ cc_binary(
     deps = [
         ":imgui",
         "//common:dynacon-vr-common",
-        "//third_party:ndk_cxx_runtime",
         "//third_party:native_app_glue",
-        "//third_party/vendored",
+        "//third_party:ndk_cxx_runtime",
         "//third_party/ktx",
         "//third_party/openxr_loader",
         "//third_party/tiny_solver",
+        "//third_party/vendored",
         "@boost.iostreams//:boost.iostreams",
         "@boost.pfr//:boost.pfr",
         "@boost.url//:boost.url",

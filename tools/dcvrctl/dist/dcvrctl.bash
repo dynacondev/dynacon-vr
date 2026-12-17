@@ -1,12 +1,12 @@
-# bash completion for wivrnctl
+# bash completion for dcvrctl
 
-_wivrnctl_headsets() {
-    wivrnctl list-paired 2>/dev/null \
+_dcvrctl_headsets() {
+    dcvrctl list-paired 2>/dev/null \
         | tail -n +2 \
         | awk '{print $1}'
 }
 
-_wivrnctl_tabs() {
+_dcvrctl_tabs() {
     cat <<EOF
 hidden
 overlay_only
@@ -19,7 +19,7 @@ application_launcher
 EOF
 }
 
-_wivrnctl()
+_dcvrctl()
 {
     local cur prev cmd
     COMPREPLY=()
@@ -56,7 +56,7 @@ _wivrnctl()
         unpair)
             case "$prev" in
                 unpair|-h|--help)
-                    COMPREPLY=( $(compgen -W "$(_wivrnctl_headsets)" -- "$cur") )
+                    COMPREPLY=( $(compgen -W "$(_dcvrctl_headsets)" -- "$cur") )
                     return
                     ;;
             esac
@@ -64,13 +64,13 @@ _wivrnctl()
             if [[ "$cur" == -* ]]; then
                 COMPREPLY=( $(compgen -W "-h --help" -- "$cur") )
             else
-                COMPREPLY=( $(compgen -W "$(_wivrnctl_headsets)" -- "$cur") )
+                COMPREPLY=( $(compgen -W "$(_dcvrctl_headsets)" -- "$cur") )
             fi
             ;;
 
         rename)
             if [[ $COMP_CWORD -eq 2 ]]; then
-                COMPREPLY=( $(compgen -W "$(_wivrnctl_headsets)" -- "$cur") )
+                COMPREPLY=( $(compgen -W "$(_dcvrctl_headsets)" -- "$cur") )
             elif [[ "$cur" == -* ]]; then
                 COMPREPLY=( $(compgen -W "-h --help" -- "$cur") )
             fi
@@ -92,7 +92,7 @@ _wivrnctl()
             if [[ "$cur" == -* ]]; then
                 COMPREPLY=( $(compgen -W "-h --help" -- "$cur") )
             else
-                COMPREPLY=( $(compgen -W "$(_wivrnctl_tabs)" -- "$cur") )
+                COMPREPLY=( $(compgen -W "$(_dcvrctl_tabs)" -- "$cur") )
             fi
             ;;
 
@@ -101,4 +101,4 @@ _wivrnctl()
     esac
 }
 
-complete -F _wivrnctl wivrnctl
+complete -F _dcvrctl dcvrctl

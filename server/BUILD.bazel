@@ -1,0 +1,213 @@
+load("@rules_cc//cc:defs.bzl", "cc_binary", "cc_library")
+load("//tools:dynacon_vr_copts.bzl", "DYNACON_VR_ASAN_COPTS", "DYNACON_VR_ASAN_LINKOPTS", "DYNACON_VR_COPTS", "DYNACON_VR_RELEASE_COPTS")
+load("//tools:dynacon_vr_shaders.bzl", "dynacon_vr_shaders")
+load("//tools:git_version.bzl", "git_version")
+
+package(default_visibility = ["//visibility:public"])
+
+_LINUX_ONLY = ["@platforms//os:linux"]
+
+# Stamped u_git_tag.cpp (old-build/cmake/GitVersion.cmake generated it next to
+# version.cpp from the same STABLE_GIT_* workspace-status keys).
+git_version(
+    name = "u_git_tag",
+    src = "u_git_tag.cpp.in",
+    target_compatible_with = _LINUX_ONLY,
+)
+
+# Server shaders: compositor shaders + monado's render layer.comp (the old
+# CMake passed the latter from the monado source tree). Server target env is
+# vulkan1.3; map keys match old CMake's stems ("layer", "foveation",
+# "warp_vert", "warp_frag", "depth_foveate_pack").
+dynacon_vr_shaders(
+    name = "dynacon_vr_server_shaders",
+    srcs = [
+        "compositor/shaders/depth_foveate_pack.comp",
+        "compositor/shaders/foveation.comp",
+        "compositor/shaders/warp_frag.frag",
+        "compositor/shaders/warp_vert.vert",
+        "@monado_src//:src/xrt/auxiliary/render/shaders/layer.comp",
+    ],
+    incs = ["@monado_src//:render_shader_incs"],
+    out_name = "dynacon_vr_server",
+    target_compatible_with = _LINUX_ONLY,
+    target_env = "vulkan1.3",
+)
+
+# DBus codegen (gdbus-codegen from the mise conda:glib prefix, exposed via
+# //third_party/host-tools). Isolated in its own cc_library with no project
+# copts so generated C warnings never trip -Werror, matching old CMake's
+# separate wivrn-server-dbus static lib.
+_GDBUS_TOOLS = [
+    "//third_party/host-tools:gdbus_codegen_bin",
+    "//third_party/host-tools:gdbus_codegen_codegen",
+]
+
+genrule(
+    name = "dynacon_vr_server_dbus_codegen",
+    srcs = ["//dbus:io.github.wivrn.Server.xml"],
+    outs = [
+        "wivrn_server_dbus.c",
+        "wivrn_server_dbus.h",
+    ],
+    cmd = "PYTHONDONTWRITEBYTECODE=1 $(execpath //third_party/host-tools:gdbus_codegen_bin) --interface-prefix io.github.wivrn --generate-c-code $(@D)/wivrn_server_dbus --c-namespace Wivrn $(execpath //dbus:io.github.wivrn.Server.xml)",
+    target_compatible_with = _LINUX_ONLY,
+    tools = _GDBUS_TOOLS,
+)
+
+genrule(
+    name = "dynacon_vr_systemd_manager_dbus",
+    srcs = ["//dbus:org.freedesktop.systemd1.Manager.xml"],
+    outs = [
+        "systemd_manager.c",
+        "systemd_manager.h",
+    ],
+    cmd = "PYTHONDONTWRITEBYTECODE=1 $(execpath //third_party/host-tools:gdbus_codegen_bin) --interface-prefix org.freedesktop.systemd1 --generate-c-code $(@D)/systemd_manager --c-namespace systemd $(execpath //dbus:org.freedesktop.systemd1.Manager.xml)",
+    target_compatible_with = _LINUX_ONLY,
+    tools = _GDBUS_TOOLS,
+)
+
+genrule(
+    name = "dynacon_vr_systemd_unit_dbus",
+    srcs = ["//dbus:org.freedesktop.systemd1.Unit.xml"],
+    outs = [
+        "systemd_unit.c",
+        "systemd_unit.h",
+    ],
+    cmd = "PYTHONDONTWRITEBYTECODE=1 $(execpath //third_party/host-tools:gdbus_codegen_bin) --interface-prefix org.freedesktop.systemd1 --generate-c-code $(@D)/systemd_unit --c-namespace unit $(execpath //dbus:org.freedesktop.systemd1.Unit.xml)",
+    target_compatible_with = _LINUX_ONLY,
+    tools = _GDBUS_TOOLS,
+)
+
+cc_library(
+    name = "dbus_codegen",
+    srcs = [
+        ":systemd_manager.c",
+        ":systemd_unit.c",
+        ":wivrn_server_dbus.c",
+    ],
+    hdrs = [
+        ":systemd_manager.h",
+        ":systemd_unit.h",
+        ":wivrn_server_dbus.h",
+    ],
+    includes = ["."],
+    linkstatic = True,
+    target_compatible_with = _LINUX_ONLY,
+    deps = ["//third_party/conda:glib"],
+)
+
+# Default encoder/encoder/audio/source selection mirrors old-build's server
+# defaults: NVENC, VAAPI, Vulkan video encode, x264 and PipeWire all ON;
+# Perfetto, RenderDoc, debug GUI and Monado tracing OFF. Feature-flag
+# select() wiring (--define switches for encoders/PipeWire/Perfetto) is a
+# follow-up; the wivrn_config.h values are likewise pinned to these defaults
+# in //tools:dynacon_vr_config.bzl with notes.
+cc_binary(
+    name = "dynacon-vr-server",
+    srcs = glob(["**/*.h"]) + [
+        "accept_connection.cpp",
+        "active_runtime.cpp",
+        "audio/audio_pipewire.cpp",
+        "audio/audio_setup.cpp",
+        "avahi_publisher.cpp",
+        "compositor/compositor.cpp",
+        "compositor/foveation.cpp",
+        "compositor/layer_squasher.cpp",
+        "compositor/pacer.cpp",
+        "compositor/warp_reprojector.cpp",
+        "driver/app_pacer.cpp",
+        "driver/clock_offset.cpp",
+        "driver/configuration.cpp",
+        "driver/hand_joints_list.cpp",
+        "driver/headset_cache.cpp",
+        "driver/pose_list.cpp",
+        "driver/tracking_control.cpp",
+        "driver/view_list.cpp",
+        "driver/wivrn_body_tracker.cpp",
+        "driver/wivrn_connection.cpp",
+        "driver/wivrn_controller.cpp",
+        "driver/wivrn_eye_tracker.cpp",
+        "driver/wivrn_fb_face2_tracker.cpp",
+        "driver/wivrn_gamepad.cpp",
+        "driver/wivrn_generic_tracker.cpp",
+        "driver/wivrn_hmd.cpp",
+        "driver/wivrn_session.cpp",
+        "driver/wivrn_uinput.cpp",
+        "driver/xrt_cast.cpp",
+        "encoder/encoder_settings.cpp",
+        "encoder/ffmpeg/ffmpeg_helper.cpp",
+        "encoder/ffmpeg/video_encoder_ffmpeg.cpp",
+        "encoder/ffmpeg/video_encoder_va.cpp",
+        "encoder/idr_handler.cpp",
+        "encoder/video_encoder.cpp",
+        "encoder/video_encoder_nvenc.cpp",
+        "encoder/video_encoder_nvenc_shared_state.cpp",
+        "encoder/video_encoder_raw.cpp",
+        "encoder/video_encoder_vulkan.cpp",
+        "encoder/video_encoder_vulkan_h264.cpp",
+        "encoder/video_encoder_vulkan_h265.cpp",
+        "encoder/video_encoder_x264.cpp",
+        "hostname.cpp",
+        "ipc_server_cb.cpp",
+        "main.cpp",
+        "sleep_inhibitor.cpp",
+        "start_application.cpp",
+        "start_systemd_unit.cpp",
+        "target_instance_wivrn.cpp",
+        "utils/gpu_timestamp_pool.cpp",
+        "utils/wivrn_trace.cpp",
+        "utils/wivrn_vk_bundle.cpp",
+        "wivrn_ipc.cpp",
+        ":dynacon_vr_server_shaders_cpp",
+        ":dynacon_vr_server_shaders_h",
+        ":u_git_tag",
+    ],
+    additional_linker_inputs = [":exports.map"],
+    # C++23 via DYNACON_VR_COPTS: old-build sets CMAKE_CXX_STANDARD 23 globally
+    # and target_compile_features(cxx_std_20) only raises the floor, it does
+    # not downgrade; server sources use C++23 library features (ranges::contains).
+    # Eigen 3.4.1 (needed by manif 0.0.5) still uses the C++23-deprecated
+    # std::float_denorm_style aliases, which libc++ diagnoses under -Werror;
+    # old CMake linked distro Eigen against libstdc++ (not deprecated there).
+    # PipeWire's SPA headers use GNU statement expressions and ##__VA_ARGS__
+    # (old CMake consumed them as SYSTEM include dirs via pkg-config).
+    copts = DYNACON_VR_COPTS + [
+        "-Wno-deprecated-declarations",
+        "-Wno-gnu-case-range",
+        "-Wno-gnu-statement-expression-from-macro-expansion",
+        "-Wno-gnu-zero-variadic-macro-arguments",
+        "-Wno-nested-anon-types",
+    ] + DYNACON_VR_RELEASE_COPTS + DYNACON_VR_ASAN_COPTS,
+    defines = [
+        "JSON_DIAGNOSTICS=1",
+        "VULKAN_HPP_NO_CONSTRUCTORS",
+    ],
+    includes = ["."],
+    linkopts = [
+        "-Wl,--version-script,$(execpath :exports.map)",
+        "-Wl,--disable-new-dtags",
+        "-Wl,-rpath,$$ORIGIN/../../../../third_party/conda/runtime/sonames",
+        "-flto=thin",
+    ] + DYNACON_VR_ASAN_LINKOPTS,
+    target_compatible_with = _LINUX_ONLY,
+    deps = [
+        ":dbus_codegen",
+        "//common:dynacon-vr-common",
+        "//common:dynacon-vr-common-server",
+        "//third_party/conda:avahi",
+        "//third_party/conda:ffmpeg",
+        "//third_party/conda:glib",
+        "//third_party/conda:libdrm",
+        "//third_party/conda:pipewire",
+        "//third_party/conda:x264",
+        "//third_party/libnotify:notify",
+        "//third_party/monado",
+        "//third_party/vendored",
+        "//third_party/vulkan_loader:vulkan_loader_build",
+        "@cli11",
+        "@eigen",
+        "@nlohmann_json//:json",
+        "@vulkan_headers",
+    ],
+)

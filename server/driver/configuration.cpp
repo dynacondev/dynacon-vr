@@ -27,6 +27,7 @@
 #include <cmath>
 #include <ctime>
 #include <filesystem>
+#include <format>
 #include <fstream>
 #include <iterator>
 #include <map>
@@ -699,10 +700,15 @@ std::string to_iso8601(std::chrono::system_clock::time_point timestamp) {
 #endif
 }
 
+// libc++ gates chrono time-zone types (zoned_time/current_zone) behind its
+// experimental tzdb feature macro; only declare this overload when the
+// chrono feature-test macro advertises it.
+#if __cpp_lib_chrono >= 201907L
 template <typename T>
 std::string to_iso8601(std::chrono::zoned_time<T> timestamp) {
   return std::format("{:%FT%H:%M:%S%z}", timestamp);
 }
+#endif
 
 std::optional<std::chrono::system_clock::time_point> from_iso8601(const std::string& timestamp) {
   tm t;

@@ -43,6 +43,7 @@
 #include <chrono>  // IWYU pragma: keep
 #include <cstdint>
 #include <filesystem>
+#include <fstream>
 #include <iostream>
 #include <magic_enum.hpp>
 #include <memory>

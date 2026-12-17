@@ -8,4 +8,7 @@ ks.keystore
 # Machine-local NDK runtime symlinks (created by mise postinstall hook)
 /third_party/ndk-cxx-runtime/
 # Machine-local host-tool symlinks (created by mise postinstall hook)
-/third_party/host-tools/
+/third_party/host-tools/*
+!/third_party/host-tools/BUILD.bazel
+# Machine-local conda-forge include/lib symlink trees (mise postinstall hook)
+/third_party/conda/*/
