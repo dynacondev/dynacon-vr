@@ -12,7 +12,7 @@ genrule(
     outs = ["openxr_wivrn-dev.json"],
     cmd = """
       lib=""
-      for f in $(locations //third_party/monado:monado_build); do
+      for f in $(locations //third_party/monado:monado_shared_build); do
         case "$$f" in
           */libmonado.so) lib="$$f"; break ;;
         esac
@@ -21,5 +21,5 @@ genrule(
       lib="$$(readlink -f "$$lib")"
       sed -e "s|@target_path@|$$lib|" -e 's|@extra_fields@||' $(execpath //server:dist/openxr_manifest.in.json) > $@
     """,
-    tools = ["//third_party/monado:monado_build"],
+    tools = ["//third_party/monado:monado_shared_build"],
 )
