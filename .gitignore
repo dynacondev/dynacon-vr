@@ -101,3 +101,5 @@ ks.keystore
 /third_party/android-sdk
 # Machine-local NDK runtime symlinks (created by mise postinstall hook)
 /third_party/ndk-cxx-runtime/
+# Machine-local host-tool symlinks (created by mise postinstall hook)
+/third_party/host-tools/

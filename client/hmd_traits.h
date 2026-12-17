@@ -25,7 +25,6 @@
 #include <glm/gtc/quaternion.hpp>
 #include <magic_enum_containers.hpp>
 #include <string>
-#include <unordered_set>
 #include <utility>
 
 #include "configuration.h"
@@ -36,29 +35,22 @@ using hmd_permissions = magic_enum::containers::array<feature, const char*>;
 class hmd_traits {
  public:
   // Properties have the defaults below
-  // The cpp file has per-headset values
-  // it is possible to override values:
+  // The cpp file has per-headset values for supported headsets (Meta Quest
+  // 3/3S); other headsets use the generic defaults.
+  // It is possible to override values:
   // on Android:
   //   adb setprop debug.wivrn.{property-name} {property-value}
-  //   i.e. adb setprop debug.wivrn.view_locate false
+  //   i.e. adb setprop debug.wivrn.controller_profile generic-trigger-squeeze
   // on Linux:
   //   export WIVRN_{PROPERTY-NAME}={property-value}
-  //   i.e. export WIVRN_VIEW_LOCATE=false
+  //   i.e. export WIVRN_PANEL_WIDTH_OVERRIDE=2064
   std::string controller_profile = "generic-trigger-squeeze";
   std::string controller_ray_model = "assets://ray.glb";
   hmd_permissions permissions{};
-  XrVersion max_openxr_api_version = XR_API_VERSION_1_1;
   uint32_t panel_width_override = 0;
-  bool needs_srgb_conversion = true;
-  bool view_locate = true;  // can locate relative to view
-  bool vk_debug_ext_allowed = true;
   bool bind_simple_controller = true;
   bool hand_interaction_grip_surface = true;
-  bool pico_face_tracker = false;
-  bool discard_frame = true;  // can do xrBeginFrame twice to discard the first one
   bool usb_net = false;
-  std::unordered_map<std::string, std::string> override_shader;
-  std::unordered_set<std::string> blacklisted_extensions;
 #ifndef NDEBUG
   bool initialized_ = false;
 #endif

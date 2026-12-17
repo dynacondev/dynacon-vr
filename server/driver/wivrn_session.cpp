@@ -54,13 +54,10 @@
 #include "utils/method.h"
 #include "utils/scoped_lock.h"
 #include "utils/wivrn_trace.h"
-#include "wivrn_android_face_tracker.h"
 #include "wivrn_body_tracker.h"
 #include "wivrn_config.h"
 #include "wivrn_eye_tracker.h"
 #include "wivrn_fb_face2_tracker.h"
-#include "wivrn_generic_tracker.h"
-#include "wivrn_htc_face_tracker.h"
 #include "wivrn_ipc.h"
 #include "wivrn_packets.h"
 #include "xr/to_string.h"
@@ -191,41 +188,14 @@ wivrn::wivrn_session::wivrn_session(std::unique_ptr<wivrn_connection> connection
   }
 
   auto face = get_info().face_tracking;
-  if (face == from_headset::face_type::android || is_forced_extension("ANDROID_face_tracking"))
-    static_xdevs[static_xdev_count++] = static_roles.face = &android_face_tracker.emplace(&hmd, *this);
-  else if (face == from_headset::face_type::fb2 || is_forced_extension("FB_face_tracking2"))
+  if (face == from_headset::face_type::fb2 || is_forced_extension("FB_face_tracking2"))
     static_xdevs[static_xdev_count++] = static_roles.face = &fb_face2_tracker.emplace(&hmd, *this);
-  else if (face == wivrn::from_headset::face_type::htc || is_forced_extension("HTC_facial_tracking"))
-    static_xdevs[static_xdev_count++] = static_roles.face = &htc_face_tracker.emplace(&hmd, *this);
 
   auto body = get_info().body_tracking;
-  if (body != from_headset::body_type::none && body != from_headset::body_type::htc) {
+  if (body != from_headset::body_type::none) {
     static_xdevs[static_xdev_count++] = static_roles.body = &body_tracker.emplace(&hmd, *this, [this](xrt_device& xdev) {
       static_xdevs[static_xdev_count++] = &xdev;
     });
-  }
-  if (body == from_headset::body_type::htc) {
-    auto num_generic_trackers = get_info().num_generic_trackers;
-    generic_trackers.reserve(num_generic_trackers);
-    if (num_generic_trackers > 0) {
-      if (num_generic_trackers > from_headset::htc_body::max_tracked_poses) {
-        U_LOG_W("reported generic trackers %d larger than maximum %lu",
-                num_generic_trackers,
-                from_headset::htc_body::max_tracked_poses);
-        num_generic_trackers = from_headset::htc_body::max_tracked_poses;
-      }
-      if (num_generic_trackers + static_xdev_count > std::size(static_xdevs)) {
-        U_LOG_W("Too many generic trackers: %d, only %lu will be active",
-                num_generic_trackers,
-                std::size(static_xdevs) - static_xdev_count);
-        num_generic_trackers = std::size(static_xdevs) - static_xdev_count;
-      }
-      U_LOG_I("Creating %d generic trackers", num_generic_trackers);
-
-      for (int i = 0; i < num_generic_trackers; ++i) {
-        static_xdevs[static_xdev_count++] = &generic_trackers.emplace_back(std::to_string(i), &hmd, *this);
-      }
-    }
   }
 
 #if WIVRN_FEATURE_SOLARXR
@@ -623,48 +593,10 @@ static xrt_device_name get_name(interaction_profile profile) {
       return XRT_DEVICE_SIMPLE_CONTROLLER;
     case interaction_profile::ext_hand_interaction_ext:
       return XRT_DEVICE_EXT_HAND_INTERACTION;
-    case interaction_profile::bytedance_pico_neo3_controller:
-      return XRT_DEVICE_PICO_NEO3_CONTROLLER;
-    case interaction_profile::bytedance_pico4_controller:
-    case interaction_profile::bytedance_pico4s_controller:
-      return XRT_DEVICE_PICO4_CONTROLLER;
-    case interaction_profile::bytedance_pico_g3_controller:
-      return XRT_DEVICE_PICO_G3_CONTROLLER;
-    case interaction_profile::google_daydream_controller:
-      return XRT_DEVICE_DAYDREAM;
-    case interaction_profile::hp_mixed_reality_controller:
-    case interaction_profile::microsoft_motion_controller:
-      return XRT_DEVICE_WMR_CONTROLLER;
-    case interaction_profile::htc_vive_controller:
-      return XRT_DEVICE_VIVE_WAND;
-    case interaction_profile::htc_vive_cosmos_controller:
-      return XRT_DEVICE_VIVE_COSMOS_CONTROLLER;
-    case interaction_profile::htc_vive_focus3_controller:
-      return XRT_DEVICE_VIVE_FOCUS3_CONTROLLER;
-    case interaction_profile::htc_vive_pro:
-      return XRT_DEVICE_VIVE_PRO;
-    case interaction_profile::ml_ml2_controller:
-      return XRT_DEVICE_ML2_CONTROLLER;
     case interaction_profile::microsoft_xbox_controller:
       return XRT_DEVICE_XBOX_CONTROLLER;
-    case interaction_profile::oculus_go_controller:
-      return XRT_DEVICE_GO_CONTROLLER;
-    case interaction_profile::oculus_touch_controller:
-    case interaction_profile::meta_touch_controller_rift_cv1:
-    case interaction_profile::meta_touch_controller_quest_1_rift_s:
-    case interaction_profile::meta_touch_controller_quest_2:
-    case interaction_profile::yvr_touch_controller_yvr:
-      return XRT_DEVICE_TOUCH_CONTROLLER;
-    case interaction_profile::meta_touch_pro_controller:
-      return XRT_DEVICE_TOUCH_PRO_CONTROLLER;
     case interaction_profile::meta_touch_plus_controller:
       return XRT_DEVICE_TOUCH_PLUS_CONTROLLER;
-    case interaction_profile::samsung_odyssey_controller:
-      return XRT_DEVICE_SAMSUNG_ODYSSEY_CONTROLLER;
-    case interaction_profile::valve_index_controller:
-      return XRT_DEVICE_INDEX_CONTROLLER;
-    case interaction_profile::valve_frame_controller_valve:
-      return XRT_DEVICE_FRAME_CONTROLLER;
   }
   throw std::runtime_error("invalid interaction profile id " + std::to_string(int(profile)));
 }
@@ -747,12 +679,8 @@ void wivrn_session::operator()(const from_headset::tracking& tracking) {
     eye_tracker->update_tracking(tracking, offset);
   compositor.update_tracking(tracking);
 
-  if (android_face_tracker)
-    android_face_tracker->update_tracking(tracking, offset);
-  else if (fb_face2_tracker)
+  if (fb_face2_tracker)
     fb_face2_tracker->update_tracking(tracking, offset);
-  else if (htc_face_tracker)
-    htc_face_tracker->update_tracking(tracking, offset);
 }
 
 void wivrn_session::operator()(from_headset::override_foveation_center&& foveation_center) {
@@ -781,27 +709,6 @@ void wivrn_session::operator()(from_headset::meta_body_skeleton&& body_skeleton)
   assert(body_tracker);
 
   body_tracker->update_skeleton(body_skeleton);
-}
-void wivrn_session::operator()(from_headset::bd_body&& body_tracking) {
-  assert(body_tracker);
-
-  auto offset = offset_est.get_offset();
-  body_tracker->update_tracking(body_tracking, offset);
-}
-void wivrn_session::operator()(from_headset::htc_body&& body_tracking) {
-  auto offset = offset_est.get_offset();
-
-  for (auto [tracker, pose] : std::ranges::zip_view(generic_trackers, body_tracking.poses))
-    tracker.update_tracking(
-        body_tracking.production_timestamp,
-        body_tracking.timestamp,
-        xrt_space_relation{
-            .relation_flags = from_pose_flags(pose.flags),
-            .pose = xrt_cast(pose.pose),
-            .linear_velocity = xrt_cast(pose.linear_velocity),
-            .angular_velocity = xrt_cast(pose.angular_velocity),
-        },
-        offset);
 }
 void wivrn_session::operator()(from_headset::inputs&& inputs) {
   auto offset = get_offset();
@@ -1264,8 +1171,6 @@ std::pair<bool, std::optional<std::string>> wivrn_session::validate_headset_info
     warn |= prev_info.hand_tracking != info.hand_tracking;
     warn |= prev_info.face_tracking != info.face_tracking;
     warn |= prev_info.eye_gaze != info.eye_gaze;
-
-    warn |= prev_info.num_generic_trackers != info.num_generic_trackers;
 
     // only allow connecting from the "same" headset
     refuse |= prev_info.system_name != info.system_name;

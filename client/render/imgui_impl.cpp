@@ -773,11 +773,6 @@ void imgui_context::new_frame(XrTime display_time) {
 
   ImGui::NewFrame();
 
-#if WIVRN_SHOW_IMGUI_DEMO_WINDOW
-  if (show_demo_window)
-    ImGui::ShowDemoWindow(&show_demo_window);
-#endif
-
   image_index = swapchain.acquire();
   swapchain.wait();
 

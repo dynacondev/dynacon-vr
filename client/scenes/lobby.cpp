@@ -1500,17 +1500,8 @@ scene::meta& scenes::lobby::get_meta_scene() {
       .bindings = {
           suggested_binding{
               {
-                  "/interaction_profiles/oculus/touch_controller",
-                  "/interaction_profiles/facebook/touch_controller_pro",
-                  "/interaction_profiles/meta/touch_pro_controller",
                   "/interaction_profiles/meta/touch_controller_plus",
                   "/interaction_profiles/meta/touch_plus_controller",
-                  "/interaction_profiles/bytedance/pico_neo3_controller",
-                  "/interaction_profiles/bytedance/pico4_controller",
-                  "/interaction_profiles/bytedance/pico4s_controller",
-                  "/interaction_profiles/yvr/touch_controller_yvr",
-                  "/interaction_profiles/htc/vive_focus3_controller",
-                  "/interaction_profiles/valve/frame_controller_valve",
               },
               {
                   {"left_aim", "/user/hand/left/input/aim/pose"},
@@ -1550,9 +1541,9 @@ scene::meta& scenes::lobby::get_meta_scene() {
               },
               {
                   {"left_aim", "/user/hand/left/input/aim/pose"},
-                  {"left_trigger", "/user/hand/left/input/aim_activate_ext"},
+                  {"left_trigger", "/user/hand/left/input/aim_activate_ext/value"},
                   {"right_aim", "/user/hand/right/input/aim/pose"},
-                  {"right_trigger", "/user/hand/right/input/aim_activate_ext"},
+                  {"right_trigger", "/user/hand/right/input/aim_activate_ext/value"},
               },
           },
       }};

@@ -25,7 +25,7 @@
 #include <magic_enum.hpp>
 #include <vulkan/vulkan_to_string.hpp>
 
-#include "wivrn_shaders.h"
+#include "dynacon_vr_shaders.h"
 
 template <typename T, typename F>
 std::vector<T*> enumerate(F&& f, SpvReflectShaderModule& reflected_shader_module) {

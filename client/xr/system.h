@@ -21,9 +21,16 @@
 
 #ifdef XR_USE_PLATFORM_ANDROID
 #include <android_native_app_glue.h>
+
+#include <jni.h>
 #endif
 
 #include <openxr/openxr.h>
+// NB: vulkan.h must come before openxr_platform.h (OpenXR requirement:
+// the Vulkan graphics-binding structs use Vk* types). The old order
+// happened to work with the NDK-bundled headers; the hermetic 1.4.328
+// headers do not tolerate it, so keep this order.
+#include <vulkan/vulkan.hpp>
 #include <openxr/openxr_platform.h>
 
 #include <optional>
@@ -43,16 +50,11 @@ enum class body_tracker_type {
   none,
   fb,
   meta,
-  htc,
-  pico,
 };
 
 enum class face_tracker_type {
   none,
-  android,
   fb,
-  htc,
-  pico,
 };
 
 class system {
@@ -86,12 +88,9 @@ class system {
   XrSystemHandTrackingPropertiesEXT hand_tracking_properties() const;
   XrSystemEyeGazeInteractionPropertiesEXT eye_gaze_interaction_properties() const;
   XrSystemUserPresencePropertiesEXT user_presence_properties() const;
-  XrSystemFaceTrackingPropertiesANDROID android_face_tracking_properties() const;
   XrSystemFaceTrackingProperties2FB fb_face_tracking2_properties() const;
-  XrSystemFacialTrackingPropertiesHTC htc_face_tracking_properties() const;
   XrSystemBodyTrackingPropertiesFB fb_body_tracking_properties() const;
   XrSystemPropertiesBodyTrackingFullBodyMETA meta_body_tracking_properties() const;
-  XrSystemBodyTrackingPropertiesBD bd_body_tracking_properties() const;
   XrSystemBoundaryVisibilityPropertiesMETA boundary_visibility_properties() const;
 
   bool hand_tracking_supported() const;

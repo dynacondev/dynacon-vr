@@ -44,6 +44,36 @@ postinstall = """
 #* cannot run NDK r29 at all, so provisioning is skipped there — see below).
 set -e
 
+ROOT="$(git rev-parse --show-toplevel 2>/dev/null || pwd)"
+
+# Stable workspace path for the rsvg-convert asset tool (mise/conda-provisioned,
+# version-pinned in [tools] above). The binary is relocatable
+# (@loader_path/../lib) and runs with no conda env active, so symlinking the
+# binary + its whole lib/ dir preserves the layout Bazel's sandbox needs.
+# Superset on purpose: the closure differs per OS (.dylib/.so); enumerating it
+# here would rot. Runs on every host (unlike the NDK parts below).
+if command -v mise >/dev/null 2>&1; then
+  RSVG_PREFIX="$(mise where conda:librsvg)"
+else
+  RSVG_SHIM="$(command -v rsvg-convert)"
+  RSVG_PREFIX="$(dirname "$(dirname "$RSVG_SHIM")")"
+fi
+# Fail loud, not silent: the binary must exist (a dangling prefix would
+# otherwise corrupt the tree quietly), and it must be the pinned version
+# from [tools] above — re-pointing would change PNG bytes everywhere.
+[ -x "$RSVG_PREFIX/bin/rsvg-convert" ] || { echo "rsvg-convert not found under $RSVG_PREFIX" >&2; exit 1; }
+case "$RSVG_PREFIX" in
+  *conda-librsvg/2.62.4) ;;
+  *) echo "rsvg-convert prefix $RSVG_PREFIX does not match the pinned conda:librsvg 2.62.4" >&2; exit 1 ;;
+esac
+mkdir -p "$ROOT/third_party/host-tools/lib"
+ln -sfn "$RSVG_PREFIX/bin/rsvg-convert" "$ROOT/third_party/host-tools/rsvg-convert"
+for f in "$RSVG_PREFIX"/lib/*; do
+  # Skip subdirs (pkgconfig, cmake, ...): only linkable libraries matter.
+  [ -f "$f" ] || continue
+  ln -sfn "$f" "$ROOT/third_party/host-tools/lib/$(basename "$f")"
+done
+
 if [ "$(uname -s)" = "Linux" ] && [ "$(uname -m)" = "aarch64" ]; then
   echo "--> linux-aarch64: NDK r29 ships no arm64 host toolchain; skipping Android SDK provisioning (host-only builds are unaffected)."
   exit 0
@@ -58,7 +88,6 @@ android sdk install \
 # Stable workspace path for Bazel's NDK/SDK repository rules (they need a
 # literal path; ANDROID_HOME is plugin-managed and version-dependent).
 # $WORKSPACE_ROOT/third_party/android-sdk -> $ANDROID_HOME
-ROOT="$(git rev-parse --show-toplevel 2>/dev/null || pwd)"
 ln -sfn "$ANDROID_HOME" "$ROOT/third_party/android-sdk"
 # Stable path for the NDK static C++ runtime (the toolchain does not link it
 # into executables; host prebuilt dir differs per machine: linux-x86_64 vs
@@ -69,4 +98,13 @@ mkdir -p "$ROOT/third_party/ndk-cxx-runtime"
 ln -sfn "$SYSROOT_LIB/libc++_static.a" "$SYSROOT_LIB/libc++abi.a" "$ROOT/third_party/ndk-cxx-runtime/"
 # System stubs live in the per-API subdir (matches the extension's api_level).
 ln -sfn "$SYSROOT_LIB/29/libandroid.so" "$SYSROOT_LIB/29/liblog.so" "$ROOT/third_party/ndk-cxx-runtime/"
+# ASan runtime + NDK wrap script for --define=android_asan=1 APK builds (the
+# runtime name is arch-specific; the wrap script must be named wrap.sh in the
+# APK's lib/<abi>/ dir).
+ASAN_RUNTIME="$(ls "$ANDROID_HOME/ndk/$ANDROID_NDK_VERSION/toolchains/llvm/prebuilt/$HOST_TAG"/lib/clang/*/lib/linux/libclang_rt.asan-aarch64-android.so 2>/dev/null | head -n 1)"
+[ -f "$ASAN_RUNTIME" ] || { echo "ASan runtime libclang_rt.asan-aarch64-android.so not found under NDK" >&2; exit 1; }
+ln -sfn "$ASAN_RUNTIME" "$ROOT/third_party/ndk-cxx-runtime/"
+WRAP_SH="$ANDROID_HOME/ndk/$ANDROID_NDK_VERSION/wrap.sh/asan.sh"
+[ -f "$WRAP_SH" ] || { echo "NDK wrap.sh/asan.sh not found at $WRAP_SH" >&2; exit 1; }
+ln -sfn "$WRAP_SH" "$ROOT/third_party/ndk-cxx-runtime/wrap.sh"
 """

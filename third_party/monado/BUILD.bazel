@@ -1,5 +1,6 @@
 load("@rules_cc//cc:defs.bzl", "cc_library")
 load("@rules_foreign_cc//foreign_cc:defs.bzl", "cmake")
+load("//third_party:cmake_build_type.bzl", "with_cmake_build_type")
 
 cmake(
     name = "monado_build",
@@ -8,10 +9,9 @@ cmake(
         "//third_party/vulkan_loader:loader_lib",
         "@vulkan_headers//:src",
     ],
-    cache_entries = {
+    cache_entries = with_cmake_build_type({
         "BUILD_DOC": "OFF",
         "BUILD_TESTING": "OFF",
-        "CMAKE_BUILD_TYPE": "Release",
         # C++23 like old-build's global standard: the lighthouse driver uses
         # C++20 <semaphore> (binary_semaphore); the toolchain default (17)
         # rejects it. (Old-build sets 23 globally; wivrn-server alone drops
@@ -80,7 +80,7 @@ cmake(
         "XRT_HAVE_SYSTEM_CJSON": "OFF",
         "XRT_HAVE_SYSTEMD": "OFF",
         "XRT_INSTALL_SYSTEMD_UNIT_FILES": "OFF",
-    },
+    }),
     install = False,
     lib_source = "@monado_src//:src",
     out_static_libs = [

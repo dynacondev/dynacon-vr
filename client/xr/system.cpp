@@ -151,46 +151,12 @@ XrSystemUserPresencePropertiesEXT xr::system::user_presence_properties() const {
   return presence_prop;
 }
 
-XrSystemFaceTrackingPropertiesANDROID xr::system::android_face_tracking_properties() const {
-  if (!id)
-    throw std::invalid_argument("this");
-
-  XrSystemFaceTrackingPropertiesANDROID face_tracking_prop{
-      .type = XR_TYPE_SYSTEM_FACE_TRACKING_PROPERTIES_ANDROID,
-  };
-
-  XrSystemProperties prop{
-      .type = XR_TYPE_SYSTEM_PROPERTIES,
-      .next = &face_tracking_prop,
-  };
-  CHECK_XR(xrGetSystemProperties(*inst, id, &prop));
-
-  return face_tracking_prop;
-}
-
 XrSystemFaceTrackingProperties2FB xr::system::fb_face_tracking2_properties() const {
   if (!id)
     throw std::invalid_argument("this");
 
   XrSystemFaceTrackingProperties2FB face_tracking_prop{
       .type = XR_TYPE_SYSTEM_FACE_TRACKING_PROPERTIES2_FB,
-  };
-
-  XrSystemProperties prop{
-      .type = XR_TYPE_SYSTEM_PROPERTIES,
-      .next = &face_tracking_prop,
-  };
-  CHECK_XR(xrGetSystemProperties(*inst, id, &prop));
-
-  return face_tracking_prop;
-}
-
-XrSystemFacialTrackingPropertiesHTC xr::system::htc_face_tracking_properties() const {
-  if (!id)
-    throw std::invalid_argument("this");
-
-  XrSystemFacialTrackingPropertiesHTC face_tracking_prop{
-      .type = XR_TYPE_SYSTEM_FACIAL_TRACKING_PROPERTIES_HTC,
   };
 
   XrSystemProperties prop{
@@ -235,23 +201,6 @@ XrSystemPropertiesBodyTrackingFullBodyMETA xr::system::meta_body_tracking_proper
   return body_tracking_prop;
 }
 
-XrSystemBodyTrackingPropertiesBD xr::system::bd_body_tracking_properties() const {
-  if (!id)
-    throw std::invalid_argument("this");
-
-  XrSystemBodyTrackingPropertiesBD body_tracking_prop{
-      .type = XR_TYPE_SYSTEM_BODY_TRACKING_PROPERTIES_BD,
-  };
-
-  XrSystemProperties prop{
-      .type = XR_TYPE_SYSTEM_PROPERTIES,
-      .next = &body_tracking_prop,
-  };
-  CHECK_XR(xrGetSystemProperties(*inst, id, &prop));
-
-  return body_tracking_prop;
-}
-
 XrSystemBoundaryVisibilityPropertiesMETA xr::system::boundary_visibility_properties() const {
   if (!id)
     throw std::invalid_argument("this");
@@ -271,9 +220,6 @@ XrSystemBoundaryVisibilityPropertiesMETA xr::system::boundary_visibility_propert
 
 xr::passthrough_type xr::system::passthrough_supported() const {
   if (utils::contains(environment_blend_modes(XR_VIEW_CONFIGURATION_TYPE_PRIMARY_STEREO), XR_ENVIRONMENT_BLEND_MODE_ALPHA_BLEND))
-    return passthrough_type::color;
-
-  if (inst->has_extension(XR_HTC_PASSTHROUGH_EXTENSION_NAME))
     return passthrough_type::color;
 
   if (inst->has_extension(XR_FB_PASSTHROUGH_EXTENSION_NAME)) {

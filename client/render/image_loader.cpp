@@ -43,7 +43,12 @@
 #define STBI_NEON
 #endif
 
+// stb headers are not -Wimplicit-fallthrough-clean (upstream style); quell
+// it locally so the warning stays on for our own code.
+#pragma GCC diagnostic push
+#pragma GCC diagnostic ignored "-Wimplicit-fallthrough"
 #include "stb_image.h"
+#pragma GCC diagnostic pop
 
 using stbi_ptr = std::unique_ptr<void, decltype([](void* pixels) { stbi_image_free(pixels); })>;
 

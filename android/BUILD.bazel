@@ -1,0 +1,9 @@
+package(default_visibility = ["//visibility:public"])
+
+# Android manifest template + static resources, consumed by //client/apk.
+exports_files(["AndroidManifest.xml"])
+
+filegroup(
+    name = "resources",
+    srcs = glob(["resources/**"]),
+)

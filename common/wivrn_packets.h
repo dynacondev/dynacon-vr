@@ -185,30 +185,8 @@ enum class interaction_profile : uint8_t {
   none,
   khr_simple_controller,
   ext_hand_interaction_ext,
-  bytedance_pico_neo3_controller,
-  bytedance_pico4_controller,
-  bytedance_pico4s_controller,
-  bytedance_pico_g3_controller,
-  google_daydream_controller,
-  hp_mixed_reality_controller,
-  htc_vive_controller,
-  htc_vive_cosmos_controller,
-  htc_vive_focus3_controller,
-  htc_vive_pro,
-  ml_ml2_controller,
-  microsoft_motion_controller,
   microsoft_xbox_controller,
-  oculus_go_controller,
-  oculus_touch_controller,
-  meta_touch_pro_controller,
   meta_touch_plus_controller,
-  meta_touch_controller_rift_cv1,
-  meta_touch_controller_quest_1_rift_s,
-  meta_touch_controller_quest_2,
-  yvr_touch_controller_yvr,
-  samsung_odyssey_controller,
-  valve_index_controller,
-  valve_frame_controller_valve,
 };
 
 enum video_codec {
@@ -272,17 +250,13 @@ struct visibility_mask_changed {
 
 enum class face_type : uint8_t {
   none,
-  android,
   fb2,
-  htc,
 };
 
 enum class body_type : uint8_t {
   none,
   fb,
   meta,
-  bd,
-  htc,
 };
 
 enum class body_part_mask : uint32_t {
@@ -335,8 +309,6 @@ struct headset_info_packet {
   bool passthrough;
   face_type face_tracking;
   body_type body_tracking;
-  // htc body only
-  uint32_t num_generic_trackers;
   std::vector<video_codec_capability> supported_codecs;  // from preferred to least preferred
   std::optional<uint8_t> bit_depth;                      // explicit preference
   std::string system_name;
@@ -404,15 +376,6 @@ struct tracking {
   std::array<view, 2> views;
   std::vector<pose> device_poses;
 
-  struct android_face {
-    std::array<float, XR_FACE_PARAMETER_COUNT_ANDROID> parameters;
-    std::array<float, XR_FACE_REGION_CONFIDENCE_COUNT_ANDROID> confidences;
-    XrFaceTrackingStateANDROID state;
-    XrTime sample_time;
-    bool is_calibrated;
-    bool is_valid;
-  };
-
   struct fb_face2 {
     XrTime time;
     std::array<float, XR_FACE_EXPRESSION2_COUNT_FB> weights;
@@ -421,16 +384,7 @@ struct tracking {
     bool is_eye_following_blendshapes_valid;
   };
 
-  struct htc_face {
-    XrTime eye_sample_time;
-    XrTime lip_sample_time;
-    std::array<float, XR_FACIAL_EXPRESSION_EYE_COUNT_HTC> eye;
-    std::array<float, XR_FACIAL_EXPRESSION_LIP_COUNT_HTC> lip;
-    bool eye_active;
-    bool lip_active;
-  };
-
-  std::variant<std::monostate, android_face, fb_face2, htc_face> face;
+  std::variant<std::monostate, fb_face2> face;
 };
 
 struct derived_pose {
@@ -501,33 +455,6 @@ struct meta_body_skeleton {
     std::array<XrBodySkeletonJointFB, XR_FULL_BODY_JOINT_COUNT_META> joints;
   };
   std::variant<fb_skeleton, meta_skeleton> skeleton;
-};
-
-struct bd_body {
-  struct pose {
-    XrVector3f position;
-    packed_quaternion orientation;
-    uint8_t flags;
-  };
-
-  bool all_tracked;
-  XrTime production_timestamp;
-  XrTime timestamp;
-  std::array<pose, XR_BODY_JOINT_COUNT_BD> joints;
-};
-
-struct htc_body {
-  static constexpr size_t max_tracked_poses = 16;
-  struct pose {
-    XrPosef pose;
-    XrVector3f linear_velocity;
-    XrVector3f angular_velocity;
-    uint8_t flags;
-  };
-
-  XrTime production_timestamp;
-  XrTime timestamp;
-  std::array<pose, max_tracked_poses> poses;
 };
 
 struct inputs {
@@ -663,8 +590,6 @@ using packets = std::variant<
     hand_tracking,
     meta_body,
     meta_body_skeleton,
-    bd_body,
-    htc_body,
     inputs,
     timesync_response,
     battery,

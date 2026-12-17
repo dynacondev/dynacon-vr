@@ -18,10 +18,7 @@
 
 #include "scene_loader.h"
 
-#include <simdjson/dom.h>
-#include <simdjson/dom/element.h>
-#include <simdjson/dom/object.h>
-#include <simdjson/error.h>
+#include <simdjson.h>
 #include <spdlog/spdlog.h>
 
 #include <algorithm>
@@ -238,7 +235,12 @@ std::vector<glm::dvec4> read_vertex_attribute(const fastgltf::Asset& asset, cons
 		case fastgltf::ComponentType::UnsignedInt:   return read_vertex_attribute_aux<uint32_t>(asset, accessor);
 		case fastgltf::ComponentType::Float:         return read_vertex_attribute_aux<float>(asset, accessor);
     // clang-format on
-    case fastgltf::ComponentType::Double:  // TODO
+    // TODO: HalfFloat/Int64/UnsignedInt64 are new in fastgltf 1.0 (like
+    // Double above, this debug-mesh path does not support them).
+    case fastgltf::ComponentType::Double:
+    case fastgltf::ComponentType::HalfFloat:
+    case fastgltf::ComponentType::Int64:
+    case fastgltf::ComponentType::UnsignedInt64:
       abort();
       break;
 
@@ -388,7 +390,8 @@ std::pair<size_t, std::vector<std::vector<std::byte>>> create_vertex_buffers(
     const vk::VertexInputBindingDescription& binding = *binding_iter;
     std::vector<std::byte>& buffer = buffers.at(binding.binding);
 
-    const fastgltf::Attribute* gltf_attribute = primitive.findAttribute(name);
+    // fastgltf 1.0: findAttribute returns an iterator, not a pointer.
+    auto gltf_attribute = primitive.findAttribute(name);
     if (gltf_attribute == primitive.attributes.cend()) {
       // Also check if it's an array of size 1
       gltf_attribute = primitive.findAttribute(name + "_0");
@@ -480,7 +483,6 @@ fastgltf::Asset load_gltf_asset(fastgltf::GltfDataBuffer& buffer, const std::fil
       fastgltf::Extensions::KHR_texture_transform);
 
   auto gltf_options =
-      fastgltf::Options::DontRequireValidAssetMember |
       fastgltf::Options::AllowDouble |
       fastgltf::Options::DecomposeNodeMatrices;
 
@@ -546,7 +548,7 @@ class loader_context {
   }
 
   fastgltf::span<const std::byte> load(const fastgltf::sources::URI& uri) {
-    return load(uri.uri);
+    return load(*uri.uri);
   }
 
   template <typename T, std::size_t Extent>
@@ -580,7 +582,7 @@ class loader_context {
                             return {subspan(buffer2.bytes, view.byteOffset, view.byteLength), buffer_view.mimeType};
                           },
                           [&](const fastgltf::sources::URI& uri) -> return_type {
-                            if (!uri.uri.isLocalPath())
+                            if (!uri.uri->isLocalPath())
                               throw std::runtime_error("Non local paths are not supported");  // TODO ?
 
                             fastgltf::span<const std::byte> data = load(uri);
@@ -758,9 +760,6 @@ class loader_context {
       if (auto it = extras.find({fastgltf::Category::Materials, material_id, "fragment_shader"}); it != extras.end())
         material.fragment_shader = it->second;
 
-      if (auto it = application::get_hmd_traits().override_shader.find(material.fragment_shader); it != application::get_hmd_traits().override_shader.end())
-        material.fragment_shader = it->second;
-
       renderer::material::gpu_data& material_data = material.staging;
 
       material_data.base_color_factor = convert(gltf_material.pbrData.baseColorFactor);
@@ -836,9 +835,6 @@ class loader_context {
           primitive_ref.vertex_shader = "lit.vert";
         else
           primitive_ref.vertex_shader = "lit_skinned.vert";
-
-        if (auto it = application::get_hmd_traits().override_shader.find(primitive_ref.vertex_shader); it != application::get_hmd_traits().override_shader.end())
-          primitive_ref.vertex_shader = it->second;
 
         // For attributes types, see https://registry.khronos.org/glTF/specs/2.0/glTF-2.0.html#meshes-overview (§ 3.7.2.1)
         auto shader = shader_loader{device}(primitive_ref.vertex_shader);

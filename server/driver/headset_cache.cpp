@@ -108,7 +108,6 @@ void save_headset_cache(const from_headset::headset_info_packet& info) {
         {"passthrough", info.passthrough},
         {"face_tracking", enum_to_string(info.face_tracking, "face_tracking")},
         {"body_tracking", enum_to_string(info.body_tracking, "body_tracking")},
-        {"num_generic_trackers", info.num_generic_trackers},
         {"system_name", info.system_name},
     };
 
@@ -199,7 +198,6 @@ std::optional<from_headset::headset_info_packet> load_headset_cache() {
     info.passthrough = json.at("passthrough");
     info.face_tracking = enum_from_string<from_headset::face_type>(json.at("face_tracking"), "face_tracking");
     info.body_tracking = enum_from_string<from_headset::body_type>(json.at("body_tracking"), "body_tracking");
-    info.num_generic_trackers = json.at("num_generic_trackers");
 
     for (const auto& item : json.at("supported_codecs")) {
       info.supported_codecs.push_back({

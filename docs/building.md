@@ -121,7 +121,6 @@ Outputs will be in `build/outputs/apk/release/WiVRn-release.apk`
 
 Before using adb you must enable usb debugging on your device:
 
-* Pico - <https://developer.picoxr.com/document/unity-openxr/set-up-the-development-environment/> (see first step)
 * Quest - <https://developer.oculus.com/documentation/unity/unity-env-device-setup/#headset-setup> (see "Set Up Meta Headset" and "Test an App on Headset" until step 4)
 
 Also add your device in udev rules: <https://wiki.archlinux.org/title/Android_Debug_Bridge#Adding_udev_rules>

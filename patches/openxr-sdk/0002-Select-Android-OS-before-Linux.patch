@@ -1,0 +1,58 @@
+--- a/src/CMakeLists.txt	2026-12-17 13:32:54
++++ b/src/CMakeLists.txt	2026-12-17 13:32:54
+@@ -213,13 +213,15 @@
+ )
+ 
+ # Several files use these compile time OS switches
+-if(WIN32)
++# NOTE (DynaconVR): rules_foreign_cc's NDK crosstool sets CMAKE_SYSTEM_NAME=Linux
++# together with ANDROID=YES, so check ANDROID before the Linux/APPLE branches.
++if(ANDROID)
++    add_definitions(-DXR_OS_ANDROID)
++elseif(WIN32)
+     add_definitions(-DXR_OS_WINDOWS)
+     add_definitions(-DNOMINMAX)
+ elseif(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+     add_definitions(-DXR_OS_LINUX)
+-elseif(ANDROID)
+-    add_definitions(-DXR_OS_ANDROID)
+ elseif(APPLE)
+     add_definitions(-DXR_OS_APPLE)
+ endif()
+@@ -292,7 +294,13 @@
+ endif()
+ 
+ # Several files use these compile time platform switches
+-if(WIN32)
++if(ANDROID)
++    add_definitions(-DXR_USE_PLATFORM_ANDROID)
++    set(OPENXR_ANDROID_VERSION_SUFFIX
++        ""
++        CACHE STRING "Suffix for generated Android artifacts."
++    )
++elseif(WIN32)
+     add_definitions(-DXR_USE_PLATFORM_WIN32)
+ elseif(APPLE)
+     if(CMAKE_SYSTEM_NAME STREQUAL "Darwin")
+@@ -302,12 +310,6 @@
+             add_definitions(-DXR_USE_PLATFORM_MACOS)
+         endif()
+     endif()
+-elseif(ANDROID)
+-    add_definitions(-DXR_USE_PLATFORM_ANDROID)
+-    set(OPENXR_ANDROID_VERSION_SUFFIX
+-        ""
+-        CACHE STRING "Suffix for generated Android artifacts."
+-    )
+ elseif(PRESENTATION_BACKEND MATCHES "xlib")
+     add_definitions(-DXR_USE_PLATFORM_XLIB)
+ elseif(PRESENTATION_BACKEND MATCHES "xcb")
+@@ -601,7 +603,7 @@
+             set(CMAKE_C_FLAGS "${CMAKE_C_FLAGS} ${FLAG}")
+         endif()
+     endforeach()
+-    if(APPLE)
++    if(APPLE AND NOT ANDROID)
+         set(CMAKE_SHARED_LINKER_FLAGS
+             "${CMAKE_SHARED_LINKER_FLAGS} -Wl,-undefined,error"
+         )

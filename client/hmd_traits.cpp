@@ -33,11 +33,9 @@
 #include <optional>
 #include <string>
 #include <type_traits>
-#include <unordered_map>
 
 #include "utils/overloaded.h"
 #include "utils/strings.h"
-#include "xr/to_string.h"
 
 #ifdef __ANDROID__
 #include <sys/system_properties.h>
@@ -107,37 +105,6 @@ std::optional<bool> env(std::string_view name) {
   return std::nullopt;
 }
 
-template <>
-std::optional<std::unordered_map<std::string, std::string>> env(std::string_view name) {
-  const auto values = env<std::string>(name);
-  if (not values)
-    return std::nullopt;
-
-  std::unordered_map<std::string, std::string> map;
-  for (auto value : utils::split(*values, ",")) {
-    if (auto pos = value.find('='); pos != std::string::npos)
-      map.insert(std::make_pair(value.substr(0, pos), value.substr(pos + 1)));
-  }
-
-  return map;
-}
-
-template <>
-std::optional<std::unordered_set<std::string>> env(std::string_view name) {
-  const auto values = env<std::string>(name);
-  if (not values)
-    return std::nullopt;
-
-#if defined(__cpp_lib_containers_ranges) && __cpp_lib_containers_ranges >= 202202L
-  return std::unordered_set<std::string>{std::from_range, utils::split(*values, ",")};
-#else
-  std::optional<std::unordered_set<std::string>> res{std::in_place};
-  for (auto& val : utils::split(*values))
-    res->insert(std::move(val));
-  return res;
-#endif
-}
-
 void hmd_traits::init() {
 #ifndef NDEBUG
   assert(not initialized_);
@@ -154,8 +121,11 @@ void hmd_traits::init() {
   spdlog::info("    ro.product.model = \"{}\":", model.value_or("<unset>"));
 
   permissions[feature::microphone] = "android.permission.RECORD_AUDIO";
+  permissions[feature::hand_tracking] = "android.permission.HAND_TRACKING";
+  permissions[feature::eye_gaze] = "android.permission.EYE_TRACKING_FINE";
 
-  if (manufacturer == "Oculus") {
+  if (manufacturer == "Oculus" and (device == "eureka" or device == "panther")) {
+    permissions[feature::hand_tracking] = "com.oculus.permission.HAND_TRACKING";
     permissions[feature::eye_gaze] = "com.oculus.permission.EYE_TRACKING";
     permissions[feature::face_tracking] = "com.oculus.permission.FACE_TRACKING";
 
@@ -166,20 +136,9 @@ void hmd_traits::init() {
     // Quest breaks spec and does not support grip_surface for ext/hand_interaction_ext
     hand_interaction_grip_surface = false;
 
-    if (device == "monterey")  // Quest 1
+    if (device == "eureka")  // Quest 3
     {
-      panel_width_override = 1440;
-      controller_profile = "oculus-touch-v2";
-      vk_debug_ext_allowed = false;    // Quest 1 lies, the extension won't load
-    } else if (device == "hollywood")  // Quest 2
-    {
-      panel_width_override = 1832;
-      controller_profile = "oculus-touch-v3";
-    } else if (device == "seacliff") {
-      panel_width_override = 1800;  // Quest pro
-      controller_profile = "meta-quest-touch-pro";
-    } else if (device == "eureka") {
-      panel_width_override = 2064;  // Quest 3
+      panel_width_override = 2064;
       controller_profile = "meta-quest-touch-plus";
       usb_net = true;
     } else if (device == "panther")  // Quest 3S
@@ -197,97 +156,6 @@ void hmd_traits::init() {
       } catch (...) {
         spdlog::warn("Failed to parse Horizon OS version {}", *v);
       }
-    }
-  }
-
-  else if (model == "Lynx-R1") {
-    needs_srgb_conversion = false;
-  }
-
-  else if (manufacturer == "Play For Dream" and model == "PFDM MR") {
-    controller_profile = "yvr-touch-v2";
-  }
-
-  else if (manufacturer == "Pico") {
-    permissions[feature::eye_gaze] = "com.picovr.permission.EYE_TRACKING";
-    permissions[feature::face_tracking] = "com.picovr.permission.FACE_TRACKING";
-    view_locate = false;
-    discard_frame = false;
-    const auto pico_model = get_property("pxr.vendorhw.product.model");
-    spdlog::info("    pxr.vendorhw.product.model = \"{}\":", pico_model.value_or("<unset>"));
-
-    if (pico_model == "Pico Neo 3") {
-      panel_width_override = 1832;
-      controller_profile = "pico-neo3";
-    }
-
-    else if (pico_model and pico_model->starts_with("PICO 4")) {
-      panel_width_override = 2160;
-      if (pico_model == "PICO 4 Ultra")
-        controller_profile = "pico-4u";
-      else
-        controller_profile = "pico-4";
-
-      if (pico_model == "PICO 4 Pro" or pico_model == "PICO 4 Enterprise")
-        pico_face_tracker = true;
-    }
-  }
-  if (manufacturer == "HTC") {
-    // Accepts OpenXR 1.1 but doesn't actually implement it
-    max_openxr_api_version = XR_API_VERSION_1_0;
-
-    // The runtime auto-switches /user/hand/* between the controller profile and
-    // ext/hand_interaction_ext based on its own hand-vs-controller heuristic, which
-    // flips repeatedly while a controller is actively held, dropping controller button
-    // input whenever hand interaction is briefly active. The runtime can only switch to
-    // a profile the app suggested bindings for, so withhold the extension entirely.
-    blacklisted_extensions.insert(XR_EXT_HAND_INTERACTION_EXTENSION_NAME);
-
-    // Doesn't handle additive blend, so needs specific ray model
-    // Fixed in XR elite firmware version 2.0
-    bool need_htc_ray = true;
-    const auto version = get_property("ro.product.version");
-    if (version) {
-      auto digits = utils::split(*version, ".");
-      if (not digits.empty()) {
-        try {
-          auto major = std::stoi(digits[0]);
-          if (major >= 2 and model == "VIVE XR Series")
-            need_htc_ray = false;
-        } catch (...) {
-        }
-      }
-    }
-    if (need_htc_ray)
-      override_shader = {
-          {"ray.frag", "ray_htc.frag"},
-          {"ray_skinned.vert", "ray_skinned_htc.vert"},
-          {"ray.vert", "ray_htc.vert"},
-      };
-
-    controller_profile = "htc-vive-focus-3";
-
-    if (model == "VIVE Focus 3") {
-      panel_width_override = 2448;
-
-      // Reports VK_EXT_debug_utils but does not expose vkSetDebugUtilsObjectNameEXT
-      vk_debug_ext_allowed = false;
-    }
-
-    if (model == "VIVE Focus Vision")
-      panel_width_override = 2448;
-
-    if (model == "VIVE XR Series")
-      panel_width_override = 1920;
-  }
-  if (manufacturer == "samsung") {
-    if (model == "SM-I610")  // Galaxy XR
-    {
-      panel_width_override = 3552;
-      controller_profile = "samsung-galaxyxr";
-      permissions[feature::hand_tracking] = "android.permission.HAND_TRACKING";
-      permissions[feature::eye_gaze] = "android.permission.EYE_TRACKING_FINE";
-      permissions[feature::face_tracking] = "android.permission.FACE_TRACKING";
     }
   }
 #else  // not android
@@ -333,49 +201,6 @@ void hmd_traits::init() {
               field = *val;
             } else {
               spdlog::info("\t{}: {}", name, field);
-            }
-          },
-          [](std::string_view name, XrVersion& field) {
-            if (auto val = env<std::string>(name)) {
-              XrVersion v;
-              if (val == "1.1")
-                v = XR_API_VERSION_1_1;
-              else if (val == "1.0")
-                v = XR_API_VERSION_1_0;
-              else {
-                spdlog::warn("XrVersion {} not recognized", *val);
-                v = field;
-              }
-              spdlog::info("\t{} override: {} -> {}", name, xr::to_string(field), xr::to_string(v));
-              field = v;
-            } else {
-              spdlog::info("\t{}: {}", name, xr::to_string(field));
-            }
-          },
-          [](std::string_view name, std::unordered_map<std::string, std::string>& field) {
-            if (auto val = env<std::unordered_map<std::string, std::string>>(name)) {
-              for (const auto& [original, overridden] : *val)
-                field.insert_or_assign(original, overridden);
-            }
-            std::erase_if(field, [](const std::pair<std::string, std::string>& kv) { return kv.second == ""; });
-
-            for (const auto& [original, overridden] : field) {
-              spdlog::info("\t{}: {} -> {}", name, original, overridden);
-            }
-          },
-
-          [](std::string_view name, std::unordered_set<std::string>& field) {
-            if (auto val = env<std::unordered_set<std::string>>(name)) {
-              for (const auto& i : *val) {
-                if (i.starts_with("-"))
-                  field.erase(i.substr(1));
-                else
-                  field.insert(i);
-              }
-            }
-
-            for (const auto& i : field) {
-              spdlog::info("\t{}: {}", name, i);
             }
           },
           [](std::string_view, hmd_permissions) {},
@@ -439,22 +264,7 @@ std::pair<glm::vec3, glm::quat> hmd_traits::controller_offset(xr::spaces space) 
 
   std::string_view profile = controller_profile;
 
-  if (profile == "oculus-touch-v2")
-    switch (space) {
-      case xr::spaces::grip_left:
-      case xr::spaces::grip_right:
-        return {{0, -0.006, -0.025}, glm::angleAxis(glm::radians(-15.f), glm::vec3{1, 0, 0})};
-
-      case xr::spaces::aim_left:
-        return {{-0.010, 0, 0.02}, {1, 0, 0, 0}};
-
-      case xr::spaces::aim_right:
-        return {{0.010, 0, 0.02}, {1, 0, 0, 0}};
-
-      default:
-        break;
-    }
-  else if (profile == "meta-quest-touch-plus") {
+  if (profile == "meta-quest-touch-plus") {
     switch (space) {
       case xr::spaces::grip_left:
       case xr::spaces::grip_right:
@@ -465,107 +275,6 @@ std::pair<glm::vec3, glm::quat> hmd_traits::controller_offset(xr::spaces space) 
 
       case xr::spaces::aim_right:
         return {{0.010, 0, 0.02}, {1, 0, 0, 0}};
-
-      default:
-        break;
-    }
-  } else if (profile == "meta-quest-touch-pro") {
-    switch (space) {
-      case xr::spaces::grip_left:
-      case xr::spaces::grip_right:
-        return {{0, 0, 0}, glm::angleAxis(glm::radians(-20.f), glm::vec3{1, 0, 0})};
-
-      case xr::spaces::aim_left:
-        return {{0, 0, 0}, {1, 0, 0, 0}};
-
-      case xr::spaces::aim_right:
-        return {{0, 0, 0}, {1, 0, 0, 0}};
-
-      default:
-        break;
-    }
-  } else if (profile == "oculus-touch-v3") {
-    switch (space) {
-      case xr::spaces::grip_left:
-      case xr::spaces::grip_right:
-        return {{0, -0.003, -0.047}, glm::angleAxis(glm::radians(-20.f), glm::vec3{1, 0, 0})};
-
-      case xr::spaces::aim_left:
-        return {{-0.006, 0, 0.015}, {1, 0, 0, 0}};
-
-      case xr::spaces::aim_right:
-        return {{0.006, 0, 0.015}, {1, 0, 0, 0}};
-
-      default:
-        break;
-    }
-  } else if (profile == "pico-neo3") {
-    switch (space) {
-      case xr::spaces::grip_left:
-      case xr::spaces::grip_right:
-        return {{0, -0.016, -0.05}, glm::angleAxis(glm::radians(-15.f), glm::vec3{1, 0, 0})};
-
-      case xr::spaces::aim_left:
-      case xr::spaces::aim_right:
-        return {{0, 0, 0}, {1, 0, 0, 0}};
-
-      default:
-        break;
-    }
-  } else if (profile == "pico-4") {
-    switch (space) {
-      case xr::spaces::grip_left:
-      case xr::spaces::grip_right:
-        return {{0, -0.02, -0.05}, glm::angleAxis(glm::radians(-30.f), glm::vec3{1, 0, 0})};
-
-      case xr::spaces::aim_left:
-        return {{-0.005, 0, 0.02}, {1, 0, 0, 0}};
-
-      case xr::spaces::aim_right:
-        return {{0.005, 0, 0.02}, {1, 0, 0, 0}};
-
-      default:
-        break;
-    }
-  } else if (profile == "pico-4u") {
-    switch (space) {
-      case xr::spaces::grip_left:
-      case xr::spaces::grip_right:
-        return {{0, -0.042, -0.042}, glm::angleAxis(glm::radians(-8.f), glm::vec3{1, 0, 0})};
-
-      case xr::spaces::aim_left:
-        return {{-0.005, 0, 0.02}, {1, 0, 0, 0}};
-
-      case xr::spaces::aim_right:
-        return {{0.005, 0, 0.02}, {1, 0, 0, 0}};
-
-      default:
-        break;
-    }
-  } else if (profile == "htc-vive-focus-3") {
-    switch (space) {
-      case xr::spaces::grip_left:
-      case xr::spaces::grip_right:
-        return {{0, 0, 0}, {1, 0, 0, 0}};
-
-      case xr::spaces::aim_left:
-      case xr::spaces::aim_right:
-        return {{0, -0.045, 0.035}, {1, 0, 0, 0}};
-
-      default:
-        break;
-    }
-  } else if (profile == "samsung-galaxyxr") {
-    switch (space) {
-      case xr::spaces::grip_left:
-      case xr::spaces::grip_right:
-        return {{0, -0.01, -0.02}, glm::angleAxis(glm::radians(-20.f), glm::vec3{1, 0, 0})};
-
-      case xr::spaces::aim_left:
-        return {{-0.003, 0, 0.028}, {1, 0, 0, 0}};
-
-      case xr::spaces::aim_right:
-        return {{0.003, 0, 0.028}, {1, 0, 0, 0}};
 
       default:
         break;

@@ -1,5 +1,5 @@
 // Minimal NDK toolchain smoke: exercises the android-29 sysroot include path
-// and the android/log system libs with the linkshared shape //client:native
+// and the android/log system libs with the linkshared shape //client:dynacon_vr
 // will use. No project sources, no third-party deps.
 #include <android/log.h>
 #include <android/native_activity.h>

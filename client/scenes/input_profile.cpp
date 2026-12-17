@@ -31,6 +31,7 @@
 #include <stdexcept>
 #include <string>
 #include <unordered_map>
+#include <utility>
 #include <variant>
 
 #include "application.h"
@@ -291,7 +292,7 @@ input_profile::input_profile(scene& scene, const std::filesystem::path& json_pro
     setup_ray_shader(scene.world, find_node_by_name(scene.world, "Ray", ray_entity));
 
     try {
-      // These nodes don't exist in the HTC version
+      // Some controller ray models omit the trail nodes
       scene.world.emplace<components::bound_space>(find_node_by_name(scene.world, "Trail", ray_entity), space, 0);
       scene.world.emplace<components::bound_space>(find_node_by_name(scene.world, "Trail now", ray_entity), space, 0);
       scene.world.emplace<components::bound_space>(find_node_by_name(scene.world, "Trail -10ms", ray_entity), space, -10'000'000);
@@ -306,12 +307,38 @@ input_profile::input_profile(scene& scene, const std::filesystem::path& json_pro
   }
 
   for (auto& json_response : json_responses) {
-    std::string action_path = "/user/hand/" + json_response.layout + json_response.component_subpath;
+    auto make_action_path = [&](const std::string& component_subpath) {
+      std::string action_path = "/user/hand/" + json_response.layout + component_subpath;
 
-    if (json_response.type == component_type::thumbstick && json_response.property == component_property::button)
-      action_path += "/click";
+      if (json_response.type == component_type::thumbstick && json_response.property == component_property::button)
+        action_path += "/click";
 
+      return action_path;
+    };
+
+    std::string action_path = make_action_path(json_response.component_subpath);
     auto action = application::get_action(action_path);
+
+    // The generic model is also used on khr/simple_controller-only runtimes,
+    // where trigger/squeeze are mapped to select/menu clicks. Only fall back
+    // when the visual profile's original action does not exist.
+    if (action.first == XR_NULL_PATH && id == "generic-trigger-squeeze") {
+      const char* fallback_subpath = nullptr;
+      if (json_response.component_subpath == "/input/trigger/value")
+        fallback_subpath = "/input/select/click";
+      else if (json_response.component_subpath == "/input/squeeze/value")
+        fallback_subpath = "/input/menu/click";
+
+      if (fallback_subpath) {
+        std::string fallback_path = make_action_path(fallback_subpath);
+        auto fallback_action = application::get_action(fallback_path);
+        if (fallback_action.first != XR_NULL_PATH) {
+          action = fallback_action;
+          action_path = std::move(fallback_path);
+        }
+      }
+    }
+
     if (action.first == XR_NULL_PATH) {
       spdlog::debug("No input for {}/{} ({})", json_response.layout, json_response.component_id, action_path);
       continue;

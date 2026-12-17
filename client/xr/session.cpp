@@ -19,8 +19,13 @@
 
 #include "session.h"
 
-#include <openxr/openxr_platform.h>
+// NB: jni.h must come before openxr_platform.h on Android (jobject in the
+// Android session structs); keep this order (see image_loader.h note).
+#ifdef __ANDROID__
+#include <jni.h>
+#endif
 #include <vulkan/vulkan.h>
+#include <openxr/openxr_platform.h>
 
 #include <ranges>
 
@@ -170,8 +175,7 @@ void xr::session::end_frame(XrTime display_time, const std::vector<XrComposition
   // visible.
   bool passthrough_visible = (blend_mode == XR_ENVIRONMENT_BLEND_MODE_ALPHA_BLEND);
   for (auto* l : layers) {
-    if (l->type == XR_TYPE_COMPOSITION_LAYER_PASSTHROUGH_FB ||
-        l->type == XR_TYPE_COMPOSITION_LAYER_PASSTHROUGH_HTC) {
+    if (l->type == XR_TYPE_COMPOSITION_LAYER_PASSTHROUGH_FB) {
       passthrough_visible = true;
       break;
     }
@@ -405,8 +409,6 @@ void xr::session::enable_passthrough(xr::system& system) {
       passthrough.emplace<std::monostate>();
       return;
     }
-  } else if (inst->has_extension(XR_HTC_PASSTHROUGH_EXTENSION_NAME)) {
-    passthrough.emplace<xr::passthrough_htc>(*inst, *this);
   } else if (utils::contains(system.environment_blend_modes(XR_VIEW_CONFIGURATION_TYPE_PRIMARY_STEREO), XR_ENVIRONMENT_BLEND_MODE_ALPHA_BLEND)) {
     passthrough.emplace<xr::passthrough_alpha_blend>();
   }

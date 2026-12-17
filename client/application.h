@@ -22,10 +22,17 @@
 #ifdef __ANDROID__
 #include <android_native_app_glue.h>
 
+#include <jni.h>
+
 #include "android/hid.h"
 #endif
 
 #include <openxr/openxr.h>
+// NB: vulkan.h must come before openxr_platform.h (OpenXR requirement:
+// the Vulkan graphics-binding structs use Vk* types). The old order
+// happened to work with the NDK-bundled headers; the hermetic 1.4.328
+// headers do not tolerate it, so keep this order.
+#include <vulkan/vulkan.hpp>
 #include <openxr/openxr_platform.h>
 #include <openxr/openxr_reflection.h>
 #include <spdlog/spdlog.h>
@@ -127,8 +134,6 @@ class application : public singleton<application> {
   std::array<xr::space, size_t(xr::spaces::count)> spaces;
   xr::actionset xr_actionset;
   std::vector<std::tuple<XrAction, XrActionType, std::string>> actions;
-
-  std::vector<std::pair<XrPath, xr::space>> generic_trackers;
 
   bool eye_gaze_supported = false;
 
@@ -388,10 +393,6 @@ class application : public singleton<application> {
   static const hmd_traits& get_hmd_traits() {
     assert(instance().runtime_hmd_traits.is_initialized());
     return instance().runtime_hmd_traits;
-  }
-
-  static auto& get_generic_trackers() {
-    return instance().generic_trackers;
   }
 
   static const std::vector<const char*>& get_vk_device_extensions() {

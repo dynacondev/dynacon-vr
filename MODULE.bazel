@@ -25,6 +25,13 @@ use_repo(android_ndk_repository_extension, "androidndk")
 
 register_toolchains("@androidndk//:all")
 
+# rules_android's Android toolchain jars (manifest merger, resource busybox, ...).
+remote_android_extensions = use_extension(
+    "@rules_android//bzlmod_extensions:android_extensions.bzl",
+    "remote_android_tools_extensions",
+)
+use_repo(remote_android_extensions, "android_tools")
+
 android_sdk_repository_extension = use_extension("@rules_android//rules/android_sdk_repository:rule.bzl", "android_sdk_repository_extension")
 
 # No configure() args: the SDK resolves from the host env (ANDROID_HOME via mise) at fetch time — the same hermeticity hole as the NDK path, but for the SDK there is no literal-path knob in this extension version. Same checkout + different SDK = different outputs, zero lockfile coverage.
@@ -51,6 +58,28 @@ use_repo(llvm, "llvm_toolchain")
 
 register_toolchains("@llvm_toolchain//:all")
 
+# fastgltf: BCR excludes glm_element_traits.hpp from hdrs (it needs glm,
+# which the module doesn't depend on). This project's client uses it and
+# supplies glm itself, so un-exclude it. Pinned to the resolved version so
+# the override changes nothing except injecting the patch.
+single_version_override(
+    module_name = "fastgltf",
+    patch_strip = 1,
+    patches = ["//patches/fastgltf:0001-Include-glm_element_traits-in-hdrs.patch"],
+    version = "1.0.2",
+)
+
+# simdjson: default the feature-test macros upstream leaves undefined to 0
+# (bare `#if` on them trips -Wundef, which this project builds with).
+# Pinned to the resolved version so the override changes nothing except
+# injecting the patch. See patches/simdjson/.
+single_version_override(
+    module_name = "simdjson",
+    patch_strip = 1,
+    patches = ["//patches/simdjson:0001-Default-undefined-feature-test-macros-to-0-for-Wundef.patch"],
+    version = "5.4.0",
+)
+
 # xz NLS off on Android (Bionic has no gettext/libintl; NDK sysroot ships no libintl.h). Pinned to the resolved version so the override changes nothing except injecting the patch (pulled in transitively via boost.iostreams).
 single_version_override(
     module_name = "xz",
@@ -76,7 +105,7 @@ bazel_dep(name = "fastgltf", version = "1.0.2")
 bazel_dep(name = "glm", version = "1.0.3.bcr.1")
 bazel_dep(name = "spdlog", version = "1.17.0")
 bazel_dep(name = "curl", version = "8.23.0")
-bazel_dep(name = "eigen", version = "5.0.1.bcr.5")
+bazel_dep(name = "eigen", version = "3.4.1.bcr.2")
 bazel_dep(name = "openssl", version = "4.1.1.bcr.1")
 bazel_dep(name = "nlohmann_json", version = "3.12.0.bcr.3")
 bazel_dep(name = "cli11", version = "2.7.2")
@@ -199,6 +228,7 @@ _openxr(
     patch_cmds = ["find . -name BUILD.bazel -not -path './BUILD.bazel' -delete"],
     patches = [
         "//patches/openxr-sdk:0001-Skip-presentation-backend-without-samples-or-tests.patch",
+        "//patches/openxr-sdk:0002-Select-Android-OS-before-Linux.patch",
     ],
     sha256 = "d45d12d71cbe381a6fc510ec95ec84a88fe30724674e63bb038dfc9a481d8885",
     strip_prefix = "OpenXR-SDK-release-1.1.59",
@@ -243,6 +273,18 @@ _manif(
 )
 
 _tiny_solver = use_repo_rule("@bazel_tools//tools/build_defs/repo:http.bzl", "http_file")
+
+# simdjson LICENSE text for the client asset pipeline (the BCR module does
+# not export its LICENSE file, so fetch it directly — same http_file pattern
+# as tiny_solver).
+_simdjson_license = use_repo_rule("@bazel_tools//tools/build_defs/repo:http.bzl", "http_file")
+
+_simdjson_license(
+    name = "simdjson_license",
+    downloaded_file_path = "LICENSE",
+    sha256 = "5fa8894e890bd77958f93b165433e0fb0dffa5bc982bfb147e4748e95bad24e5",
+    urls = ["https://raw.githubusercontent.com/simdjson/simdjson/v5.4.0/LICENSE"],
+)
 
 _tiny_solver(
     name = "tiny_solver_file",

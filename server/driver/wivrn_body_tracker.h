@@ -46,7 +46,6 @@ class body_joints_list : public history<body_joints_list, xrt_body_joint_set> {
   xrt_body_joint_set extrapolate(const xrt_body_joint_set& a, const xrt_body_joint_set& b, int64_t ta, int64_t tb, int64_t t);
 
   void update_tracking(const wivrn::from_headset::meta_body& tracking, const clock_offset& offset);
-  void update_tracking(const wivrn::from_headset::bd_body& tracking, const clock_offset& offset);
 };
 
 class wivrn_body_tracker : public xrt_device {
@@ -75,7 +74,6 @@ class wivrn_body_tracker : public xrt_device {
   xrt_result_t get_body_joints(xrt_input_name body_tracking_type, int64_t at_timestamp_ns, xrt_body_joint_set* out_value);
 
   void update_tracking(const from_headset::meta_body&, const clock_offset&);
-  void update_tracking(const from_headset::bd_body&, const clock_offset&);
   void update_skeleton(const from_headset::meta_body_skeleton&);
 
   void operator()(const from_headset::settings_changed& settings);

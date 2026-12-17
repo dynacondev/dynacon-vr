@@ -439,7 +439,6 @@ passthrough_mesh::triangle_soup passthrough_mesh::flatten_gltf(const std::filesy
 
   fastgltf::Parser parser;
   auto options =
-      fastgltf::Options::DontRequireValidAssetMember |
       fastgltf::Options::AllowDouble |
       fastgltf::Options::DecomposeNodeMatrices;
 
@@ -455,9 +454,9 @@ passthrough_mesh::triangle_soup passthrough_mesh::flatten_gltf(const std::filesy
   for (fastgltf::Buffer& buffer : asset.buffers) {
     if (std::holds_alternative<fastgltf::sources::URI>(buffer.data)) {
       fastgltf::sources::URI uri = std::get<fastgltf::sources::URI>(buffer.data);
-      if (!uri.uri.isLocalPath())
+      if (!uri.uri->isLocalPath())
         throw std::runtime_error("passthrough_mesh: non-local buffer URI not supported");
-      auto buffer_path = path.parent_path() / std::filesystem::path(uri.uri.path());
+      auto buffer_path = path.parent_path() / std::filesystem::path(uri.uri->path());
       auto& mapping = external_buffers.emplace_back(buffer_path);
       std::span<const std::byte> bytes{mapping.data(), mapping.size()};
       buffer.data = fastgltf::sources::ByteView{

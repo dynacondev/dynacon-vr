@@ -59,17 +59,8 @@ body:
     attributes:
       label: What HMD did the bug occur on?
       options:
-        - Quest
-        - Quest 2
-        - Quest Pro
         - Quest 3
         - Quest 3S
-        - Pico 4
-        - Pico 4 Pro/Enterprise
-        - Pico Neo 3
-        - HTC Vive Focus 3
-        - HTC Vive XR Elite
-        - Lynx R1
         - Other
     validations:
       required: true

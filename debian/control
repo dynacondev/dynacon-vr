@@ -56,6 +56,5 @@ Description: OpenXR streaming application to a standalone headset
  computer. You can then play PCVR games on the headset while
  processing is done on the computer.
  .
- It supports a wide range of headsets such as Quest 1 / 2 / Pro / 3,
- Pico Neo 4, HTC Vive Focus 3, HTC Vive XR elite and most
+ It supports Meta Quest 3 and Quest 3S, with a generic fallback for
  other Android based headsets.

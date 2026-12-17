@@ -22,7 +22,6 @@ filegroup(
     name = "core_srcs",
     srcs = [
         "imgui.cpp",
-        "imgui_demo.cpp",
         "imgui_draw.cpp",
         "imgui_tables.cpp",
         "imgui_widgets.cpp",

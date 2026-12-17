@@ -1,1 +1,7 @@
 package(default_visibility = ["//visibility:public"])
+
+# License texts consumed by the client asset pipeline (//client/assets).
+exports_files([
+    "LICENSE",
+    "LICENSE-OFL-1.1",
+])

@@ -28,19 +28,15 @@
 #include "app_pacer.h"
 #include "clock_offset.h"
 #include "compositor/compositor.h"
-#include "inplace_vector.hpp"
 #include "tracking_control.h"
 #include "utils/thread_safe.h"
-#include "wivrn_android_face_tracker.h"
 #include "wivrn_body_tracker.h"
 #include "wivrn_connection.h"
 #include "wivrn_controller.h"
 #include "wivrn_eye_tracker.h"
 #include "wivrn_fb_face2_tracker.h"
 #include "wivrn_gamepad.h"
-#include "wivrn_generic_tracker.h"
 #include "wivrn_hmd.h"
-#include "wivrn_htc_face_tracker.h"
 #include "wivrn_ipc.h"
 #include "wivrn_packets.h"
 #include "wivrn_uinput.h"
@@ -55,11 +51,8 @@ union xrt_session_event;
 
 namespace wivrn {
 class wivrn_eye_tracker;
-class wivrn_android_face_tracker;
 class wivrn_fb_face2_tracker;
-class wivrn_htc_face_tracker;
 class wivrn_body_tracker;
-class wivrn_generic_tracker;
 struct audio_device;
 
 class wivrn_session : public xrt_system_devices {
@@ -97,11 +90,8 @@ class wivrn_session : public xrt_system_devices {
   int32_t right_hand_interaction_index;
   std::optional<wivrn_eye_tracker> eye_tracker;
   std::optional<wivrn_gamepad> gamepad_device;
-  std::optional<wivrn_android_face_tracker> android_face_tracker;
   std::optional<wivrn_fb_face2_tracker> fb_face2_tracker;
-  std::optional<wivrn_htc_face_tracker> htc_face_tracker;
   std::optional<wivrn_body_tracker> body_tracker;
-  beman::inplace_vector::inplace_vector<wivrn_generic_tracker, from_headset::htc_body::max_tracked_poses> generic_trackers;
   std::optional<wivrn_uinput> uinput_handler;
   bool gamepad_connected = false;  // network thread only
 
@@ -166,8 +156,6 @@ class wivrn_session : public xrt_system_devices {
   void operator()(from_headset::hand_tracking&&);
   void operator()(from_headset::meta_body&&);
   void operator()(from_headset::meta_body_skeleton&&);
-  void operator()(from_headset::bd_body&&);
-  void operator()(from_headset::htc_body&&);
   void operator()(from_headset::inputs&&);
   void operator()(from_headset::hid::input&& e);
   void operator()(from_headset::timesync_response&&);

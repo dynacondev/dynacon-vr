@@ -4,7 +4,7 @@ public class MainActivity extends android.app.NativeActivity
 {
 	static
 	{
-		System.loadLibrary("wivrn");
+		System.loadLibrary("dynacon_vr");
 	}
 
 	@Override

@@ -36,18 +36,8 @@
 
 static_assert(std::to_underlying(XR_BODY_JOINT_COUNT_FB) == std::to_underlying(XRT_BODY_JOINT_COUNT_FB));
 static_assert(std::to_underlying(XR_FULL_BODY_JOINT_COUNT_META) == std::to_underlying(XRT_FULL_BODY_JOINT_COUNT_META));
-static_assert(XR_BODY_JOINT_COUNT_BD == XRT_BODY_JOINT_COUNT_BD);
 
 static xrt_space_relation to_relation(const wivrn::from_headset::meta_body::pose& pose) {
-  return {
-      .relation_flags = from_pose_flags(pose.flags),
-      .pose = xrt_cast(XrPosef{
-          .orientation = pose.orientation,
-          .position = pose.position,
-      }),
-  };
-}
-static xrt_space_relation to_relation(const wivrn::from_headset::bd_body::pose& pose) {
   return {
       .relation_flags = from_pose_flags(pose.flags),
       .pose = xrt_cast(XrPosef{
@@ -75,8 +65,6 @@ static inline bool is_joint_set_active(wivrn::from_headset::body_type body_type,
     case wivrn::from_headset::body_type::fb:
     case wivrn::from_headset::body_type::meta:
       return set.base_body_joint_set_meta.is_active;
-    case wivrn::from_headset::body_type::bd:
-      return set.body_joint_set_bd.is_active;
     default:
       assert(false);
       __builtin_unreachable();
@@ -113,9 +101,6 @@ xrt_body_joint_set body_joints_list::interpolate(const xrt_body_joint_set& a, co
     case wivrn::from_headset::body_type::meta:
       interpolate_joints(a.full_body_joint_set_meta, b.full_body_joint_set_meta, result.full_body_joint_set_meta, t);
       break;
-    case wivrn::from_headset::body_type::bd:
-      interpolate_joints(a.body_joint_set_bd, b.body_joint_set_bd, result.body_joint_set_bd, t);
-      break;
     default:
       assert(false);
       __builtin_unreachable();
@@ -139,9 +124,6 @@ xrt_body_joint_set body_joints_list::extrapolate(const xrt_body_joint_set& a, co
       break;
     case wivrn::from_headset::body_type::meta:
       extrapolate_joints(a.full_body_joint_set_meta, b.full_body_joint_set_meta, result.full_body_joint_set_meta, ta, tb, t);
-      break;
-    case wivrn::from_headset::body_type::bd:
-      extrapolate_joints(a.body_joint_set_bd, b.body_joint_set_bd, result.body_joint_set_bd, ta, tb, t);
       break;
     default:
       assert(false);
@@ -197,29 +179,6 @@ void body_joints_list::update_tracking(const wivrn::from_headset::meta_body& tra
                    }
                  }},
              tracking.joints);
-
-  add_sample(tracking.production_timestamp, tracking.timestamp, s, offset);
-}
-void body_joints_list::update_tracking(const wivrn::from_headset::bd_body& tracking, const clock_offset& offset) {
-  assert(type == from_headset::body_type::bd);
-
-  xrt_body_joint_set s{
-      .body_joint_set_bd = {
-          .sample_time_ns = tracking.timestamp,
-          .is_active = true,  // FIXME: what is this supposed to be?
-          .all_joint_poses_tracked = tracking.all_tracked,
-      },
-  };
-  for (size_t joint = XRT_BODY_JOINT_PELVIS_BD; joint < XRT_BODY_JOINT_COUNT_BD; joint++) {
-    const auto pose = to_relation(tracking.joints[joint]);
-    s.body_joint_set_bd.joint_locations[joint].relation = pose;
-
-    if (auto it = parent.virtual_trackers.find(joint); it != parent.virtual_trackers.cend()) {
-      const auto body_part = parent.joint_body_parts.at(joint);
-      auto& tracker = it->second;
-      tracker.update_tracking(tracking.production_timestamp, tracking.timestamp, pose, offset);
-    }
-  }
 
   add_sample(tracking.production_timestamp, tracking.timestamp, s, offset);
 }
@@ -285,23 +244,6 @@ wivrn_body_tracker::wivrn_body_tracker(xrt_device* hmd, wivrn::wivrn_session& cn
       joint_body_parts.emplace(XRT_BODY_JOINT_RIGHT_ARM_LOWER_FB, from_headset::body_part_mask::right_elbow);
       joint_body_parts.emplace(XRT_BODY_JOINT_HIPS_FB, from_headset::body_part_mask::hip);
       break;
-    case from_headset::body_type::bd:
-      strcpy(str, "WiVRn BD body tracker");
-      strcpy(serial, "WiVRn BD body tracker");
-      inputs_array.push_back({
-          .active = true,
-          .name = XRT_INPUT_BD_BODY_TRACKING,
-      });
-
-      joint_body_parts.emplace(XRT_BODY_JOINT_SPINE3_BD, from_headset::body_part_mask::chest);
-      joint_body_parts.emplace(XRT_BODY_JOINT_LEFT_ELBOW_BD, from_headset::body_part_mask::left_elbow);
-      joint_body_parts.emplace(XRT_BODY_JOINT_RIGHT_ELBOW_BD, from_headset::body_part_mask::right_elbow);
-      joint_body_parts.emplace(XRT_BODY_JOINT_PELVIS_BD, from_headset::body_part_mask::hip);
-      joint_body_parts.emplace(XRT_BODY_JOINT_LEFT_KNEE_BD, from_headset::body_part_mask::left_knee);
-      joint_body_parts.emplace(XRT_BODY_JOINT_RIGHT_KNEE_BD, from_headset::body_part_mask::right_knee);
-      joint_body_parts.emplace(XRT_BODY_JOINT_LEFT_FOOT_BD, from_headset::body_part_mask::left_foot);
-      joint_body_parts.emplace(XRT_BODY_JOINT_RIGHT_FOOT_BD, from_headset::body_part_mask::right_foot);
-      break;
     default:
       assert(false);
       __builtin_unreachable();
@@ -357,9 +299,6 @@ xrt_result_t wivrn_body_tracker::get_body_joints(xrt_input_name body_tracking_ty
 }
 
 void wivrn_body_tracker::update_tracking(const from_headset::meta_body& tracking, const clock_offset& offset) {
-  joints_list.update_tracking(tracking, offset);
-}
-void wivrn_body_tracker::update_tracking(const from_headset::bd_body& tracking, const clock_offset& offset) {
   joints_list.update_tracking(tracking, offset);
 }
 void wivrn_body_tracker::update_skeleton(const from_headset::meta_body_skeleton& skeleton) {

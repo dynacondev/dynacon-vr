@@ -79,6 +79,7 @@ static const std::unordered_map<std::string, device_id> device_ids = {
 	{"/user/hand/left/input/view/click",          device_id::VIEW_CLICK},
 	{"/user/hand/left/input/view/touch",          device_id::VIEW_TOUCH},
 	{"/user/hand/left/input/menu/click",          device_id::LEFT_MENU_CLICK},
+	{"/user/hand/left/input/select/click",        device_id::LEFT_TRIGGER_VALUE},
 	{"/user/hand/left/input/system/click",        device_id::LEFT_MENU_CLICK},
 	{"/user/hand/left/input/system/touch",        device_id::LEFT_SYSTEM_TOUCH},
 	{"/user/hand/left/input/bumper/click",        device_id::LEFT_BUMPER_CLICK},
@@ -126,6 +127,7 @@ static const std::unordered_map<std::string, device_id> device_ids = {
 	{"/user/hand/right/input/system/touch",        device_id::RIGHT_SYSTEM_TOUCH},
 	{"/user/hand/right/input/menu/click",          device_id::RIGHT_MENU_CLICK},
 	{"/user/hand/right/input/menu/touch",          device_id::RIGHT_MENU_TOUCH},
+	{"/user/hand/right/input/select/click",        device_id::RIGHT_TRIGGER_VALUE},
 	{"/user/hand/right/input/bumper/click",        device_id::RIGHT_BUMPER_CLICK},
 	{"/user/hand/right/input/bumper/touch",        device_id::RIGHT_BUMPER_TOUCH},
 	{"/user/hand/right/input/squeeze/click",       device_id::RIGHT_SQUEEZE_CLICK},
@@ -300,15 +302,8 @@ std::shared_ptr<scenes::stream> scenes::stream::create(std::unique_ptr<wivrn_ses
         case xr::face_tracker_type::none:
           info.face_tracking = from_headset::face_type::none;
           break;
-        case xr::face_tracker_type::android:
-          info.face_tracking = from_headset::face_type::android;
-          break;
         case xr::face_tracker_type::fb:
-        case xr::face_tracker_type::pico:
           info.face_tracking = from_headset::face_type::fb2;
-          break;
-        case xr::face_tracker_type::htc:
-          info.face_tracking = from_headset::face_type::htc;
           break;
       }
     }
@@ -323,13 +318,6 @@ std::shared_ptr<scenes::stream> scenes::stream::create(std::unique_ptr<wivrn_ses
           break;
         case xr::body_tracker_type::meta:
           info.body_tracking = from_headset::body_type::meta;
-          break;
-        case xr::body_tracker_type::pico:
-          info.body_tracking = from_headset::body_type::bd;
-          break;
-        case xr::body_tracker_type::htc:
-          info.body_tracking = from_headset::body_type::htc;
-          info.num_generic_trackers = application::get_generic_trackers().size();
           break;
       }
     }
@@ -1519,8 +1507,7 @@ void scenes::stream::render(const XrFrameState& frame_state) {
   }
 
   // Allow the headset to time warp if we are redisplaying a frame
-  if ((not application::get_hmd_traits().discard_frame) or
-      std::ranges::any_of(current_blit_handles, [](const auto& h) { return h and h->feedback.times_displayed < 2; }) or
+  if (std::ranges::any_of(current_blit_handles, [](const auto& h) { return h and h->feedback.times_displayed < 2; }) or
       is_gui_interactable()) {
     XrExtent2Di extents[view_count];
     {
@@ -4436,17 +4423,8 @@ scene::meta& scenes::stream::get_meta_scene() {
       .bindings = {
           suggested_binding{
               {
-                  "/interaction_profiles/oculus/touch_controller",
-                  "/interaction_profiles/facebook/touch_controller_pro",
-                  "/interaction_profiles/meta/touch_pro_controller",
                   "/interaction_profiles/meta/touch_controller_plus",
                   "/interaction_profiles/meta/touch_plus_controller",
-                  "/interaction_profiles/bytedance/pico_neo3_controller",
-                  "/interaction_profiles/bytedance/pico4_controller",
-                  "/interaction_profiles/bytedance/pico4s_controller",
-                  "/interaction_profiles/yvr/touch_controller_yvr",
-                  "/interaction_profiles/htc/vive_focus3_controller",
-                  "/interaction_profiles/valve/frame_controller_valve",
               },
               {
                   {"left_aim", "/user/hand/left/input/aim/pose"},
@@ -4478,7 +4456,25 @@ scene::meta& scenes::stream::get_meta_scene() {
               {
                   "/interaction_profiles/khr/simple_controller",
               },
-              {},
+              {
+                  {"left_aim", "/user/hand/left/input/aim/pose"},
+                  {"left_trigger", "/user/hand/left/input/select/click"},
+                  {"left_squeeze", "/user/hand/left/input/menu/click"},
+                  {"right_aim", "/user/hand/right/input/aim/pose"},
+                  {"right_trigger", "/user/hand/right/input/select/click"},
+                  {"right_squeeze", "/user/hand/right/input/menu/click"},
+              },
+          },
+          suggested_binding{
+              {
+                  "/interaction_profiles/ext/hand_interaction_ext",
+              },
+              {
+                  {"left_aim", "/user/hand/left/input/aim/pose"},
+                  {"left_trigger", "/user/hand/left/input/aim_activate_ext/value"},
+                  {"right_aim", "/user/hand/right/input/aim/pose"},
+                  {"right_trigger", "/user/hand/right/input/aim_activate_ext/value"},
+              },
           },
       },
   };

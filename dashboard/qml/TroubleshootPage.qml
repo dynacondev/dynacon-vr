@@ -18,7 +18,7 @@ Kirigami.ScrollablePage {
 
         TroubleshootCard {
             title: "I cannot find the DynaconVR app on my headset"
-            details: "If you installed DynaconVR over USB on a Meta or Pico headset, the app is in the \"unknown sources\" section."
+            details: "If you installed DynaconVR over USB on a Meta headset, the app is in the \"unknown sources\" section."
         }
         TroubleshootCard {
             title: "I cannot see my computer in the DynaconVR app"

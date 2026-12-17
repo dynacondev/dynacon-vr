@@ -136,7 +136,7 @@ stream_defoveator::pipeline_t& stream_defoveator::ensure_pipeline(size_t view, v
   // Fragment shader
   auto specialization = make_specialization_constants(
       int32_t(alpha),
-      VkBool32(application::get_hmd_traits().needs_srgb_conversion));
+      VkBool32(true));  // output color space conversion is always enabled
   auto fragment_shader = load_shader(device, "reprojection.frag");
 
   vk::pipeline_builder pipeline_info{

@@ -20,10 +20,15 @@
 #include "instance.h"
 
 #include <openxr/openxr.h>
+// NB: vulkan.h and (on Android) jni.h must come before openxr_platform.h
+// (see image_loader.h note).
+#include <vulkan/vulkan.h>
+#ifdef __ANDROID__
+#include <jni.h>
+#endif
 #include <openxr/openxr_platform.h>
 #include <openxr/openxr_reflection.h>
 #include <spdlog/spdlog.h>
-#include <vulkan/vulkan.h>
 
 #include <algorithm>
 #include <cassert>
@@ -31,9 +36,7 @@
 #include <map>
 #include <set>
 
-#include "application.h"
 #include "xr/details/enumerate.h"
-#include "xr/htc_exts.h"
 #include "xr/to_string.h"
 
 static XrBool32 debug_callback(
@@ -68,20 +71,13 @@ const std::map<XrVersion, version_info> version_info::versions = {{
         .promoted_extensions = {
             XR_KHR_LOCATE_SPACES_EXTENSION_NAME,
             XR_KHR_MAINTENANCE1_EXTENSION_NAME,
-            XR_EXT_HP_MIXED_REALITY_CONTROLLER_EXTENSION_NAME,
             XR_EXT_LOCAL_FLOOR_EXTENSION_NAME,
             XR_EXT_PALM_POSE_EXTENSION_NAME,
-            XR_EXT_SAMSUNG_ODYSSEY_CONTROLLER_EXTENSION_NAME,
             XR_EXT_UUID_EXTENSION_NAME,
-            XR_BD_CONTROLLER_INTERACTION_EXTENSION_NAME,
-            XR_HTC_VIVE_COSMOS_CONTROLLER_INTERACTION_EXTENSION_NAME,
-            XR_HTC_VIVE_FOCUS3_CONTROLLER_INTERACTION_EXTENSION_NAME,
-            XR_ML_ML2_CONTROLLER_INTERACTION_EXTENSION_NAME,
             XR_VARJO_QUAD_VIEWS_EXTENSION_NAME,
         },
         .removed_extensions = {
             // Extensions that are included, but actually different
-            XR_FB_TOUCH_CONTROLLER_PRO_EXTENSION_NAME,
             XR_META_TOUCH_CONTROLLER_PLUS_EXTENSION_NAME,
         },
     },
@@ -95,12 +91,6 @@ static std::pair<XrVersion, XrInstance> create_instance(XrInstanceCreateInfo& in
            XR_API_VERSION_1_1,
            XR_API_VERSION_1_0,
        }) {
-    if (version > application::get_hmd_traits().max_openxr_api_version) {
-      spdlog::info("skip OpenXR {} due to headset quirk max version {}",
-                   xr::to_string(version),
-                   xr::to_string(application::get_hmd_traits().max_openxr_api_version));
-      continue;
-    }
     std::vector<const char*> extensions;
     info.applicationInfo.apiVersion = version;
     auto v_info = version_info::get(version);
@@ -184,10 +174,7 @@ xr::instance::instance(std::string_view application_name, std::vector<const char
   auto all_extensions = xr::instance::extensions();
   std::ranges::sort(all_extensions, [](const char* a, const char* b) { return strcmp(a, b) < 0; }, &XrExtensionProperties::extensionName);
   for (XrExtensionProperties& i : all_extensions) {
-    if (application::get_hmd_traits().blacklisted_extensions.contains(i.extensionName))
-      spdlog::info("    {} (version {}) (blacklisted)", i.extensionName, i.extensionVersion);
-    else
-      spdlog::info("    {} (version {})", i.extensionName, i.extensionVersion);
+    spdlog::info("    {} (version {})", i.extensionName, i.extensionVersion);
 #ifndef NDEBUG
     if (!strcmp(i.extensionName, "XR_EXT_debug_utils")) {
       debug_utils_found = true;
@@ -273,19 +260,6 @@ XrPath xr::instance::string_to_path(const std::string& path) {
   CHECK_XR(xrStringToPath(id, path.c_str(), &p));
 
   return p;
-}
-
-std::vector<XrPath> xr::instance::enumerate_paths_for_interaction_profile(XrPath interaction_profile, XrPath user_path) {
-  assert(has_extension(XR_HTC_PATH_ENUMERATION_EXTENSION_NAME));
-  static auto xrEnumeratePathsForInteractionProfileHTC = get_proc<PFN_xrEnumeratePathsForInteractionProfileHTC>("xrEnumeratePathsForInteractionProfileHTC");
-
-  XrPathsForInteractionProfileEnumerateInfoHTC profile_info{
-      .type = XR_TYPE_UNKNOWN,
-      .next = nullptr,
-      .interactionProfile = interaction_profile,
-      .userPath = user_path,
-  };
-  return xr::details::enumerate<XrPath>(xrEnumeratePathsForInteractionProfileHTC, id, profile_info);
 }
 
 bool xr::instance::poll_event(xr::event& buffer) {

@@ -315,7 +315,7 @@ void scenes::stream::tracking() {
   XrTime t0 = instance.now();
   from_headset::tracking tracking;
   std::vector<from_headset::hand_tracking> hands;
-  std::vector<std::variant<from_headset::meta_body, from_headset::bd_body, from_headset::htc_body>> body;
+  std::vector<from_headset::meta_body> body;
   std::vector<XrView> views;
 
   std::vector<serialization_packet> packets;
@@ -410,8 +410,7 @@ void scenes::stream::tracking() {
                 body_tracker = xr::make_body_tracker(
                     instance,
                     system,
-                    session,
-                    application::get_generic_trackers());
+                    session);
             } else
               body_tracker.emplace<std::monostate>();
           }
@@ -435,12 +434,6 @@ void scenes::stream::tracking() {
       XrTime t0 = pattern_begin + frame_duration - (pattern[pattern_position].prediction_ns % frame_duration);
       if (t0 > now + 500)
         std::this_thread::sleep_for(std::chrono::nanoseconds(t0 - now));
-
-      bool interaction_profile_changed = this->interaction_profile_changed.exchange(false);
-
-      if (interaction_profile_changed)
-        if (auto htc = std::get_if<xr::htc_body_tracker>(&body_tracker))
-          htc->update_active();
 
       tracking.interaction_profiles = {
           interaction_profiles[0].load(),
@@ -492,31 +485,7 @@ void scenes::stream::tracking() {
               break;
             case wivrn::device_id::EYE_GAZE:
               // Eye gaze uses view pose as the origin
-              if (application::get_hmd_traits().view_locate)
-                tracking.device_poses.push_back(locate_space(item.device, spaces[item.device], spaces[wivrn::device_id::HEAD], tracking.timestamp));
-              else {
-                // Pico headsets fail to locate gaze relative to view
-                auto gaze = locate_space(item.device, spaces[item.device], height_offset_space, tracking.timestamp);
-                auto view_pose = locate_space(item.device, view_space, height_offset_space, tracking.timestamp);
-                glm::quat gaze_quat(gaze.pose.orientation.w, gaze.pose.orientation.x, gaze.pose.orientation.y, gaze.pose.orientation.z);
-                glm::quat view_quat(view_pose.pose.orientation.w, view_pose.pose.orientation.x, view_pose.pose.orientation.y, view_pose.pose.orientation.z);
-                gaze_quat = glm::conjugate(view_quat) * gaze_quat;
-                using flags = from_headset::pose_flags;
-                tracking.device_poses.push_back(
-                    from_headset::tracking::pose{
-                        // Zero position and velocities
-                        .pose = {
-                            .orientation = {
-                                .x = gaze_quat.x,
-                                .y = gaze_quat.y,
-                                .z = gaze_quat.z,
-                                .w = gaze_quat.w,
-                            },
-                        },
-                        .device = item.device,
-                        .flags = uint8_t(gaze.flags & view_pose.flags & ~(flags::linear_velocity_valid | flags::angular_velocity_valid)),
-                    });
-              }
+              tracking.device_poses.push_back(locate_space(item.device, spaces[item.device], spaces[wivrn::device_id::HEAD], tracking.timestamp));
               break;
             case wivrn::device_id::FACE:
               std::visit(utils::overloaded{
@@ -682,35 +651,17 @@ void scenes::stream::tracking() {
           for (auto& b : body) {
             std::visit(
                 utils::overloaded{
-                    [&](from_headset::meta_body& m) {
-                      std::visit(
-                          utils::overloaded{
-                              [](std::monostate&) {},
-                              [&](auto& js) {
-                                apply_origin_point(origin.q, origin.p, js.root.position);
-                                js.root.orientation = pack(apply_origin_quat(origin.q, js.root.orientation));
-                                for (auto& j : js.joints) {
-                                  apply_origin_packed_rel(origin.q, j.position.x, j.position.y, j.position.z);
-                                  j.orientation = pack(apply_origin_quat(origin.q, j.orientation));
-                                }
-                              },
-                          },
-                          m.joints);
-                    },
-                    [&](from_headset::bd_body& p) {
-                      for (auto& j : p.joints) {
-                        apply_origin_point(origin.q, origin.p, j.position);
+                    [](std::monostate&) {},
+                    [&](auto& js) {
+                      apply_origin_point(origin.q, origin.p, js.root.position);
+                      js.root.orientation = pack(apply_origin_quat(origin.q, js.root.orientation));
+                      for (auto& j : js.joints) {
+                        apply_origin_packed_rel(origin.q, j.position.x, j.position.y, j.position.z);
                         j.orientation = pack(apply_origin_quat(origin.q, j.orientation));
                       }
                     },
-                    [&](from_headset::htc_body& t) {
-                      for (auto& j : t.poses) {
-                        apply_origin_pose(origin.q, origin.p, j.pose);
-                        apply_origin_vel(origin.q, j.linear_velocity, j.angular_velocity);
-                      }
-                    },
                 },
-                b);
+                b.joints);
           }
         }
       } catch (const std::system_error& e) {
@@ -756,12 +707,7 @@ void scenes::stream::tracking() {
       for (const auto& i : body) {
         auto& packet = packets[packet_count++];
         packet.clear();
-        std::visit(utils::overloaded{
-                       [&](auto& p) {
-                         wivrn_session::stream_socket_t::serialize(packet, p);
-                       },
-                   },
-                   i);
+        wivrn_session::stream_socket_t::serialize(packet, i);
       }
 
       network_session->send_stream(std::span(packets.data(), packet_count));
@@ -801,7 +747,6 @@ static device_id derived_from(device_id target) {
 }
 
 void scenes::stream::on_interaction_profile_changed(const XrEventDataInteractionProfileChanged&) {
-  interaction_profile_changed = true;
   std::array path = {
       "/user/hand/left",
       "/user/hand/right",
@@ -819,36 +764,10 @@ void scenes::stream::on_interaction_profile_changed(const XrEventDataInteraction
       spdlog::info("interaction profile for {}: {}", path[i], profile);
       DO_PROFILE(khr, simple_controller)
       DO_PROFILE(ext, hand_interaction_ext)
-      DO_PROFILE(bytedance, pico_neo3_controller)
-      DO_PROFILE(bytedance, pico4_controller)
-      DO_PROFILE(bytedance, pico4s_controller)
-      DO_PROFILE(bytedance, pico_g3_controller)
-      DO_PROFILE(google, daydream_controller)
-      DO_PROFILE(hp, mixed_reality_controller)
-      DO_PROFILE(htc, vive_controller)
-      DO_PROFILE(htc, vive_cosmos_controller)
-      DO_PROFILE(htc, vive_focus3_controller)
-      DO_PROFILE(htc, vive_pro)
-      DO_PROFILE(ml, ml2_controller)
-      DO_PROFILE(microsoft, motion_controller)
-      DO_PROFILE(microsoft, xbox_controller)
-      DO_PROFILE(oculus, go_controller)
-      DO_PROFILE(oculus, touch_controller)
-      DO_PROFILE(meta, touch_pro_controller)
       DO_PROFILE(meta, touch_plus_controller)
-      DO_PROFILE(meta, touch_controller_rift_cv1)
-      DO_PROFILE(meta, touch_controller_quest_1_rift_s)
-      DO_PROFILE(meta, touch_controller_quest_2)
-      DO_PROFILE(yvr, touch_controller_yvr)
-      DO_PROFILE(samsung, odyssey_controller)
-      DO_PROFILE(valve, index_controller)
-      DO_PROFILE(valve, frame_controller_valve)
+      DO_PROFILE(microsoft, xbox_controller)
 
       // FIXME: remove once support for pre-1.1 profiles is dropped
-      if (profile == "/interaction_profiles/facebook/touch_controller_pro") {
-        interaction_profiles[i] = interaction_profile::meta_touch_pro_controller;
-        continue;
-      }
       if (profile == "/interaction_profiles/meta/touch_controller_plus") {
         interaction_profiles[i] = interaction_profile::meta_touch_plus_controller;
         continue;

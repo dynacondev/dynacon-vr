@@ -23,7 +23,12 @@
 #include "utils/thread_safe.h"
 
 #define STB_IMAGE_WRITE_IMPLEMENTATION
+// stb_image_write.h has an unannotated fall-through (upstream style); quell
+// it locally so -Wimplicit-fallthrough stays on for our own code.
+#pragma GCC diagnostic push
+#pragma GCC diagnostic ignored "-Wimplicit-fallthrough"
 #include "stb_image_write.h"
+#pragma GCC diagnostic pop
 
 void write_image(
     vk::raii::Device& device,

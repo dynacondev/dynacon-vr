@@ -1,0 +1,18 @@
+load("@rules_android//rules:rules.bzl", "android_library")
+
+package(default_visibility = ["//visibility:public"])
+
+# The 3 Java sources (MainActivity + JNI callback glue). No Maven deps;
+# compiled into the APK via //client/apk. custom_package sets the Java package;
+# the android_binary rules in //client/apk also set custom_package =
+# "tech.dynacon.vr" so generated R classes stay tech.dynacon.vr regardless of
+# the applicationId suffix.
+android_library(
+    name = "dynacon_vr_java",
+    srcs = glob(["tech/dynacon/vr/*.java"]),
+    custom_package = "tech.dynacon.vr",
+    target_compatible_with = [
+        "@platforms//os:android",
+        "@platforms//cpu:arm64",
+    ],
+)

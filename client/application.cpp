@@ -24,7 +24,13 @@
 #include <vk_mem_alloc.h>
 
 #include <algorithm>
+// BCR Boost.URL's error_category subclasses trip -Wnon-virtual-dtor (idiomatic
+// upstream code: the base already has a virtual dtor). Quell it locally so
+// the warning stays on for our own code.
+#pragma GCC diagnostic push
+#pragma GCC diagnostic ignored "-Wnon-virtual-dtor"
 #include <boost/url/parse.hpp>
+#pragma GCC diagnostic pop
 #include <chrono>
 #include <cstring>
 #include <exception>
@@ -47,8 +53,6 @@
 #include "xr/actionset.h"
 #include "xr/check.h"
 #include "xr/color_space.h"
-#include "xr/htc_exts.h"
-#include "xr/htc_face_tracker.h"
 #include "xr/to_string.h"
 
 #ifndef NDEBUG
@@ -96,157 +100,6 @@ static std::vector<interaction_profile> interaction_profiles{
             "/user/hand/right/input/menu/click",
             "/user/hand/right/input/select/click",
 
-        },
-    },
-    interaction_profile{
-        .profile_name = "/interaction_profiles/oculus/touch_controller",
-        .input_sources = {
-            "/user/hand/left/output/haptic",
-            "/user/hand/right/output/haptic",
-
-            "/user/hand/left/input/grip/pose",
-            "/user/hand/left/input/aim/pose",
-
-            "/user/hand/right/input/grip/pose",
-            "/user/hand/right/input/aim/pose",
-
-            "/user/hand/left/input/x/click",
-            "/user/hand/left/input/x/touch",
-            "/user/hand/left/input/y/click",
-            "/user/hand/left/input/y/touch",
-            "/user/hand/left/input/menu/click",
-            "/user/hand/left/input/squeeze/value",
-            "/user/hand/left/input/trigger/value",
-            "/user/hand/left/input/trigger/touch",
-            "/user/hand/left/input/thumbstick",
-            "/user/hand/left/input/thumbstick/click",
-            "/user/hand/left/input/thumbstick/touch",
-            "/user/hand/left/input/thumbrest/touch",
-
-            "/user/hand/right/input/a/click",
-            "/user/hand/right/input/a/touch",
-            "/user/hand/right/input/b/click",
-            "/user/hand/right/input/b/touch",
-            "/user/hand/right/input/system/click",
-            "/user/hand/right/input/squeeze/value",
-            "/user/hand/right/input/trigger/value",
-            "/user/hand/right/input/trigger/touch",
-            "/user/hand/right/input/thumbstick",
-            "/user/hand/right/input/thumbstick/click",
-            "/user/hand/right/input/thumbstick/touch",
-            "/user/hand/right/input/thumbrest/touch",
-        },
-    },
-    interaction_profile{
-        .profile_name = "/interaction_profiles/facebook/touch_controller_pro",
-        .required_extensions = {XR_FB_TOUCH_CONTROLLER_PRO_EXTENSION_NAME},
-        .input_sources = {
-            "/user/hand/left/output/haptic",
-            "/user/hand/left/output/haptic_trigger_fb",
-            "/user/hand/left/output/haptic_thumb_fb",
-            "/user/hand/right/output/haptic",
-            "/user/hand/right/output/haptic_trigger_fb",
-            "/user/hand/right/output/haptic_thumb_fb",
-
-            "/user/hand/left/input/grip/pose",
-            "/user/hand/left/input/aim/pose",
-
-            "/user/hand/right/input/grip/pose",
-            "/user/hand/right/input/aim/pose",
-
-            "/user/hand/left/input/x/click",
-            "/user/hand/left/input/x/touch",
-            "/user/hand/left/input/y/click",
-            "/user/hand/left/input/y/touch",
-            "/user/hand/left/input/menu/click",
-            "/user/hand/left/input/squeeze/value",
-            "/user/hand/left/input/trigger/value",
-            "/user/hand/left/input/trigger/touch",
-            "/user/hand/left/input/thumbstick",
-            "/user/hand/left/input/thumbstick/click",
-            "/user/hand/left/input/thumbstick/touch",
-            "/user/hand/left/input/thumbrest/touch",
-            "/user/hand/left/input/thumbrest/force",
-            "/user/hand/left/input/stylus_fb/force",
-            "/user/hand/left/input/trigger/curl_fb",
-            "/user/hand/left/input/trigger/slide_fb",
-            "/user/hand/left/input/trigger/proximity_fb",
-            "/user/hand/left/input/thumb_fb/proximity_fb",
-
-            "/user/hand/right/input/a/click",
-            "/user/hand/right/input/a/touch",
-            "/user/hand/right/input/b/click",
-            "/user/hand/right/input/b/touch",
-            "/user/hand/right/input/system/click",
-            "/user/hand/right/input/squeeze/value",
-            "/user/hand/right/input/trigger/value",
-            "/user/hand/right/input/trigger/touch",
-            "/user/hand/right/input/thumbstick",
-            "/user/hand/right/input/thumbstick/click",
-            "/user/hand/right/input/thumbstick/touch",
-            "/user/hand/right/input/thumbrest/touch",
-            "/user/hand/right/input/thumbrest/force",
-            "/user/hand/right/input/stylus_fb/force",
-            "/user/hand/right/input/trigger/curl_fb",
-            "/user/hand/right/input/trigger/slide_fb",
-            "/user/hand/right/input/trigger/proximity_fb",
-            "/user/hand/right/input/thumb_fb/proximity_fb",
-        },
-    },
-    interaction_profile{
-        .profile_name = "/interaction_profiles/meta/touch_pro_controller",
-        .min_version = XR_MAKE_VERSION(1, 1, 0),
-        .input_sources = {
-            "/user/hand/left/output/haptic",
-            "/user/hand/left/output/haptic_trigger",
-            "/user/hand/left/output/haptic_thumb",
-            "/user/hand/right/output/haptic",
-            "/user/hand/right/output/haptic_trigger",
-            "/user/hand/right/output/haptic_thumb",
-
-            "/user/hand/left/input/grip/pose",
-            "/user/hand/left/input/aim/pose",
-
-            "/user/hand/right/input/grip/pose",
-            "/user/hand/right/input/aim/pose",
-
-            "/user/hand/left/input/x/click",
-            "/user/hand/left/input/x/touch",
-            "/user/hand/left/input/y/click",
-            "/user/hand/left/input/y/touch",
-            "/user/hand/left/input/menu/click",
-            "/user/hand/left/input/squeeze/value",
-            "/user/hand/left/input/trigger/value",
-            "/user/hand/left/input/trigger/touch",
-            "/user/hand/left/input/trigger/proximity",
-            "/user/hand/left/input/trigger_curl/value",
-            "/user/hand/left/input/trigger_slide/value",
-            "/user/hand/left/input/thumb_resting_surfaces/proximity",
-            "/user/hand/left/input/thumbstick",
-            "/user/hand/left/input/thumbstick/click",
-            "/user/hand/left/input/thumbstick/touch",
-            "/user/hand/left/input/thumbrest/touch",
-            "/user/hand/left/input/thumbrest/force",
-            "/user/hand/left/input/stylus/force",
-
-            "/user/hand/right/input/a/click",
-            "/user/hand/right/input/a/touch",
-            "/user/hand/right/input/b/click",
-            "/user/hand/right/input/b/touch",
-            "/user/hand/right/input/system/click",
-            "/user/hand/right/input/squeeze/value",
-            "/user/hand/right/input/trigger/value",
-            "/user/hand/right/input/trigger/touch",
-            "/user/hand/right/input/trigger/proximity",
-            "/user/hand/right/input/trigger_curl/value",
-            "/user/hand/right/input/trigger_slide/value",
-            "/user/hand/right/input/thumb_resting_surfaces/proximity",
-            "/user/hand/right/input/thumbstick",
-            "/user/hand/right/input/thumbstick/click",
-            "/user/hand/right/input/thumbstick/touch",
-            "/user/hand/right/input/thumbrest/touch",
-            "/user/hand/right/input/thumbrest/force",
-            "/user/hand/right/input/stylus/force",
         },
     },
     interaction_profile{
@@ -350,280 +203,6 @@ static std::vector<interaction_profile> interaction_profiles{
         },
     },
     interaction_profile{
-        .profile_name = "/interaction_profiles/bytedance/pico_neo3_controller",
-        .required_extensions = {XR_BD_CONTROLLER_INTERACTION_EXTENSION_NAME},
-        .input_sources = {
-            "/user/hand/left/output/haptic",
-            "/user/hand/right/output/haptic",
-
-            "/user/hand/left/input/grip/pose",
-            "/user/hand/left/input/aim/pose",
-
-            "/user/hand/right/input/grip/pose",
-            "/user/hand/right/input/aim/pose",
-
-            "/user/hand/left/input/x/click",
-            "/user/hand/left/input/x/touch",
-            "/user/hand/left/input/y/click",
-            "/user/hand/left/input/y/touch",
-            "/user/hand/left/input/menu/click",
-            "/user/hand/left/input/system/click",
-            "/user/hand/left/input/squeeze/click",
-            "/user/hand/left/input/squeeze/value",
-            "/user/hand/left/input/trigger/value",
-            "/user/hand/left/input/trigger/touch",
-            "/user/hand/left/input/thumbstick",
-            "/user/hand/left/input/thumbstick/click",
-            "/user/hand/left/input/thumbstick/touch",
-
-            "/user/hand/right/input/a/click",
-            "/user/hand/right/input/a/touch",
-            "/user/hand/right/input/b/click",
-            "/user/hand/right/input/b/touch",
-            "/user/hand/right/input/menu/click",
-            "/user/hand/right/input/system/click",
-            "/user/hand/right/input/squeeze/click",
-            "/user/hand/right/input/squeeze/value",
-            "/user/hand/right/input/trigger/value",
-            "/user/hand/right/input/trigger/touch",
-            "/user/hand/right/input/thumbstick",
-            "/user/hand/right/input/thumbstick/click",
-            "/user/hand/right/input/thumbstick/touch",
-
-        },
-    },
-    interaction_profile{
-        .profile_name = "/interaction_profiles/bytedance/pico4_controller",
-        .required_extensions = {XR_BD_CONTROLLER_INTERACTION_EXTENSION_NAME},
-        .input_sources = {
-            "/user/hand/left/output/haptic",
-            "/user/hand/right/output/haptic",
-
-            "/user/hand/left/input/grip/pose",
-            "/user/hand/left/input/aim/pose",
-
-            "/user/hand/right/input/grip/pose",
-            "/user/hand/right/input/aim/pose",
-
-            "/user/hand/left/input/x/click",
-            "/user/hand/left/input/x/touch",
-            "/user/hand/left/input/y/click",
-            "/user/hand/left/input/y/touch",
-            "/user/hand/left/input/menu/click",
-            "/user/hand/left/input/system/click",
-            "/user/hand/left/input/trigger/click",
-            "/user/hand/left/input/trigger/value",
-            "/user/hand/left/input/trigger/touch",
-            "/user/hand/left/input/thumbstick",
-            "/user/hand/left/input/thumbstick/click",
-            "/user/hand/left/input/thumbstick/touch",
-            "/user/hand/left/input/squeeze/click",
-            "/user/hand/left/input/squeeze/value",
-
-            "/user/hand/right/input/a/click",
-            "/user/hand/right/input/a/touch",
-            "/user/hand/right/input/b/click",
-            "/user/hand/right/input/b/touch",
-            "/user/hand/right/input/system/click",
-            "/user/hand/right/input/trigger/click",
-            "/user/hand/right/input/trigger/value",
-            "/user/hand/right/input/trigger/touch",
-            "/user/hand/right/input/thumbstick",
-            "/user/hand/right/input/thumbstick/click",
-            "/user/hand/right/input/thumbstick/touch",
-            "/user/hand/right/input/squeeze/click",
-            "/user/hand/right/input/squeeze/value",
-        },
-    },
-    interaction_profile{
-        .profile_name = "/interaction_profiles/bytedance/pico4s_controller",
-        .required_extensions = {XR_BD_CONTROLLER_INTERACTION_EXTENSION_NAME},
-        .input_sources = {
-            "/user/hand/left/output/haptic",
-            "/user/hand/right/output/haptic",
-
-            "/user/hand/left/input/grip/pose",
-            "/user/hand/left/input/aim/pose",
-
-            "/user/hand/right/input/grip/pose",
-            "/user/hand/right/input/aim/pose",
-
-            "/user/hand/left/input/x/click",
-            "/user/hand/left/input/x/touch",
-            "/user/hand/left/input/y/click",
-            "/user/hand/left/input/y/touch",
-            "/user/hand/left/input/menu/click",
-            "/user/hand/left/input/system/click",
-            "/user/hand/left/input/trigger/click",
-            "/user/hand/left/input/trigger/value",
-            "/user/hand/left/input/trigger/touch",
-            "/user/hand/left/input/thumbstick",
-            "/user/hand/left/input/thumbstick/click",
-            "/user/hand/left/input/thumbstick/touch",
-            "/user/hand/left/input/squeeze/click",
-            "/user/hand/left/input/squeeze/value",
-
-            "/user/hand/right/input/a/click",
-            "/user/hand/right/input/a/touch",
-            "/user/hand/right/input/b/click",
-            "/user/hand/right/input/b/touch",
-            "/user/hand/right/input/system/click",
-            "/user/hand/right/input/trigger/click",
-            "/user/hand/right/input/trigger/value",
-            "/user/hand/right/input/trigger/touch",
-            "/user/hand/right/input/thumbstick",
-            "/user/hand/right/input/thumbstick/click",
-            "/user/hand/right/input/thumbstick/touch",
-            "/user/hand/right/input/squeeze/click",
-            "/user/hand/right/input/squeeze/value",
-        },
-    },
-    interaction_profile{
-        .profile_name = "/interaction_profiles/valve/frame_controller_valve",
-        .required_extensions = {"XR_VALVE_frame_controller_interaction"},
-        .input_sources = {
-            "/user/hand/right/output/haptic",
-            "/user/hand/left/output/haptic",
-
-            "/user/hand/right/input/grip/pose",
-            "/user/hand/left/input/grip/pose",
-
-            "/user/hand/right/input/aim/pose",
-            "/user/hand/left/input/aim/pose",
-
-            "/user/hand/right/input/a/touch",
-            "/user/hand/right/input/a/click",
-            "/user/hand/right/input/b/touch",
-            "/user/hand/right/input/b/click",
-            "/user/hand/right/input/x/touch",
-            "/user/hand/right/input/x/click",
-            "/user/hand/right/input/y/touch",
-            "/user/hand/right/input/y/click",
-            "/user/hand/right/input/menu/touch",
-            "/user/hand/right/input/menu/click",
-            "/user/hand/right/input/system/touch",
-            "/user/hand/right/input/system/click",
-            "/user/hand/right/input/bumper/touch",
-            "/user/hand/right/input/bumper/click",
-            "/user/hand/right/input/squeeze/touch",
-            "/user/hand/right/input/squeeze/click",
-            "/user/hand/right/input/squeeze/value",
-            "/user/hand/right/input/trigger/touch",
-            "/user/hand/right/input/trigger/click",
-            "/user/hand/right/input/trigger/value",
-            "/user/hand/right/input/thumbstick/touch",
-            "/user/hand/right/input/thumbstick/click",
-            "/user/hand/right/input/thumbstick",
-
-            "/user/hand/left/input/dpad_up/touch",
-            "/user/hand/left/input/dpad_up/click",
-            "/user/hand/left/input/dpad_left/touch",
-            "/user/hand/left/input/dpad_left/click",
-            "/user/hand/left/input/dpad_down/touch",
-            "/user/hand/left/input/dpad_down/click",
-            "/user/hand/left/input/dpad_right/touch",
-            "/user/hand/left/input/dpad_right/click",
-            "/user/hand/left/input/view/touch",
-            "/user/hand/left/input/view/click",
-            "/user/hand/left/input/system/touch",
-            "/user/hand/left/input/system/click",
-            "/user/hand/left/input/bumper/touch",
-            "/user/hand/left/input/bumper/click",
-            "/user/hand/left/input/squeeze/touch",
-            "/user/hand/left/input/squeeze/click",
-            "/user/hand/left/input/squeeze/value",
-            "/user/hand/left/input/trigger/touch",
-            "/user/hand/left/input/trigger/click",
-            "/user/hand/left/input/trigger/value",
-            "/user/hand/left/input/thumbstick/touch",
-            "/user/hand/left/input/thumbstick/click",
-            "/user/hand/left/input/thumbstick",
-        },
-    },
-    interaction_profile{
-        .profile_name = "/interaction_profiles/yvr/touch_controller_yvr",
-        .input_sources = {
-            "/user/hand/left/output/haptic",
-            "/user/hand/right/output/haptic",
-
-            "/user/hand/left/input/grip/pose",
-            "/user/hand/left/input/aim/pose",
-
-            "/user/hand/right/input/grip/pose",
-            "/user/hand/right/input/aim/pose",
-
-            "/user/hand/left/input/x/click",
-            "/user/hand/left/input/x/touch",
-            "/user/hand/left/input/y/click",
-            "/user/hand/left/input/y/touch",
-            "/user/hand/left/input/menu/click",
-            "/user/hand/left/input/squeeze/value",
-            "/user/hand/left/input/squeeze/click",
-            "/user/hand/left/input/trigger/value",
-            "/user/hand/left/input/trigger/touch",
-            "/user/hand/left/input/thumbstick",
-            "/user/hand/left/input/thumbstick/click",
-            "/user/hand/left/input/thumbstick/touch",
-            "/user/hand/left/input/thumbrest/touch",
-
-            "/user/hand/right/input/a/click",
-            "/user/hand/right/input/a/touch",
-            "/user/hand/right/input/b/click",
-            "/user/hand/right/input/b/touch",
-            "/user/hand/right/input/system/click",
-            "/user/hand/right/input/squeeze/value",
-            "/user/hand/right/input/squeeze/click",
-            "/user/hand/right/input/trigger/value",
-            "/user/hand/right/input/trigger/touch",
-            "/user/hand/right/input/thumbstick",
-            "/user/hand/right/input/thumbstick/click",
-            "/user/hand/right/input/thumbstick/touch",
-            "/user/hand/right/input/thumbrest/touch",
-        },
-    },
-    interaction_profile{
-        .profile_name = "/interaction_profiles/htc/vive_focus3_controller",
-        .required_extensions = {XR_HTC_VIVE_FOCUS3_CONTROLLER_INTERACTION_EXTENSION_NAME},
-        .input_sources = {
-            "/user/hand/left/output/haptic",
-            "/user/hand/right/output/haptic",
-
-            "/user/hand/left/input/grip/pose",
-            "/user/hand/left/input/aim/pose",
-
-            "/user/hand/right/input/grip/pose",
-            "/user/hand/right/input/aim/pose",
-
-            "/user/hand/left/input/x/click",
-            "/user/hand/left/input/y/click",
-            "/user/hand/left/input/menu/click",
-            "/user/hand/left/input/squeeze/click",
-            "/user/hand/left/input/squeeze/touch",
-            "/user/hand/left/input/squeeze/value",
-            "/user/hand/left/input/trigger/click",
-            "/user/hand/left/input/trigger/touch",
-            "/user/hand/left/input/trigger/value",
-            "/user/hand/left/input/thumbstick",
-            "/user/hand/left/input/thumbstick/click",
-            "/user/hand/left/input/thumbstick/touch",
-            "/user/hand/left/input/thumbrest/touch",
-
-            "/user/hand/right/input/a/click",
-            "/user/hand/right/input/b/click",
-            "/user/hand/right/input/system/click",
-            "/user/hand/right/input/squeeze/click",
-            "/user/hand/right/input/squeeze/touch",
-            "/user/hand/right/input/squeeze/value",
-            "/user/hand/right/input/trigger/click",
-            "/user/hand/right/input/trigger/touch",
-            "/user/hand/right/input/trigger/value",
-            "/user/hand/right/input/thumbstick",
-            "/user/hand/right/input/thumbstick/click",
-            "/user/hand/right/input/thumbstick/touch",
-            "/user/hand/right/input/thumbrest/touch",
-        },
-    },
-    interaction_profile{
         .profile_name = "/interaction_profiles/ext/hand_interaction_ext",
         .required_extensions = {XR_EXT_HAND_INTERACTION_EXTENSION_NAME},
         .input_sources = {
@@ -650,13 +229,6 @@ static std::vector<interaction_profile> interaction_profiles{
             "/user/hand/right/input/aim_activate_ext/ready_ext",
             "/user/hand/right/input/grasp_ext/value",
             "/user/hand/right/input/grasp_ext/ready_ext",
-        },
-    },
-    interaction_profile{
-        .profile_name = "/interaction_profiles/htc/vive_xr_tracker",
-        .required_extensions = {
-            XR_HTC_VIVE_XR_TRACKER_INTERACTION_EXTENSION_NAME,
-            XR_HTC_PATH_ENUMERATION_EXTENSION_NAME,
         },
     },
     interaction_profile{
@@ -871,7 +443,7 @@ void application::initialize_vulkan() {
       instance_extensions.push_back(VK_EXT_DEBUG_REPORT_EXTENSION_NAME);
     }
 
-    if (!strcmp(i.extensionName, VK_EXT_DEBUG_UTILS_EXTENSION_NAME) and get_hmd_traits().vk_debug_ext_allowed) {
+    if (!strcmp(i.extensionName, VK_EXT_DEBUG_UTILS_EXTENSION_NAME)) {
       debug_utils_found = true;
       instance_extensions.push_back(VK_EXT_DEBUG_UTILS_EXTENSION_NAME);
     }
@@ -916,14 +488,8 @@ void application::initialize_vulkan() {
 #endif
 
   std::ranges::sort(extensions);
-  for (const auto& [extension_name, spec_version] : extensions) {
-    if (runtime_hmd_traits.blacklisted_extensions.contains(extension_name)) {
-      spdlog::info("    {} (version {}) (blacklisted)", extension_name, spec_version);
-      if (std::ranges::find(instance_extensions, extension_name) != instance_extensions.end())
-        throw std::runtime_error("Required Vulkan instance extension is blacklisted");
-    } else
-      spdlog::info("    {} (version {})", extension_name, spec_version);
-  }
+  for (const auto& [extension_name, spec_version] : extensions)
+    spdlog::info("    {} (version {})", extension_name, spec_version);
 
   vk::ApplicationInfo application_info{
       .pApplicationName = app_info.name.c_str(),
@@ -982,16 +548,9 @@ void application::initialize_vulkan() {
 
   spdlog::info("Available Vulkan device extensions:");
   for (const auto& [extension_name, spec_version] : extensions) {
-    if (runtime_hmd_traits.blacklisted_extensions.contains(extension_name)) {
-      spdlog::info("    {} (version {}) (blacklisted)", extension_name, spec_version);
-
-      if (std::ranges::find(vk_device_extensions, extension_name) != instance_extensions.end())
-        throw std::runtime_error("Required Vulkan device extension is blacklisted");
-    } else {
-      spdlog::info("    {} (version {})", extension_name, spec_version);
-      if (auto it = optional_device_extensions.find(extension_name); it != optional_device_extensions.end())
-        vk_device_extensions.push_back(it->data());
-    }
+    spdlog::info("    {} (version {})", extension_name, spec_version);
+    if (auto it = optional_device_extensions.find(extension_name); it != optional_device_extensions.end())
+      vk_device_extensions.push_back(it->data());
   }
 
   spdlog::info("Initializing Vulkan with device {}", physical_device_properties.deviceName.data());
@@ -1192,17 +751,6 @@ void application::initialize_actions() {
       profile.input_sources.push_back("/user/hand/right/input/poke_ext/pose");
     }
 
-    // Dynamically add VIVE XR Trackers to the profile if available
-    if (utils::contains(profile.required_extensions, XR_HTC_VIVE_XR_TRACKER_INTERACTION_EXTENSION_NAME) and
-        xr_instance.has_extension(XR_HTC_PATH_ENUMERATION_EXTENSION_NAME)) {
-      XrPath tracker_profile = xr_instance.string_to_path("/interaction_profiles/htc/vive_xr_tracker");
-      for (const auto& user_path : xr_instance.enumerate_paths_for_interaction_profile(tracker_profile)) {
-        generic_trackers.emplace_back(user_path, nullptr);
-        for (const auto& input_path : xr_instance.enumerate_paths_for_interaction_profile(tracker_profile, user_path))
-          profile.input_sources.push_back(xr_instance.path_to_string(user_path) + xr_instance.path_to_string(input_path));
-      }
-    }
-
     suggested_bindings.emplace(profile.profile_name, std::vector<XrActionSuggestedBinding>{});
 
     for (const std::string& source : profile.input_sources) {
@@ -1248,12 +796,6 @@ void application::initialize_actions() {
       spaces[size_t(xr::spaces::poke_right)] = xr_session.create_action_space(a);
     else if (name == "/user/eyes_ext/input/gaze_ext/pose")
       spaces[size_t(xr::spaces::eye_gaze)] = xr_session.create_action_space(a);
-    else if (name.contains("/input/entity_htc/pose")) {
-      for (auto& [path, action] : generic_trackers) {
-        if (name.starts_with(xr_instance.path_to_string(path)))
-          action = xr_session.create_action_space(a);
-      }
-    }
   }
 
   // Build an action set for each scene
@@ -1363,10 +905,6 @@ void application::initialize() {
       XR_EXT_SPATIAL_ANCHOR_EXTENSION_NAME,
       XR_EXT_SPATIAL_MARKER_TRACKING_EXTENSION_NAME,
 
-      XR_ANDROID_FACE_TRACKING_EXTENSION_NAME,
-
-      XR_BD_BODY_TRACKING_EXTENSION_NAME,
-
       XR_FB_BODY_TRACKING_EXTENSION_NAME,
       XR_FB_COMPOSITION_LAYER_ALPHA_BLEND_EXTENSION_NAME,
       XR_FB_COMPOSITION_LAYER_DEPTH_TEST_EXTENSION_NAME,
@@ -1376,11 +914,6 @@ void application::initialize() {
       XR_FB_FACE_TRACKING2_EXTENSION_NAME,
       XR_FB_PASSTHROUGH_EXTENSION_NAME,
       XR_FB_SWAPCHAIN_UPDATE_STATE_EXTENSION_NAME,
-
-      XR_HTC_PASSTHROUGH_EXTENSION_NAME,
-      XR_HTC_PATH_ENUMERATION_EXTENSION_NAME,
-      XR_HTC_FACIAL_TRACKING_EXTENSION_NAME,
-      XR_HTC_VIVE_XR_TRACKER_INTERACTION_EXTENSION_NAME,
 
       XR_META_BODY_TRACKING_FIDELITY_EXTENSION_NAME,
       XR_META_BODY_TRACKING_FULL_BODY_EXTENSION_NAME,
@@ -1405,7 +938,7 @@ void application::initialize() {
     auto it = std::find_if(opt_extensions.begin(),
                            opt_extensions.end(),
                            [&ext](const char* i) { return strcmp(i, ext.extensionName) == 0; });
-    if (it != opt_extensions.end() and not runtime_hmd_traits.blacklisted_extensions.contains(ext.extensionName))
+    if (it != opt_extensions.end())
       xr_extensions.push_back(*it);
   }
 
@@ -1511,13 +1044,6 @@ void application::initialize() {
 #ifdef __ANDROID__
   set_usb_networking(config->usb_network);
 #endif
-
-  // HTC face tracker fails if created later
-  // we can destroy it right away, it actually stores static handles
-  if (xr_system_id.face_tracker_supported() == xr::face_tracker_type::htc) {
-    auto props = xr_system_id.htc_face_tracking_properties();
-    xr::htc_face_tracker(xr_instance, xr_session, props.supportEyeFacialTracking, props.supportLipFacialTracking);
-  }
 
   {
     auto spaces = xr_session.get_reference_spaces();

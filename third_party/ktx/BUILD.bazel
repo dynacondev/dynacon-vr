@@ -1,11 +1,11 @@
 load("@rules_cc//cc:defs.bzl", "cc_library")
 load("@rules_foreign_cc//foreign_cc:defs.bzl", "cmake")
 load("@rules_shell//shell:sh_binary.bzl", "sh_binary")
+load("//third_party:cmake_build_type.bzl", "with_cmake_build_type")
 
 _COMMON_CACHE_ENTRIES = {
     "BUILD_SHARED_LIBS": "OFF",
     "BUILD_TESTING": "OFF",
-    "CMAKE_BUILD_TYPE": "Release",
     "KTX_FEATURE_GL_UPLOAD": "OFF",
     "KTX_FEATURE_LOADTEST_APPS": "OFF",
     "KTX_FEATURE_TESTS": "OFF",
@@ -15,7 +15,7 @@ _COMMON_CACHE_ENTRIES = {
 
 cmake(
     name = "ktx_build",
-    cache_entries = _COMMON_CACHE_ENTRIES,
+    cache_entries = with_cmake_build_type(_COMMON_CACHE_ENTRIES),
     install = True,
     lib_source = "@ktx_src//:src",
     out_static_libs = ["libktx.a"],
@@ -26,9 +26,9 @@ cmake(
 # NOTE: ANDROID_ABI is KTX's own cross-compile signal. Without it, CPU_ARCHITECTURE comes out x86_64 on x86_64 hosts, KTX picks the AVX2 astc-encoder backend, and clang rejects -mavx2 for the aarch64 target.
 cmake(
     name = "ktx_build_android",
-    cache_entries = _COMMON_CACHE_ENTRIES | {
+    cache_entries = with_cmake_build_type(_COMMON_CACHE_ENTRIES | {
         "ANDROID_ABI": "arm64-v8a",
-    },
+    }),
     install = True,
     lib_source = "@ktx_src//:src",
     out_static_libs = ["libktx.a"],
@@ -74,7 +74,7 @@ cc_library(
 # configuration; Android never needs it.
 cmake(
     name = "ktx_tool_build",
-    cache_entries = _COMMON_CACHE_ENTRIES | {
+    cache_entries = with_cmake_build_type(_COMMON_CACHE_ENTRIES | {
         # Tools declare cxx_std_17, but the LLVM toolchain defaults to C++23
         # (compile features never lower the standard) and KTX 4.4.2's tools
         # code + vendored fmt predate Clang 19's consteval enforcement (P2564).
@@ -85,7 +85,7 @@ cmake(
         # Tarball path (no .git in the http_archive): skip git describe and
         # stamp the known version (upstream supports this exact knob).
         "KTX_GIT_VERSION_FULL": "v4.4.2",
-    },
+    }),
     install = True,
     lib_source = "@ktx_src//:src",
     out_binaries = ["ktx"],

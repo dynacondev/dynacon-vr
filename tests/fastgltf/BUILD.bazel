@@ -6,9 +6,9 @@ cc_test(
     copts = ["-std=c++20"],
     # BCR fastgltf builds shared on Android with APK-asset support, leaving
     # AAsset* undefined (resolved at runtime); the final link must name
-    # libandroid explicitly. When //client:native lands it must replicate this
-    # plus -llog and //third_party:ndk_cxx_runtime (the
-    # //platforms:toolchain_smoke link pattern), not just -landroid.
+    # libandroid explicitly. //client:dynacon_vr replicates this plus -llog and
+    # //third_party:ndk_cxx_runtime (the //platforms:toolchain_smoke link
+    # pattern), not just -landroid.
     linkopts = select({
         "@platforms//os:android": ["-landroid"],
         "//conditions:default": [],

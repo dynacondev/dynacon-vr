@@ -4,17 +4,11 @@ load("@rules_shell//shell:sh_test.bzl", "sh_test")
 package(default_visibility = ["//visibility:public"])
 
 platform(
-    name = "android_arm64",
+    name = "arm64-v8a",
     constraint_values = [
         "@platforms//os:android",
         "@platforms//cpu:arm64",
     ],
-)
-
-# Set via --define=android_validation_layer=1 (debugWithValidationLayer builds).
-config_setting(
-    name = "validation_layer",
-    values = {"define": "android_validation_layer=1"},
 )
 
 # Set via --define=android_asan=1.
@@ -23,19 +17,40 @@ config_setting(
     values = {"define": "android_asan=1"},
 )
 
+# Compilation-mode opt (release APKs via --config=android_release): selects
+# release-only copts such as -DNDEBUG. Debug variants stay fastbuild/dbg.
+config_setting(
+    name = "opt",
+    values = {"compilation_mode": "opt"},
+)
+
+# Set via --define=dynacon_vr_debug_menu=1 (old WIVRN_CLIENT_DEBUG_MENU=ON).
+config_setting(
+    name = "client_debug_menu",
+    values = {"define": "dynacon_vr_debug_menu=1"},
+)
+
+# CSS flavor for SVG rasterization (old WIVRN_CSS; default local). Applied to
+# the 540px icon (dynacon-vr.ktx2/vr_splash.png) and the launcher mipmaps.
+# Set via --define=dynacon_vr_css=nightly or =release.
+config_setting(
+    name = "css_nightly",
+    values = {"define": "dynacon_vr_css=nightly"},
+)
+
+config_setting(
+    name = "css_release",
+    values = {"define": "dynacon_vr_css=release"},
+)
+
 # Minimal NDK end-to-end smoke: compiles against the android-29 sysroot and
-# links the same system libs as //client:native will (android, log), with the
+# links the same system libs as //client:dynacon_vr (android, log), with the
 # same linkshared shape. No project sources or third-party deps involved.
 cc_binary(
     name = "toolchain_smoke",
     srcs = ["toolchain_smoke.cc"],
-    # Independent axes concatenate (+): each select has a single non-default
-    # key, so no ambiguity is possible in any --define combination.
     copts = select({
         ":asan": ["-fsanitize=address"],
-        "//conditions:default": [],
-    }) + select({
-        ":validation_layer": ["-DWIVRN_USE_ANDROID_VALIDATION_LAYER"],
         "//conditions:default": [],
     }),
     linkopts = select({

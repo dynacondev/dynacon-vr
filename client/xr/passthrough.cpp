@@ -390,25 +390,3 @@ void xr::passthrough_fb::pause() {
   CHECK_XR(xrPassthroughLayerPauseFB(passthrough_layer));
   CHECK_XR(xrPassthroughPauseFB(id));
 }
-
-xr::passthrough_htc::passthrough_htc(instance& inst, session& s) : handle(inst.get_proc<PFN_xrDestroyPassthroughHTC>("xrDestroyPassthroughHTC")) {
-  PFN_xrCreatePassthroughHTC xrCreatePassthroughHTC = inst.get_proc<PFN_xrCreatePassthroughHTC>("xrCreatePassthroughHTC");
-
-  XrPassthroughCreateInfoHTC info{
-      .type = XR_TYPE_PASSTHROUGH_CREATE_INFO_HTC,
-      .form = XR_PASSTHROUGH_FORM_PLANAR_HTC,
-  };
-
-  CHECK_XR(xrCreatePassthroughHTC(s, &info, &id));
-
-  composition_layer = XrCompositionLayerPassthroughHTC{
-      .type = XR_TYPE_COMPOSITION_LAYER_PASSTHROUGH_HTC,
-      .layerFlags = 0,
-      .space = XR_NULL_HANDLE,
-      .passthrough = id,
-      .color = {
-          .type = XR_TYPE_PASSTHROUGH_COLOR_HTC,
-          .alpha = 1,
-      },
-  };
-}

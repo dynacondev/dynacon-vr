@@ -95,16 +95,8 @@ Kirigami.ScrollablePage {
     ListModel {
         id: devmode_url
         ListElement {
-            manufacturer: "HTC"
-            url: "https://developer.vive.com/resources/hardware-guides/vive-focus-specs-user-guide/how-do-i-put-focus-developer-mode/"
-        }
-        ListElement {
             manufacturer: "Meta"
             url: "https://developers.meta.com/horizon/documentation/native/android/mobile-device-setup/#enable-developer-mode"
-        }
-        ListElement {
-            manufacturer: "Pico"
-            url: "https://developer.picoxr.com/document/unreal/test-and-build/#Enable%20developer%20mode"
         }
     }
     Kirigami.Dialog {
@@ -149,7 +141,7 @@ Kirigami.ScrollablePage {
             }
             BetterLabel {
                 Layout.fillWidth: true
-                text: "For the Quest 2, 3, 3S, and Pro, you can get the app from the <a href=\"https://www.meta.com/experiences/7959676140827574/\">Meta store</a>."
+                text: "For the Quest 3 and Quest 3S, you can get the app from the <a href=\"https://www.meta.com/experiences/7959676140827574/\">Meta store</a>."
             }
             Controls.Label {
                 Layout.fillWidth: true
@@ -350,7 +342,7 @@ Kirigami.ScrollablePage {
             }
             BetterLabel {
                 Layout.fillWidth: true
-                text: "If you installed DynaconVR over USB on a Meta or Pico headset, the app is in the \"unknown sources\" section."
+                text: "If you installed DynaconVR over USB on a Meta headset, the app is in the \"unknown sources\" section."
                 Layout.topMargin: Kirigami.Units.largeSpacing
             }
             BetterLabel {

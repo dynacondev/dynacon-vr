@@ -509,7 +509,7 @@ void settings_post_processing(const settings_context& ctx) {
       list.push_back({
           .id = "##color_space",
           .label = "Color space",
-          .description = "Declares the color gamut of the submitted frames." + "\n" + stats,
+          .description = std::string("Declares the color gamut of the submitted frames.") + "\n" + stats,
           .ui = ui_kind::combo,
           .get_int = [&ctx, spaces] {
 				        auto current = ctx.session.get_active_color_space().value_or(spaces.front());

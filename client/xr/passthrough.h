@@ -151,19 +151,9 @@ class passthrough_fb : public utils::handle<XrPassthroughFB> {
   }
 };
 
-class passthrough_htc : public utils::handle<XrPassthroughHTC> {
-  XrCompositionLayerPassthroughHTC composition_layer;
-
- public:
-  passthrough_htc(instance&, session&);
-  XrCompositionLayerBaseHeader* layer() {
-    return (XrCompositionLayerBaseHeader*)&composition_layer;
-  }
-};
-
 class passthrough_alpha_blend {
 };
 
-using passthrough = std::variant<std::monostate, passthrough_fb, passthrough_htc, passthrough_alpha_blend>;
+using passthrough = std::variant<std::monostate, passthrough_fb, passthrough_alpha_blend>;
 
 }  // namespace xr

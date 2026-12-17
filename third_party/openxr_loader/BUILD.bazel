@@ -1,5 +1,6 @@
 load("@rules_cc//cc:defs.bzl", "cc_library")
 load("@rules_foreign_cc//foreign_cc:defs.bzl", "cmake")
+load("//third_party:cmake_build_type.bzl", "with_cmake_build_type")
 
 # Loader-only build shared by both variants (no tests/samples/conformance — the presentation backend is already stubbed out, see patches/openxr-sdk).
 _COMMON_CACHE_ENTRIES = {
@@ -7,12 +8,11 @@ _COMMON_CACHE_ENTRIES = {
     "BUILD_CONFORMANCE_TESTS": "OFF",
     "BUILD_SDK_TESTS": "OFF",
     "BUILD_TESTS": "OFF",
-    "CMAKE_BUILD_TYPE": "Release",
 }
 
 cmake(
     name = "openxr_loader_desktop",
-    cache_entries = _COMMON_CACHE_ENTRIES,
+    cache_entries = with_cmake_build_type(_COMMON_CACHE_ENTRIES),
     lib_source = "@openxr_loader_src//:src",
     out_shared_libs = [
         "libopenxr_loader.so",
@@ -23,16 +23,29 @@ cmake(
     visibility = ["//visibility:public"],
 )
 
-# Android variant: the loader must be dynamically loaded or the Oculus store refuses it ("Oculus SDK not found or older than 1.0").
+# Shared Android CMake cache entries: the loader must be dynamically loaded or
+# the Oculus store refuses it ("Oculus SDK not found or older than 1.0").
+# NOTE: rules_foreign_cc's NDK crosstool sets CMAKE_SYSTEM_NAME=Linux alongside
+# ANDROID=YES; patches/openxr-sdk/0002 makes OpenXR prefer the Android OS/platform
+# branches so the loader uses the Android runtime broker rather than XDG JSON.
+_ANDROID_CACHE_ENTRIES = _COMMON_CACHE_ENTRIES | {
+    "ANDROID_LIBRARY": "$$EXT_BUILD_ROOT/third_party/ndk-cxx-runtime/libandroid.so",
+    "ANDROID_LOG_LIBRARY": "$$EXT_BUILD_ROOT/third_party/ndk-cxx-runtime/liblog.so",
+    "DYNAMIC_LOADER": "ON",
+}
+
+# rules_foreign_cc's NDK crosstool does not link the static libc++ archives
+# into shared libraries, so both Android loader variants pre-seed them.
+_ANDROID_CXX_LIBS = "$$EXT_BUILD_ROOT/third_party/ndk-cxx-runtime/libc++_static.a $$EXT_BUILD_ROOT/third_party/ndk-cxx-runtime/libc++abi.a"
+
+# Unstripped Android loader (fastbuild/debug): keep .symtab/.strtab for
+# symbolication; no explicit -Wl,-S/-s strip flag is appended here.
 cmake(
     name = "openxr_loader_android",
-    cache_entries = _COMMON_CACHE_ENTRIES | {
-        "ANDROID_LIBRARY": "$$EXT_BUILD_ROOT/third_party/ndk-cxx-runtime/libandroid.so",
-        "ANDROID_LOG_LIBRARY": "$$EXT_BUILD_ROOT/third_party/ndk-cxx-runtime/liblog.so",
-        "CMAKE_EXE_LINKER_FLAGS": "$$EXT_BUILD_ROOT/third_party/ndk-cxx-runtime/libc++_static.a $$EXT_BUILD_ROOT/third_party/ndk-cxx-runtime/libc++abi.a",
-        "CMAKE_SHARED_LINKER_FLAGS": "$$EXT_BUILD_ROOT/third_party/ndk-cxx-runtime/libc++_static.a $$EXT_BUILD_ROOT/third_party/ndk-cxx-runtime/libc++abi.a",
-        "DYNAMIC_LOADER": "ON",
-    },
+    cache_entries = with_cmake_build_type(_ANDROID_CACHE_ENTRIES | {
+        "CMAKE_EXE_LINKER_FLAGS": _ANDROID_CXX_LIBS,
+        "CMAKE_SHARED_LINKER_FLAGS": _ANDROID_CXX_LIBS,
+    }),
     data = ["//third_party:ndk_sysroot_libs"],
     lib_source = "@openxr_loader_src//:src",
     out_shared_libs = ["libopenxr_loader.so"],
@@ -41,11 +54,36 @@ cmake(
     visibility = ["//visibility:public"],
 )
 
+# Release/opt Android loader: -Wl,-s (--strip-all) drops .symtab/.strtab
+# (including debug info pulled in from the NDK's libc++abi.a) while preserving
+# .dynsym; selected by //platforms:opt in the :openxr_loader wrapper.
+cmake(
+    name = "openxr_loader_android_stripped",
+    cache_entries = with_cmake_build_type(_ANDROID_CACHE_ENTRIES | {
+        "CMAKE_EXE_LINKER_FLAGS": _ANDROID_CXX_LIBS + " -Wl,-s",
+        "CMAKE_SHARED_LINKER_FLAGS": _ANDROID_CXX_LIBS + " -Wl,-s",
+    }),
+    data = ["//third_party:ndk_sysroot_libs"],
+    lib_source = "@openxr_loader_src//:src",
+    out_shared_libs = ["libopenxr_loader.so"],
+    resource_size = "large",
+    target_compatible_with = ["@platforms//os:android"],
+    visibility = ["//visibility:public"],
+)
+
+alias(
+    name = "openxr_loader_android_release",
+    actual = select({
+        "//platforms:opt": ":openxr_loader_android_stripped",
+        "//conditions:default": ":openxr_loader_android",
+    }),
+)
+
 cc_library(
     name = "openxr_loader",
     visibility = ["//visibility:public"],
     deps = select({
-        "@platforms//os:android": [":openxr_loader_android"],
+        "@platforms//os:android": [":openxr_loader_android_release"],
         "//conditions:default": [":openxr_loader_desktop"],
     }),
 )

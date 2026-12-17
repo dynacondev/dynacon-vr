@@ -189,10 +189,6 @@ class imgui_context : public imgui_textures {
   ImGuiID hovered_item = 0;       // Hovered item in the current frame, reset at the beginning of the frame
   ImGuiID hovered_item_prev = 0;  // Hovered item at the previous frame
 
-#if WIVRN_SHOW_IMGUI_DEMO_WINDOW
-  bool show_demo_window = true;
-#endif
-
   beman::inplace_vector::inplace_vector<utils::mapped_file, 3> font_awesome;
   void initialize_fonts();
 

@@ -21,7 +21,6 @@
 #include <openxr/openxr.h>
 
 #include "xr/fb_body_tracker.h"
-#include "xr/htc_exts.h"
 #include "xr/instance.h"
 #include "xr/system.h"
 
@@ -33,20 +32,10 @@ xr::body_tracker_type xr::body_tracker_supported(xr::instance& instance, xr::sys
       return body_tracker_type::fb;
   }
 
-  if (instance.has_extension(XR_HTC_PATH_ENUMERATION_EXTENSION_NAME) and
-      instance.has_extension(XR_HTC_VIVE_XR_TRACKER_INTERACTION_EXTENSION_NAME))
-    return body_tracker_type::htc;
-
-  if (instance.has_extension(XR_BD_BODY_TRACKING_EXTENSION_NAME)) {
-    auto bd_body_properties = system.bd_body_tracking_properties();
-    if (bd_body_properties.supportsBodyTracking)
-      return body_tracker_type::pico;
-  }
-
   return xr::body_tracker_type::none;
 }
 
-xr::body_tracker xr::make_body_tracker(xr::instance& instance, xr::system& system, xr::session& session, std::vector<std::pair<XrPath, xr::space>>& generic_trackers) {
+xr::body_tracker xr::make_body_tracker(xr::instance& instance, xr::system& system, xr::session& session) {
   switch (body_tracker_supported(instance, system)) {
     case body_tracker_type::meta:
       return xr::body_tracker(std::in_place_type_t<xr::fb_body_tracker>(),
@@ -58,17 +47,6 @@ xr::body_tracker xr::make_body_tracker(xr::instance& instance, xr::system& syste
                               instance,
                               session,
                               false);
-    case body_tracker_type::pico:
-      return xr::body_tracker(std::in_place_type_t<xr::pico_body_tracker>(),
-                              instance,
-                              session);
-    case body_tracker_type::htc:
-      if (not generic_trackers.empty())
-        return xr::body_tracker(std::in_place_type_t<xr::htc_body_tracker>(),
-                                session,
-                                generic_trackers);
-
-      break;
     default:
       break;
   }
