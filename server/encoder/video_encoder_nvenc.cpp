@@ -1,29 +1,10 @@
-/*
- * WiVRn VR streaming
- * Copyright (C) 2022-2024  Guillaume Meunier <guillaume.meunier@centraliens.net>
- * Copyright (C) 2022-2024  Patrick Nicolas <patricknicolas@laposte.net>
- *
- * This program is free software: you can redistribute it and/or modify
- * it under the terms of the GNU General Public License as published by
- * the Free Software Foundation, either version 3 of the License, or
- * (at your option) any later version.
- *
- * This program is distributed in the hope that it will be useful,
- * but WITHOUT ANY WARRANTY; without even the implied warranty of
- * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
- * GNU General Public License for more details.
- *
- * You should have received a copy of the GNU General Public License
- * along with this program.  If not, see <https://www.gnu.org/licenses/>.
- */
-
 #include "video_encoder_nvenc.h"
 
 #include "encoder_settings.h"
 #include "os/os_time.h"
 #include "util/u_logging.h"
-#include "utils/wivrn_trace.h"
-#include "utils/wivrn_vk_bundle.h"
+#include "utils/trace.h"
+#include "utils/vk_bundle.h"
 
 bool operator==(const GUID& l, const GUID& r) {
   return l.Data1 == r.Data1 and
@@ -65,7 +46,7 @@ bool operator==(const GUID& l, const GUID& r) {
     }                                                                           \
   } while (0)
 
-namespace wivrn {
+namespace dcvr {
 
 static auto encode_guid(video_codec codec) {
   switch (codec) {
@@ -133,7 +114,7 @@ void video_encoder_nvenc::set_init_params_fps(float framerate) {
   init_params.frameRateDen = 1;
 }
 
-static vk::raii::CommandPool make_cmd_pool(wivrn::vk_bundle& vk, uint8_t stream_idx) {
+static vk::raii::CommandPool make_cmd_pool(dcvr::vk_bundle& vk, uint8_t stream_idx) {
   auto res = vk.device.createCommandPool(vk::CommandPoolCreateInfo{
 
       .flags = vk::CommandPoolCreateFlagBits::eResetCommandBuffer | vk::CommandPoolCreateFlagBits::eTransient,
@@ -144,7 +125,7 @@ static vk::raii::CommandPool make_cmd_pool(wivrn::vk_bundle& vk, uint8_t stream_
 }
 
 video_encoder_nvenc::video_encoder_nvenc(
-    wivrn::vk_bundle& vk,
+    dcvr::vk_bundle& vk,
     const encoder_settings& settings,
     uint8_t stream_idx) : video_encoder(vk, stream_idx, vk.queue.family_index, settings, std::make_unique<default_idr_handler>(), true),
                           vk(vk),
@@ -461,7 +442,7 @@ std::optional<video_encoder::data> video_encoder_nvenc::encode(uint8_t slot, uin
   }
 
   if (auto s = ts_pool.collect(slot)) {
-    wivrn::trace::gpu_slice(wivrn::trace::gpu_track::nvenc_copy,
+    dcvr::trace::gpu_slice(dcvr::trace::gpu_track::nvenc_copy,
                             "vk_copy_image_to_buffer",
                             s->begin_ns,
                             s->end_ns,
@@ -545,7 +526,7 @@ std::optional<video_encoder::data> video_encoder_nvenc::encode(uint8_t slot, uin
       .outputBitstream = outputBuffer,
   };
   {
-    wivrn::trace::scope trace_nvenc(wivrn::trace::cpu_track::encoder, stream_idx, frame_index, "nvEncEncodePicture+Lock");
+    dcvr::trace::scope trace_nvenc(dcvr::trace::cpu_track::encoder, stream_idx, frame_index, "nvEncEncodePicture+Lock");
     NVENC_CHECK(shared_state->fn.nvEncEncodePicture(session_handle, &frame_params));
     NVENC_CHECK(shared_state->fn.nvEncLockBitstream(session_handle, &buf_lock_params));
   }
@@ -610,4 +591,4 @@ std::array<int, 2> video_encoder_nvenc::get_max_size(video_codec codec) {
   return result;
 }
 
-}  // namespace wivrn
+}  // namespace dcvr

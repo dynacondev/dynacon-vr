@@ -1,22 +1,3 @@
-/*
- * WiVRn VR streaming
- * Copyright (C) 2022-2024  Guillaume Meunier <guillaume.meunier@centraliens.net>
- * Copyright (C) 2022-2024  Patrick Nicolas <patricknicolas@laposte.net>
- *
- * This program is free software: you can redistribute it and/or modify
- * it under the terms of the GNU General Public License as published by
- * the Free Software Foundation, either version 3 of the License, or
- * (at your option) any later version.
- *
- * This program is distributed in the hope that it will be useful,
- * but WITHOUT ANY WARRANTY; without even the implied warranty of
- * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
- * GNU General Public License for more details.
- *
- * You should have received a copy of the GNU General Public License
- * along with this program.  If not, see <https://www.gnu.org/licenses/>.
- */
-
 #include "application.h"
 #include "configuration.h"
 #include "constants.h"
@@ -29,7 +10,7 @@
 #include "scenes/stream.h"  // IWYU pragma: keep
 #include "utils/async.h"
 #include "utils/mapped_file.h"
-#if WIVRN_CLIENT_DEBUG_MENU
+#if DCVR_CLIENT_DEBUG_MENU
 #include "utils/ranges.h"
 #endif
 #include <spdlog/fmt/fmt.h>
@@ -62,7 +43,7 @@ using namespace std::chrono_literals;
 
 static void display_recentering_tip(imgui_context& ctx, const std::string& tip) {
   ImGui::PushFont(nullptr, constants::gui::font_size_large);
-  ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, wivrn::ui::metrics::window_padding);
+  ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, dcvr::ui::metrics::window_padding);
   ImGui::PushStyleVar(ImGuiStyleVar_WindowBorderSize, 2);
   ImGui::SetNextWindowPos(ctx.layers()[3].vp_center(), ImGuiCond_Always, {0.5, 0.5});
   ImGui::Begin("Recentering tip", nullptr, ImGuiWindowFlags_NoTitleBar | ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoMove | ImGuiWindowFlags_AlwaysAutoResize);
@@ -88,7 +69,7 @@ static void display_recentering_tip(imgui_context& ctx, const std::string& tip) 
 }
 
 void scenes::lobby::gui_connecting(locked_notifiable<pin_request_data>& pin_request) {
-  namespace ui = wivrn::ui;
+  namespace ui = dcvr::ui;
   const ImGuiStyle& style = ImGui::GetStyle();
   const auto& t = ui::current();
 
@@ -144,7 +125,7 @@ void scenes::lobby::gui_connecting(locked_notifiable<pin_request_data>& pin_requ
 }
 
 void scenes::lobby::gui_enter_pin(locked_notifiable<pin_request_data>& pin_request) {
-  namespace ui = wivrn::ui;
+  namespace ui = dcvr::ui;
   const int pin_size = 6;
 
   const ImGuiStyle& style = ImGui::GetStyle();
@@ -236,7 +217,7 @@ void scenes::lobby::gui_connected(XrTime predicted_display_time) {
 }
 
 void scenes::lobby::gui_disconnected() {
-  namespace ui = wivrn::ui;
+  namespace ui = dcvr::ui;
   const ImGuiStyle& style = ImGui::GetStyle();
   const auto& t = ui::current();
 
@@ -273,12 +254,12 @@ void scenes::lobby::gui_disconnected() {
 }
 
 void scenes::lobby::gui_new_server() {
-  namespace ui = wivrn::ui;
+  namespace ui = dcvr::ui;
 
   auto reset = [&] {
     add_server_window_prettyname = "";
     add_server_window_hostname = "";
-    add_server_window_port = wivrn::default_port;
+    add_server_window_port = dcvr::default_port;
     add_server_tcp_only = false;
     add_server_cookie = "";
   };
@@ -342,7 +323,7 @@ void scenes::lobby::gui_new_server() {
 }
 
 void scenes::lobby::gui_server_list() {
-  namespace ui = wivrn::ui;
+  namespace ui = dcvr::ui;
   auto& config = application::get_config();
   const auto& t = ui::current();
 
@@ -359,7 +340,7 @@ void scenes::lobby::gui_server_list() {
     add_server_cookie = "";
     add_server_window_prettyname = "";
     add_server_window_hostname = "";
-    add_server_window_port = wivrn::default_port;
+    add_server_window_port = dcvr::default_port;
     add_server_tcp_only = false;
     ImGui::OpenPopup("add or edit server");
   }
@@ -407,7 +388,7 @@ void scenes::lobby::gui_server_list() {
       const ImVec2 chip_sz = ui::chip_size(chip_label);
       float trailing = bh + gap + cw + (data.autoconnect ? gap + chip_sz.x : 0) + ui::metrics::list_row_pad;
 
-      const auto server_icon = [](const wivrn_discover::service& service) {
+      const auto server_icon = [](const dcvr_discover::service& service) {
         if (not service.addresses.empty()) {
           const auto& interface = service.addresses.front().interface;
           if (interface.starts_with("usb"))
@@ -495,23 +476,23 @@ void scenes::lobby::gui_server_list() {
   if ((async_session.valid() || next_scene) and not ImGui::IsPopupOpen("", ImGuiPopupFlags_AnyPopup))
     ImGui::OpenPopup("connecting");
 
-  if (wivrn::ui::begin_modal("connecting", "")) {
+  if (dcvr::ui::begin_modal("connecting", "")) {
     auto pin_request = this->pin_request.lock();
     if (pin_request->pin_requested)
       gui_enter_pin(pin_request);
     else
       gui_connecting(pin_request);
-    wivrn::ui::end_modal();
+    dcvr::ui::end_modal();
   }
 
-  if (wivrn::ui::begin_modal("disconnected", "")) {
+  if (dcvr::ui::begin_modal("disconnected", "")) {
     gui_disconnected();
-    wivrn::ui::end_modal();
+    dcvr::ui::end_modal();
   }
 
-  if (wivrn::ui::begin_modal("add or edit server", add_server_cookie.empty() ? "Add server" : "Edit server", 620)) {
+  if (dcvr::ui::begin_modal("add or edit server", add_server_cookie.empty() ? "Add server" : "Edit server", 620)) {
     gui_new_server();
-    wivrn::ui::end_modal();
+    dcvr::ui::end_modal();
   }
 
   if (not delete_server_cookie.empty()) {
@@ -519,7 +500,7 @@ void scenes::lobby::gui_server_list() {
     if (auto it = config.servers.find(delete_server_cookie); it != config.servers.end())
       name = it->second.service.name;
 
-    switch (wivrn::ui::confirm_modal("delete server", "Delete server", fmt::format("Remove \"{}\" from your saved computers?", name), "Delete", "Cancel", true)) {
+    switch (dcvr::ui::confirm_modal("delete server", "Delete server", fmt::format("Remove \"{}\" from your saved computers?", name), "Delete", "Cancel", true)) {
       case 1:
         config.servers.erase(delete_server_cookie);
         config.save();
@@ -532,7 +513,7 @@ void scenes::lobby::gui_server_list() {
   }
 }
 
-#if WIVRN_CLIENT_DEBUG_MENU
+#if DCVR_CLIENT_DEBUG_MENU
 void scenes::lobby::gui_debug_node_hierarchy(entt::entity root) {
   for (auto&& [entity, node] : world.view<components::node>().each()) {
     if (node.parent != root)
@@ -753,7 +734,7 @@ void scenes::lobby::gui_debug() {
 
 void scenes::lobby::gui_about() {
   ImGui::PushFont(nullptr, constants::gui::font_size_large);
-  CenterTextH(std::string("DynaconVR ") + wivrn::display_version());
+  CenterTextH(std::string("DynaconVR ") + dcvr::display_version());
   ImGui::PopFont();
 
   ImGui::Dummy(ImVec2(0, 60));
@@ -765,7 +746,7 @@ void scenes::lobby::gui_about() {
 }
 
 void scenes::lobby::gui_kiosk() {
-  namespace ui = wivrn::ui;
+  namespace ui = dcvr::ui;
   const auto& t = ui::current();
 
   // title on its own row, live connection stage below while dialling
@@ -846,17 +827,17 @@ void scenes::lobby::gui_first_run() {
 
   CenterTextH(optional_features[optional_feature_index].text);
 
-  float button_width = wivrn::ui::metrics::button_size.x;
+  float button_width = dcvr::ui::metrics::button_size.x;
   float buttons_width = 2 * button_width + style.ItemSpacing.x;
   ImGui::SetCursorPosX((win_width - buttons_width) / 2);
 
-  if (ImGui::Button("Yes", wivrn::ui::metrics::button_size)) {
+  if (ImGui::Button("Yes", dcvr::ui::metrics::button_size)) {
     config.set_feature(optional_features[optional_feature_index].f, true);
   }
   imgui_ctx->vibrate_on_hover();
 
   ImGui::SameLine();
-  if (ImGui::Button("No", wivrn::ui::metrics::button_size)) {
+  if (ImGui::Button("No", dcvr::ui::metrics::button_size)) {
     config.set_feature(optional_features[optional_feature_index].f, false);
     optional_feature_index++;
   }
@@ -871,7 +852,7 @@ void scenes::lobby::gui_first_run() {
 }
 
 void scenes::lobby::gui_licenses() {
-  namespace ui = wivrn::ui;
+  namespace ui = dcvr::ui;
   const auto& t = ui::current();
 
   ui::page_header("Licenses", "Open-source components bundled with DynaconVR.");
@@ -1002,34 +983,34 @@ std::vector<std::pair<int, XrCompositionLayerQuad>> scenes::lobby::draw_gui(XrTi
   // live in: hand palms + index tips when tracked, grips when located.
   if (kiosk_planes_) {
     XrSpace world_space = height_offset_space;
-    auto swatters = wivrn::kiosk_planes::gather_swatters(predicted_display_time, world_space, left_hand, right_hand);
+    auto swatters = dcvr::kiosk_planes::gather_swatters(predicted_display_time, world_space, left_hand, right_hand);
     kiosk_planes_->update(predicted_display_time, imgui_ctx->layers()[0].position, imgui_ctx->layers()[0].orientation, kiosk_shown, kiosk_camera, swatters);
   }
 
   ImGuiStyle& style = ImGui::GetStyle();
-  style.FontScaleMain = wivrn::ui::current().font_scale * wivrn::ui::metrics::font_base;
+  style.FontScaleMain = dcvr::ui::current().font_scale * dcvr::ui::metrics::font_base;
 
   // rounding follows the theme so every window/popup gets rounded corners
-  style.WindowRounding = wivrn::ui::current().card_rounding;
-  style.ChildRounding = wivrn::ui::current().card_rounding;
-  style.PopupRounding = wivrn::ui::current().card_rounding;
-  style.FrameRounding = wivrn::ui::current().rounding;
-  style.GrabRounding = wivrn::ui::current().rounding;
-  style.TabRounding = wivrn::ui::current().rounding;
+  style.WindowRounding = dcvr::ui::current().card_rounding;
+  style.ChildRounding = dcvr::ui::current().card_rounding;
+  style.PopupRounding = dcvr::ui::current().card_rounding;
+  style.FrameRounding = dcvr::ui::current().rounding;
+  style.GrabRounding = dcvr::ui::current().rounding;
+  style.TabRounding = dcvr::ui::current().rounding;
 
   // base text colour follows the theme so plain ImGui text stays legible
-  style.Colors[ImGuiCol_Text] = wivrn::ui::current().text;
-  style.Colors[ImGuiCol_TextDisabled] = wivrn::ui::current().text_muted;
+  style.Colors[ImGuiCol_Text] = dcvr::ui::current().text;
+  style.Colors[ImGuiCol_TextDisabled] = dcvr::ui::current().text_muted;
 
   // combo modals open centred on the popup layer
   const auto& ui_popup_layer = imgui_ctx->layers()[1];
-  wivrn::ui::set_popup_center(ui_popup_layer.vp_center(), float(ui_popup_layer.vp_size.y));
+  dcvr::ui::set_popup_center(ui_popup_layer.vp_center(), float(ui_popup_layer.vp_size.y));
 
   // let the themed widgets fire the hover haptic and show tooltips
-  wivrn::ui::set_hover_haptic([this] { imgui_ctx->vibrate_on_hover(); });
-  wivrn::ui::set_tooltip_hook([this](const char* text) { imgui_ctx->tooltip(text); });
+  dcvr::ui::set_hover_haptic([this] { imgui_ctx->vibrate_on_hover(); });
+  dcvr::ui::set_tooltip_hook([this](const char* text) { imgui_ctx->tooltip(text); });
 
-  const float TabWidth = wivrn::ui::metrics::sidebar_width;
+  const float TabWidth = dcvr::ui::metrics::sidebar_width;
 
   if (ImGui::GetIO().WantTextInput) {
     ImGui::SetNextWindowPos(imgui_ctx->layers()[2].vp_center(), ImGuiCond_Always, {0.5, 0.5});
@@ -1038,17 +1019,17 @@ std::vector<std::pair<int, XrCompositionLayerQuad>> scenes::lobby::draw_gui(XrTi
 
   ImGui::PushStyleVar(ImGuiStyleVar_ScrollbarSize, 30);
   // window background follows the theme, with a user-controlled opacity
-  const wivrn::ui::theme& th = wivrn::ui::current();
-  ImGui::PushStyleColor(ImGuiCol_WindowBg, ImVec4{th.background.x, th.background.y, th.background.z, wivrn::ui::background_alpha()});
+  const dcvr::ui::theme& th = dcvr::ui::current();
+  ImGui::PushStyleColor(ImGuiCol_WindowBg, ImVec4{th.background.x, th.background.y, th.background.z, dcvr::ui::background_alpha()});
 
   ImGui::SetNextWindowPos(imgui_ctx->layers()[0].vp_center(), ImGuiCond_Always, {0.5, 0.5});
 
   if (current_tab == tab::first_run) {
     ImGui::PushStyleVar(ImGuiStyleVar_FrameRounding, 10);
-    ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, wivrn::ui::metrics::window_padding * 2);
-    ImGui::PushStyleVar(ImGuiStyleVar_WindowRounding, wivrn::ui::metrics::window_rounding);
-    ImGui::PushStyleVar(ImGuiStyleVar_WindowBorderSize, wivrn::ui::metrics::window_border_size);
-    ImGui::Begin("WiVRn", nullptr, ImGuiWindowFlags_NoTitleBar | ImGuiWindowFlags_AlwaysAutoResize);
+    ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, dcvr::ui::metrics::window_padding * 2);
+    ImGui::PushStyleVar(ImGuiStyleVar_WindowRounding, dcvr::ui::metrics::window_rounding);
+    ImGui::PushStyleVar(ImGuiStyleVar_WindowBorderSize, dcvr::ui::metrics::window_border_size);
+    ImGui::Begin("DCVR", nullptr, ImGuiWindowFlags_NoTitleBar | ImGuiWindowFlags_AlwaysAutoResize);
     gui_first_run();
     ImGui::End();
     ImGui::PopStyleVar(4);  // ImGuiStyleVar_FrameRounding, ImGuiStyleVar_WindowPadding, ImGuiStyleVar_WindowRounding, ImGuiStyleVar_WindowBorderSize
@@ -1060,9 +1041,9 @@ std::vector<std::pair<int, XrCompositionLayerQuad>> scenes::lobby::draw_gui(XrTi
     // minimal waiting panel over passthrough instead of the full shell,
     // centred on the (soft head-following) main layer; fully opaque so
     // spawning planes stay hidden behind it
-    const wivrn::ui::theme& kiosk_th = wivrn::ui::current();
+    const dcvr::ui::theme& kiosk_th = dcvr::ui::current();
     ImGui::PushStyleColor(ImGuiCol_WindowBg, ImVec4{kiosk_th.background.x, kiosk_th.background.y, kiosk_th.background.z, 1.f});
-    ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, wivrn::ui::metrics::window_padding);
+    ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, dcvr::ui::metrics::window_padding);
     ImGui::SetNextWindowPos(imgui_ctx->layers()[0].vp_center(), ImGuiCond_Always, {0.5, 0.5});
     ImGui::Begin("Kiosk", nullptr, ImGuiWindowFlags_NoTitleBar | ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoMove | ImGuiWindowFlags_AlwaysAutoResize);
     gui_kiosk();
@@ -1073,29 +1054,29 @@ std::vector<std::pair<int, XrCompositionLayerQuad>> scenes::lobby::draw_gui(XrTi
     ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, {0, 0});
     ImGui::SetNextWindowSize({1400, 900});
     ImGui::PushStyleVar(ImGuiStyleVar_FrameRounding, 10);
-    ImGui::Begin("WiVRn", nullptr, ImGuiWindowFlags_NoTitleBar | ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoMove);
+    ImGui::Begin("DCVR", nullptr, ImGuiWindowFlags_NoTitleBar | ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoMove);
     gui_connected(predicted_display_time);
     ImGui::End();
     ImGui::PopStyleVar(2);  // ImGuiStyleVar_WindowPadding, ImGuiStyleVar_FrameRounding
   } else {
     ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, {0, 0});
     ImGui::SetNextWindowSize({1400, 900});
-    ImGui::Begin("WiVRn", nullptr, ImGuiWindowFlags_NoTitleBar | ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoMove);
+    ImGui::Begin("DCVR", nullptr, ImGuiWindowFlags_NoTitleBar | ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoMove);
 
     auto& config = application::get_config();
-    const float TopBarH = wivrn::ui::metrics::top_bar_height;
+    const float TopBarH = dcvr::ui::metrics::top_bar_height;
 
     // Top bar: logo left, feature toggles / battery / connection status right
-    const float side = ImGui::GetFrameHeight() * wivrn::ui::metrics::control_height;
-    std::vector<wivrn::ui::top_bar_item> top_items;
+    const float side = ImGui::GetFrameHeight() * dcvr::ui::metrics::control_height;
+    std::vector<dcvr::ui::top_bar_item> top_items;
 
     // feature toggle slot: reads its state, toggles on click
     auto toggle_item = [&](const char* icon, const std::string& label, feature f) {
       top_items.push_back({side, [icon, label, f] {
-                             const float s = ImGui::GetFrameHeight() * wivrn::ui::metrics::control_height;
+                             const float s = ImGui::GetFrameHeight() * dcvr::ui::metrics::control_height;
                              auto& config = application::get_config();
                              const bool on = config.check_feature(f);
-                             if (wivrn::ui::icon_button(icon, {s, s}, on, label))
+                             if (dcvr::ui::icon_button(icon, {s, s}, on, label))
                                config.set_feature(f, not on);
                            }});
     };
@@ -1110,18 +1091,18 @@ std::vector<std::pair<int, XrCompositionLayerQuad>> scenes::lobby::draw_gui(XrTi
     if (system.body_tracker_supported() != xr::body_tracker_type::none)
       toggle_item(ICON_FA_PERSON, "Body tracking", feature::body_tracking);
 
-    if (auto bat = wivrn::gui::battery_status_indicator(instance.now()))
-      top_items.push_back({wivrn::ui::chip_width(bat->label, false, side),
-                           [bat = *bat, side] { wivrn::ui::chip(bat.label, bat.style, false, side); }});
+    if (auto bat = dcvr::gui::battery_status_indicator(instance.now()))
+      top_items.push_back({dcvr::ui::chip_width(bat->label, false, side),
+                           [bat = *bat, side] { dcvr::ui::chip(bat.label, bat.style, false, side); }});
 
     const std::string conn = "Not connected";
-    top_items.push_back({wivrn::ui::chip_width(conn, true, side),
-                         [conn, side] { wivrn::ui::chip(conn, wivrn::ui::chip_style::muted, true, side); }});
+    top_items.push_back({dcvr::ui::chip_width(conn, true, side),
+                         [conn, side] { dcvr::ui::chip(conn, dcvr::ui::chip_style::muted, true, side); }});
 
-    wivrn::ui::top_bar(TopBarH, about_picture, top_items);
+    dcvr::ui::top_bar(TopBarH, about_picture, top_items);
 
     // content area: content_margin from the sidebar, panel runs to the window's right edge so the scrollbar sits at the edge
-    const float content_margin = wivrn::ui::metrics::content_margin;
+    const float content_margin = dcvr::ui::metrics::content_margin;
     ImGui::SetCursorPos({TabWidth + content_margin, TopBarH});
 
     ImGui::PushStyleVar(ImGuiStyleVar_FrameRounding, 10);
@@ -1181,7 +1162,7 @@ std::vector<std::pair<int, XrCompositionLayerQuad>> scenes::lobby::draw_gui(XrTi
         gui_theme();
         break;
 
-#if WIVRN_CLIENT_DEBUG_MENU
+#if DCVR_CLIENT_DEBUG_MENU
       case tab::debug:
         gui_debug();
         break;
@@ -1211,49 +1192,49 @@ std::vector<std::pair<int, XrCompositionLayerQuad>> scenes::lobby::draw_gui(XrTi
     ImGui::EndChild();
     ImGui::PopStyleVar(2);  // ImGuiStyleVar_FrameRounding, ImGuiStyleVar_WindowPadding
 
-    wivrn::ui::begin_sidebar(TopBarH, TabWidth, 3);
+    dcvr::ui::begin_sidebar(TopBarH, TabWidth, 3);
     {
-      if (wivrn::ui::nav_item(ICON_FA_COMPUTER, "Computers", current_tab == tab::server_list))
+      if (dcvr::ui::nav_item(ICON_FA_COMPUTER, "Computers", current_tab == tab::server_list))
         current_tab = tab::server_list;
 
-      wivrn::ui::nav_section("SETTINGS");
-      if (wivrn::ui::nav_item(ICON_FA_IMAGE, "Video", current_tab == tab::video))
+      dcvr::ui::nav_section("SETTINGS");
+      if (dcvr::ui::nav_item(ICON_FA_IMAGE, "Video", current_tab == tab::video))
         current_tab = tab::video;
-      if (wivrn::ui::nav_item(ICON_FA_VOLUME_HIGH, "Audio", current_tab == tab::audio))
+      if (dcvr::ui::nav_item(ICON_FA_VOLUME_HIGH, "Audio", current_tab == tab::audio))
         current_tab = tab::audio;
-      if (wivrn::ui::nav_item(ICON_FA_TOWER_BROADCAST, "Streaming", current_tab == tab::streaming))
+      if (dcvr::ui::nav_item(ICON_FA_TOWER_BROADCAST, "Streaming", current_tab == tab::streaming))
         current_tab = tab::streaming;
-      if (wivrn::ui::nav_item(ICON_FA_WAND_MAGIC_SPARKLES, "Post-processing", current_tab == tab::post_processing))
+      if (dcvr::ui::nav_item(ICON_FA_WAND_MAGIC_SPARKLES, "Post-processing", current_tab == tab::post_processing))
         current_tab = tab::post_processing;
-      if (wivrn::ui::nav_item(ICON_FA_KEYBOARD, "Devices", current_tab == tab::devices))
+      if (dcvr::ui::nav_item(ICON_FA_KEYBOARD, "Devices", current_tab == tab::devices))
         current_tab = tab::devices;
-      if (wivrn::ui::nav_item(ICON_FA_LOCATION_CROSSHAIRS, "Tracking", current_tab == tab::tracking))
+      if (dcvr::ui::nav_item(ICON_FA_LOCATION_CROSSHAIRS, "Tracking", current_tab == tab::tracking))
         current_tab = tab::tracking;
-      if (wivrn::ui::nav_item(ICON_FA_GEARS, "System", current_tab == tab::system))
+      if (dcvr::ui::nav_item(ICON_FA_GEARS, "System", current_tab == tab::system))
         current_tab = tab::system;
 
-      wivrn::ui::nav_section("PERSONALIZE");
-      if (wivrn::ui::nav_item(ICON_FA_IMAGE, "Environment", current_tab == tab::customize))
+      dcvr::ui::nav_section("PERSONALIZE");
+      if (dcvr::ui::nav_item(ICON_FA_IMAGE, "Environment", current_tab == tab::customize))
         current_tab = tab::customize;
-      if (wivrn::ui::nav_item(ICON_FA_PALETTE, "Theme", current_tab == tab::theme))
+      if (dcvr::ui::nav_item(ICON_FA_PALETTE, "Theme", current_tab == tab::theme))
         current_tab = tab::theme;
-#if WIVRN_CLIENT_DEBUG_MENU
-      if (wivrn::ui::nav_item(ICON_FA_BUG_SLASH, "Debug", current_tab == tab::debug))
+#if DCVR_CLIENT_DEBUG_MENU
+      if (dcvr::ui::nav_item(ICON_FA_BUG_SLASH, "Debug", current_tab == tab::debug))
         current_tab = tab::debug;
 #endif
 
       // pinned to the bottom
-      wivrn::ui::sidebar_footer();
-      if (wivrn::ui::nav_item(ICON_FA_CIRCLE_INFO, "About", current_tab == tab::about))
+      dcvr::ui::sidebar_footer();
+      if (dcvr::ui::nav_item(ICON_FA_CIRCLE_INFO, "About", current_tab == tab::about))
         current_tab = tab::about;
-      if (wivrn::ui::nav_item(ICON_FA_SCALE_BALANCED, "Licenses", current_tab == tab::licenses))
+      if (dcvr::ui::nav_item(ICON_FA_SCALE_BALANCED, "Licenses", current_tab == tab::licenses))
         current_tab = tab::licenses;
-      if (wivrn::ui::nav_item(ICON_FA_DOOR_OPEN, "Exit", current_tab == tab::exit))
+      if (dcvr::ui::nav_item(ICON_FA_DOOR_OPEN, "Exit", current_tab == tab::exit))
         current_tab = tab::exit;
     }
-    wivrn::ui::end_sidebar();
+    dcvr::ui::end_sidebar();
 
-    wivrn::ui::shell_dividers(TopBarH, TabWidth);
+    dcvr::ui::shell_dividers(TopBarH, TabWidth);
 
     ImGui::End();
     ImGui::PopStyleVar();  // ImGuiStyleVar_WindowPadding
@@ -1263,7 +1244,7 @@ std::vector<std::pair<int, XrCompositionLayerQuad>> scenes::lobby::draw_gui(XrTi
   ImGui::PopStyleVar();    // ImGuiStyleVar_ScrollbarSize
 
   if (not is_gui_visible(*imgui_ctx, predicted_display_time)) {
-    ImGui::PushStyleColor(ImGuiCol_WindowBg, ImVec4{th.background.x, th.background.y, th.background.z, wivrn::ui::background_alpha()});
+    ImGui::PushStyleColor(ImGuiCol_WindowBg, ImVec4{th.background.x, th.background.y, th.background.z, dcvr::ui::background_alpha()});
     if (system.hand_tracking_supported())
       display_recentering_tip(*imgui_ctx, "Press the grip button or put your palm up\nto move the main window");
     else
@@ -1271,7 +1252,7 @@ std::vector<std::pair<int, XrCompositionLayerQuad>> scenes::lobby::draw_gui(XrTi
     ImGui::PopStyleColor();  // ImGuiCol_WindowBg
   }
 
-#if WIVRN_CLIENT_DEBUG_MENU
+#if DCVR_CLIENT_DEBUG_MENU
   {
     input->offset[xr::spaces::grip_left].first = offset_position;
     input->offset[xr::spaces::grip_right].first = offset_position;

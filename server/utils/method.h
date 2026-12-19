@@ -1,22 +1,3 @@
-/*
- * WiVRn VR streaming
- * Copyright (C) 2025  Guillaume Meunier <guillaume.meunier@centraliens.net>
- * Copyright (C) 2025  Patrick Nicolas <patricknicolas@laposte.net>
- *
- * This program is free software: you can redistribute it and/or modify
- * it under the terms of the GNU General Public License as published by
- * the Free Software Foundation, either version 3 of the License, or
- * (at your option) any later version.
- *
- * This program is distributed in the hope that it will be useful,
- * but WITHOUT ANY WARRANTY; without even the implied warranty of
- * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
- * GNU General Public License for more details.
- *
- * You should have received a copy of the GNU General Public License
- * along with this program.  If not, see <https://www.gnu.org/licenses/>.
- */
-
 #include <functional>
 
 namespace details {
@@ -34,7 +15,7 @@ struct method_trait<Method, Result (Class::*)(Args...)> {
 };
 }  // namespace details
 
-namespace wivrn {
+namespace dcvr {
 
 // Convert a pointer to member function to a free function that takes the object as first argument.
 // The class needs to have a "base" type which will be used for the first argument.
@@ -56,4 +37,4 @@ auto method_pointer = ::details::method_trait<Method>::magic;
 // same, but "this" argument is last
 template <auto Method>
 auto method_pointer2 = ::details::method_trait<Method>::magic2;
-}  // namespace wivrn
+}  // namespace dcvr

@@ -8,7 +8,7 @@
 #include <system_error>
 #include <vector>
 
-namespace wivrn {
+namespace dcvr {
 
 const std::error_category& avahi_error_category();
 
@@ -41,4 +41,4 @@ class avahi_publisher {
   avahi_publisher& operator=(const avahi_publisher&) = delete;
   ~avahi_publisher();
 };
-}  // namespace wivrn
+}  // namespace dcvr

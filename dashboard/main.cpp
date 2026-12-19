@@ -15,21 +15,21 @@
 int main(int argc, char* argv[]) {
   KIconTheme::initTheme();
   QApplication app(argc, argv);
-  app.setOrganizationName(QStringLiteral("wivrn"));
+  app.setOrganizationName(QStringLiteral("dcvr"));
 
   KAboutData aboutData(
-      QStringLiteral("wivrn-dashboard"),
+      QStringLiteral("dcvr-dashboard"),
       QStringLiteral("DynaconVR"),
-      wivrn::display_version(),
+      dcvr::display_version(),
       QStringLiteral("DynaconVR Server"),
       KAboutLicense::GPL_V3,
-      QStringLiteral("(c) 2022-2026 WiVRn development team"));
+      QStringLiteral("(c) 2022-2026 DCVR development team"));
 
   aboutData.setDesktopFileName(QStringLiteral("tech.dynacon.vr"));
-  aboutData.setOrganizationDomain("wivrn.github.io");
+  aboutData.setOrganizationDomain("dcvr.github.io");
 
-  aboutData.setHomepage("https://github.com/WiVRn/WiVRn");
-  aboutData.setBugAddress("https://github.com/WiVRn/WiVRn/issues");
+  aboutData.setHomepage("https://github.com/DCVR/DCVR");
+  aboutData.setBugAddress("https://github.com/DCVR/DCVR/issues");
   aboutData.setProgramLogo(QIcon(":/qml/dynacon-vr.svg"));
 
   aboutData.addComponent(
@@ -54,7 +54,7 @@ int main(int argc, char* argv[]) {
 
   QQmlApplicationEngine engine;
 
-  engine.loadFromModule("io.github.wivrn.wivrn", "Main");
+  engine.loadFromModule("io.github.dcvr.dcvr", "Main");
 
   if (engine.rootObjects().isEmpty()) {
     return -1;

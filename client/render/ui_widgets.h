@@ -1,22 +1,3 @@
-/*
- * WiVRn VR streaming
- * Copyright (C) 2026  Guillaume Meunier <guillaume.meunier@centraliens.net>
- * Copyright (C) 2026  Patrick Nicolas <patricknicolas@laposte.net>
- *
- * This program is free software: you can redistribute it and/or modify
- * it under the terms of the GNU General Public License as published by
- * the Free Software Foundation, either version 3 of the License, or
- * (at your option) any later version.
- *
- * This program is distributed in the hope that it will be useful,
- * but WITHOUT ANY WARRANTY; without even the implied warranty of
- * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
- * GNU General Public License for more details.
- *
- * You should have received a copy of the GNU General Public License
- * along with this program.  If not, see <https://www.gnu.org/licenses/>.
- */
-
 #pragma once
 
 #include <imgui.h>
@@ -25,9 +6,9 @@
 #include <string>
 #include <vector>
 
-// Themed, reusable UI widgets, colors and metrics from wivrn::ui::current()
+// Themed, reusable UI widgets, colors and metrics from dcvr::ui::current()
 // Display text takes const std::string &, ids and icon glyphs stay const char *
-namespace wivrn::ui {
+namespace dcvr::ui {
 
 enum class button_style {
   primary,    // accent fill
@@ -177,7 +158,7 @@ struct top_bar_item {
   std::function<void()> draw;
 };
 
-// Top bar: WiVRn logo + wordmark on the left, right_items right-aligned, height in pixels
+// Top bar: DCVR logo + wordmark on the left, right_items right-aligned, height in pixels
 void top_bar(float height, ImTextureID logo, const std::vector<top_bar_item>& right_items);
 
 // sidebar nav frame: scrolling top section, footer_items rows pinned at the bottom
@@ -189,4 +170,4 @@ void end_sidebar();
 // Hairline dividers separating the top bar, sidebar and content, dimmed with the panel
 void shell_dividers(float top_bar_h, float tab_width);
 
-}  // namespace wivrn::ui
+}  // namespace dcvr::ui

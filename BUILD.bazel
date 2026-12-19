@@ -7,14 +7,14 @@ exports_files([
 ])
 
 genrule(
-    name = "openxr_wivrn_dev_manifest",
+    name = "openxr_dcvr_dev_manifest",
     srcs = ["//server:dist/openxr_manifest.in.json"],
-    outs = ["openxr_wivrn-dev.json"],
+    outs = ["openxr_dcvr-dev.json"],
     cmd = """
       lib=""
       for f in $(execpaths //third_party/monado:monado_shared_build); do
         case "$$f" in
-          */libopenxr_wivrn.so) lib="$$f"; break ;;
+          */libopenxr_dcvr.so) lib="$$f"; break ;;
         esac
       done
       [ -n "$$lib" ] || { echo "libmonado.so not found in monado build outputs" >&2; exit 1; }
@@ -38,22 +38,19 @@ config_setting(
     values = {"define": "android_asan=1"},
 )
 
-# Compilation-mode opt (release APKs via --config=android_release): selects
-# release-only copts such as -DNDEBUG. Debug variants stay fastbuild/dbg.
+# Compilation-mode opt (release APKs via --config=android_release): selects release-only copts such as -DNDEBUG. Debug variants stay fastbuild/dbg.
 config_setting(
     name = "opt",
     values = {"compilation_mode": "opt"},
 )
 
-# Set via --define=dynacon_vr_debug_menu=1 (old WIVRN_CLIENT_DEBUG_MENU=ON).
+# Set via --define=dynacon_vr_debug_menu=1 (old DCVR_CLIENT_DEBUG_MENU=ON).
 config_setting(
     name = "client_debug_menu",
     values = {"define": "dynacon_vr_debug_menu=1"},
 )
 
-# CSS flavor for SVG rasterization (old WIVRN_CSS; default local). Applied to
-# the 540px icon (dynacon-vr.ktx2/vr_splash.png) and the launcher mipmaps.
-# Set via --define=dynacon_vr_css=nightly or =release.
+# CSS flavor for SVG rasterization (old DCVR_CSS; default local). Applied to the 540px icon (dynacon-vr.ktx2/vr_splash.png) and the launcher mipmaps. Set via --define=dynacon_vr_css=nightly or =release.
 config_setting(
     name = "css_nightly",
     values = {"define": "dynacon_vr_css=nightly"},

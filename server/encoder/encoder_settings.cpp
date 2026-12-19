@@ -1,21 +1,3 @@
-/*
- * WiVRn VR streaming
- * Copyright (C) 2022  Guillaume Meunier <guillaume.meunier@centraliens.net>
- * Copyright (C) 2022  Patrick Nicolas <patricknicolas@laposte.net>
- *
- * This program is free software: you can redistribute it and/or modify
- * it under the terms of the GNU General Public License as published by
- * the Free Software Foundation, either version 3 of the License, or
- * (at your option) any later version.
- *
- * This program is distributed in the hope that it will be useful,
- * but WITHOUT ANY WARRANTY; without even the implied warranty of
- * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
- * GNU General Public License for more details.
- *
- * You should have received a copy of the GNU General Public License
- * along with this program.  If not, see <https://www.gnu.org/licenses/>.
- */
 #include "encoder_settings.h"
 
 #include <magic_enum.hpp>
@@ -24,26 +6,26 @@
 #include <vulkan/vulkan.hpp>
 
 #include "driver/configuration.h"
-#include "driver/wivrn_session.h"
+#include "driver/session.h"
 #include "util/u_logging.h"
-#include "utils/wivrn_vk_bundle.h"
+#include "utils/vk_bundle.h"
 #include "video_encoder.h"
-#include "wivrn_config.h"
-#include "wivrn_packets.h"
+#include "dcvr_config.h"
+#include "packets.h"
 
-#if WIVRN_USE_NVENC
+#if DCVR_USE_NVENC
 #include "video_encoder_nvenc.h"
 #endif
-#if WIVRN_USE_VAAPI
+#if DCVR_USE_VAAPI
 #include <libavutil/ffversion.h>
 
 #include "ffmpeg/video_encoder_va.h"
 #endif
-#if WIVRN_USE_VULKAN_ENCODE
+#if DCVR_USE_VULKAN_ENCODE
 #include "video_encoder_vulkan_h265.h"
 #endif
 
-namespace wivrn {
+namespace dcvr {
 
 static const double passthrough_bitrate_factor = 0.05;
 
@@ -54,7 +36,7 @@ static const double passthrough_bitrate_factor = 0.05;
 // derived from their sum so the final share is exactly depth_share.
 static const double depth_bitrate_share = 0.20;
 
-static void split_bitrate(std::array<wivrn::encoder_settings, 4>& encoders, uint64_t bitrate) {
+static void split_bitrate(std::array<dcvr::encoder_settings, 4>& encoders, uint64_t bitrate) {
   assert(bitrate > 0);
   double color_weight = 0;
   for (auto [i, encoder] : std::ranges::enumerate_view(encoders)) {
@@ -64,12 +46,12 @@ static void split_bitrate(std::array<wivrn::encoder_settings, 4>& encoders, uint
     if (i == 2)
       w *= passthrough_bitrate_factor;
     switch (encoder.codec) {
-      case wivrn::h264:
+      case dcvr::h264:
         w *= 2;
         break;
-      case wivrn::h265:
-      case wivrn::av1:
-      case wivrn::raw:
+      case dcvr::h265:
+      case dcvr::av1:
+      case dcvr::raw:
         break;
     }
     encoder.bitrate = w;
@@ -84,7 +66,7 @@ static void split_bitrate(std::array<wivrn::encoder_settings, 4>& encoders, uint
   }
 }
 
-void print_encoders(const std::array<wivrn::encoder_settings, 4>& encoders) {
+void print_encoders(const std::array<dcvr::encoder_settings, 4>& encoders) {
   std::stringstream str;
   str << "Encoder configuration:";
   for (auto& encoder : encoders) {
@@ -97,7 +79,7 @@ void print_encoders(const std::array<wivrn::encoder_settings, 4>& encoders) {
 }
 
 static void check_video_size(std::string_view encoder_name, video_codec codec, uint16_t& width, uint16_t& height) {
-#if WIVRN_USE_NVENC
+#if DCVR_USE_NVENC
   if (encoder_name == encoder_nvenc) {
     auto max = video_encoder_nvenc::get_max_size(codec);
     width = std::min<uint16_t>(max[0], width);
@@ -108,11 +90,11 @@ static void check_video_size(std::string_view encoder_name, video_codec codec, u
 
 namespace {
 class prober {
-  wivrn::vk_bundle& vk;
+  dcvr::vk_bundle& vk;
   const from_headset::headset_info_packet& info;
   const bool nvidia;
 
-#if WIVRN_USE_VAAPI
+#if DCVR_USE_VAAPI
   std::unordered_map<video_codec, bool> vaapi_support;
 
   bool check_vaapi(video_codec codec) {
@@ -140,7 +122,7 @@ class prober {
   }
 #endif
 
-#if WIVRN_USE_NVENC
+#if DCVR_USE_NVENC
   std::unordered_map<video_codec, bool> nvenc_support;
 
   bool check_nvenc(video_codec codec) {
@@ -173,7 +155,7 @@ class prober {
     return props.vendorID == 0x10DE;
   }
 
-#if WIVRN_USE_VULKAN_ENCODE
+#if DCVR_USE_VULKAN_ENCODE
 
   bool has_vk(video_codec codec) {
     if (vk.encode_queues.empty())
@@ -198,7 +180,7 @@ class prober {
         return res;
       }
       case av1:
-        U_LOG_D("Vulkan video encode for AV1 is not implemented in WiVRn");
+        U_LOG_D("Vulkan video encode for AV1 is not implemented in DCVR");
       case raw:
         return false;
     }
@@ -208,7 +190,7 @@ class prober {
 #endif
 
  public:
-  prober(wivrn::vk_bundle& vk, const from_headset::headset_info_packet& info) : vk(vk), info(info), nvidia(is_nvidia(vk.physical_device)) {}
+  prober(dcvr::vk_bundle& vk, const from_headset::headset_info_packet& info) : vk(vk), info(info), nvidia(is_nvidia(vk.physical_device)) {}
 
   std::pair<std::string, video_codec> select_encoder(const configuration::encoder& config) {
     if (config.codec == video_codec::raw or config.name == encoder_raw)
@@ -223,7 +205,7 @@ class prober {
         codecs.push_back(capability.codec);
     }
 
-#if WIVRN_USE_VULKAN_ENCODE
+#if DCVR_USE_VULKAN_ENCODE
     if (config.name.empty() or config.name == encoder_vulkan) {
       for (auto codec : codecs) {
         if (has_vk(codec))
@@ -232,7 +214,7 @@ class prober {
     }
 #endif
 
-#if WIVRN_USE_NVENC
+#if DCVR_USE_NVENC
     if ((nvidia and config.name.empty()) or config.name == encoder_nvenc) {
       for (auto codec : codecs) {
         if (check_nvenc(codec))
@@ -241,7 +223,7 @@ class prober {
     }
 #endif
 
-#if WIVRN_USE_VAAPI
+#if DCVR_USE_VAAPI
     if (config.name.empty() or config.name == encoder_vaapi) {
       for (auto codec : codecs) {
         if (check_vaapi(codec))
@@ -250,7 +232,7 @@ class prober {
     }
 #endif
     U_LOG_W("No suitable hardware accelerated codec found");
-#if WIVRN_USE_X264
+#if DCVR_USE_X264
     if (config.name.empty() or config.name == encoder_x264)
       return {encoder_x264, video_codec::h264};
 #endif
@@ -263,7 +245,7 @@ class prober {
   // a backend advertising H.265 without 10-bit support disables depth
   // instead of throwing later at encoder construction.
   bool check_10bit_h265(const std::string& encoder_name) {
-#if WIVRN_USE_NVENC
+#if DCVR_USE_NVENC
     if (encoder_name == encoder_nvenc) {
       try {
         video_encoder_nvenc test(
@@ -284,7 +266,7 @@ class prober {
       }
     }
 #endif
-#if WIVRN_USE_VAAPI
+#if DCVR_USE_VAAPI
     if (encoder_name == encoder_vaapi) {
       try {
         video_encoder_va test(
@@ -305,7 +287,7 @@ class prober {
       }
     }
 #endif
-#if WIVRN_USE_VULKAN_ENCODE
+#if DCVR_USE_VULKAN_ENCODE
     if (encoder_name == encoder_vulkan) {
       try {
         auto encoder = video_encoder_vulkan_h265::create(
@@ -336,10 +318,10 @@ static uint16_t align(uint16_t value, uint16_t alignment) {
   return ((value + alignment - 1) / alignment) * alignment;
 }
 
-std::array<encoder_settings, 4> get_encoder_settings(wivrn::vk_bundle& bundle, wivrn_session& session) {
+std::array<encoder_settings, 4> get_encoder_settings(dcvr::vk_bundle& bundle, dcvr_session& session) {
   configuration config;
 
-  std::array<wivrn::encoder_settings, 4> res;
+  std::array<dcvr::encoder_settings, 4> res;
   const auto& info = session.get_info();
   const auto settings = *session.get_settings();
 
@@ -366,19 +348,19 @@ std::array<encoder_settings, 4> get_encoder_settings(wivrn::vk_bundle& bundle, w
       // depth is an optional enhancement, never worth the
       // session.
       dst.enabled = false;
-      if (src.codec and *src.codec != wivrn::h265) {
+      if (src.codec and *src.codec != dcvr::h265) {
         U_LOG_W("virtual depth stream disabled: pinned %s codec cannot carry 10-bit H.265 depth",
                 std::string(magic_enum::enum_name(*src.codec)).c_str());
         continue;
       }
       auto h265 = std::ranges::find(
-          info.supported_codecs, wivrn::h265, &video_codec_capability::codec);
+          info.supported_codecs, dcvr::h265, &video_codec_capability::codec);
       if (h265 != info.supported_codecs.end() and h265->supports_10bit) {
         try {
           configuration::encoder depth_cfg = src;
-          depth_cfg.codec = wivrn::h265;
+          depth_cfg.codec = dcvr::h265;
           std::tie(dst.encoder_name, dst.codec) = prober.select_encoder(depth_cfg);
-          dst.enabled = dst.codec == wivrn::h265 and
+          dst.enabled = dst.codec == dcvr::h265 and
                         prober.check_10bit_h265(dst.encoder_name);
         } catch (std::exception&) {
           // Leave depth disabled below.
@@ -458,7 +440,7 @@ std::array<encoder_settings, 4> get_encoder_settings(wivrn::vk_bundle& bundle, w
     }
   };
 
-#if WIVRN_USE_VAAPI
+#if DCVR_USE_VAAPI
   auto check_vaapi = [&](int bit_depth) {
     for (const auto [i, encoder] : std::ranges::enumerate_view(res)) {
       // Disabled depth is excluded: it keeps 8-bit fallback
@@ -533,4 +515,4 @@ std::array<encoder_settings, 4> get_encoder_settings(wivrn::vk_bundle& bundle, w
   }
   return res;
 }
-}  // namespace wivrn
+}  // namespace dcvr

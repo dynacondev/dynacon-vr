@@ -1,22 +1,3 @@
-/*
- * WiVRn VR streaming
- * Copyright (C) 2022-2024  Guillaume Meunier <guillaume.meunier@centraliens.net>
- * Copyright (C) 2022-2024  Patrick Nicolas <patricknicolas@laposte.net>
- *
- * This program is free software: you can redistribute it and/or modify
- * it under the terms of the GNU General Public License as published by
- * the Free Software Foundation, either version 3 of the License, or
- * (at your option) any later version.
- *
- * This program is distributed in the hope that it will be useful,
- * but WITHOUT ANY WARRANTY; without even the implied warranty of
- * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
- * GNU General Public License for more details.
- *
- * You should have received a copy of the GNU General Public License
- * along with this program.  If not, see <https://www.gnu.org/licenses/>.
- */
-
 #include <spdlog/fmt/chrono.h>
 #include <spdlog/spdlog.h>
 
@@ -303,12 +284,12 @@ void scenes::lobby::download_environment_list() {
   downloadable_environment_list_status = "";
   downloadable_environments.clear();
 
-  if (not try_get_download_handle(WIVRN_ENVIRONMENTS_URL)) {
-    spdlog::info("Downloading {}", WIVRN_ENVIRONMENTS_URL);
-    download(WIVRN_ENVIRONMENTS_URL, [this](libcurl::curl_handle& handle) {
+  if (not try_get_download_handle(DCVR_ENVIRONMENTS_URL)) {
+    spdlog::info("Downloading {}", DCVR_ENVIRONMENTS_URL);
+    download(DCVR_ENVIRONMENTS_URL, [this](libcurl::curl_handle& handle) {
       try {
         // TODO cache in filesystem?
-        downloadable_environments = load_environment_json(handle.get_response(), WIVRN_ENVIRONMENTS_URL);
+        downloadable_environments = load_environment_json(handle.get_response(), DCVR_ENVIRONMENTS_URL);
       } catch (std::exception& e) {
         spdlog::error("Cannot load environment list: {}", e.what());
         downloadable_environment_list_status = fmt::format("Cannot load environment list: {}", e.what());
@@ -318,7 +299,7 @@ void scenes::lobby::download_environment_list() {
 }
 
 scenes::lobby::environment_item_action scenes::lobby::environment_item(environment_model& model, bool download_screenshot) {
-  namespace ui = wivrn::ui;
+  namespace ui = dcvr::ui;
   environment_item_action action = environment_item_action::none;
   const bool local = std::ranges::contains(local_environments, model.name, &environment_model::name);
 
@@ -461,7 +442,7 @@ void scenes::lobby::environment_list(std::vector<environment_model>& models, boo
 
   if (environment_to_be_deleted) {
     const std::string msg = fmt::format("Permanently delete {}?", environment_to_be_deleted->name);
-    switch (wivrn::ui::confirm_modal("confirm delete model", "Delete environment", msg, "Delete", "Cancel", true)) {
+    switch (dcvr::ui::confirm_modal("confirm delete model", "Delete environment", msg, "Delete", "Cancel", true)) {
       case 1:
         delete_environment(*environment_to_be_deleted);
         environment_to_be_deleted = nullptr;
@@ -483,9 +464,9 @@ void scenes::lobby::popup_load_environment(XrTime predicted_display_time) {
     }
 
     ImGui::SetNextWindowPos(imgui_ctx->layers()[1].vp_center(), ImGuiCond_Always, {0.5f, 0.5f});
-    ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, wivrn::ui::metrics::window_padding);
-    ImGui::PushStyleVar(ImGuiStyleVar_WindowRounding, wivrn::ui::metrics::window_rounding);
-    ImGui::PushStyleVar(ImGuiStyleVar_WindowBorderSize, wivrn::ui::metrics::window_border_size);
+    ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, dcvr::ui::metrics::window_padding);
+    ImGui::PushStyleVar(ImGuiStyleVar_WindowRounding, dcvr::ui::metrics::window_rounding);
+    ImGui::PushStyleVar(ImGuiStyleVar_WindowBorderSize, dcvr::ui::metrics::window_border_size);
     if (ImGui::BeginPopupModal("loading environment model", nullptr, ImGuiWindowFlags_NoTitleBar | ImGuiWindowFlags_NoMove | ImGuiWindowFlags_AlwaysAutoResize)) {
       if (future_environment.valid()) {
         if (future_environment.poll() == utils::future_status::ready) {
@@ -541,7 +522,7 @@ void scenes::lobby::popup_load_environment(XrTime predicted_display_time) {
 }
 
 libcurl::curl_handle* scenes::lobby::parse_environment_list() {
-  auto index_transfer = try_get_download_handle(WIVRN_ENVIRONMENTS_URL);
+  auto index_transfer = try_get_download_handle(DCVR_ENVIRONMENTS_URL);
   if (index_transfer)
     switch (index_transfer->get_state()) {
       case libcurl::state::cancelling:
@@ -580,7 +561,7 @@ libcurl::curl_handle* scenes::lobby::parse_environment_list() {
 void scenes::lobby::gui_customize(XrTime predicted_display_time) {
   auto& config = application::get_config();
 
-  namespace ui = wivrn::ui;
+  namespace ui = dcvr::ui;
 
   ui::page_header("Environment", "Choose the environment your panels float in.");
 

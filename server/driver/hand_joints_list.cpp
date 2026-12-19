@@ -1,32 +1,13 @@
-/*
- * WiVRn VR streaming
- * Copyright (C) 2024  Guillaume Meunier <guillaume.meunier@centraliens.net>
- * Copyright (C) 2024  Patrick Nicolas <patricknicolas@laposte.net>
- *
- * This program is free software: you can redistribute it and/or modify
- * it under the terms of the GNU General Public License as published by
- * the Free Software Foundation, either version 3 of the License, or
- * (at your option) any later version.
- *
- * This program is distributed in the hope that it will be useful,
- * but WITHOUT ANY WARRANTY; without even the implied warranty of
- * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
- * GNU General Public License for more details.
- *
- * You should have received a copy of the GNU General Public License
- * along with this program.  If not, see <https://www.gnu.org/licenses/>.
- */
-
 #include "hand_joints_list.h"
 
 #include "math/m_space.h"
 #include "pose_list.h"
-#include "wivrn_packets.h"
+#include "packets.h"
 #include "xrt_cast.h"
 
 static_assert(XRT_HAND_JOINT_COUNT == XR_HAND_JOINT_COUNT_EXT);
 
-namespace wivrn {
+namespace dcvr {
 
 static xrt_hand_joint_value interpolate(const xrt_hand_joint_value& a, const xrt_hand_joint_value& b, float t) {
   return {
@@ -41,7 +22,7 @@ xrt_hand_joint_set hand_joints_list::interpolate(const xrt_hand_joint_set& a, co
       .is_active = a.is_active,
   };
   for (int i = 0; i < XRT_HAND_JOINT_COUNT; i++) {
-    j.values.hand_joint_set_default[i] = ::wivrn::interpolate(a.values.hand_joint_set_default[i], b.values.hand_joint_set_default[i], t);
+    j.values.hand_joint_set_default[i] = ::dcvr::interpolate(a.values.hand_joint_set_default[i], b.values.hand_joint_set_default[i], t);
   }
   return j;
 }
@@ -96,4 +77,4 @@ void hand_joints_list::update_tracking(const from_headset::hand_tracking& tracki
         convert_joints(tracking.joints),
         offset);
 }
-}  // namespace wivrn
+}  // namespace dcvr

@@ -1,22 +1,3 @@
-/*
- * WiVRn VR streaming
- * Copyright (C) 2022  Guillaume Meunier <guillaume.meunier@centraliens.net>
- * Copyright (C) 2022  Patrick Nicolas <patricknicolas@laposte.net>
- *
- * This program is free software: you can redistribute it and/or modify
- * it under the terms of the GNU General Public License as published by
- * the Free Software Foundation, either version 3 of the License, or
- * (at your option) any later version.
- *
- * This program is distributed in the hope that it will be useful,
- * but WITHOUT ANY WARRANTY; without even the implied warranty of
- * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
- * GNU General Public License for more details.
- *
- * You should have received a copy of the GNU General Public License
- * along with this program.  If not, see <https://www.gnu.org/licenses/>.
- */
-
 #pragma once
 
 #include <vulkan/vulkan_core.h>
@@ -53,8 +34,8 @@
 #include "stream_defoveator.h"
 #include "utils/thread_safe.h"
 #include "wifi_lock.h"
-#include "wivrn_client.h"
-#include "wivrn_packets.h"
+#include "client.h"
+#include "packets.h"
 #include "xr/board_solver.h"
 #include "xr/boundary.h"
 #include "xr/environment_depth.h"
@@ -85,11 +66,11 @@ class stream : public scene_impl<stream>, public std::enable_shared_from_this<st
   static const uint8_t depth_stream_index = 3;
 
   struct accumulator_images {
-    std::unique_ptr<wivrn::shard_accumulator> decoder;
+    std::unique_ptr<dcvr::shard_accumulator> decoder;
     // latest frames, rolling buffer
-    std::array<std::shared_ptr<wivrn::shard_accumulator::blit_handle>, image_buffer_size> latest_frames;
+    std::array<std::shared_ptr<dcvr::shard_accumulator::blit_handle>, image_buffer_size> latest_frames;
 
-    std::shared_ptr<wivrn::shard_accumulator::blit_handle> frame(uint64_t id) const;
+    std::shared_ptr<dcvr::shard_accumulator::blit_handle> frame(uint64_t id) const;
     bool empty() const;
   };
 
@@ -97,9 +78,9 @@ class stream : public scene_impl<stream>, public std::enable_shared_from_this<st
 
   // for frames inside accumulator images
   std::mutex frames_mutex;
-  std::array<std::shared_ptr<wivrn::shard_accumulator::blit_handle>, decoder_count> common_frame(XrTime display_time);
+  std::array<std::shared_ptr<dcvr::shard_accumulator::blit_handle>, decoder_count> common_frame(XrTime display_time);
 
-  std::unique_ptr<wivrn_session> network_session;
+  std::unique_ptr<dcvr_session> network_session;
   std::thread network_thread;
   thread_safe<to_headset::tracking_control> tracking_control{};
   std::array<std::atomic<interaction_profile>, 3> interaction_profiles;  // left hand, right hand, gamepad
@@ -176,7 +157,7 @@ class stream : public scene_impl<stream>, public std::enable_shared_from_this<st
   uint32_t height;
 
   std::optional<imgui_context> imgui_ctx;
-  ImTextureID wivrn_logo = 0;  // wordmark logo shown in the top bar, like the lobby
+  ImTextureID dcvr_logo = 0;  // wordmark logo shown in the top bar, like the lobby
   struct gui_toast {
     std::string content;
     bool is_urgent = false;
@@ -243,7 +224,7 @@ class stream : public scene_impl<stream>, public std::enable_shared_from_this<st
   void update_gui_position(xr::spaces controller, float predicted_display_period);
 
   // Keep a reference to the resources needed to blit the images until vkWaitForFences
-  std::array<std::shared_ptr<wivrn::shard_accumulator::blit_handle>, decoder_count> current_blit_handles;
+  std::array<std::shared_ptr<dcvr::shard_accumulator::blit_handle>, decoder_count> current_blit_handles;
 
   // Video stall detection (render thread only). When the decoders stop
   // delivering frames the compositor keeps submitting an empty layer,
@@ -273,7 +254,7 @@ class stream : public scene_impl<stream>, public std::enable_shared_from_this<st
   static constexpr XrDuration video_gap_holdoff = 2'000'000'000LL;  // 2s
   XrTime last_stream_kiosk_toggle = 0;
   bool stream_chord_held = false;
-  std::optional<wivrn::kiosk_planes> kiosk_planes_;
+  std::optional<dcvr::kiosk_planes> kiosk_planes_;
   void update_stream_kiosk(XrTime predicted_display_time);
 
   // Fiducial tracking markers (Quest only, see docs/configuration.md).
@@ -383,7 +364,7 @@ class stream : public scene_impl<stream>, public std::enable_shared_from_this<st
   ~stream();
 
   static std::shared_ptr<stream> create(
-      std::unique_ptr<wivrn_session> session,
+      std::unique_ptr<dcvr_session> session,
       float guessed_fps,
       std::string server_name,
       scene& parent_scene);
@@ -427,9 +408,9 @@ class stream : public scene_impl<stream>, public std::enable_shared_from_this<st
   void operator()(to_headset::fiducial_model_chunk&&);
   void operator()(audio_data&&);
 
-  void push_blit_handle(wivrn::shard_accumulator* decoder, std::shared_ptr<wivrn::shard_accumulator::blit_handle> handle);
+  void push_blit_handle(dcvr::shard_accumulator* decoder, std::shared_ptr<dcvr::shard_accumulator::blit_handle> handle);
 
-  void send_feedback(const wivrn::from_headset::feedback& feedback);
+  void send_feedback(const dcvr::from_headset::feedback& feedback);
 
   state current_state() const {
     return state_;
@@ -946,7 +927,7 @@ class stream : public scene_impl<stream>, public std::enable_shared_from_this<st
     return (float)(1.0 - t * t * (3 - 2 * t));
   }
 
-  void accumulate_metrics(XrTime predicted_display_time, const std::array<std::shared_ptr<wivrn::shard_accumulator::blit_handle>, decoder_count>& blit_handles, const gpu_timestamps& timestamps);
+  void accumulate_metrics(XrTime predicted_display_time, const std::array<std::shared_ptr<dcvr::shard_accumulator::blit_handle>, decoder_count>& blit_handles, const gpu_timestamps& timestamps);
   void gui_performance_metrics();
   void gui_compact_view();
   void gui_settings(float predicted_display_period);
@@ -969,7 +950,7 @@ class stream : public scene_impl<stream>, public std::enable_shared_from_this<st
     uint16_t desc_w = 0, desc_h = 0;
     uint16_t desc_depth_w = 0, desc_depth_h = 0;
     XrExtent2Di last_extents[2]{{0, 0}, {0, 0}};
-    wivrn::to_headset::foveation_parameter last_foveation[2]{};
+    dcvr::to_headset::foveation_parameter last_foveation[2]{};
     bool has_frames = false;
     uint16_t req_render_w = 0, req_render_h = 0;
     uint16_t req_stream_w = 0, req_stream_h = 0;

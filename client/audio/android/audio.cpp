@@ -1,22 +1,3 @@
-/*
- * WiVRn VR streaming
- * Copyright (C) 2022  Guillaume Meunier <guillaume.meunier@centraliens.net>
- * Copyright (C) 2022  Patrick Nicolas <patricknicolas@laposte.net>
- *
- * This program is free software: you can redistribute it and/or modify
- * it under the terms of the GNU General Public License as published by
- * the Free Software Foundation, either version 3 of the License, or
- * (at your option) any later version.
- *
- * This program is distributed in the hope that it will be useful,
- * but WITHOUT ANY WARRANTY; without even the implied warranty of
- * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
- * GNU General Public License for more details.
- *
- * You should have received a copy of the GNU General Public License
- * along with this program.  If not, see <https://www.gnu.org/licenses/>.
- */
-
 #include "audio.h"
 
 #include <aaudio/AAudio.h>
@@ -24,10 +5,10 @@
 #include "application.h"
 #include "spdlog/spdlog.h"
 #include "utils/named_thread.h"
-#include "wivrn_client.h"
+#include "client.h"
 #include "xr/instance.h"
 
-void wivrn::android::audio::exit() {
+void dcvr::android::audio::exit() {
   exiting = true;
   if (speaker) {
     speaker_stop_ack.wait(false);
@@ -39,8 +20,8 @@ void wivrn::android::audio::exit() {
   }
 }
 
-int32_t wivrn::android::audio::speaker_data_cb(AAudioStream* stream, void* userdata, void* audio_data_v, int32_t num_frames) {
-  auto self = (wivrn::android::audio*)userdata;
+int32_t dcvr::android::audio::speaker_data_cb(AAudioStream* stream, void* userdata, void* audio_data_v, int32_t num_frames) {
+  auto self = (dcvr::android::audio*)userdata;
   uint8_t* audio_data = (uint8_t*)audio_data_v;
 
   if (self->exiting) {
@@ -96,8 +77,8 @@ int32_t wivrn::android::audio::speaker_data_cb(AAudioStream* stream, void* userd
   return AAUDIO_CALLBACK_RESULT_CONTINUE;
 }
 
-int32_t wivrn::android::audio::microphone_data_cb(AAudioStream* stream, void* userdata, void* audio_data_v, int32_t num_frames) {
-  auto self = (wivrn::android::audio*)userdata;
+int32_t dcvr::android::audio::microphone_data_cb(AAudioStream* stream, void* userdata, void* audio_data_v, int32_t num_frames) {
+  auto self = (dcvr::android::audio*)userdata;
   uint8_t* audio_data = (uint8_t*)audio_data_v;
 
   if (self->exiting) {
@@ -113,7 +94,7 @@ int32_t wivrn::android::audio::microphone_data_cb(AAudioStream* stream, void* us
   thread_local std::vector<uint8_t> data_copy;
   data_copy.assign(audio_data, audio_data + frame_size * num_frames);
   try {
-    self->session.send_control(wivrn::audio_data{
+    self->session.send_control(dcvr::audio_data{
         .timestamp = self->instance.now(),
         .payload = std::span(data_copy),
     });
@@ -127,7 +108,7 @@ int32_t wivrn::android::audio::microphone_data_cb(AAudioStream* stream, void* us
   return AAUDIO_CALLBACK_RESULT_CONTINUE;
 }
 
-void wivrn::android::audio::build_microphone(AAudioStreamBuilder* builder, int32_t sample_rate, int32_t num_channels) {
+void dcvr::android::audio::build_microphone(AAudioStreamBuilder* builder, int32_t sample_rate, int32_t num_channels) {
   AAudioStreamBuilder_setDirection(builder, AAUDIO_DIRECTION_INPUT);
   AAudioStreamBuilder_setSampleRate(builder, sample_rate);
   AAudioStreamBuilder_setChannelCount(builder, num_channels);
@@ -149,7 +130,7 @@ void wivrn::android::audio::build_microphone(AAudioStreamBuilder* builder, int32
   // Microphone is started manually by a tracking_control packet
 }
 
-void wivrn::android::audio::build_speaker(AAudioStreamBuilder* builder, int32_t sample_rate, int32_t num_channels) {
+void dcvr::android::audio::build_speaker(AAudioStreamBuilder* builder, int32_t sample_rate, int32_t num_channels) {
   AAudioStreamBuilder_setDirection(builder, AAUDIO_DIRECTION_OUTPUT);
   AAudioStreamBuilder_setSampleRate(builder, sample_rate);
   AAudioStreamBuilder_setChannelCount(builder, num_channels);
@@ -173,7 +154,7 @@ void wivrn::android::audio::build_speaker(AAudioStreamBuilder* builder, int32_t 
   }
 }
 
-void wivrn::android::audio::recreate_stream(AAudioStreamStruct* stream) {
+void dcvr::android::audio::recreate_stream(AAudioStreamStruct* stream) {
   if (exiting)
     return;
   std::unique_lock lock(mutex);
@@ -207,21 +188,21 @@ void wivrn::android::audio::recreate_stream(AAudioStreamStruct* stream) {
   });
 }
 
-void wivrn::android::audio::speaker_error_cb(AAudioStream* stream, void* userdata, aaudio_result_t error) {
-  auto self = (wivrn::android::audio*)userdata;
+void dcvr::android::audio::speaker_error_cb(AAudioStream* stream, void* userdata, aaudio_result_t error) {
+  auto self = (dcvr::android::audio*)userdata;
   spdlog::warn("Speaker stream interrupted: {}", AAudio_convertResultToText(error));
   if (error == AAUDIO_ERROR_DISCONNECTED)
     self->recreate_stream(stream);
 }
 
-void wivrn::android::audio::microphone_error_cb(AAudioStream* stream, void* userdata, aaudio_result_t error) {
-  auto self = (wivrn::android::audio*)userdata;
+void dcvr::android::audio::microphone_error_cb(AAudioStream* stream, void* userdata, aaudio_result_t error) {
+  auto self = (dcvr::android::audio*)userdata;
   spdlog::warn("Microphone stream interrupted: {}", AAudio_convertResultToText(error));
   if (error == AAUDIO_ERROR_DISCONNECTED)
     self->recreate_stream(stream);
 }
 
-wivrn::android::audio::audio(const wivrn::to_headset::audio_stream_description& desc, wivrn_session& session, xr::instance& instance) : session(session), instance(instance) {
+dcvr::android::audio::audio(const dcvr::to_headset::audio_stream_description& desc, dcvr_session& session, xr::instance& instance) : session(session), instance(instance) {
   std::unique_lock lock(mutex);
   AAudioStreamBuilder* builder;
   aaudio_result_t result = AAudio_createStreamBuilder(&builder);
@@ -237,7 +218,7 @@ wivrn::android::audio::audio(const wivrn::to_headset::audio_stream_description& 
   AAudioStreamBuilder_delete(builder);
 }
 
-wivrn::android::audio::~audio() {
+dcvr::android::audio::~audio() {
   exit();
 
   for (auto stream : {speaker, microphone}) {
@@ -250,13 +231,13 @@ wivrn::android::audio::~audio() {
     recreate_thread.join();
 }
 
-void wivrn::android::audio::operator()(wivrn::audio_data&& data) {
+void dcvr::android::audio::operator()(dcvr::audio_data&& data) {
   auto size = data.payload.size_bytes();
   if (output_buffer.write(std::move(data)))
     buffer_size_bytes.fetch_add(size);
 }
 
-void wivrn::android::audio::set_mic_state(bool running) {
+void dcvr::android::audio::set_mic_state(bool running) {
   if (not microphone)
     return;
 
@@ -269,7 +250,7 @@ void wivrn::android::audio::set_mic_state(bool running) {
     AAudioStream_requestStop(microphone);
 }
 
-void wivrn::android::audio::get_audio_description(wivrn::from_headset::headset_info_packet& info) {
+void dcvr::android::audio::get_audio_description(dcvr::from_headset::headset_info_packet& info) {
   AAudioStreamBuilder* builder;
 
   aaudio_result_t result = AAudio_createStreamBuilder(&builder);

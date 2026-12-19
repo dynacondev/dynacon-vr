@@ -1,22 +1,3 @@
-/*
- * WiVRn VR streaming
- * Copyright (C) 2022  Guillaume Meunier <guillaume.meunier@centraliens.net>
- * Copyright (C) 2022  Patrick Nicolas <patricknicolas@laposte.net>
- *
- * This program is free software: you can redistribute it and/or modify
- * it under the terms of the GNU General Public License as published by
- * the Free Software Foundation, either version 3 of the License, or
- * (at your option) any later version.
- *
- * This program is distributed in the hope that it will be useful,
- * but WITHOUT ANY WARRANTY; without even the implied warranty of
- * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
- * GNU General Public License for more details.
- *
- * You should have received a copy of the GNU General Public License
- * along with this program.  If not, see <https://www.gnu.org/licenses/>.
- */
-
 #include <spdlog/spdlog.h>
 #include <uni_algo/case.h>
 
@@ -87,7 +68,7 @@ void scenes::stream::operator()(to_headset::video_stream_data_shard&& shard) {
 
 void scenes::stream::operator()(to_headset::feature_control&& control) {
   switch (control.f) {
-    case wivrn::to_headset::feature_control::hid_input:
+    case dcvr::to_headset::feature_control::hid_input:
       hid_forwarding = control.state;
       if (not control.state and (application::get_config().forward_keyboard or application::get_config().forward_mouse or application::get_config().forward_gamepad)) {
         auto toast = gui_toast.lock();
@@ -95,7 +76,7 @@ void scenes::stream::operator()(to_headset::feature_control&& control) {
         gui_status_last_change = instance.now();
       }
       return;
-    case wivrn::to_headset::feature_control::microphone:
+    case dcvr::to_headset::feature_control::microphone:
       if (audio_handle)
         audio_handle->set_mic_state(control.state);
       return;
@@ -138,9 +119,9 @@ void scenes::stream::operator()(audio_data&& data) {
     (*audio_handle)(std::move(data));
 }
 
-void scenes::stream::send_feedback(const wivrn::from_headset::feedback& feedback) {
+void scenes::stream::send_feedback(const dcvr::from_headset::feedback& feedback) {
   try {
-    network_session->send_control(wivrn::from_headset::feedback{feedback});
+    network_session->send_control(dcvr::from_headset::feedback{feedback});
   } catch (std::exception& e) {
     spdlog::warn("Exception while sending feedback packet: {}", e.what());
   }
@@ -340,7 +321,7 @@ void scenes::stream::operator()(to_headset::fiducial_model_chunk&& chunk) {
 }
 
 void scenes::stream::start_application(std::string appid) {
-  network_session->send_control(wivrn::from_headset::start_app{
+  network_session->send_control(dcvr::from_headset::start_app{
       .app_id = std::move(appid),
   });
 }

@@ -1,22 +1,3 @@
-/*
- * WiVRn VR streaming
- * Copyright (C) 2022-2023  Guillaume Meunier <guillaume.meunier@centraliens.net>
- * Copyright (C) 2022-2023  Patrick Nicolas <patricknicolas@laposte.net>
- *
- * This program is free software: you can redistribute it and/or modify
- * it under the terms of the GNU General Public License as published by
- * the Free Software Foundation, either version 3 of the License, or
- * (at your option) any later version.
- *
- * This program is distributed in the hope that it will be useful,
- * but WITHOUT ANY WARRANTY; without even the implied warranty of
- * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
- * GNU General Public License for more details.
- *
- * You should have received a copy of the GNU General Public License
- * along with this program.  If not, see <https://www.gnu.org/licenses/>.
- */
-
 #include "application.h"
 
 #include <ctype.h>
@@ -49,7 +30,7 @@
 #include "utils/files.h"
 #include "vk/check.h"
 #include "wifi_lock.h"
-#include "wivrn_config.h"
+#include "dcvr_config.h"
 #include "xr/actionset.h"
 #include "xr/check.h"
 #include "xr/color_space.h"
@@ -458,7 +439,7 @@ void application::initialize_vulkan() {
   optional_device_extensions.emplace(VK_KHR_TIMELINE_SEMAPHORE_EXTENSION_NAME);
   optional_device_extensions.emplace(VK_EXT_FRAGMENT_DENSITY_MAP_EXTENSION_NAME);
 
-#if WIVRN_USE_V4L2
+#if DCVR_USE_V4L2
   // V4L2 decoders expose their output through DMA-buf
   optional_device_extensions.emplace(VK_KHR_EXTERNAL_MEMORY_FD_EXTENSION_NAME);
   optional_device_extensions.emplace(VK_EXT_EXTERNAL_MEMORY_DMA_BUF_EXTENSION_NAME);
@@ -1083,9 +1064,9 @@ extern "C" void Java_tech_dynacon_vr_MainActivity_onNewIntent(JNIEnv* env, jobje
 #endif
 
 static bool is_tcp_scheme(boost::core::string_view scheme) {
-  if (scheme.empty() or scheme == "wivrn")
+  if (scheme.empty() or scheme == "dcvr")
     return false;
-  if (scheme == "wivrn+tcp")
+  if (scheme == "dcvr+tcp")
     return true;
   throw std::runtime_error("invalid URI scheme " + std::string(scheme));
 }
@@ -1100,10 +1081,10 @@ void application::set_server_uri(std::string uri) {
   {
     std::unique_lock _{server_intent_mutex};
     server_intent =
-        wivrn_discover::service{
+        dcvr_discover::service{
             .name = "",
             .hostname = parse_result->host(),
-            .port = parse_result->has_port() ? parse_result->port_number() : wivrn::default_port,
+            .port = parse_result->has_port() ? parse_result->port_number() : dcvr::default_port,
             .tcp_only = is_tcp_scheme(parse_result->scheme()),
             .pin = parse_result->password(),
     };
@@ -1122,7 +1103,7 @@ application::application(application_info info) : app_info(std::move(info))
     auto app = act.call<jni::object<"android/app/Application">>("getApplication");
     auto ctx = app.call<jni::object<"android/content/Context">>("getApplicationContext");
 
-    // Get the intent, to handle wivrn://uri
+    // Get the intent, to handle dcvr://uri
     auto intent = act.call<jni::object<"android/content/Intent">>("getIntent");
     if (auto data_string = intent.call<jni::string>("getDataString")) {
       spdlog::info("Started with intent {}", (std::string)data_string);
@@ -1203,8 +1184,8 @@ application::application(application_info info) : app_info(std::move(info))
 
 #else
   wifi = std::make_shared<wifi_lock>();
-  config_path = xdg_config_home() / "wivrn";
-  cache_path = xdg_cache_home() / "wivrn";
+  config_path = xdg_config_home() / "dcvr";
+  cache_path = xdg_cache_home() / "dcvr";
 #endif
 
   std::filesystem::create_directories(config_path);

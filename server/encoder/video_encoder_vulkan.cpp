@@ -1,21 +1,3 @@
-/*
- * WiVRn VR streaming
- * Copyright (C) 2024  Patrick Nicolas <patricknicolas@laposte.net>
- *
- * This program is free software: you can redistribute it and/or modify
- * it under the terms of the GNU General Public License as published by
- * the Free Software Foundation, either version 3 of the License, or
- * (at your option) any later version.
- *
- * This program is distributed in the hope that it will be useful,
- * but WITHOUT ANY WARRANTY; without even the implied warranty of
- * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
- * GNU General Public License for more details.
- *
- * You should have received a copy of the GNU General Public License
- * along with this program.  If not, see <https://www.gnu.org/licenses/>.
- */
-
 #include "video_encoder_vulkan.h"
 
 #include <iostream>
@@ -26,11 +8,11 @@
 #include "inplace_vector.hpp"
 #include "os/os_time.h"
 #include "util/u_logging.h"
-#include "utils/wivrn_trace.h"
-#include "utils/wivrn_vk_bundle.h"
+#include "utils/trace.h"
+#include "utils/vk_bundle.h"
 
 namespace {
-class dpb_state : public wivrn::idr_handler {
+class dpb_state : public dcvr::idr_handler {
  public:
   struct dpb_item {
     vk::raii::ImageView image_view;
@@ -45,7 +27,7 @@ class dpb_state : public wivrn::idr_handler {
   uint32_t frame_num = 0;
   std::mutex mutex;
 
-  void on_feedback(const wivrn::from_headset::feedback& feedback) override {
+  void on_feedback(const dcvr::from_headset::feedback& feedback) override {
     if (feedback.sent_to_decoder) {
       std::unique_lock lock(mutex);
       for (auto& item : items) {
@@ -142,7 +124,7 @@ static vk::VideoEncodeCapabilitiesKHR patch_capabilities(vk::VideoEncodeCapabili
   return caps;
 }
 
-vk::VideoFormatPropertiesKHR wivrn::video_encoder_vulkan::select_video_format(
+vk::VideoFormatPropertiesKHR dcvr::video_encoder_vulkan::select_video_format(
     vk::raii::PhysicalDevice& physical_device,
     const vk::PhysicalDeviceVideoFormatInfoKHR& format_info) {
   for (const auto& video_fmt_prop : physical_device.getVideoFormatPropertiesKHR(format_info)) {
@@ -152,8 +134,8 @@ vk::VideoFormatPropertiesKHR wivrn::video_encoder_vulkan::select_video_format(
   throw std::runtime_error("No suitable image format found");
 }
 
-wivrn::video_encoder_vulkan::video_encoder_vulkan(
-    wivrn::vk_bundle& vk,
+dcvr::video_encoder_vulkan::video_encoder_vulkan(
+    dcvr::vk_bundle& vk,
     const vk::VideoCapabilitiesKHR& video_caps,
     const vk::VideoEncodeCapabilitiesKHR& in_encode_caps,
     uint8_t stream_idx,
@@ -222,7 +204,7 @@ wivrn::video_encoder_vulkan::video_encoder_vulkan(
   };
 }
 
-void wivrn::video_encoder_vulkan::init(const vk::VideoCapabilitiesKHR& video_caps,
+void dcvr::video_encoder_vulkan::init(const vk::VideoCapabilitiesKHR& video_caps,
 #ifdef VK_KHR_video_encode_intra_refresh
                                        vk::VideoEncodeIntraRefreshCapabilitiesKHR intra_caps,
 #endif
@@ -365,7 +347,7 @@ void wivrn::video_encoder_vulkan::init(const vk::VideoCapabilitiesKHR& video_cap
         },
         std::format("vulkan encode {} output buffer {}", stream_idx, i));
 
-    if (not(item.output_buffer.properties() & VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT) or std::getenv("WIVRN_ASSUME_DGPU")) {
+    if (not(item.output_buffer.properties() & VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT) or std::getenv("DCVR_ASSUME_DGPU")) {
       U_LOG_D("Using staging buffer for vulkan encode output");
       item.host_buffer = buffer_allocation(
           vk.device,
@@ -594,10 +576,10 @@ void wivrn::video_encoder_vulkan::init(const vk::VideoCapabilitiesKHR& video_cap
   }
 }
 
-wivrn::video_encoder_vulkan::~video_encoder_vulkan() {
+dcvr::video_encoder_vulkan::~video_encoder_vulkan() {
 }
 
-std::vector<uint8_t> wivrn::video_encoder_vulkan::get_encoded_parameters(void* next) {
+std::vector<uint8_t> dcvr::video_encoder_vulkan::get_encoded_parameters(void* next) {
   auto [feedback, encoded] = vk.device.getEncodedVideoSessionParametersKHR({
       .pNext = next,
       .videoSessionParameters = *video_session_parameters,
@@ -605,7 +587,7 @@ std::vector<uint8_t> wivrn::video_encoder_vulkan::get_encoded_parameters(void* n
   return encoded;
 }
 
-bool wivrn::video_encoder_vulkan::try_present_image(vk::Image y_cbcr, vk::SemaphoreSubmitInfo compositor_sem, uint8_t encode_slot, uint64_t frame_index) {
+bool dcvr::video_encoder_vulkan::try_present_image(vk::Image y_cbcr, vk::SemaphoreSubmitInfo compositor_sem, uint8_t encode_slot, uint64_t frame_index) {
   auto& slot_item = slot_data[encode_slot];
 
   // Polls, never park (see video_encoder::present_image for the ordering rationale).
@@ -996,7 +978,7 @@ bool wivrn::video_encoder_vulkan::try_present_image(vk::Image y_cbcr, vk::Semaph
   return true;
 }
 
-std::optional<wivrn::video_encoder::data> wivrn::video_encoder_vulkan::encode(uint8_t encode_slot, uint64_t frame_index) {
+std::optional<dcvr::video_encoder::data> dcvr::video_encoder_vulkan::encode(uint8_t encode_slot, uint64_t frame_index) {
   auto& slot_item = slot_data[encode_slot];
   if (slot_item.idr)
     send_idr_data();
@@ -1013,7 +995,7 @@ std::optional<wivrn::video_encoder::data> wivrn::video_encoder_vulkan::encode(ui
   }
 
   if (auto s = ts_pool.collect(encode_slot)) {
-    wivrn::trace::gpu_slice(wivrn::trace::gpu_track::vulkan_encode,
+    dcvr::trace::gpu_slice(dcvr::trace::gpu_track::vulkan_encode,
                             "encodeVideoKHR",
                             s->begin_ns,
                             s->end_ns,
@@ -1021,7 +1003,7 @@ std::optional<wivrn::video_encoder::data> wivrn::video_encoder_vulkan::encode(ui
                             stream_idx);
   }
   if (auto s = ts_pool_image_copy.collect(encode_slot)) {
-    wivrn::trace::gpu_slice(wivrn::trace::gpu_track::vulkan_image_copy,
+    dcvr::trace::gpu_slice(dcvr::trace::gpu_track::vulkan_image_copy,
                             "vk_copy_image_tmp",
                             s->begin_ns,
                             s->end_ns,
@@ -1029,7 +1011,7 @@ std::optional<wivrn::video_encoder::data> wivrn::video_encoder_vulkan::encode(ui
                             stream_idx);
   }
   if (auto s = ts_pool_host_copy.collect(encode_slot)) {
-    wivrn::trace::gpu_slice(wivrn::trace::gpu_track::vulkan_host_copy,
+    dcvr::trace::gpu_slice(dcvr::trace::gpu_track::vulkan_host_copy,
                             "vk_copy_to_host",
                             s->begin_ns,
                             s->end_ns,
@@ -1083,7 +1065,7 @@ std::optional<wivrn::video_encoder::data> wivrn::video_encoder_vulkan::encode(ui
     }
 
     if (auto s = ts_pool_host_copy_overflow.collect(encode_slot)) {
-      wivrn::trace::gpu_slice(wivrn::trace::gpu_track::vulkan_host_copy_overflow,
+      dcvr::trace::gpu_slice(dcvr::trace::gpu_track::vulkan_host_copy_overflow,
                               "vk_copy_to_host_overflow",
                               s->begin_ns,
                               s->end_ns,

@@ -1,16 +1,16 @@
-# WiVRn
+# DCVR
 
-[![License: GPL v3](images/License-GPLv3-blue.svg)](https://www.gnu.org/licenses/gpl-3.0) ![CI](https://github.com/WiVRn/WiVRn/workflows/Build/badge.svg) ![Format](https://github.com/WiVRn/WiVRn/workflows/Format/badge.svg)
+[![License: GPL v3](images/License-GPLv3-blue.svg)](https://www.gnu.org/licenses/gpl-3.0) ![CI](https://github.com/DCVR/DCVR/workflows/Build/badge.svg) ![Format](https://github.com/DCVR/DCVR/workflows/Format/badge.svg)
 
-![WiVRn](images/dynacon-vr.svg)
+![DCVR](images/dynacon-vr.svg)
 
 Fully FOSS PCVR streamer
 
 ## About
 
-WiVRn is an application that wirelessly streams a virtual reality game to a standalone VR headset from a **Linux** computer.
+DCVR is an application that wirelessly streams a virtual reality game to a standalone VR headset from a **Linux** computer.
 
-WiVRn support a wide range of VR devices:
+DCVR support a wide range of VR devices:
 
 |      Headset      | Supported | Notes |
 | :---------------: | :-------: | :---: |
@@ -22,17 +22,23 @@ WiVRn support a wide range of VR devices:
 
 A Linux client does exist, only for debugging. It has no audio or hardware decoding.
 
+## License
+
+DCVR is licensed under the GNU General Public License v3.0 or later. See [LICENSE](LICENSE) for the full text.
+
+This project is derived from [WiVRn](https://github.com/WiVRn/WiVRn), copyright its contributors, and retains the original GNU General Public License v3.0 or later licensing. Original copyright holders include Guillaume Meunier and Patrick Nicolas, among others.
+
 ## Getting Started
 
 ### PC Server/Dashboard
 
 We recommend using native packages if available for your distribution:
 
-- [Arch User Repository](https://aur.archlinux.org/packages/wivrn-dashboard)
-- [Fedora](https://packages.fedoraproject.org/pkgs/wivrn/wivrn/)
-- [Gentoo Guru](https://gitweb.gentoo.org/repo/proj/guru.git/tree/media-libs/wivrn)
-- [NixOS](https://search.nixos.org/packages?show=wivrn)
-- [Ubuntu PPA](https://launchpad.net/~lvra/+archive/ubuntu/wivrn)
+- [Arch User Repository](https://aur.archlinux.org/packages/dcvr-dashboard)
+- [Fedora](https://packages.fedoraproject.org/pkgs/dcvr/dcvr/)
+- [Gentoo Guru](https://gitweb.gentoo.org/repo/proj/guru.git/tree/media-libs/dcvr)
+- [NixOS](https://search.nixos.org/packages?show=dcvr)
+- [Ubuntu PPA](https://launchpad.net/~lvra/+archive/ubuntu/dcvr)
 
 For OpenVR and Steam compatibility, you also need a compatibility library such as [xrizer](https://github.com/Supreeeme/xrizer/) or [OpenComposite](https://gitlab.com/znixian/OpenOVR/).
 
@@ -43,7 +49,7 @@ Follow the wizard in the PC dashboard to install the client on your VR headset.
 It should either lead you to the [Meta Store](https://www.meta.com/experiences/7959676140827574/) (for Meta Quest headsets) or to download the correct APK (for other headsets).
 
 > [!WARNING]
-> The VR client and PC server need to be on the same version of WiVRn
+> The VR client and PC server need to be on the same version of DCVR
 
 > [!TIP]
 > If the headset fails to connect to the computer, see [troubleshooting](#troubleshooting).
@@ -60,16 +66,16 @@ Avahi must be running:
 systemctl enable --now avahi-daemon
 ```
 
-On SteamOS, the Avahi configuration needs to be modified to allow user services such as WiVRn to publish services on the network; see <https://github.com/WiVRn/WiVRn/issues/1001#issuecomment-4940906113> for instructions on how to do so.
+On SteamOS, the Avahi configuration needs to be modified to allow user services such as DCVR to publish services on the network; see <https://github.com/DCVR/DCVR/issues/1001#issuecomment-4940906113> for instructions on how to do so.
 
-- If a firewall is installed, open port 5353/UDP for Avahi and ports 9757/UDP+TCP for WiVRn.
+- If a firewall is installed, open port 5353/UDP for Avahi and ports 9757/UDP+TCP for DCVR.
 - For example, if using UFW run `ufw allow 5353/udp` and `ufw allow 9757`.
 
 #### Start the PC Server Process
 
-The graphical frontend is listed as "DynaconVR Server" in the application list, and is `wivrn-dashboard` on command line. On first start, a wizard will guide you through the initial steps.
+The graphical frontend is listed as "DynaconVR Server" in the application list, and is `dcvr-dashboard` on command line. On first start, a wizard will guide you through the initial steps.
 
-The actual server for headless usage is `wivrn-server`. When installed through your distribution's package manager, a systemd user service named `wivrn` is also installed, which can be enabled to automatically start on login with `systemctl --user enable --now wivrn`.
+The actual server for headless usage is `dcvr-server`. When installed through your distribution's package manager, a systemd user service named `dcvr` is also installed, which can be enabled to automatically start on login with `systemctl --user enable --now dcvr`.
 
 For Steam games, depending on the installation method, you may need to set launch options in the Steam properties for each game you want to run. Either the dashboard or command line output will display the launch command if it is required.
 
@@ -85,7 +91,7 @@ It is highly recommended to use default settings and only tweak them if you expe
 
 The headset application will start on a server list. Your computer should be visible and have a connect button. Simply click it to start streaming.
 
-When the headset is connected, wivrn-server sets the OpenXR and OpenVR configuration to use WiVRn. Thus, applications will only be able to run in VR once the headset connection is established. The configuration is reverted once the connection ends and all running VR applications are closed.
+When the headset is connected, dcvr-server sets the OpenXR and OpenVR configuration to use DCVR. Thus, applications will only be able to run in VR once the headset connection is established. The configuration is reverted once the connection ends and all running VR applications are closed.
 
 The headset connection also triggers the creation of a virtual speaker and, if enabled in the headset app settings, a microphone. You will have to set them as the default output and input devices in your system audio configuration. This setting persists to future sessions until you change the defaults to other devices.
 
@@ -94,7 +100,7 @@ The headset connection also triggers the creation of a virtual speaker and, if e
 When the headset is connected and no XR application is running, it will show an application launcher. Applications in that list are sourced from:
 
 - Steam games that are flagged as VR. Steam may need to be restarted for the list to be updated when new games are installed.
-- .desktop files that contain `X-WiVRn-VR` in the `Categories` section. Files are searched in [standard locations](https://specifications.freedesktop.org/desktop-entry/latest/file-naming.html#desktop-file-id) which usually include `~/.local/share/applications` and `/usr/share/applications/`.
+- .desktop files that contain `X-DCVR-VR` in the `Categories` section. Files are searched in [standard locations](https://specifications.freedesktop.org/desktop-entry/latest/file-naming.html#desktop-file-id) which usually include `~/.local/share/applications` and `/usr/share/applications/`.
 
 You can set an application to be started automatically when your headset is connected, in the dashboard settings or [manually](docs/configuration.md#application).
 
@@ -131,12 +137,12 @@ If the server list is empty in the headset app:
 
   - ```bash
      adb reverse tcp:9757 tcp:9757
-     adb shell am start -a android.intent.action.VIEW -d "wivrn+tcp://localhost" tech.dynacon.vr
+     adb shell am start -a android.intent.action.VIEW -d "dcvr+tcp://localhost" tech.dynacon.vr
      ```
 
   - Depending on your install type, you may need to replace `tech.dynacon.vr` (Meta Store install) with:
-    - `tech.dynacon.vr.github` for [releases](https://github.com/WiVRn/WiVRn/releases) on Github
-    - `tech.dynacon.vr.github.nightly` for Github nightlies (wirvn-apk [repository](https://github.com/WiVRn/WiVRn-APK/releases))
+    - `tech.dynacon.vr.github` for [releases](https://github.com/DCVR/DCVR/releases) on Github
+    - `tech.dynacon.vr.github.nightly` for Github nightlies (wirvn-apk [repository](https://github.com/DCVR/DCVR-APK/releases))
     - `tech.dynacon.vr.github.testing` for Github CI builds
     - `tech.dynacon.vr.local` for developer builds
 
@@ -145,8 +151,8 @@ If the server list is empty in the headset app:
 ### How Do I See Server Logs When Using the Dashboard?
 
 - Click **Troubleshoot > Open server logs**
-- Or, navigate to `${XDG_STATE_HOME}/wivrn/wivrn-dashboard`
-  - In other words, on common setups, the dashboard writes logs to `~/.local/state/wivrn/wivrn-dashboard`
+- Or, navigate to `${XDG_STATE_HOME}/dcvr/dcvr-dashboard`
+  - In other words, on common setups, the dashboard writes logs to `~/.local/state/dcvr/dcvr-dashboard`
 
 ### My NVIDIA GPU P-State Is Limited to P2 Instead of Reaching the Highest P0 While Using the NVIDIA NVENC Encoder
 
@@ -158,10 +164,10 @@ If the server list is empty in the headset app:
 - Reset the settings using the button at the bottom of the settings tab
 - Try switching to software encoding
 - Decrease the bitrate
-- Decrease the resolution in the WiVRn app
+- Decrease the resolution in the DCVR app
 - Connect through USB or use a better WiFi router.
 
-Note: WiVRn isn't properly optimized for NVIDIA GPUs due to the lack of developers with NVIDIA hardware. Motion latency may be significantly worse at rendering resolutions higher than default.
+Note: DCVR isn't properly optimized for NVIDIA GPUs due to the lack of developers with NVIDIA hardware. Motion latency may be significantly worse at rendering resolutions higher than default.
 
 ## Community Support
 
@@ -169,11 +175,11 @@ We are available on either **Discord** or **Matrix space**:
 
 [![LVRA Discord](https://img.shields.io/discord/1065291958328758352?style=for-the-badge&logo=discord)](https://discord.gg/EHAYe3tTYa) [![LVRA Matrix](https://img.shields.io/matrix/linux-vr-adventures:matrix.org?logo=matrix&style=for-the-badge)](https://matrix.to/#/#linux-vr-adventures:matrix.org)
 
-Please use the `wivrn` chat room for questions or issues specific to WiVRn.
+Please use the `dcvr` chat room for questions or issues specific to DCVR.
 
 ## Credits
 
-WiVRn uses the following software:
+DCVR uses the following software:
 
 - [ambientCG](https://ambientcg.com/)
 - [Avahi](https://www.avahi.org/)

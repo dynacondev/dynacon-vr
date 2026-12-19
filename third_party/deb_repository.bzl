@@ -24,11 +24,11 @@ def _deb_repository_impl(ctx):
         fail("deb_repository: need `tar` on PATH to extract .debs")
     root = str(ctx.path("."))
     for i, (url, sha) in enumerate(zip(ctx.attr.urls, ctx.attr.sha256)):
-        # Download to a fixed name and reference everything by plain strings: repository_ctx.execute only accepts string arguments.
+# Download to a fixed name and reference everything by plain strings: repository_ctx.execute only accepts string arguments.
         filename = "package-%d.deb" % i
         ctx.download(url = url, output = filename, sha256 = sha)
 
-        # `ar x` unpacks debian-binary/control.tar.*/data.tar.* into the repo root; the data tarball carries the ./usr/... tree shared by all debs.
+# `ar x` unpacks debian-binary/control.tar.*/data.tar.* into the repo root; the data tarball carries the ./usr/... tree shared by all debs.
         result = ctx.execute([ar, "x", filename], working_directory = root)
         if result.return_code != 0:
             fail("deb_repository: `ar x %s` failed: %s" % (url, result.stderr))

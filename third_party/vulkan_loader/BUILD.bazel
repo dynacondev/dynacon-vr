@@ -28,8 +28,7 @@ cmake(
     ],
     install = True,
     lib_source = "@vulkan_loader_src//:src",
-    # macOS cmake install produces .dylib/1.dylib (plus a .framework);
-    # Linux produces .so/.so.1.
+# macOS cmake install produces .dylib/1.dylib (plus a .framework); Linux produces .so/.so.1.
     out_shared_libs = select({
         "@platforms//os:macos": [
             "libvulkan.dylib",
@@ -44,9 +43,7 @@ cmake(
     visibility = ["//visibility:public"],
 )
 
-# Single-file alias for the loader .so so foreign_cc `cache_entries` in other packages can use $(location) (multi-output targets can't).
-# Linux-only by construction (monado, its only consumer, never builds on macOS;
-# the macOS loader from :vulkan_loader_build is consumed directly instead).
+# Single-file alias for the loader .so so foreign_cc `cache_entries` in other packages can use $(location) (multi-output targets can't). Linux-only by construction (monado, its only consumer, never builds on macOS; the macOS loader from :vulkan_loader_build is consumed directly instead).
 genrule(
     name = "loader_lib",
     srcs = [":vulkan_loader_build"],

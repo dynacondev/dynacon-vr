@@ -1,22 +1,3 @@
-/*
- * WiVRn VR streaming
- * Copyright (C) 2026  Guillaume Meunier <guillaume.meunier@centraliens.net>
- * Copyright (C) 2026  Patrick Nicolas <patricknicolas@laposte.net>
- *
- * This program is free software: you can redistribute it and/or modify
- * it under the terms of the GNU General Public License as published by
- * the Free Software Foundation, either version 3 of the License, or
- * (at your option) any later version.
- *
- * This program is distributed in the hope that it will be useful,
- * but WITHOUT ANY WARRANTY; without even the implied warranty of
- * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
- * GNU General Public License for more details.
- *
- * You should have received a copy of the GNU General Public License
- * along with this program.  If not, see <https://www.gnu.org/licenses/>.
- */
-
 #include "ui_widgets.h"
 
 #include <algorithm>
@@ -34,7 +15,7 @@
 // drag-to-scroll helper, defined in imgui_impl.cpp
 void ScrollWhenDragging();
 
-namespace wivrn::ui {
+namespace dcvr::ui {
 
 namespace {
 std::function<void()> hover_haptic_hook;
@@ -1336,4 +1317,4 @@ void shell_dividers(float top_bar_h, float tab_width) {
   dl->AddLine({win_pos.x + tab_width, win_pos.y + top_bar_h}, {win_pos.x + tab_width, win_pos.y + win_size.y}, divider);
 }
 
-}  // namespace wivrn::ui
+}  // namespace dcvr::ui

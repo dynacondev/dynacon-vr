@@ -1,13 +1,3 @@
-/*
- * WiVRn VR streaming
- * Copyright (C) 2026 galister <galister-dev@pm.me>
- *
- * This program is free software: you can redistribute it and/or modify
- * it under the terms of the GNU General Public License as published by
- * the Free Software Foundation, either version 3 of the License, or
- * (at your option) any later version.
- */
-
 #include "v4l2_decoder.h"
 
 #include <fcntl.h>
@@ -29,7 +19,7 @@
 #include "scenes/stream.h"
 #include "spdlog/spdlog.h"
 
-namespace wivrn::v4l2 {
+namespace dcvr::v4l2 {
 namespace {
 constexpr auto output_type = V4L2_BUF_TYPE_VIDEO_OUTPUT_MPLANE;
 constexpr auto capture_type = V4L2_BUF_TYPE_VIDEO_CAPTURE_MPLANE;
@@ -61,11 +51,11 @@ v4l2_buffer make_v4l2_buffer(v4l2_buf_type type, uint32_t index, std::array<v4l2
   };
 }
 
-uint32_t v4l2_codec(wivrn::video_codec codec) {
+uint32_t v4l2_codec(dcvr::video_codec codec) {
   switch (codec) {
-    case wivrn::video_codec::h264:
+    case dcvr::video_codec::h264:
       return V4L2_PIX_FMT_H264;
-    case wivrn::video_codec::h265:
+    case dcvr::video_codec::h265:
       return V4L2_PIX_FMT_HEVC;
     default:
       throw std::runtime_error("No V4L2 codec mapping for requested codec");
@@ -93,7 +83,7 @@ bool supports_format(int fd, v4l2_buf_type type, uint32_t pixel_format) {
   }
 }
 
-wivrn::fd_base find_device(wivrn::video_codec codec) {
+dcvr::fd_base find_device(dcvr::video_codec codec) {
   const uint32_t pixel_format = v4l2_codec(codec);
 
   for (unsigned int i = 0; i < 128; ++i) {
@@ -123,7 +113,7 @@ wivrn::fd_base find_device(wivrn::video_codec codec) {
           "Failed to reopen " + path + ": " +
           std::strerror(errno));
 
-    return wivrn::fd_base{decoder_fd};
+    return dcvr::fd_base{decoder_fd};
   }
 
   throw std::runtime_error(
@@ -187,18 +177,18 @@ void u64_to_timestamp(uint64_t value, timeval& ts) {
 }
 }  // namespace
 
-struct decoder::v4l2_blit_handle : public wivrn::decoder::blit_handle {
+struct decoder::v4l2_blit_handle : public dcvr::decoder::blit_handle {
   unsigned int capture_index;
   decoder* self;
 
-  v4l2_blit_handle(const wivrn::from_headset::feedback& feedback,
-                   const wivrn::to_headset::video_stream_data_shard::view_info_t& view_info,
+  v4l2_blit_handle(const dcvr::from_headset::feedback& feedback,
+                   const dcvr::to_headset::video_stream_data_shard::view_info_t& view_info,
                    vk::ImageView image_view,
                    vk::Image image,
                    vk::Extent2D extent,
                    vk::ImageLayout& current_layout,
                    unsigned int capture_index,
-                   decoder* self) : wivrn::decoder::blit_handle{feedback, view_info, image_view, image, extent, current_layout},
+                   decoder* self) : dcvr::decoder::blit_handle{feedback, view_info, image_view, image, extent, current_layout},
                                     capture_index(capture_index),
                                     self(self) {
     foreign_queue_family = VK_QUEUE_FAMILY_FOREIGN_EXT;
@@ -212,7 +202,7 @@ struct decoder::v4l2_blit_handle : public wivrn::decoder::blit_handle {
 decoder::decoder(vk::raii::Device& device,
                  vk::raii::PhysicalDevice& physical_device,
                  uint32_t vk_queue_family_index,
-                 const wivrn::to_headset::video_stream_description& description,
+                 const dcvr::to_headset::video_stream_description& description,
                  uint8_t stream_index,
                  std::weak_ptr<scenes::stream> scene,
                  shard_accumulator* accumulator) : device(device),
@@ -229,7 +219,7 @@ decoder::decoder(vk::raii::Device& device,
   int raw_wake_fd = eventfd(0, EFD_CLOEXEC | EFD_NONBLOCK);
   if (raw_wake_fd < 0)
     throw std::runtime_error("eventfd failed for iris decoder: " + std::string(std::strerror(errno)));
-  wake_fd = wivrn::fd_base(raw_wake_fd);
+  wake_fd = dcvr::fd_base(raw_wake_fd);
   worker = std::jthread([this](std::stop_token stop_token) { worker_loop(stop_token); });
 }
 
@@ -255,7 +245,7 @@ decoder::~decoder() {
   capture_buffers.clear();
 }
 
-void decoder::setup_device(wivrn::fd_base device_fd) {
+void decoder::setup_device(dcvr::fd_base device_fd) {
   fd = std::move(device_fd);
 
   v4l2_event_subscription sub{.type = V4L2_EVENT_SOURCE_CHANGE};
@@ -265,7 +255,7 @@ void decoder::setup_device(wivrn::fd_base device_fd) {
   // H265 needs an initial header-parsing phase with only the coded OUTPUT queue active.
   // setting up and streaming he placeholder queue can prevent iris from completing
   // sequence initialization
-  if (codec_type != wivrn::video_codec::h265) {
+  if (codec_type != dcvr::video_codec::h265) {
     setup_capture_queue();
     v4l2_buf_type capture = capture_type;
     ioctl_or_throw(fd.get_fd(), VIDIOC_STREAMON, &capture, "VIDIOC_STREAMON(CAPTURE)");
@@ -316,7 +306,7 @@ void decoder::setup_output_queue() {
     }
     free_output_buffers.push_back(i);
   }
-}  // namespace wivrn::v4l2
+}  // namespace dcvr::v4l2
 
 void decoder::import_capture_buffer(unsigned int index, const std::vector<size_t>& plane_lengths) {
   if (capture_vk_format == vk::Format::eUndefined || capture_num_planes != 1 || plane_lengths.size() != 1)
@@ -904,8 +894,8 @@ void decoder::abandon_assembling_frame() {
   assembling.reset();
 }
 
-void decoder::frame_completed(const wivrn::from_headset::feedback& feedback,
-                              const wivrn::to_headset::video_stream_data_shard::view_info_t& view_info) {
+void decoder::frame_completed(const dcvr::from_headset::feedback& feedback,
+                              const dcvr::to_headset::video_stream_data_shard::view_info_t& view_info) {
   rethrow_worker_exception();
   if (dropped_frame_index && *dropped_frame_index == feedback.frame_index) {
     dropped_frame_index.reset();
@@ -936,7 +926,7 @@ void decoder::frame_completed(const wivrn::from_headset::feedback& feedback,
   wake_worker();
 }
 
-bool decoder::available_for(wivrn::video_codec codec) {
+bool decoder::available_for(dcvr::video_codec codec) {
   try {
     find_device(codec);
   } catch (...) {
@@ -945,7 +935,7 @@ bool decoder::available_for(wivrn::video_codec codec) {
   return true;
 }
 
-bool decoder::supports_10bit(wivrn::video_codec codec) {
+bool decoder::supports_10bit(dcvr::video_codec codec) {
   try {
     auto device = find_device(codec);
     return supports_format(device.get_fd(), capture_type, V4L2_PIX_FMT_P010);
@@ -954,10 +944,10 @@ bool decoder::supports_10bit(wivrn::video_codec codec) {
   }
 }
 
-void decoder::supported_codecs(std::vector<wivrn::video_codec>& result) {
-  if (available_for(wivrn::video_codec::h265))
-    result.push_back(wivrn::video_codec::h265);
-  if (available_for(wivrn::video_codec::h264))
-    result.push_back(wivrn::video_codec::h264);
+void decoder::supported_codecs(std::vector<dcvr::video_codec>& result) {
+  if (available_for(dcvr::video_codec::h265))
+    result.push_back(dcvr::video_codec::h265);
+  if (available_for(dcvr::video_codec::h264))
+    result.push_back(dcvr::video_codec::h264);
 }
-}  // namespace wivrn::v4l2
+}  // namespace dcvr::v4l2

@@ -1,21 +1,3 @@
-/*
- * WiVRn VR streaming
- * Copyright (C) 2025  Guillaume Meunier <guillaume.meunier@centraliens.net>
- *
- * This program is free software: you can redistribute it and/or modify
- * it under the terms of the GNU General Public License as published by
- * the Free Software Foundation, either version 3 of the License, or
- * (at your option) any later version.
- *
- * This program is distributed in the hope that it will be useful,
- * but WITHOUT ANY WARRANTY; without even the implied warranty of
- * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
- * GNU General Public License for more details.
- *
- * You should have received a copy of the GNU General Public License
- * along with this program.  If not, see <https://www.gnu.org/licenses/>.
- */
-
 #include "xdg_icon_lookup.h"
 
 #include <algorithm>
@@ -101,7 +83,7 @@ void find_icon_theme_dirs_helper(const std::vector<std::filesystem::path>& base_
     if (std::filesystem::exists(index_theme)) {
       try {
         std::ifstream file{index_theme};
-        wivrn::ini index{file};
+        dcvr::ini index{file};
 
         for (const auto& inherited_theme : utils::split(index.get<std::string>("Icon Theme", "Inherits", ""), ",")) {
           if (inherited_theme != "" and not std::ranges::contains(themes, inherited_theme))
@@ -177,7 +159,7 @@ std::vector<icon_theme_dir> find_icon_theme_dirs(std::vector<std::string> themes
 }
 }  // namespace
 
-std::optional<std::filesystem::path> wivrn::xdg_icon_lookup(const std::string& icon_name, int size, int scale) {
+std::optional<std::filesystem::path> dcvr::xdg_icon_lookup(const std::string& icon_name, int size, int scale) {
   if (std::filesystem::exists(icon_name))
     return icon_name;
 

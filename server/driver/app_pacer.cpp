@@ -1,21 +1,3 @@
-/*
- * WiVRn VR streaming
- * Copyright (C) 2025  Patrick Nicolas <patricknicolas@laposte.net>
- *
- * This program is free software: you can redistribute it and/or modify
- * it under the terms of the GNU General Public License as published by
- * the Free Software Foundation, either version 3 of the License, or
- * (at your option) any later version.
- *
- * This program is distributed in the hope that it will be useful,
- * but WITHOUT ANY WARRANTY; without even the implied warranty of
- * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
- * GNU General Public License for more details.
- *
- * You should have received a copy of the GNU General Public License
- * along with this program.  If not, see <https://www.gnu.org/licenses/>.
- */
-
 #include "app_pacer.h"
 
 #include <algorithm>
@@ -31,7 +13,7 @@
 // Default value is half the compositor margin
 DEBUG_GET_ONCE_FLOAT_OPTION(min_margin_ms, "U_PACING_APP_MIN_MARGIN_MS", 1.5f)
 
-namespace wivrn {
+namespace dcvr {
 
 class app_pacer : public u_pacing_app {
   pacing_app_factory& parent;
@@ -228,4 +210,4 @@ int64_t pacing_app_factory::get_frame_time() {
   return std::ranges::max(std::ranges::transform_view(app_pacers, [](auto* pacer) { return pacer->get_app_time(); }));
 }
 
-}  // namespace wivrn
+}  // namespace dcvr

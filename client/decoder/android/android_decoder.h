@@ -1,22 +1,3 @@
-/*
- * WiVRn VR streaming
- * Copyright (C) 2022  Guillaume Meunier <guillaume.meunier@centraliens.net>
- * Copyright (C) 2022  Patrick Nicolas <patricknicolas@laposte.net>
- *
- * This program is free software: you can redistribute it and/or modify
- * it under the terms of the GNU General Public License as published by
- * the Free Software Foundation, either version 3 of the License, or
- * (at your option) any later version.
- *
- * This program is distributed in the hope that it will be useful,
- * but WITHOUT ANY WARRANTY; without even the implied warranty of
- * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
- * GNU General Public License for more details.
- *
- * You should have received a copy of the GNU General Public License
- * along with this program.  If not, see <https://www.gnu.org/licenses/>.
- */
-
 #pragma once
 
 #include <media/NdkImage.h>
@@ -33,7 +14,7 @@
 
 #include "decoder/decoder.h"
 #include "utils/sync_queue.h"
-#include "wivrn_packets.h"
+#include "packets.h"
 
 #define DEUGLIFY(x)           \
   struct x##_deleter {        \
@@ -47,7 +28,7 @@ DEUGLIFY(AImage)
 DEUGLIFY(AImageReader)
 DEUGLIFY(AMediaCodec)
 
-namespace wivrn {
+namespace dcvr {
 class shard_accumulator;
 }
 
@@ -55,8 +36,8 @@ namespace scenes {
 class stream;
 }
 
-namespace wivrn::android {
-class decoder : public wivrn::decoder {
+namespace dcvr::android {
+class decoder : public dcvr::decoder {
  public:
   struct mapped_hardware_buffer;
 
@@ -109,8 +90,8 @@ class decoder : public wivrn::decoder {
   utils::sync_queue<std::function<bool(void)>> jobs;
 
   struct frame_info {
-    wivrn::from_headset::feedback feedback;
-    wivrn::to_headset::video_stream_data_shard::view_info_t view_info;
+    dcvr::from_headset::feedback feedback;
+    dcvr::to_headset::video_stream_data_shard::view_info_t view_info;
   };
   utils::sync_queue<frame_info> frame_infos;
 
@@ -129,7 +110,7 @@ class decoder : public wivrn::decoder {
  public:
   decoder(vk::raii::Device& device,
           vk::raii::PhysicalDevice& physical_device,
-          const wivrn::to_headset::video_stream_description& description,
+          const dcvr::to_headset::video_stream_description& description,
           uint8_t stream_index,
           std::weak_ptr<scenes::stream> scene,
           shard_accumulator* accumulator);
@@ -138,10 +119,10 @@ class decoder : public wivrn::decoder {
   void push_data(std::span<std::span<const uint8_t>> data, uint64_t frame_index, bool partial) override;
 
   void frame_completed(
-      const wivrn::from_headset::feedback& feedback,
-      const wivrn::to_headset::video_stream_data_shard::view_info_t& view_info) override;
+      const dcvr::from_headset::feedback& feedback,
+      const dcvr::to_headset::video_stream_data_shard::view_info_t& view_info) override;
 
-  static void supported_codecs(std::vector<wivrn::video_codec>&);
+  static void supported_codecs(std::vector<dcvr::video_codec>&);
 };
 
-}  // namespace wivrn::android
+}  // namespace dcvr::android

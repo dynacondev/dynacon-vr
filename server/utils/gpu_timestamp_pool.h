@@ -1,21 +1,3 @@
-/*
- * WiVRn VR streaming
- * Copyright (C) 2026  WiVRn Contributors
- *
- * This program is free software: you can redistribute it and/or modify
- * it under the terms of the GNU General Public License as published by
- * the Free Software Foundation, either version 3 of the License, or
- * (at your option) any later version.
- *
- * This program is distributed in the hope that it will be useful,
- * but WITHOUT ANY WARRANTY; without even the implied warranty of
- * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
- * GNU General Public License for more details.
- *
- * You should have received a copy of the GNU General Public License
- * along with this program.  If not, see <https://www.gnu.org/licenses/>.
- */
-
 #pragma once
 
 #include <cstdint>
@@ -24,7 +6,7 @@
 #include <vector>
 #include <vulkan/vulkan_raii.hpp>
 
-namespace wivrn {
+namespace dcvr {
 struct vk_bundle;
 
 // A begin/end GPU timestamp pair per slot, used to measure GPU-side encode and
@@ -39,7 +21,7 @@ class gpu_timestamp_pool {
 
  public:
   gpu_timestamp_pool() = default;
-  gpu_timestamp_pool(wivrn::vk_bundle& vk, uint32_t queue_family_index, uint32_t slot_count, const std::string& name);
+  gpu_timestamp_pool(dcvr::vk_bundle& vk, uint32_t queue_family_index, uint32_t slot_count, const std::string& name);
 
   void cmd_begin(const vk::raii::CommandBuffer& cmd, uint8_t slot, uint64_t frame_index, vk::PipelineStageFlagBits2 stage);
   void cmd_end(const vk::raii::CommandBuffer& cmd, uint8_t slot, vk::PipelineStageFlagBits2 stage) const;
@@ -51,4 +33,4 @@ class gpu_timestamp_pool {
   };
   std::optional<sample> collect(uint8_t slot);
 };
-}  // namespace wivrn
+}  // namespace dcvr

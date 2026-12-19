@@ -4,7 +4,7 @@ import QtQuick
 import QtQuick.Controls as Controls
 import org.kde.kirigami as Kirigami
 
-import io.github.wivrn.wivrn
+import io.github.dcvr.dcvr
 
 Kirigami.ScrollablePage {
     title: "Troubleshoot"
@@ -38,18 +38,18 @@ Kirigami.ScrollablePage {
         }
         TroubleshootCard {
             title: "I have a \"Pairing is disabled\" error"
-            details: "If you have reinstalled the server or the client or if you want to connect another headset, you must enable pairing before connecting." + "\n\n" + (WivrnServer.pairingEnabled ? "Pairing is currently enabled with PIN %1.".arg(WivrnServer.pin) : "Pairing is currently disabled.")
+            details: "If you have reinstalled the server or the client or if you want to connect another headset, you must enable pairing before connecting." + "\n\n" + (DCVRServer.pairingEnabled ? "Pairing is currently enabled with PIN %1.".arg(DCVRServer.pin) : "Pairing is currently disabled.")
 
             actions: [
                 Kirigami.Action {
                     text: "Enable pairing"
-                    visible: !WivrnServer.pairingEnabled
-                    onTriggered: WivrnServer.enable_pairing()
+                    visible: !DCVRServer.pairingEnabled
+                    onTriggered: DCVRServer.enable_pairing()
                 },
                 Kirigami.Action {
                     text: "Disable pairing"
-                    visible: WivrnServer.pairingEnabled
-                    onTriggered: WivrnServer.disable_pairing()
+                    visible: DCVRServer.pairingEnabled
+                    onTriggered: DCVRServer.disable_pairing()
                 }
             ]
         }
@@ -78,7 +78,7 @@ Kirigami.ScrollablePage {
         Kirigami.Action {
             text: "Report an issue"
             icon.source: Qt.resolvedUrl("Github.svg")
-            onTriggered: Qt.openUrlExternally("https://github.com/WiVRn/WiVRn/issues")
+            onTriggered: Qt.openUrlExternally("https://github.com/DCVR/DCVR/issues")
         },
         Kirigami.Action {
             text: "Ask on Discord"
@@ -88,7 +88,7 @@ Kirigami.ScrollablePage {
         Kirigami.Action {
             text: "Open server logs"
             icon.name: "viewlog-symbolic"
-            onTriggered: WivrnServer.open_server_logs()
+            onTriggered: DCVRServer.open_server_logs()
         }
     ]
 

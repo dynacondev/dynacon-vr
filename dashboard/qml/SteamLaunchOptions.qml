@@ -1,7 +1,7 @@
 import QtQuick
 import QtQuick.Layouts
 import QtQuick.Controls as Controls
-import io.github.wivrn.wivrn
+import io.github.dcvr.dcvr
 
 ColumnLayout {
     Controls.Label {
@@ -12,7 +12,7 @@ ColumnLayout {
 
     RowLayout {
         Controls.TextField {
-            text: WivrnServer.steamCommand
+            text: DCVRServer.steamCommand
             wrapMode: Text.WordWrap
             Layout.fillWidth: true
             readOnly: true
@@ -26,7 +26,7 @@ ColumnLayout {
             text: "Copy"
             icon.name: "edit-copy-symbolic"
             onClicked: {
-                WivrnServer.copy_steam_command();
+                DCVRServer.copy_steam_command();
                 showPassiveNotification("Copied Steam launch command", 2000);
             }
         }

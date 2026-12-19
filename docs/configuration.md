@@ -3,9 +3,9 @@
 Configuration is split between headset and server. Headset contains most configuration, while server has system specific items such as encoders and paths.
 Files are read from
 
-- `/usr/share/wivrn/config.json` (where `/usr` is selected at configure time with `CMAKE_INSTALL_PREFIX`)
-- `/etc/wivrn/config.json`
-- `$XDG_CONFIG_HOME/wivrn/config.json` or if `$XDG_CONFIG_HOME` is not set, `$HOME/.config/wivrn/config.json`.
+- `/usr/share/dcvr/config.json` (where `/usr` is selected at configure time with `CMAKE_INSTALL_PREFIX`)
+- `/etc/dcvr/config.json`
+- `$XDG_CONFIG_HOME/dcvr/config.json` or if `$XDG_CONFIG_HOME` is not set, `$HOME/.config/dcvr/config.json`.
 
 Files later in the list replace top-level values from previous ones.
 
@@ -22,7 +22,7 @@ Bit depth of the video. 8-bit is supported by all encoders. 10-bit is supported 
 The encoder to use, either a single string or object applied to all streams, or a list of string or objects with values for left, right, alpha and virtual depth (in that order).
 When a string it is used, it is equivalent to the `encoder` item of the object.
 
-WiVRn encodes each eye separately, and the alpha channel as one for both eyes. Each stream is processed independently, this may use resources more effectively and reduce latency. A fourth stream carries the warped virtual depth (stream-resolution side-by-side per eye, foveated with the same tables as color, 10-bit 2mm/LSB valid 0-1020 with far pinned to 1023) for depth-tested passthrough; it requires `h265` and is pinned to ~20% of the total bitrate. When H.265 Main10 is unavailable (headset or GPU) the depth stream is disabled with a warning and the share returns to color.
+DCVR encodes each eye separately, and the alpha channel as one for both eyes. Each stream is processed independently, this may use resources more effectively and reduce latency. A fourth stream carries the warped virtual depth (stream-resolution side-by-side per eye, foveated with the same tables as color, 10-bit 2mm/LSB valid 0-1020 with far pinned to 1023) for depth-tested passthrough; it requires `h265` and is pinned to ~20% of the total bitrate. When H.265 Main10 is unavailable (headset or GPU) the depth stream is disabled with a warning and the share returns to color.
 
 ### `encoder` Identifier
 
@@ -125,7 +125,7 @@ Launch No Man's Sky in VR mode on Steam when connection with headset is establis
 Default value: `false`
 
 Only use TCP for communications with the client, this may have increased latency.
-If `false` or unset, WiVRn will use both TCP and UDP.
+If `false` or unset, DCVR will use both TCP and UDP.
 
 ### `tcp-only` Example
 
@@ -209,7 +209,7 @@ If set to null, service will not be published and address has to be entered manu
 Default value: `true`
 
 Start the OpenXR session at boot from the cached headset spec, so
-applications can target WiVRn as the active runtime before any headset
+applications can target DCVR as the active runtime before any headset
 is connected. When the first headset connects and its spec differs from
 the cached one, the session refuses the connection (same as a headset
 swap mid-session) until the server is restarted; matching headsets
@@ -228,9 +228,9 @@ Default value: unset
 
 Provides the path to the directory of an OpenVR compatibility tool (such as OpenComposite).
 
-If unset, WiVRn will autodetect the path of such a tool as usual (see [the SteamVR guide](./steamvr.md)).
+If unset, DCVR will autodetect the path of such a tool as usual (see [the SteamVR guide](./steamvr.md)).
 
-If set to an null, WiVRn will not manage the OpenVR configuration.
+If set to an null, DCVR will not manage the OpenVR configuration.
 
 ## `hid-forwarding`
 
@@ -251,7 +251,7 @@ adaptive triggers or the touchpad are not available.
 
 Default value: `false`
 
-Only available when built with `WIVRN_FEATURE_DEBUG_GUI`.
+Only available when built with `DCVR_FEATURE_DEBUG_GUI`.
 
 Enables the Monado debug gui.
 
@@ -259,7 +259,7 @@ Enables the Monado debug gui.
 
 Default value: `false`
 
-Only available when built with `WIVRN_FEATURE_STEAMVR_LIGHTHOUSE`.
+Only available when built with `DCVR_FEATURE_STEAMVR_LIGHTHOUSE`.
 
 Enables the driver to load SteamVR Lighthouse devices.
 
@@ -267,7 +267,7 @@ Enables the driver to load SteamVR Lighthouse devices.
 
 Default value: unset
 
-Only available when built with `WIVRN_FEATURE_STEAMVR_LIGHTHOUSE`.
+Only available when built with `DCVR_FEATURE_STEAMVR_LIGHTHOUSE`.
 
 Maximum time in milliseconds that poses may be extrapolated ahead for SteamVR Lighthouse devices.
 
@@ -275,7 +275,7 @@ Maximum time in milliseconds that poses may be extrapolated ahead for SteamVR Li
 
 Default value: `0`
 
-Only available when built with `WIVRN_FEATURE_STEAMVR_LIGHTHOUSE`
+Only available when built with `DCVR_FEATURE_STEAMVR_LIGHTHOUSE`
 
 Applies a deadzone to joysticks on SteamVR controllers (e.g. Index).
 
@@ -337,7 +337,7 @@ never hand-invert in config. (Identity case: negate position.)
 Poses compose as
 `fiducialPose = observedMarkerPose * invert(markerOffset)`.
 Print the QR encoding exactly the `marker-data` string, e.g.
-`qrencode -o marker11.png -s 10 "wivrn:11"`. Matching is exact and
+`qrencode -o marker11.png -s 10 "dcvr:11"`. Matching is exact and
 case-sensitive; any other QR code in view is reported in the headset
 Passthrough tab (red) to help you copy it verbatim into the config.
 
@@ -345,7 +345,7 @@ Passthrough tab (red) to help you copy it verbatim into the config.
 
 Default value: `true`
 
-Suppress the Meta (OS) boundary while WiVRn passthrough is shown.
+Suppress the Meta (OS) boundary while DCVR passthrough is shown.
 Pushed to the headset on connect (there is no in-headset toggle for
 this). This is a request: the runtime may refuse, and the boundary is
 always shown in opaque VR regardless. The headset logs which verdict
@@ -414,7 +414,7 @@ convention as markers and passthrough objects):
 		{
 			"id": "rig",
 			"markers": [
-				{"marker-data": "wivrn:rig", "marker-size-m": 0.12}
+				{"marker-data": "dcvr:rig", "marker-size-m": 0.12}
 			]
 		}
 	],

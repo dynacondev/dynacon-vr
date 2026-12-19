@@ -20,7 +20,7 @@ set -e
 
 case "$1" in
     configure)
-        setcap CAP_SYS_NICE=+ep /usr/bin/wivrn-server
+        setcap CAP_SYS_NICE=+ep /usr/bin/dcvr-server
     ;;
 
     abort-upgrade|abort-remove|abort-deconfigure)

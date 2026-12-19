@@ -1,21 +1,3 @@
-/*
- * WiVRn VR streaming
- * Copyright (C) 2024  Guillaume Meunier <guillaume.meunier@centraliens.net>
- *
- * This program is free software: you can redistribute it and/or modify
- * it under the terms of the GNU General Public License as published by
- * the Free Software Foundation, either version 3 of the License, or
- * (at your option) any later version.
- *
- * This program is distributed in the hope that it will be useful,
- * but WITHOUT ANY WARRANTY; without even the implied warranty of
- * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
- * GNU General Public License for more details.
- *
- * You should have received a copy of the GNU General Public License
- * along with this program.  If not, see <https://www.gnu.org/licenses/>.
- */
-
 #include "imgui_impl.h"
 
 #include <backends/imgui_impl_vulkan.h>
@@ -881,7 +863,7 @@ std::vector<std::pair<int, XrCompositionLayerQuad>> imgui_context::end_frame() {
           window->Pos.x + window->Size.x,
           window->Pos.y + window->Size.y};
 
-      draw_list->AddRectFilled(window_rect.Min, window_rect.Max, ImGui::ColorConvertFloat4ToU32(wivrn::ui::current().dimming), window->WindowRounding);
+      draw_list->AddRectFilled(window_rect.Min, window_rect.Max, ImGui::ColorConvertFloat4ToU32(dcvr::ui::current().dimming), window->WindowRounding);
     }
   }
 
@@ -1201,8 +1183,8 @@ void imgui_context::tooltip(std::string_view text, std::optional<ImVec2> anchor)
 
   // Draw the tooltip in the tooltip layer, themed
   // Clamp position to avoid overflowing on the left or the right
-  const wivrn::ui::theme& t = wivrn::ui::current();
-  ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, wivrn::ui::metrics::tooltip_padding);
+  const dcvr::ui::theme& t = dcvr::ui::current();
+  ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, dcvr::ui::metrics::tooltip_padding);
   ImGui::PushStyleVar(ImGuiStyleVar_WindowRounding, t.card_rounding);
   ImGui::PushStyleVar(ImGuiStyleVar_WindowBorderSize, t.border_size);
   ImGui::PushStyleColor(ImGuiCol_PopupBg, t.card);

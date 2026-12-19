@@ -1,21 +1,3 @@
-/*
- * WiVRn VR streaming
- * Copyright (C) 2026  Patrick Nicolas <patricknicolas@laposte.net>
- *
- * This program is free software: you can redistribute it and/or modify
- * it under the terms of the GNU General Public License as published by
- * the Free Software Foundation, either version 3 of the License, or
- * (at your option) any later version.
- *
- * This program is distributed in the hope that it will be useful,
- * but WITHOUT ANY WARRANTY; without even the implied warranty of
- * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
- * GNU General Public License for more details.
- *
- * You should have received a copy of the GNU General Public License
- * along with this program.  If not, see <https://www.gnu.org/licenses/>.
- */
-
 // Copyright 2019-2024, Collabora, Ltd.
 // Copyright 2025-2026, NVIDIA CORPORATION.
 
@@ -29,7 +11,7 @@
 #include <string>
 
 #include "driver/configuration.h"
-#include "driver/wivrn_session.h"
+#include "driver/session.h"
 #include "driver/xrt_cast.h"
 #include "encoder/video_encoder.h"
 #include "inplace_vector.hpp"
@@ -41,7 +23,7 @@
 #include "util/u_handles.h"
 #include "util/u_time.h"
 #include "utils/method.h"
-#include "utils/wivrn_trace.h"
+#include "utils/trace.h"
 #include "vk/vk_helpers.h"
 #include "xrt/xrt_config_build.h"  // IWYU pragma: keep
 #ifdef XRT_FEATURE_RENDERDOC
@@ -70,11 +52,11 @@ DEBUG_GET_ONCE_LOG_OPTION(log, "XRT_COMPOSITOR_LOG", U_LOGGING_INFO)
 
 namespace details {
 template <auto Method, typename Result, typename... Args>
-struct method_trait<Method, Result (wivrn::compositor::*)(Args...)> {
+struct method_trait<Method, Result (dcvr::compositor::*)(Args...)> {
   static Result magic(xrt_compositor* arg, Args... args) {
     return std::invoke(
         Method,
-        static_cast<wivrn::compositor*>(reinterpret_cast<struct comp_base*>(arg)),
+        static_cast<dcvr::compositor*>(reinterpret_cast<struct comp_base*>(arg)),
         args...);
   }
 };
@@ -99,7 +81,7 @@ struct warp_switches {
 
 const warp_switches& cached_warp_switches() {
   static const warp_switches switches = [] {
-    const auto config = wivrn::configuration();
+    const auto config = dcvr::configuration();
     return warp_switches{
         config.reprojection.enabled,
         config.reprojection.source_reverse_z,
@@ -126,7 +108,7 @@ std::array<vk::Format, 3> image_formats(int bit_depth) {
   throw std::runtime_error(std::format("Unsupported bit depth {}", bit_depth));
 }
 
-std::array<wivrn::compositor::image, 2> make_images(wivrn::vk_bundle& vk, std::span<wivrn::encoder_settings> encoders) {
+std::array<dcvr::compositor::image, 2> make_images(dcvr::vk_bundle& vk, std::span<dcvr::encoder_settings> encoders) {
   auto formats = image_formats(encoders[0].bit_depth);
 
   vk::StructureChain image_info{
@@ -149,13 +131,13 @@ std::array<wivrn::compositor::image, 2> make_images(wivrn::vk_bundle& vk, std::s
           .pViewFormats = formats.data(),
       },
   };
-#if WIVRN_USE_VULKAN_ENCODE
+#if DCVR_USE_VULKAN_ENCODE
   if (
       std::get<vk::PhysicalDeviceVideoMaintenance1FeaturesKHR>(vk.feat).videoMaintenance1 and
       std::ranges::contains(
           encoders,
-          wivrn::encoder_vulkan,
-          &wivrn::encoder_settings::encoder_name)) {
+          dcvr::encoder_vulkan,
+          &dcvr::encoder_settings::encoder_name)) {
     image_info.get().flags |= vk::ImageCreateFlagBits::eVideoProfileIndependentKHR;
     image_info.get().usage |= vk::ImageUsageFlagBits::eVideoEncodeSrcKHR;
   }
@@ -172,7 +154,7 @@ std::array<wivrn::compositor::image, 2> make_images(wivrn::vk_bundle& vk, std::s
         std::format("compositor YCbCr image {}", i),
     };
     vk::Image vk_image{image};
-    return wivrn::compositor::image{
+    return dcvr::compositor::image{
         .image{std::move(image)},
         .view_y{
             vk.device,
@@ -212,7 +194,7 @@ std::array<wivrn::compositor::image, 2> make_images(wivrn::vk_bundle& vk, std::s
 // 10-bit (2mm/LSB luma + neutral chroma), independent of the color
 // bit depth. Own image (not a 4th layer of the color image): different
 // extent and formats.
-std::array<wivrn::compositor::depth_image, 2> make_depth_images(wivrn::vk_bundle& vk, const wivrn::encoder_settings& depth_settings) {
+std::array<dcvr::compositor::depth_image, 2> make_depth_images(dcvr::vk_bundle& vk, const dcvr::encoder_settings& depth_settings) {
   auto formats = image_formats(depth_settings.bit_depth);
 
   vk::StructureChain image_info{
@@ -237,10 +219,10 @@ std::array<wivrn::compositor::depth_image, 2> make_depth_images(wivrn::vk_bundle
           .pViewFormats = formats.data(),
       },
   };
-#if WIVRN_USE_VULKAN_ENCODE
+#if DCVR_USE_VULKAN_ENCODE
   if (
       std::get<vk::PhysicalDeviceVideoMaintenance1FeaturesKHR>(vk.feat).videoMaintenance1 and
-      depth_settings.encoder_name == wivrn::encoder_vulkan) {
+      depth_settings.encoder_name == dcvr::encoder_vulkan) {
     image_info.get().flags |= vk::ImageCreateFlagBits::eVideoProfileIndependentKHR;
     image_info.get().usage |= vk::ImageUsageFlagBits::eVideoEncodeSrcKHR;
   }
@@ -287,7 +269,7 @@ std::array<wivrn::compositor::depth_image, 2> make_depth_images(wivrn::vk_bundle
             },
         },
     };
-    return wivrn::compositor::depth_image{
+    return dcvr::compositor::depth_image{
         .image = std::move(image),
         .out_y = std::move(view_y),
         .out_cbcr = std::move(view_cbcr),
@@ -297,7 +279,7 @@ std::array<wivrn::compositor::depth_image, 2> make_depth_images(wivrn::vk_bundle
   return {make_image(0), make_image(1)};
 }
 
-vk::raii::Semaphore make_semaphore(wivrn::vk_bundle& vk) {
+vk::raii::Semaphore make_semaphore(dcvr::vk_bundle& vk) {
   vk::raii::Semaphore res{
       vk.device,
       vk::StructureChain{
@@ -312,7 +294,7 @@ vk::raii::Semaphore make_semaphore(wivrn::vk_bundle& vk) {
   return res;
 }
 
-vk::Extent3D render_extent(const wivrn::from_headset::headset_info_packet& info) {
+vk::Extent3D render_extent(const dcvr::from_headset::headset_info_packet& info) {
   return {
       .width = info.render_eye_width,
       .height = info.render_eye_height,
@@ -322,7 +304,7 @@ vk::Extent3D render_extent(const wivrn::from_headset::headset_info_packet& info)
 
 }  // namespace
 
-namespace wivrn {
+namespace dcvr {
 
 void compositor::timings::add(float us) {
   int index = this->index;
@@ -1364,14 +1346,14 @@ void compositor::encoder_work(std::stop_token tok) {
     auto req = encode_request.exchange(-1);
     if (req < 0) {
       encode_request.wait(req);
-      wivrn::trace::cpu_instant(wivrn::trace::cpu_track::compositor, "encoder_work wake", 0, 0);
+      dcvr::trace::cpu_instant(dcvr::trace::cpu_track::compositor, "encoder_work wake", 0, 0);
       continue;
     }
 
     assert(req < images.size());
     auto& image = images[req];
 
-    wivrn::trace::scope trace_iter(wivrn::trace::cpu_track::compositor, 0, image.frame_index, "encoder_work iter");
+    dcvr::trace::scope trace_iter(dcvr::trace::cpu_track::compositor, 0, image.frame_index, "encoder_work iter");
 
     // Per-encoder errors: one encoder throwing must not stall the
     // others' encode_slot while their present_slot already advanced
@@ -1428,7 +1410,7 @@ void compositor::send_video_stream_description()
   session.send_control(std::move(desc));
 }
 
-compositor::compositor(wivrn_session& session) : comp_base{
+compositor::compositor(dcvr_session& session) : comp_base{
                                                      .base = {
                                                          .base = {
                                                              .info{},
@@ -1522,7 +1504,7 @@ compositor::compositor(wivrn_session& session) : comp_base{
 #endif
 
   // Share monado's vk_bundle so gpu_timestamp_pool reuses its calibration cache.
-  wivrn::trace::set_calibration_source(&c_base->vk);
+  dcvr::trace::set_calibration_source(&c_base->vk);
 
   // vk_init_from_given assumes a graphics queue was provided
   c_base->vk.graphics_queue = nullptr;
@@ -1656,4 +1638,4 @@ void compositor::on_feedback(const from_headset::feedback& feedback, const clock
   pacer.on_feedback(feedback, o);
 }
 
-}  // namespace wivrn
+}  // namespace dcvr

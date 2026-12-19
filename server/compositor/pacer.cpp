@@ -1,22 +1,3 @@
-/*
- * WiVRn VR streaming
- * Copyright (C) 2024  Guillaume Meunier <guillaume.meunier@centraliens.net>
- * Copyright (C) 2024  Patrick Nicolas <patricknicolas@laposte.net>
- *
- * This program is free software: you can redistribute it and/or modify
- * it under the terms of the GNU General Public License as published by
- * the Free Software Foundation, either version 3 of the License, or
- * (at your option) any later version.
- *
- * This program is distributed in the hope that it will be useful,
- * but WITHOUT ANY WARRANTY; without even the implied warranty of
- * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
- * GNU General Public License for more details.
- *
- * You should have received a copy of the GNU General Public License
- * along with this program.  If not, see <https://www.gnu.org/licenses/>.
- */
-
 #include "pacer.h"
 
 #include <algorithm>
@@ -27,9 +8,9 @@
 #include "util/u_debug.h"
 #include "util/u_var.h"
 
-DEBUG_GET_ONCE_FLOAT_OPTION(client_margin_ms, "WIVRN_CLIENT_MARGIN_MS", 1.f)
+DEBUG_GET_ONCE_FLOAT_OPTION(client_margin_ms, "DCVR_CLIENT_MARGIN_MS", 1.f)
 
-namespace wivrn {
+namespace dcvr {
 
 static const int64_t margin_ns = 3'000'000;
 static const int64_t slop_ns = 500'000;
@@ -115,7 +96,7 @@ void pacer::predict(
   out_present_slop_ns = slop_ns;
 }
 
-void pacer::on_feedback(const wivrn::from_headset::feedback& feedback, const clock_offset& offset) {
+void pacer::on_feedback(const dcvr::from_headset::feedback& feedback, const clock_offset& offset) {
   if (feedback.times_displayed > 1 or not feedback.blitted)
     return;
 
@@ -190,4 +171,4 @@ void pacer::reset() {
   std::lock_guard lock(mutex);
   std::ranges::fill(frame_times, frame_time{});
 }
-}  // namespace wivrn
+}  // namespace dcvr

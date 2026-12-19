@@ -1,22 +1,3 @@
-/*
- * WiVRn VR streaming
- * Copyright (C) 2022  Guillaume Meunier <guillaume.meunier@centraliens.net>
- * Copyright (C) 2022  Patrick Nicolas <patricknicolas@laposte.net>
- *
- * This program is free software: you can redistribute it and/or modify
- * it under the terms of the GNU General Public License as published by
- * the Free Software Foundation, either version 3 of the License, or
- * (at your option) any later version.
- *
- * This program is distributed in the hope that it will be useful,
- * but WITHOUT ANY WARRANTY; without even the implied warranty of
- * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
- * GNU General Public License for more details.
- *
- * You should have received a copy of the GNU General Public License
- * along with this program.  If not, see <https://www.gnu.org/licenses/>.
- */
-
 #pragma once
 
 #include <array>
@@ -29,10 +10,10 @@
 #include <variant>
 
 #include "hostname.h"
-#include "wivrn_config.h"
-#include "wivrn_packets.h"
+#include "dcvr_config.h"
+#include "packets.h"
 
-namespace wivrn {
+namespace dcvr {
 
 enum class service_publication {
   none,
@@ -42,7 +23,7 @@ enum class service_publication {
 struct configuration {
   struct encoder {
     std::string name;
-    std::optional<wivrn::video_codec> codec;
+    std::optional<dcvr::video_codec> codec;
     std::map<std::string, std::string> options;
     std::optional<std::string> device;
   };
@@ -214,8 +195,8 @@ struct configuration {
   std::optional<float> lh_stick_deadzone;
   bool hid_forwarding = false;
   bool tcp_only = false;
-  int port = wivrn::default_port;
-  std::string hostname = wivrn::hostname();
+  int port = dcvr::default_port;
+  std::string hostname = dcvr::hostname();
   service_publication publication = service_publication::avahi;
   bool early_start = true;
 
@@ -229,7 +210,7 @@ struct configuration {
 
   // JSON array describing every searched config file location, in merge
   // order: [{"id", "path", "status"}]. See ConfigFiles in
-  // dbus/io.github.wivrn.Server.xml. Re-reads the files (cheap).
+  // dbus/io.github.dcvr.Server.xml. Re-reads the files (cheap).
   static std::string config_files_json();
   configuration();
 };
@@ -248,4 +229,4 @@ void remove_known_key(const std::string& key);
 void rename_known_key(headset_key key);
 void update_last_connection_timestamp(const std::string& key);
 
-}  // namespace wivrn
+}  // namespace dcvr

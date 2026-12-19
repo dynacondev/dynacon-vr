@@ -1,22 +1,3 @@
-/*
- * WiVRn VR streaming
- * Copyright (C) 2026  Guillaume Meunier <guillaume.meunier@centraliens.net>
- * Copyright (C) 2026  Patrick Nicolas <patricknicolas@laposte.net>
- *
- * This program is free software: you can redistribute it and/or modify
- * it under the terms of the GNU General Public License as published by
- * the Free Software Foundation, either version 3 of the License, or
- * (at your option) any later version.
- *
- * This program is distributed in the hope that it will be useful,
- * but WITHOUT ANY WARRANTY; without even the implied warranty of
- * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
- * GNU General Public License for more details.
- *
- * You should have received a copy of the GNU General Public License
- * along with this program.  If not, see <https://www.gnu.org/licenses/>.
- */
-
 #include "kiosk_planes.h"
 
 #include <spdlog/spdlog.h>
@@ -132,7 +113,7 @@ glm::vec3 random_in_ball(std::mt19937& rng, float radius) {
 }
 }  // namespace
 
-namespace wivrn {
+namespace dcvr {
 
 kiosk_planes::kiosk_planes(::scene& scene, uint32_t layer_mask, uint32_t trail_layer_mask) : scene_(scene), rng_(std::random_device{}()) {
   for (int i = 0; i < plane_count; ++i) {
@@ -874,4 +855,4 @@ void kiosk_planes::build_trail(const std::optional<glm::vec3>& camera, XrTime no
   }
 }
 
-}  // namespace wivrn
+}  // namespace dcvr

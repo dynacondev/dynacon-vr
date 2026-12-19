@@ -7,16 +7,7 @@ cc_library(
         "*.hpp",
         "ffnvcodec/*.h",
     ]),
-    # VMA (vk_mem_alloc.h) conditions on bare extension-presence macros
-    # (e.g. `#if VK_KHR_maintenance4`). Vulkan-Headers 1.4.328 dropped the
-    # bare win32 macro (it lives in vulkan_win32.h now, never included on
-    # Android/Linux) and may drop more; pin all 12 VMA-tested macros
-    # explicitly so VMA's compile-time selection stays ODR-safe (defines
-    # propagate to all consumers): =1 for the platform-independent ones
-    # (same value the headers already define — benign redefinition; all are
-    # core by Vulkan 1.4 or ubiquitous EXT structs still declared
-    # unconditionally), =0 for the Win32 one (no Windows targets; matches
-    # the old effective behavior, and dodges -Wundef on the now-absent macro).
+# VMA (vk_mem_alloc.h) conditions on bare extension-presence macros (e.g. `#if VK_KHR_maintenance4`). Vulkan-Headers 1.4.328 dropped the bare win32 macro (it lives in vulkan_win32.h now, never included on Android/Linux) and may drop more; pin all 12 VMA-tested macros explicitly so VMA's compile-time selection stays ODR-safe (defines propagate to all consumers): =1 for the platform-independent ones (same value the headers already define — benign redefinition; all are core by Vulkan 1.4 or ubiquitous EXT structs still declared unconditionally), =0 for the Win32 one (no Windows targets; matches the old effective behavior, and dodges -Wundef on the now-absent macro).
     defines = [
         "VK_AMD_device_coherent_memory=1",
         "VK_EXT_memory_budget=1",

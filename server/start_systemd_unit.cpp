@@ -1,21 +1,3 @@
-/*
- * WiVRn VR streaming
- * Copyright (C) 2025  Patrick Nicolas <patricknicolas@laposte.net>
- *
- * This program is free software: you can redistribute it and/or modify
- * it under the terms of the GNU General Public License as published by
- * the Free Software Foundation, either version 3 of the License, or
- * (at your option) any later version.
- *
- * This program is distributed in the hope that it will be useful,
- * but WITHOUT ANY WARRANTY; without even the implied warranty of
- * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
- * GNU General Public License for more details.
- *
- * You should have received a copy of the GNU General Public License
- * along with this program.  If not, see <https://www.gnu.org/licenses/>.
- */
-
 #include "start_systemd_unit.h"
 
 #include <gio/gio.h>
@@ -30,7 +12,7 @@
 #include "systemd_unit.h"
 #include "utils/strings.h"
 
-namespace wivrn {
+namespace dcvr {
 
 void systemd_units_manager::deleter::operator()(systemdManager* obj) {
   g_object_unref(obj);
@@ -209,13 +191,13 @@ void systemd_units_manager::start_application(const std::vector<std::string>& ar
     std::cerr << " " << std::quoted(i);
   std::cerr << std::endl;
 
-  std::string service_name = std::format("wivrn-application-{}.service", std::chrono::steady_clock::now().time_since_epoch().count());
+  std::string service_name = std::format("dcvr-application-{}.service", std::chrono::steady_clock::now().time_since_epoch().count());
 
   variant_builder b(G_VARIANT_TYPE("a(sv)"));
   g_variant_builder_add(&b,
                         "(sv)",
                         "Description",
-                        g_variant_new("s", "Application spawned by WiVRn"));
+                        g_variant_new("s", "Application spawned by DCVR"));
 
   variant_builder argv(G_VARIANT_TYPE("as"));
   for (const auto& arg : args)
@@ -275,4 +257,4 @@ void systemd_units_manager::start_application(const std::vector<std::string>& ar
     throw e;
   }
 }
-}  // namespace wivrn
+}  // namespace dcvr

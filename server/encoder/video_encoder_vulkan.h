@@ -1,20 +1,3 @@
-/*
- * WiVRn VR streaming
- * Copyright (C) 2024  Patrick Nicolas <patricknicolas@laposte.net>
- *
- * This program is free software: you can redistribute it and/or modify
- * it under the terms of the GNU General Public License as published by
- * the Free Software Foundation, either version 3 of the License, or
- * (at your option) any later version.
- *
- * This program is distributed in the hope that it will be useful,
- * but WITHOUT ANY WARRANTY; without even the implied warranty of
- * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
- * GNU General Public License for more details.
- *
- * You should have received a copy of the GNU General Public License
- * along with this program.  If not, see <https://www.gnu.org/licenses/>.
- */
 #pragma once
 
 #include <unordered_map>
@@ -23,14 +6,14 @@
 #include <vulkan/vulkan_structs.hpp>
 
 #include "utils/gpu_timestamp_pool.h"
-#include "utils/wivrn_vk_bundle.h"
+#include "utils/vk_bundle.h"
 #include "video_encoder.h"
 #include "vk/allocation.h"
 
-namespace wivrn {
+namespace dcvr {
 class video_encoder_vulkan : public video_encoder {
-  wivrn::vk_bundle& vk;
-  wivrn::vk_bundle::queue_data& encode_queue;
+  dcvr::vk_bundle& vk;
+  dcvr::vk_bundle::queue_data& encode_queue;
   const vk::VideoEncodeCapabilitiesKHR encode_caps;
 #ifdef VK_KHR_video_encode_intra_refresh
   vk::VideoEncodeIntraRefreshInfoKHR intra_info{};
@@ -84,7 +67,7 @@ class video_encoder_vulkan : public video_encoder {
   vk::VideoEncodeRateControlLayerInfoKHR rate_control_layer;
   std::optional<vk::VideoEncodeRateControlInfoKHR> rate_control;
 
-  video_encoder_vulkan(wivrn::vk_bundle& vk,
+  video_encoder_vulkan(dcvr::vk_bundle& vk,
                        const vk::VideoCapabilitiesKHR& video_caps,
                        const vk::VideoEncodeCapabilitiesKHR& encode_caps,
                        uint8_t stream_idx,
@@ -112,4 +95,4 @@ class video_encoder_vulkan : public video_encoder {
   bool try_present_image(vk::Image y_cbcr, vk::SemaphoreSubmitInfo, uint8_t slot, uint64_t frame_index) override;
   std::optional<data> encode(uint8_t slot, uint64_t frame_index) override;
 };
-}  // namespace wivrn
+}  // namespace dcvr

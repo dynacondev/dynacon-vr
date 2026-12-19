@@ -1,21 +1,3 @@
-/*
- * WiVRn VR streaming
- * Copyright (C) 2026  Guillaume Meunier <guillaume.meunier@centraliens.net>
- *
- * This program is free software: you can redistribute it and/or modify
- * it under the terms of the GNU General Public License as published by
- * the Free Software Foundation, either version 3 of the License, or
- * (at your option) any later version.
- *
- * This program is distributed in the hope that it will be useful,
- * but WITHOUT ANY WARRANTY; without even the implied warranty of
- * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
- * GNU General Public License for more details.
- *
- * You should have received a copy of the GNU General Public License
- * along with this program.  If not, see <https://www.gnu.org/licenses/>.
- */
-
 #include "render/union_merge.h"
 
 #include <spdlog/spdlog.h>
@@ -1219,7 +1201,7 @@ void union_merge_renderer::init_pipelines(vk::Format format) {
 
   // Initial plain verdict state (also resets verdict_ycbcr_built after
   // a swapchain rebuild, so a stale YCbCr build can never persist).
-  create_verdict_state(wivrn::decoder::ycbcr_definition{}, vk::Sampler{});
+  create_verdict_state(dcvr::decoder::ycbcr_definition{}, vk::Sampler{});
 
   auto apply_frag = load_shader(*device, "vr_apply_direct_mv.frag");
   vk::PipelineShaderStageCreateInfo apply_stages[2] = {
@@ -1810,7 +1792,7 @@ bool union_merge_renderer::record_depth_writeback(vk::raii::CommandBuffer& cmd, 
   return true;
 }
 
-void union_merge_renderer::create_verdict_state(const wivrn::decoder::ycbcr_definition& def, vk::Sampler generation_sampler) {
+void union_merge_renderer::create_verdict_state(const dcvr::decoder::ycbcr_definition& def, vk::Sampler generation_sampler) {
   // Full teardown in dependency order: sets reference pool + set
   // layout, pipeline references pipeline layout, pipeline layout
   // references the set layout. Caller guarantees no in-flight readers
@@ -1945,7 +1927,7 @@ void union_merge_renderer::create_verdict_state(const wivrn::decoder::ycbcr_defi
   verdict_ycbcr_built = def;
 }
 
-void union_merge_renderer::ensure_verdict_layout(const wivrn::decoder::ycbcr_definition& def, vk::Sampler generation_sampler) {
+void union_merge_renderer::ensure_verdict_layout(const dcvr::decoder::ycbcr_definition& def, vk::Sampler generation_sampler) {
   // Rebuild when the definition changes OR the handle sampler is a
   // new generation (renegotiation hands out a new object: the baked
   // immutable handle must track the sampled generation). Plain

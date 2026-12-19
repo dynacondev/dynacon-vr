@@ -1,22 +1,3 @@
-/*
- * WiVRn VR streaming
- * Copyright (C) 2025  Guillaume Meunier <guillaume.meunier@centraliens.net>
- * Copyright (C) 2025  Patrick Nicolas <patricknicolas@laposte.net>
- *
- * This program is free software: you can redistribute it and/or modify
- * it under the terms of the GNU General Public License as published by
- * the Free Software Foundation, either version 3 of the License, or
- * (at your option) any later version.
- *
- * This program is distributed in the hope that it will be useful,
- * but WITHOUT ANY WARRANTY; without even the implied warranty of
- * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
- * GNU General Public License for more details.
- *
- * You should have received a copy of the GNU General Public License
- * along with this program.  If not, see <https://www.gnu.org/licenses/>.
- */
-
 #pragma once
 
 // xlib sucks
@@ -36,7 +17,7 @@
 #include <ranges>
 
 #include "openxr/openxr.h"
-#include "wivrn_config.h"
+#include "dcvr_config.h"
 
 template <int N, bool quaternion = false, int polynomial_order = 2, int stored_samples = 30>
 class polynomial_interpolator {
@@ -116,7 +97,7 @@ class polynomial_interpolator {
     // Maximum is the minimum of now + max_extrapolation_ns (outside of this function)
     // and production_ts + 1.1 * max_extrapolation_ns
     // This allows a small buffer so that polynomial extrapolation fills the gap of networking hiccups
-    timestamp = std::min(timestamp, production_timestamp + (wivrn::max_extrapolation_ns * 11) / 10);
+    timestamp = std::min(timestamp, production_timestamp + (dcvr::max_extrapolation_ns * 11) / 10);
 
     const sample* closest = data.data();
 

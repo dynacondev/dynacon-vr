@@ -5,14 +5,14 @@ import QtQuick.Layouts
 import QtQuick.Controls as Controls
 import org.kde.kirigami as Kirigami
 
-import io.github.wivrn.wivrn
+import io.github.dcvr.dcvr
 
 Kirigami.ScrollablePage {
     id: headsets
     title: "Headset statistics"
 
     Connections {
-        target: WivrnServer
+        target: DCVRServer
         function onHeadsetConnectedChanged(value) {
             if (!value)
                 applicationWindow().pageStack.pop();

@@ -1,21 +1,3 @@
-/*
- * WiVRn VR streaming
- * Copyright (C) 2024  Guillaume Meunier <guillaume.meunier@centraliens.net>
- *
- * This program is free software: you can redistribute it and/or modify
- * it under the terms of the GNU General Public License as published by
- * the Free Software Foundation, either version 3 of the License, or
- * (at your option) any later version.
- *
- * This program is distributed in the hope that it will be useful,
- * but WITHOUT ANY WARRANTY; without even the implied warranty of
- * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
- * GNU General Public License for more details.
- *
- * You should have received a copy of the GNU General Public License
- * along with this program.  If not, see <https://www.gnu.org/licenses/>.
- */
-
 #include "settings.h"
 
 #include <fcntl.h>
@@ -29,8 +11,8 @@
 
 #include "escape_string.h"
 #include "gui_config.h"
-#include "wivrn_config.h"
-#include "wivrn_server.h"
+#include "dcvr_config.h"
+#include "server.h"
 
 namespace {
 const std::vector<std::pair<Settings::encoder_name, std::string>> encoder_ids{
@@ -118,7 +100,7 @@ void Settings::emitAllChanged() {
   hostnameChanged();
 }
 
-void Settings::load(const wivrn_server* server) {
+void Settings::load(const dcvr_server* server) {
   // Encoders configuration
   try {
     auto conf = server->jsonConfiguration();
@@ -418,7 +400,7 @@ int Settings::port() const {
   auto it = m_jsonSettings.find("port");
   if (it != m_jsonSettings.end() and it->is_number_integer())
     return *it;
-  return wivrn::default_port;
+  return dcvr::default_port;
 }
 
 void Settings::set_port(const int& value) {
@@ -497,7 +479,7 @@ bool Settings::can10bit() const {
   return ::can10bit(codec());
 }
 
-void Settings::save(wivrn_server* server) {
+void Settings::save(dcvr_server* server) {
   server->setJsonConfiguration(QString::fromStdString(m_jsonSettings.dump(2)));
   if (m_jsonSettings != m_originalSettings)
     settingsChanged();
@@ -518,18 +500,18 @@ void Settings::restore_defaults() {
 }
 
 int Settings::default_port() const {
-  return wivrn::default_port;
+  return dcvr::default_port;
 }
 
 bool Settings::debug_gui() const {
-#if WIVRN_FEATURE_DEBUG_GUI
+#if DCVR_FEATURE_DEBUG_GUI
   return true;
 #else
   return false;
 #endif
 }
 bool Settings::steamvr_lh() const {
-#if WIVRN_FEATURE_STEAMVR_LIGHTHOUSE
+#if DCVR_FEATURE_STEAMVR_LIGHTHOUSE
   return true;
 #else
   return false;

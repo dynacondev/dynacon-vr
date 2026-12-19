@@ -1,21 +1,3 @@
-/*
- * WiVRn VR streaming
- * Copyright (C) 2026  Guillaume Meunier <guillaume.meunier@centraliens.net>
- *
- * This program is free software: you can redistribute it and/or modify
- * it under the terms of the GNU General Public License as published by
- * the Free Software Foundation, either version 3 of the License, or
- * (at your option) any later version.
- *
- * This program is distributed in the hope that it will be useful,
- * but WITHOUT ANY WARRANTY; without even the implied warranty of
- * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
- * GNU General Public License for more details.
- *
- * You should have received a copy of the GNU General Public License
- * along with this program.  If not, see <https://www.gnu.org/licenses/>.
- */
-
 #include "render/depth_overlay.h"
 
 #include <spdlog/spdlog.h>
@@ -907,11 +889,11 @@ void depth_overlay_renderer::retire_converted_state(bool with_layer) {
   pipeline_layout.clear();
   layout.clear();
   pool.clear();
-  built = wivrn::decoder::ycbcr_definition{};
+  built = dcvr::decoder::ycbcr_definition{};
   immutable_src = vk::Sampler{};
 }
 
-void depth_overlay_renderer::create_converted_state(wivrn::decoder::ycbcr_definition def, vk::Sampler generation_sampler, bool with_layer) {
+void depth_overlay_renderer::create_converted_state(dcvr::decoder::ycbcr_definition def, vk::Sampler generation_sampler, bool with_layer) {
   // Converted views only (plain views use the shared pipelines on the
   // shared layouts). Caller guarantees no in-flight readers (a
   // waitIdle'd rebuild).
@@ -986,7 +968,7 @@ void depth_overlay_renderer::create_converted_state(wivrn::decoder::ycbcr_defini
   built = def;
 }
 
-void depth_overlay_renderer::ensure_virt_layout(const wivrn::decoder::ycbcr_definition& def, vk::Sampler generation_sampler) {
+void depth_overlay_renderer::ensure_virt_layout(const dcvr::decoder::ycbcr_definition& def, vk::Sampler generation_sampler) {
   if (not def.has_conversion) {
     // Plain views use the shared base state: retire any converted
     // state (decoder generation changed converted->plain). Rare.
@@ -1008,7 +990,7 @@ void depth_overlay_renderer::ensure_virt_layout(const wivrn::decoder::ycbcr_defi
   spdlog::info("Depth overlay virt layout rebuilt (YCbCr immutable, handle-generation sampler)");
 }
 
-void depth_overlay_renderer::ensure_vr_raster_layout(const wivrn::decoder::ycbcr_definition& def, vk::Sampler generation_sampler) {
+void depth_overlay_renderer::ensure_vr_raster_layout(const dcvr::decoder::ycbcr_definition& def, vk::Sampler generation_sampler) {
   if (not def.has_conversion) {
     // Plain views use the shared two-image state: retire any
     // converted state (decoder generation changed
@@ -1491,7 +1473,7 @@ vk::DescriptorSet depth_overlay_renderer::update_viz_fovea_tables(int W, int H, 
 void depth_overlay_renderer::record_virt(vk::raii::CommandBuffer& cmd, size_t image_index,
                                          const std::array<vk::Extent2D, 2>& extents,
                                          vk::ImageView virt_view, vk::Sampler virt_sampler,
-                                         const wivrn::decoder::ycbcr_definition& ycbcr,
+                                         const dcvr::decoder::ycbcr_definition& ycbcr,
                                          const viz_params& params, const virt_unwarp_input& unwarp) {
   if (image_index >= targets.size())
     return;
@@ -1542,7 +1524,7 @@ void depth_overlay_renderer::record_virt(vk::raii::CommandBuffer& cmd, size_t im
 void depth_overlay_renderer::record_vr_raster(vk::raii::CommandBuffer& cmd, size_t image_index,
                                               const std::array<vk::Extent2D, 2>& extents,
                                               vk::ImageView virt_view, vk::Sampler virt_sampler,
-                                              const wivrn::decoder::ycbcr_definition& ycbcr,
+                                              const dcvr::decoder::ycbcr_definition& ycbcr,
                                               vk::Image layer_image, vk::ImageView layer_view,
                                               const viz_params& params, const virt_unwarp_input& unwarp) {
   if (image_index >= targets.size())

@@ -1,28 +1,10 @@
-/*
- * WiVRn VR streaming
- * Copyright (C) 2024  galister <galister@librevr.org>
- *
- * This program is free software: you can redistribute it and/or modify
- * it under the terms of the GNU General Public License as published by
- * the Free Software Foundation, either version 3 of the License, or
- * (at your option) any later version.
- *
- * This program is distributed in the hope that it will be useful,
- * but WITHOUT ANY WARRANTY; without even the implied warranty of
- * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
- * GNU General Public License for more details.
- *
- * You should have received a copy of the GNU General Public License
- * along with this program.  If not, see <https://www.gnu.org/licenses/>.
- */
-
 #include "fb_face_tracker2.h"
 
 #include <openxr/openxr.h>
 
 #include <cstdint>
 
-#include "wivrn_packets.h"
+#include "packets.h"
 #include "xr/instance.h"
 #include "xr/session.h"
 
@@ -45,7 +27,7 @@ xr::fb_face_tracker2::fb_face_tracker2(instance& inst, session& s) : handle(inst
   CHECK_XR(xrCreateFaceTracker2FB(s, &create_info, &id));
 }
 
-void xr::fb_face_tracker2::get_weights(XrTime time, wivrn::from_headset::tracking::fb_face2& out_expressions) {
+void xr::fb_face_tracker2::get_weights(XrTime time, dcvr::from_headset::tracking::fb_face2& out_expressions) {
   if (!id || !xrGetFaceExpressionWeights2FB)
     return;
 

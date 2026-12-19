@@ -1,22 +1,3 @@
-/*
- * WiVRn VR streaming
- * Copyright (C) 2022  Guillaume Meunier <guillaume.meunier@centraliens.net>
- * Copyright (C) 2022  Patrick Nicolas <patricknicolas@laposte.net>
- *
- * This program is free software: you can redistribute it and/or modify
- * it under the terms of the GNU General Public License as published by
- * the Free Software Foundation, either version 3 of the License, or
- * (at your option) any later version.
- *
- * This program is distributed in the hope that it will be useful,
- * but WITHOUT ANY WARRANTY; without even the implied warranty of
- * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
- * GNU General Public License for more details.
- *
- * You should have received a copy of the GNU General Public License
- * along with this program.  If not, see <https://www.gnu.org/licenses/>.
- */
-
 #include "ffmpeg_decoder.h"
 
 #include <cassert>
@@ -33,7 +14,7 @@ extern "C" {
 #include <libswscale/swscale.h>
 }
 
-namespace wivrn::ffmpeg {
+namespace dcvr::ffmpeg {
 static void free_codec_context(AVCodecContext* ctx) {
   avcodec_free_context(&ctx);
 }
@@ -42,8 +23,8 @@ static void free_frame(AVFrame* frame) {
   av_frame_free(&frame);
 }
 
-static AVCodecID codec_id(wivrn::video_codec codec) {
-  using c = wivrn::video_codec;
+static AVCodecID codec_id(dcvr::video_codec codec) {
+  using c = dcvr::video_codec;
   switch (codec) {
     case c::h264:
       return AV_CODEC_ID_H264;
@@ -58,19 +39,19 @@ static AVCodecID codec_id(wivrn::video_codec codec) {
   __builtin_unreachable();
 }
 
-struct decoder::ffmpeg_blit_handle : public wivrn::decoder::blit_handle {
+struct decoder::ffmpeg_blit_handle : public dcvr::decoder::blit_handle {
   int image_index;
-  wivrn::ffmpeg::decoder* self;
+  dcvr::ffmpeg::decoder* self;
 
   ffmpeg_blit_handle(
-      const wivrn::from_headset::feedback& feedback,
-      const wivrn::to_headset::video_stream_data_shard::view_info_t& view_info,
+      const dcvr::from_headset::feedback& feedback,
+      const dcvr::to_headset::video_stream_data_shard::view_info_t& view_info,
       vk::ImageView image_view,
       vk::Image image,
       vk::Extent2D extent,
       vk::ImageLayout& current_layout,
       int image_index,
-      wivrn::ffmpeg::decoder* self) : wivrn::decoder::blit_handle{
+      dcvr::ffmpeg::decoder* self) : dcvr::decoder::blit_handle{
                                           feedback,
                                           view_info,
                                           image_view,
@@ -93,7 +74,7 @@ struct decoder::ffmpeg_blit_handle : public wivrn::decoder::blit_handle {
 decoder::decoder(
     vk::raii::Device& device,
     vk::raii::PhysicalDevice& physical_device,
-    const wivrn::to_headset::video_stream_description& description,
+    const dcvr::to_headset::video_stream_description& description,
     uint8_t stream_index,
     std::weak_ptr<scenes::stream> scene,
     shard_accumulator* accumulator) : device(device),
@@ -190,7 +171,7 @@ void decoder::push_data(std::span<std::span<const uint8_t>> data, uint64_t frame
   this->frame_index = frame_index;
 }
 
-void decoder::frame_completed(const wivrn::from_headset::feedback& feedback, const wivrn::to_headset::video_stream_data_shard::view_info_t& view_info) {
+void decoder::frame_completed(const dcvr::from_headset::feedback& feedback, const dcvr::to_headset::video_stream_data_shard::view_info_t& view_info) {
   spdlog::trace("ffmpeg decoder:frame_completed {}", frame_index);
   AVPacket packet{};
   packet.pts = AV_NOPTS_VALUE;
@@ -258,11 +239,11 @@ void decoder::frame_completed(const wivrn::from_headset::feedback& feedback, con
     scene->push_blit_handle(accumulator, std::move(handle));
 }
 
-void decoder::supported_codecs(std::vector<wivrn::video_codec>& res) {
+void decoder::supported_codecs(std::vector<dcvr::video_codec>& res) {
   // As long as we do software decoding, prefer faster ones
-  res.push_back(wivrn::video_codec::h264);
-  res.push_back(wivrn::video_codec::h265);
-  res.push_back(wivrn::video_codec::av1);
+  res.push_back(dcvr::video_codec::h264);
+  res.push_back(dcvr::video_codec::h265);
+  res.push_back(dcvr::video_codec::av1);
 }
 
-}  // namespace wivrn::ffmpeg
+}  // namespace dcvr::ffmpeg

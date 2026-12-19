@@ -1,22 +1,3 @@
-/*
- * WiVRn VR streaming
- * Copyright (C) 2022-2024  Guillaume Meunier <guillaume.meunier@centraliens.net>
- * Copyright (C) 2022-2024  Patrick Nicolas <patricknicolas@laposte.net>
- *
- * This program is free software: you can redistribute it and/or modify
- * it under the terms of the GNU General Public License as published by
- * the Free Software Foundation, either version 3 of the License, or
- * (at your option) any later version.
- *
- * This program is distributed in the hope that it will be useful,
- * but WITHOUT ANY WARRANTY; without even the implied warranty of
- * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
- * GNU General Public License for more details.
- *
- * You should have received a copy of the GNU General Public License
- * along with this program.  If not, see <https://www.gnu.org/licenses/>.
- */
-
 #pragma once
 
 #include <atomic>
@@ -24,11 +5,11 @@
 #include <cstdint>
 #include <mutex>
 
-#include "wivrn_packets.h"
+#include "packets.h"
 
-namespace wivrn {
+namespace dcvr {
 
-class wivrn_connection;
+class dcvr_connection;
 
 struct clock_offset {
   // y: headset time
@@ -47,7 +28,7 @@ struct clock_offset {
 };
 
 class clock_offset_estimator {
-  struct sample : public wivrn::from_headset::timesync_response {
+  struct sample : public dcvr::from_headset::timesync_response {
     XrTime received;
   };
 
@@ -62,9 +43,9 @@ class clock_offset_estimator {
  public:
   std::chrono::steady_clock::time_point next() const;
   void reset();
-  void request_sample(std::chrono::steady_clock::time_point now, wivrn_connection& connection);
-  void add_sample(const wivrn::from_headset::timesync_response& sample);
+  void request_sample(std::chrono::steady_clock::time_point now, dcvr_connection& connection);
+  void add_sample(const dcvr::from_headset::timesync_response& sample);
 
   clock_offset get_offset();
 };
-}  // namespace wivrn
+}  // namespace dcvr

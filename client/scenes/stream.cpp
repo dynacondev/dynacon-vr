@@ -1,21 +1,3 @@
-/*
- * WiVRn VR streaming
- * Copyright (C) 2022  Guillaume Meunier <guillaume.meunier@centraliens.net>
- * Copyright (C) 2022  Patrick Nicolas <patricknicolas@laposte.net>
- *
- * This program is free software: you can redistribute it and/or modify
- * it under the terms of the GNU General Public License as published by
- * the Free Software Foundation, either version 3 of the License, or
- * (at your option) any later version.
- *
- * This program is distributed in the hope that it will be useful,
- * but WITHOUT ANY WARRANTY; without even the implied warranty of
- * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
- * GNU General Public License for more details.
- *
- * You should have received a copy of the GNU General Public License
- * along with this program.  If not, see <https://www.gnu.org/licenses/>.
- */
 #include <openxr/openxr.h>
 
 #include <glm/gtc/matrix_access.hpp>
@@ -47,13 +29,13 @@
 #include "stream.h"
 #include "utils/named_thread.h"
 #include "utils/ranges.h"
-#include "wivrn_config.h"
-#include "wivrn_packets.h"
-#if WIVRN_FEATURE_RENDERDOC
+#include "dcvr_config.h"
+#include "packets.h"
+#if DCVR_FEATURE_RENDERDOC
 #include "vk/renderdoc.h"
 #endif
 
-using namespace wivrn;
+using namespace dcvr;
 using namespace beman::inplace_vector;
 
 // Locked-in flow lead (device-validated): the depth content is ~20ms
@@ -246,7 +228,7 @@ static from_headset::visibility_mask_changed::masks get_visibility_mask(xr::inst
   return res;
 }
 
-std::shared_ptr<scenes::stream> scenes::stream::create(std::unique_ptr<wivrn_session> network_session, float guessed_fps, std::string server_name, scene& parent_scene) {
+std::shared_ptr<scenes::stream> scenes::stream::create(std::unique_ptr<dcvr_session> network_session, float guessed_fps, std::string server_name, scene& parent_scene) {
   std::shared_ptr<stream> self{new stream{std::move(server_name), parent_scene}};
   self->network_session = std::move(network_session);
 
@@ -557,7 +539,7 @@ void scenes::stream::on_focused() {
                     std::move(vps),
                     image_cache);
 
-  wivrn_logo = imgui_ctx->load_texture("assets://dynacon-vr.ktx2");
+  dcvr_logo = imgui_ctx->load_texture("assets://dynacon-vr.ktx2");
 
   kiosk_chord_left_action = get_action("kiosk_chord_left").first;
   kiosk_chord_right_action = get_action("kiosk_chord_right").first;
@@ -1234,7 +1216,7 @@ void scenes::stream::render(const XrFrameState& frame_state) {
 
   std::array<int, view_count> image_indices;
 
-#if WIVRN_FEATURE_RENDERDOC
+#if DCVR_FEATURE_RENDERDOC
   renderdoc_begin(*vk_instance);
 #endif
   command_buffer.reset();
@@ -1263,7 +1245,7 @@ void scenes::stream::render(const XrFrameState& frame_state) {
   update_video_stall_status(video_starved and ever_received_video);
   std::array<XrPosef, view_count> pose{};
   std::array<XrFovf, view_count> fov{};
-  std::array<wivrn::to_headset::foveation_parameter, view_count> foveation{};
+  std::array<dcvr::to_headset::foveation_parameter, view_count> foveation{};
   bool use_alpha = false;
 
   std::array<stream_defoveator::input, view_count> images;
@@ -1317,7 +1299,7 @@ void scenes::stream::render(const XrFrameState& frame_state) {
 
     use_alpha = blit_handle->view_info.alpha;
 
-#if WIVRN_USE_V4L2
+#if DCVR_USE_V4L2
     if (blit_handle->foreign_queue_family != vk::QueueFamilyIgnored) {
       // decoder completed its write before handing us this image
       // acquire ownership from the external media engine before sampling it
@@ -1414,7 +1396,7 @@ void scenes::stream::render(const XrFrameState& frame_state) {
     // barrier below, so it is always safe there.
     depth_verdict_safe = depth_handle->current_layout == vk::ImageLayout::eGeneral or not use_async_masks;
     bool depth_undefined = depth_handle->current_layout == vk::ImageLayout::eUndefined;
-#if WIVRN_USE_V4L2
+#if DCVR_USE_V4L2
     if (depth_handle->foreign_queue_family != vk::QueueFamilyIgnored) {
       vk::ImageMemoryBarrier barrier{
           .srcAccessMask = vk::AccessFlagBits::eNone,
@@ -3275,7 +3257,7 @@ void scenes::stream::render(const XrFrameState& frame_state) {
       skip_submit.setCommandBuffers(*command_buffer);
       device.resetFences(*fence);
       queue.lock()->submit(skip_submit, *fence);
-#if WIVRN_FEATURE_RENDERDOC
+#if DCVR_FEATURE_RENDERDOC
       renderdoc_end(*vk_instance);
 #endif
       swapchain.release();
@@ -3343,7 +3325,7 @@ void scenes::stream::render(const XrFrameState& frame_state) {
     // gizmo gap below. Unconditional (defoveate runs every frame).
     command_buffer.writeTimestamp(vk::PipelineStageFlagBits::eTopOfPipe, *query_pool, 2);
 
-#if WIVRN_USE_V4L2
+#if DCVR_USE_V4L2
     // the blit handles keep CAPTURE buffers alive until this cmd buffer's fence has completed
     inplace_vector<vk::ImageMemoryBarrier, decoder_count> foreign_release_barriers;
     for (const auto& handle : current_blit_handles) {
@@ -3721,7 +3703,7 @@ void scenes::stream::render(const XrFrameState& frame_state) {
               }
             } else {
               depth_overlay->record_virt(command_buffer, (size_t)depth_image, depth_ext,
-                                         vk::ImageView{}, vk::Sampler{}, wivrn::decoder::ycbcr_definition{}, params, {});
+                                         vk::ImageView{}, vk::Sampler{}, dcvr::decoder::ycbcr_definition{}, params, {});
               if (status_rebuild_due(frame_state.predictedDisplayTime)) {
                 depth_status = "waiting for VR depth stream";
               }
@@ -3837,7 +3819,7 @@ void scenes::stream::render(const XrFrameState& frame_state) {
               }
             } else {
               depth_overlay->record_vr_raster(command_buffer, (size_t)depth_image, depth_ext,
-                                              vk::ImageView{}, vk::Sampler{}, wivrn::decoder::ycbcr_definition{},
+                                              vk::ImageView{}, vk::Sampler{}, dcvr::decoder::ycbcr_definition{},
                                               vk::Image{}, vk::ImageView{}, params, {});
               if (status_rebuild_due(frame_state.predictedDisplayTime)) {
                 depth_status = "waiting for VR depth stream";
@@ -3906,7 +3888,7 @@ void scenes::stream::render(const XrFrameState& frame_state) {
 
     device.resetFences(*fence);
     queue.lock()->submit(submit_info, *fence);
-#if WIVRN_FEATURE_RENDERDOC
+#if DCVR_FEATURE_RENDERDOC
     renderdoc_end(*vk_instance);
 #endif
     swapchain.release();
@@ -4287,7 +4269,7 @@ void scenes::stream::render(const XrFrameState& frame_state) {
     for (const auto& handle : current_blit_handles) {
       if (handle) {
         auto& packet = packets.emplace_back();
-        wivrn_session::control_socket_t::serialize(packet, feedbacks.emplace_back(handle->feedback));
+        dcvr_session::control_socket_t::serialize(packet, feedbacks.emplace_back(handle->feedback));
       }
     }
     if (not packets.empty()) {

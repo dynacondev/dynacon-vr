@@ -5,10 +5,7 @@ load("//third_party:cmake_build_type.bzl", "with_cmake_build_type")
 _MONADO_CACHE_ENTRIES = {
         "BUILD_DOC": "OFF",
         "BUILD_TESTING": "OFF",
-        # C++23 like old-build's global standard: the lighthouse driver uses
-        # C++20 <semaphore> (binary_semaphore); the toolchain default (17)
-        # rejects it. Old-build's target_compile_features(cxx_std_20) on
-        # wivrn-server only raises the floor, so //server stays C++23 too.
+# C++23 like old-build's global standard: the lighthouse driver uses C++20 <semaphore> (binary_semaphore); the toolchain default (17) rejects it. Old-build's target_compile_features(cxx_std_20) on dcvr-server only raises the floor, so //server stays C++23 too.
         "CMAKE_CXX_STANDARD": "23",
         "GIT_DESC": "unknown",
         "GLSLANGVALIDATOR_COMMAND": "$$EXT_BUILD_ROOT/$(execpath //third_party/glslang:validator_bin)",
@@ -73,7 +70,7 @@ _MONADO_CACHE_ENTRIES = {
         "XRT_HAVE_SYSTEM_CJSON": "OFF",
         "XRT_HAVE_SYSTEMD": "OFF",
         "XRT_INSTALL_SYSTEMD_UNIT_FILES": "OFF",
-        "XRT_OXR_RUNTIME_SUFFIX": "wivrn",
+        "XRT_OXR_RUNTIME_SUFFIX": "dcvr",
     }
 
 cmake(
@@ -111,11 +108,7 @@ cmake(
         "libdrv_vp2.a",
         "libaux_vive.a",
     ],
-    # Also install Monado's generated headers (configured xrt_config_*.h,
-    # generated xrt_macro_lists.h.inc and IPC generated headers) into the
-    # declared include output tree. rules_foreign_cc adds <target>/include to
-    # the CcInfo system includes, so //server sees them as if the old CMake
-    # build's build-dir include path (xrt-interfaces) were present.
+# Also install Monado's generated headers (configured xrt_config_*.h, generated xrt_macro_lists.h.inc and IPC generated headers) into the declared include output tree. rules_foreign_cc adds <target>/include to the CcInfo system includes, so //server sees them as if the old CMake build's build-dir include path (xrt-interfaces) were present.
     postfix_script = """
 mkdir -p $$INSTALLDIR/lib $$INSTALLDIR/include/xrt
 find $$BUILD_TMPDIR -path '*/CMakeFiles*' -prune -o -name 'lib*.a' -exec cp {} $$INSTALLDIR/lib \\; # portable: no cp -t (GNU-only)
@@ -183,13 +176,13 @@ cmake(
     ],
     out_shared_libs = [
         "libmonado.so",
-        "libopenxr_wivrn.so",
+        "libopenxr_dcvr.so",
     ],
     postfix_script = """
 mkdir -p $$INSTALLDIR/lib
 find $$BUILD_TMPDIR -path '*/CMakeFiles*' -prune -o -name 'lib*.a' -exec cp {} $$INSTALLDIR/lib \\;
 find $$BUILD_TMPDIR -name 'libmonado.so' -exec cp -L {} $$INSTALLDIR/lib/libmonado.so \\;
-find $$BUILD_TMPDIR -name 'libopenxr_wivrn.so*' -exec cp -L {} $$INSTALLDIR/lib/libopenxr_wivrn.so \\;
+find $$BUILD_TMPDIR -name 'libopenxr_dcvr.so*' -exec cp -L {} $$INSTALLDIR/lib/libopenxr_dcvr.so \\;
 """,
     resource_size = "large",
     targets = [
@@ -197,7 +190,7 @@ find $$BUILD_TMPDIR -name 'libopenxr_wivrn.so*' -exec cp -L {} $$INSTALLDIR/lib/
         "st_oxr",
         "ipc_client",
         "comp_client",
-        "openxr_wivrn",
+        "openxr_dcvr",
     ],
     visibility = ["//visibility:public"],
     deps = [

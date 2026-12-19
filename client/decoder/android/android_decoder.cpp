@@ -1,22 +1,3 @@
-/*
- * WiVRn VR streaming
- * Copyright (C) 2022  Guillaume Meunier <guillaume.meunier@centraliens.net>
- * Copyright (C) 2022  Patrick Nicolas <patricknicolas@laposte.net>
- *
- * This program is free software: you can redistribute it and/or modify
- * it under the terms of the GNU General Public License as published by
- * the Free Software Foundation, either version 3 of the License, or
- * (at your option) any later version.
- *
- * This program is distributed in the hope that it will be useful,
- * but WITHOUT ANY WARRANTY; without even the implied warranty of
- * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
- * GNU General Public License for more details.
- *
- * You should have received a copy of the GNU General Public License
- * along with this program.  If not, see <https://www.gnu.org/licenses/>.
- */
-
 #include "android_decoder.h"
 
 #include <android/hardware_buffer.h>
@@ -41,7 +22,7 @@
 
 DEUGLIFY(AMediaFormat)
 
-struct wivrn::android::decoder::mapped_hardware_buffer {
+struct dcvr::android::decoder::mapped_hardware_buffer {
   vk::raii::DeviceMemory memory = nullptr;
   vk::raii::Image vimage = nullptr;
   vk::Extent2D extent{};
@@ -56,8 +37,8 @@ struct wivrn::android::decoder::mapped_hardware_buffer {
 };
 
 namespace {
-const char* mime(wivrn::video_codec codec) {
-  using c = wivrn::video_codec;
+const char* mime(dcvr::video_codec codec) {
+  using c = dcvr::video_codec;
   switch (codec) {
     case c::h264:
       return "video/avc";
@@ -80,12 +61,12 @@ void check(media_status_t status, const char* msg) {
 }
 
 struct android_blit_handle : public decoder::blit_handle {
-  std::shared_ptr<wivrn::android::decoder::mapped_hardware_buffer> vk_data;
+  std::shared_ptr<dcvr::android::decoder::mapped_hardware_buffer> vk_data;
   std::shared_ptr<AImageReader> image_reader;
   AImage_ptr aimage;
   android_blit_handle(
-      const wivrn::from_headset::feedback& feedback,
-      const wivrn::to_headset::video_stream_data_shard::view_info_t& view_info,
+      const dcvr::from_headset::feedback& feedback,
+      const dcvr::to_headset::video_stream_data_shard::view_info_t& view_info,
       vk::ImageView image_view,
       vk::Image image,
       vk::Extent2D extent,
@@ -100,12 +81,12 @@ struct android_blit_handle : public decoder::blit_handle {
 
 }  // namespace
 
-namespace wivrn::android {
+namespace dcvr::android {
 
 decoder::decoder(
     vk::raii::Device& device,
     vk::raii::PhysicalDevice& physical_device,
-    const wivrn::to_headset::video_stream_description& description,
+    const dcvr::to_headset::video_stream_description& description,
     uint8_t stream_index,
     std::weak_ptr<scenes::stream> weak_scene,
     shard_accumulator* accumulator) : stream_index(stream_index), device(device), weak_scene(weak_scene), accumulator(accumulator) {
@@ -238,7 +219,7 @@ void decoder::push_data(std::span<std::span<const uint8_t>> data, uint64_t frame
   current_input_buffer = input_buffer{};
 }
 
-void decoder::frame_completed(const wivrn::from_headset::feedback& feedback, const wivrn::to_headset::video_stream_data_shard::view_info_t& view_info) {
+void decoder::frame_completed(const dcvr::from_headset::feedback& feedback, const dcvr::to_headset::video_stream_data_shard::view_info_t& view_info) {
   if (not media_codec) {
     // If media_codec is not initialized, frame processing ends here
     if (auto scene = weak_scene.lock())
@@ -522,7 +503,7 @@ void decoder::on_media_error(AMediaCodec*, void* userdata, media_status_t error,
     auto self = (decoder*)userdata;
     if (auto scene = self->weak_scene.lock())
       scene->send_feedback(
-          wivrn::from_headset::feedback{
+          dcvr::from_headset::feedback{
               .stream_index = self->stream_index});
   }
 }
@@ -572,15 +553,15 @@ static bool hardware_accelerated(AMediaCodec* media_codec) {
   return true;
 }
 
-void decoder::supported_codecs(std::vector<wivrn::video_codec>& result) {
+void decoder::supported_codecs(std::vector<dcvr::video_codec>& result) {
   // Make sure we update this code when codecs are changed
-  static_assert(magic_enum::enum_count<wivrn::video_codec>() == 4);
+  static_assert(magic_enum::enum_count<dcvr::video_codec>() == 4);
 
   // In order or preference, from preferred to least preferred
   for (auto codec : {
-           wivrn::video_codec::av1,
-           wivrn::video_codec::h265,
-           wivrn::video_codec::h264,
+           dcvr::video_codec::av1,
+           dcvr::video_codec::h265,
+           dcvr::video_codec::h264,
        }) {
     AMediaCodec_ptr media_codec(AMediaCodec_createDecoderByType(mime(codec)));
 
@@ -592,4 +573,4 @@ void decoder::supported_codecs(std::vector<wivrn::video_codec>& result) {
   }
 }
 
-}  // namespace wivrn::android
+}  // namespace dcvr::android

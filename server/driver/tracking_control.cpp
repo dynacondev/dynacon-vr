@@ -1,37 +1,19 @@
-/*
- * WiVRn VR streaming
- * Copyright (C) 2025  Patrick Nicolas <patricknicolas@laposte.net>
- *
- * This program is free software: you can redistribute it and/or modify
- * it under the terms of the GNU General Public License as published by
- * the Free Software Foundation, either version 3 of the License, or
- * (at your option) any later version.
- *
- * This program is distributed in the hope that it will be useful,
- * but WITHOUT ANY WARRANTY; without even the implied warranty of
- * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
- * GNU General Public License for more details.
- *
- * You should have received a copy of the GNU General Public License
- * along with this program.  If not, see <https://www.gnu.org/licenses/>.
- */
-
 #include "tracking_control.h"
 
 #include <magic_enum_containers.hpp>
 #include <ranges>
 
-#include "driver/wivrn_connection.h"
-#include "wivrn_config.h"
+#include "driver/connection.h"
+#include "dcvr_config.h"
 
-bool wivrn::tracking_control::advance(std::chrono::steady_clock::time_point now) {
+bool dcvr::tracking_control::advance(std::chrono::steady_clock::time_point now) {
   if (next > now)
     return false;
   next += step;
   return true;
 }
 
-void wivrn::tracking_control::add_request(device_id device, XrTime now, XrTime at_ns, XrTime produced_ns) {
+void dcvr::tracking_control::add_request(device_id device, XrTime now, XrTime at_ns, XrTime produced_ns) {
   std::lock_guard lock(mutex);
   XrDuration prediction = at_ns - now;
   reqs[device].min_prediction = std::min(reqs[device].min_prediction, prediction);
@@ -50,14 +32,14 @@ void wivrn::tracking_control::add_request(device_id device, XrTime now, XrTime a
   }
 }
 
-void wivrn::tracking_control::resolve(XrDuration frame_time, XrDuration latency) {
+void dcvr::tracking_control::resolve(XrDuration frame_time, XrDuration latency) {
   decltype(this->reqs) reqs;
   {
     std::lock_guard lock(mutex);
     std::swap(reqs, this->reqs);
   }
 
-  wivrn::to_headset::tracking_control res{};
+  dcvr::to_headset::tracking_control res{};
 
   for (auto [device, req] : std::ranges::enumerate_view(reqs)) {
     // Skip unset data

@@ -1,6 +1,6 @@
 Format: https://www.debian.org/doc/packaging-manuals/copyright-format/1.0/
-Source: <https://www.github.com/WiVRn/WiVRn/>
-Upstream-Name: WiVRn
+Source: <https://www.github.com/DCVR/DCVR/>
+Upstream-Name: DCVR
 
 Files:
  *

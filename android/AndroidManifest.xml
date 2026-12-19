@@ -147,8 +147,8 @@
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
-                <data android:scheme="wivrn" />
-                <data android:scheme="wivrn+tcp" />
+                <data android:scheme="dcvr" />
+                <data android:scheme="dcvr+tcp" />
             </intent-filter>
         </activity>
     </application>

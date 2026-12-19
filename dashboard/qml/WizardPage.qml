@@ -7,7 +7,7 @@ import QtQuick.Controls as Controls
 import QtQuick.Templates as Templates
 import org.kde.kirigami as Kirigami
 
-import io.github.wivrn.wivrn
+import io.github.dcvr.dcvr
 
 Kirigami.ScrollablePage {
     id: wizard
@@ -193,7 +193,7 @@ Kirigami.ScrollablePage {
 
             BetterLabel {
                 Layout.fillWidth: true
-                text: "Follow the instructions in the <a href=\"https://github.com/WiVRn/WiVRn/blob/master/docs/building.md#client-headset\">documentation</a> to build your own client."
+                text: "Follow the instructions in the <a href=\"https://github.com/DCVR/DCVR/blob/master/docs/building.md#client-headset\">documentation</a> to build your own client."
                 visible: !ApkInstaller.busy && !ApkInstaller.apkAvailable
             }
 
@@ -226,11 +226,11 @@ Kirigami.ScrollablePage {
                     required property string serial
                     required property string model
                     required property string manufacturer
-                    required property bool isWivrnInstalled
+                    required property bool isDCVRInstalled
 
                     name: device_card.manufacturer + " " + device_card.model
                     serial_number: device_card.serial
-                    is_wivrn_installed: device_card.isWivrnInstalled
+                    is_dcvr_installed: device_card.isDCVRInstalled
                 }
             }
 
@@ -249,7 +249,7 @@ Kirigami.ScrollablePage {
                 Kirigami.Action {
                     text: "Next"
                     icon.name: "go-next"
-                    onTriggered: pageStack.push(page_startwivrn_component.createObject(pageStack))
+                    onTriggered: pageStack.push(page_startdcvr_component.createObject(pageStack))
                 },
                 Kirigami.Action {
                     text: "Cancel"
@@ -260,23 +260,23 @@ Kirigami.ScrollablePage {
     }
 
     Component {
-        id: page_startwivrn_component
+        id: page_startdcvr_component
 
         WizardStep {
-            id: page_startwivrn
+            id: page_startdcvr
             Component.onCompleted: {
-                WivrnServer.headsetConnectedChanged.connect(onHeadsetConnectedChanged);
-                WivrnServer.pairingEnabledChanged.connect(onCurrentItemChanged_or_PairingEnabledChanged);
+                DCVRServer.headsetConnectedChanged.connect(onHeadsetConnectedChanged);
+                DCVRServer.pairingEnabledChanged.connect(onCurrentItemChanged_or_PairingEnabledChanged);
                 pageStack.currentItemChanged.connect(onCurrentItemChanged_or_PairingEnabledChanged);
             }
 
             function onCurrentItemChanged_or_PairingEnabledChanged() {
-                if (pageStack?.currentItem === page_startwivrn && !WivrnServer.pairingEnabled)
-                    WivrnServer.enable_pairing();
+                if (pageStack?.currentItem === page_startdcvr && !DCVRServer.pairingEnabled)
+                    DCVRServer.enable_pairing();
             }
 
             function onHeadsetConnectedChanged(value) {
-                if (value && pageStack?.currentItem === page_startwivrn)
+                if (value && pageStack?.currentItem === page_startdcvr)
                     pageStack.push(page_connected_component.createObject(pageStack));
             }
 
@@ -294,7 +294,7 @@ Kirigami.ScrollablePage {
             }
 
             SteamLaunchOptions {
-                visible: WivrnServer.steamCommand != ""
+                visible: DCVRServer.steamCommand != ""
                 Layout.topMargin: 2 * Kirigami.Units.largeSpacing
             }
 
@@ -308,7 +308,7 @@ Kirigami.ScrollablePage {
             Controls.Label {
                 Layout.fillWidth: true
                 wrapMode: Text.WordWrap
-                text: "To connect over WiFi, start the DynaconVR app on your headset, connect to \"%1\" and enter PIN \"%2\".".arg(WivrnServer.hostname).arg(WivrnServer.pin)
+                text: "To connect over WiFi, start the DynaconVR app on your headset, connect to \"%1\" and enter PIN \"%2\".".arg(DCVRServer.hostname).arg(DCVRServer.pin)
             }
 
             RowLayout {
@@ -322,7 +322,7 @@ Kirigami.ScrollablePage {
                     onClicked: select_usb_device.connect()
                     enabled: select_usb_device.connected_headset_count > 0
 
-                    Controls.ToolTip.visible: WivrnServer.serverStatus == WivrnServer.Started&& hovered
+                    Controls.ToolTip.visible: DCVRServer.serverStatus == DCVRServer.Started&& hovered
                     Controls.ToolTip.delay: Kirigami.Units.toolTipDelay
                     Controls.ToolTip.text: {
                         if (!Adb.adbInstalled)

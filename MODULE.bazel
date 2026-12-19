@@ -246,7 +246,7 @@ _monado(
         "//third_party/patches/monado:0002-Use-extern-socket-fd.patch",
         "//third_party/patches/monado:0003-change-environment-blend-mode-selection-logic.patch",
         "//third_party/patches/monado:0004-st-oxr-forward-0-refresh-rate.patch",
-        "//third_party/patches/monado:0005-d-steamvr_lh-prevent-crash-on-vive-pro2-WiVRn.patch",
+        "//third_party/patches/monado:0005-d-steamvr_lh-prevent-crash-on-vive-pro2-DCVR.patch",
         "//third_party/patches/monado:0006-st-oxr-push-XrEventDataInteractionProfileChanged-whe.patch",
         "//third_party/patches/monado:0007-don-t-verify-GL-stuff.patch",
         "//third_party/patches/monado:0009-ipc-join-client-threads-before-teardown.patch",

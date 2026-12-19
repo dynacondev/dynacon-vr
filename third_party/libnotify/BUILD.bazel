@@ -1,5 +1,4 @@
-# Canonical label for the deb-fetched libnotify (see MODULE.bazel pins).
-# Keeps consumer labels stable across source changes (cf. //third_party/ktx).
+# Canonical label for the deb-fetched libnotify (see MODULE.bazel pins). Keeps consumer labels stable across source changes (cf. //third_party/ktx).
 alias(
     name = "notify",
     actual = "@libnotify//:libnotify",

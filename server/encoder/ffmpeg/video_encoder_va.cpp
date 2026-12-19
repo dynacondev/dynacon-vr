@@ -1,22 +1,3 @@
-/*
- * WiVRn VR streaming
- * Copyright (C) 2022-2024  Guillaume Meunier <guillaume.meunier@centraliens.net>
- * Copyright (C) 2022-2024  Patrick Nicolas <patricknicolas@laposte.net>
- *
- * This program is free software: you can redistribute it and/or modify
- * it under the terms of the GNU General Public License as published by
- * the Free Software Foundation, either version 3 of the License, or
- * (at your option) any later version.
- *
- * This program is distributed in the hope that it will be useful,
- * but WITHOUT ANY WARRANTY; without even the implied warranty of
- * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
- * GNU General Public License for more details.
- *
- * You should have received a copy of the GNU General Public License
- * along with this program.  If not, see <https://www.gnu.org/licenses/>.
- */
-
 // must be included before vulkan_raii
 
 #include "video_encoder_va.h"
@@ -33,8 +14,8 @@
 #include "encoder/encoder_settings.h"
 #include "os/os_time.h"
 #include "util/u_logging.h"
-#include "utils/wivrn_trace.h"
-#include "utils/wivrn_vk_bundle.h"
+#include "utils/trace.h"
+#include "utils/vk_bundle.h"
 
 extern "C" {
 #include <libavcodec/avcodec.h>
@@ -52,7 +33,7 @@ extern "C" {
 #define AV_PROFILE_AV1_MAIN FF_PROFILE_AV1_MAIN
 #endif
 
-namespace wivrn {
+namespace dcvr {
 
 namespace {
 const char* encoder(video_codec codec) {
@@ -143,7 +124,7 @@ vk::Format drm_to_vulkan_fmt(uint32_t drm_fourcc, int bit_depth) {
     return vulkan_drm_format_map.at(drm_fourcc);
 }
 
-vk::raii::CommandPool make_cmd_pool(wivrn::vk_bundle& vk, uint8_t stream_idx) {
+vk::raii::CommandPool make_cmd_pool(dcvr::vk_bundle& vk, uint8_t stream_idx) {
   auto res = vk.device.createCommandPool(vk::CommandPoolCreateInfo{
 
       .flags = vk::CommandPoolCreateFlagBits::eResetCommandBuffer | vk::CommandPoolCreateFlagBits::eTransient,
@@ -155,8 +136,8 @@ vk::raii::CommandPool make_cmd_pool(wivrn::vk_bundle& vk, uint8_t stream_idx) {
 
 }  // namespace
 
-video_encoder_va::video_encoder_va(wivrn::vk_bundle& vk,
-                                   const wivrn::encoder_settings& settings,
+video_encoder_va::video_encoder_va(dcvr::vk_bundle& vk,
+                                   const dcvr::encoder_settings& settings,
                                    uint8_t stream_idx) : video_encoder_ffmpeg(vk, stream_idx, settings),
                                                          vk{vk},
                                                          cmd_pool{make_cmd_pool(vk, stream_idx)} {
@@ -529,7 +510,7 @@ void video_encoder_va::push_frame(bool idr, uint8_t slot) {
   }
 
   if (auto s = ts_pool.collect(slot)) {
-    wivrn::trace::gpu_slice(wivrn::trace::gpu_track::va_copy,
+    dcvr::trace::gpu_slice(dcvr::trace::gpu_track::va_copy,
                             "vk_copy_luma_chroma",
                             s->begin_ns,
                             s->end_ns,
@@ -544,4 +525,4 @@ void video_encoder_va::push_frame(bool idr, uint8_t slot) {
     throw std::system_error(err, av_error_category(), "avcodec_send_frame failed");
   }
 }
-}  // namespace wivrn
+}  // namespace dcvr

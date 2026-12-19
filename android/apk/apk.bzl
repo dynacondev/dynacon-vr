@@ -6,7 +6,6 @@ generated here: `android_manifest` fills the manifest template placeholders,
 and `apk_output` selects the signed or unsigned APK produced by rules_android.
 """
 
-load("@bazel_skylib//rules:common_settings.bzl", "BuildSettingInfo")
 load("@rules_android//providers:providers.bzl", "ApkInfo")
 
 def _xml_escape_attr(value):
@@ -14,8 +13,7 @@ def _xml_escape_attr(value):
     return value.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;").replace("\"", "&quot;").replace("'", "&apos;")
 
 def _android_manifest_impl(ctx):
-    suffix = ctx.attr._suffix[BuildSettingInfo].value
-    application_id = ctx.attr.application_id_base + suffix
+    application_id = "tech.dynacon.vr.local"
     out = ctx.actions.declare_file(ctx.label.name + "/AndroidManifest.xml")
     ctx.actions.expand_template(
         template = ctx.file.template,
@@ -58,10 +56,6 @@ android_manifest = rule(
             default = "all",
             doc = "Fills the com.oculus.supportedDevices placeholder.",
         ),
-        "_suffix": attr.label(
-            default = "//android/apk:suffix",
-            providers = [BuildSettingInfo],
-        ),
     },
 )
 
@@ -78,7 +72,7 @@ def _android_string_escape(value):
     return escaped
 
 def _android_strings_impl(ctx):
-    app_name = ctx.attr._app_name[BuildSettingInfo].value
+    app_name = "DynaconVR Local"
     out = ctx.actions.declare_file("res/values/strings.xml")
     ctx.actions.write(
         output = out,
@@ -93,11 +87,7 @@ def _android_strings_impl(ctx):
 android_strings = rule(
     implementation = _android_strings_impl,
     attrs = {
-        "_app_name": attr.label(
-            default = "//android/apk:app_name",
-            providers = [BuildSettingInfo],
-        ),
-    },
+        },
 )
 
 def _apk_output_impl(ctx):
@@ -106,7 +96,7 @@ def _apk_output_impl(ctx):
     if ctx.attr.forbid_asan:
         fail("target %s cannot be combined with --define=android_asan=1: Android only runs wrap.sh/LD_PRELOAD for debuggable APKs; use a debug variant (e.g. //android/apk:dynaconvr-debug)" % ctx.label)
     info = ctx.attr.binary[ApkInfo]
-    src = info.signed_apk if ctx.attr._sign[BuildSettingInfo].value else info.unsigned_apk
+    src = info.signed_apk
     out = ctx.actions.declare_file(ctx.attr.out_name)
     ctx.actions.run_shell(
         inputs = [src],
@@ -135,10 +125,6 @@ apk_output = rule(
         "forbid_asan": attr.bool(
             default = False,
             doc = "Fail when combined with --define=android_asan=1 (non-debuggable APKs cannot run wrap.sh).",
-        ),
-        "_sign": attr.label(
-            default = "//android/apk:sign",
-            providers = [BuildSettingInfo],
         ),
     },
 )

@@ -1,22 +1,3 @@
-/*
- * WiVRn VR streaming
- * Copyright (C) 2026  Guillaume Meunier <guillaume.meunier@centraliens.net>
- * Copyright (C) 2026  Patrick Nicolas <patricknicolas@laposte.net>
- *
- * This program is free software: you can redistribute it and/or modify
- * it under the terms of the GNU General Public License as published by
- * the Free Software Foundation, either version 3 of the License, or
- * (at your option) any later version.
- *
- * This program is distributed in the hope that it will be useful,
- * but WITHOUT ANY WARRANTY; without even the implied warranty of
- * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
- * GNU General Public License for more details.
- *
- * You should have received a copy of the GNU General Public License
- * along with this program.  If not, see <https://www.gnu.org/licenses/>.
- */
-
 // each page builds a list of `setting` descriptors, render_settings() draws the matching
 // ui:: widget for each, rebuilt every frame so dynamic options/descriptions just work
 // same pages serve the lobby and the in-stream window, gated by ctx.in_game
@@ -47,7 +28,7 @@
 #include "xr/session.h"
 #include "xr/system.h"
 
-namespace ui = wivrn::ui;
+namespace ui = dcvr::ui;
 
 namespace {
 constexpr float control_w = ui::metrics::setting_control_width;
@@ -100,7 +81,7 @@ struct setting {
   std::string disabled_tooltip;  // shown on a disabled row
 };
 
-void render_settings(const wivrn::gui::settings_context& ctx, const char* card_id, const std::vector<setting>& list) {
+void render_settings(const dcvr::gui::settings_context& ctx, const char* card_id, const std::vector<setting>& list) {
   ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, ui::metrics::card_item_spacing);
   ui::begin_card(card_id);
 
@@ -208,7 +189,7 @@ std::optional<int> index(const Range& range, const T& value) {
 
 }  // namespace
 
-namespace wivrn::gui {
+namespace dcvr::gui {
 
 void settings_video(const settings_context& ctx) {
   auto& config = ctx.config;
@@ -322,25 +303,25 @@ void settings_streaming(const settings_context& ctx) {
       .disabled_tooltip = disconnect_tip,
   });
 
-  auto codec_name = [](std::optional<wivrn::video_codec> codec) -> std::string {
+  auto codec_name = [](std::optional<dcvr::video_codec> codec) -> std::string {
     if (not codec)
       return "Automatic";
     switch (*codec) {
-      case wivrn::h264:
+      case dcvr::h264:
         return "H.264";
-      case wivrn::h265:
+      case dcvr::h265:
         return "HEVC (H.265)";
-      case wivrn::av1:
+      case dcvr::av1:
         return "AV1";
-      case wivrn::raw:
+      case dcvr::raw:
         break;
     }
     return "Automatic";
   };
 
-  std::vector<wivrn::video_codec> codecs;
-  for (auto capability : wivrn::decoder::supported_codecs())
-    if (capability.codec != wivrn::raw)
+  std::vector<dcvr::video_codec> codecs;
+  for (auto capability : dcvr::decoder::supported_codecs())
+    if (capability.codec != dcvr::raw)
       codecs.push_back(capability.codec);
 
   list.push_back({
@@ -364,7 +345,7 @@ void settings_streaming(const settings_context& ctx) {
       .disabled_tooltip = disconnect_tip,
   });
 
-  if (config.codec && wivrn::decoder::supports_10bit(*config.codec)) {
+  if (config.codec && dcvr::decoder::supports_10bit(*config.codec)) {
     list.push_back({
         .id = "##ten_bit",
         .label = "10-bit color",
@@ -422,7 +403,7 @@ void settings_streaming(const settings_context& ctx) {
   ui::page_header("Streaming", "How video is encoded and sent to the headset.");
   render_settings(ctx, "##streaming", list);
 
-  if (wivrn::ui::confirm_modal(
+  if (dcvr::ui::confirm_modal(
           "confirm disable in stream gui",
           "Disable in-stream window",
           "Do you really want to disable the in-stream window?\nYou will not be able to re-open it with the thumbsticks.",
@@ -481,7 +462,7 @@ void settings_post_processing(const settings_context& ctx) {
   {
     // Client-side MSAA (transient 4x render, resolved into the swapchain
     // images): always shown, takes effect immediately on next frames.
-    // WIVRN_MSAA=0/4 env var overrides the saved setting.
+    // DCVR_MSAA=0/4 env var overrides the saved setting.
     list.push_back({
         .id = "##msaa",
         .label = "Anti-aliasing (MSAA)",
@@ -1028,4 +1009,4 @@ void settings_theme(const settings_context& ctx) {
   ImGui::PopStyleVar();  // ImGuiStyleVar_ItemSpacing
 }
 
-}  // namespace wivrn::gui
+}  // namespace dcvr::gui

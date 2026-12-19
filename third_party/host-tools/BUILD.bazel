@@ -1,21 +1,12 @@
 package(default_visibility = ["//visibility:public"])
 
-# mise-provisioned rsvg-convert (hook-symlinked from the pinned conda-librsvg
-# install; see .config/mise.toml postinstall hook and .gitignore). The binary
-# is relocatable (@loader_path/../lib) and needs no conda env to run, so this
-# sibling bin/lib layout works inside Bazel's sandbox on any host the hook
-# provisioned. Superset of libraries on purpose: the closure differs per OS
-# (.dylib/.so); enumerating it here would rot.
+# mise-provisioned rsvg-convert (hook-symlinked from the pinned conda-librsvg install; see .config/mise.toml postinstall hook and .gitignore). The binary is relocatable (@loader_path/../lib) and needs no conda env to run, so this sibling bin/lib layout works inside Bazel's sandbox on any host the hook provisioned. Superset of libraries on purpose: the closure differs per OS (.dylib/.so); enumerating it here would rot.
 filegroup(
     name = "rsvg_convert_files",
     srcs = ["rsvg-convert"] + glob(["lib/*"]),
 )
 
-# mise-provisioned gdbus-codegen (hook-symlinked from the pinned conda-glib
-# install): the script locates its Python package relative to
-# <bindir>/../share/glib-2.0/codegen, so keep the bin/ + share/ layout.
-# Both filegroups ride in genrule `tools` (the second one stages the codegen
-# tree next to the script in the sandbox).
+# mise-provisioned gdbus-codegen (hook-symlinked from the pinned conda-glib install): the script locates its Python package relative to <bindir>/../share/glib-2.0/codegen, so keep the bin/ + share/ layout. Both filegroups ride in genrule `tools` (the second one stages the codegen tree next to the script in the sandbox).
 filegroup(
     name = "gdbus_codegen_bin",
     srcs = ["gdbus/bin/gdbus-codegen"],

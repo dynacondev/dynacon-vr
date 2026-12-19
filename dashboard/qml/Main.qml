@@ -5,7 +5,7 @@ import QtQuick.Controls as Controls
 import Qt.labs.platform
 import org.kde.kirigami as Kirigami
 
-import io.github.wivrn.wivrn
+import io.github.dcvr.dcvr
 
 Kirigami.ApplicationWindow {
     id: root
@@ -37,7 +37,7 @@ Kirigami.ApplicationWindow {
     }
 
     onClosing: (close) => {
-        if (WivrnServer.ownServer && WivrnServer.sessionRunning)
+        if (DCVRServer.ownServer && DCVRServer.sessionRunning)
         {
             close.accepted = false;
             confirm_close.open();
@@ -59,7 +59,7 @@ Kirigami.ApplicationWindow {
     width: 900
     height: 800
 
-    property bool server_started: WivrnServer.serverStatus == WivrnServer.Started
+    property bool server_started: DCVRServer.serverStatus == DCVRServer.Started
     property bool json_loaded: false
     property bool prev_headset_connected: false
 
@@ -68,7 +68,7 @@ Kirigami.ApplicationWindow {
     property double lastOpenedConfigAt: 0
     function parseConfigFiles() {
         try {
-            var parsed = JSON.parse(WivrnServer.configFiles || "[]");
+            var parsed = JSON.parse(DCVRServer.configFiles || "[]");
             configFileEntries = Array.isArray(parsed) ? parsed : [];
         } catch (e) {
             configFileEntries = [];
@@ -91,7 +91,7 @@ Kirigami.ApplicationWindow {
             return;
         lastOpenedConfigPath = entry.path;
         lastOpenedConfigAt = now;
-        WivrnServer.openConfigLocation(entry.path);
+        DCVRServer.openConfigLocation(entry.path);
     }
     function configEntryLabel(id) {
         switch (id) {
@@ -119,16 +119,16 @@ Kirigami.ApplicationWindow {
     }
 
     Connections {
-        target: WivrnServer
+        target: DCVRServer
         function onServerStatusChanged(value) {
-            var started = value == WivrnServer.Started;
+            var started = value == DCVRServer.Started;
 
             // Only set the switch value if it has changed, to avoid loops
             if (switch_running.checked != started)
                 switch_running.checked = started;
 
             // Set the visible property here because dismissing the message removes the binding
-            if (value == WivrnServer.FailedToStart)
+            if (value == DCVRServer.FailedToStart)
                 message_failed_to_start.visible = true;
 
             if (DashboardSettings.first_run && started) {
@@ -139,8 +139,8 @@ Kirigami.ApplicationWindow {
         }
 
         function onPairingEnabledChanged(value) {
-            if (switch_pairing.checked != WivrnServer.pairingEnabled)
-                switch_pairing.checked = WivrnServer.pairingEnabled;
+            if (switch_pairing.checked != DCVRServer.pairingEnabled)
+                switch_pairing.checked = DCVRServer.pairingEnabled;
         }
 
         function onServerError(info) {
@@ -156,7 +156,7 @@ Kirigami.ApplicationWindow {
         }
 
         function onJsonConfigurationChanged(value) {
-            Settings.load(WivrnServer);
+            Settings.load(DCVRServer);
         }
 
         function onConfigFilesChanged() {
@@ -168,8 +168,8 @@ Kirigami.ApplicationWindow {
         target: Avahi
         function onRunningChanged(value) {
             if (value) {
-                if (WivrnServer.serverStatus != WivrnServer.Started) {
-                    WivrnServer.start_server();
+                if (DCVRServer.serverStatus != DCVRServer.Started) {
+                    DCVRServer.start_server();
                     message_failed_to_start.visible = false;
                 }
             }
@@ -178,8 +178,8 @@ Kirigami.ApplicationWindow {
 
     Component.onCompleted: {
         parseConfigFiles();
-        if (WivrnServer.serverStatus == WivrnServer.Stopped)
-            WivrnServer.start_server();
+        if (DCVRServer.serverStatus == DCVRServer.Stopped)
+            DCVRServer.start_server();
 
         if (DashboardSettings.last_run_version != ApkInstaller.currentVersion) {
             DashboardSettings.last_run_version = ApkInstaller.currentVersion;
@@ -243,7 +243,7 @@ Kirigami.ApplicationWindow {
                         actions: [
                             Kirigami.Action {
                                 text: "More info"
-                                onTriggered: Qt.openUrlExternally("https://github.com/WiVRn/WiVRn/issues/180")
+                                onTriggered: Qt.openUrlExternally("https://github.com/DCVR/DCVR/issues/180")
                             }
                         ]
                     }
@@ -269,7 +269,7 @@ Kirigami.ApplicationWindow {
                         text: "No OpenVR compatibility detected, Steam games won't be able to load VR.\nInstall xrizer or OpenComposite."
                         type: Kirigami.MessageType.Warning
                         showCloseButton: true
-                        visible: WivrnServer.openVRCompat.length == 0 && Settings.openvr == ""
+                        visible: DCVRServer.openVRCompat.length == 0 && Settings.openvr == ""
                     }
 
                     Kirigami.InlineMessage {
@@ -291,7 +291,7 @@ Kirigami.ApplicationWindow {
                             Kirigami.Action {
                                 text: "Restart now"
                                 onTriggered: {
-                                    WivrnServer.restart_server();
+                                    DCVRServer.restart_server();
                                     config_restart.visible = false;
                                 }
                             }
@@ -299,12 +299,12 @@ Kirigami.ApplicationWindow {
                         Connections {
                             target: Settings
                             function onSettingsChanged() {
-                                if (WivrnServer.sessionRunning)
+                                if (DCVRServer.sessionRunning)
                                     config_restart.visible = true;
                             }
                         }
                         Connections {
-                            target: WivrnServer
+                            target: DCVRServer
                             function onServerStatusChanged(value) {
                                 config_restart.visible = false;
                             }
@@ -317,11 +317,11 @@ Kirigami.ApplicationWindow {
                         text: "Server failed to start"
                         type: Kirigami.MessageType.Error
                         showCloseButton: true
-                        // visible: WivrnServer.serverStatus == WivrnServer.FailedToStart
+                        // visible: DCVRServer.serverStatus == DCVRServer.FailedToStart
                         actions: [
                             Kirigami.Action {
                                 text: "Open server logs"
-                                onTriggered: WivrnServer.open_server_logs()
+                                onTriggered: DCVRServer.open_server_logs()
                             }
                         ]
                     }
@@ -361,9 +361,9 @@ Kirigami.ApplicationWindow {
                         checked: true
                         onCheckedChanged: {
                             if (checked && !root.server_started)
-                                WivrnServer.start_server();
+                                DCVRServer.start_server();
                             else if (!checked && root.server_started)
-                                WivrnServer.stop_server();
+                                DCVRServer.stop_server();
                         }
                     }
 
@@ -373,16 +373,16 @@ Kirigami.ApplicationWindow {
                         Controls.Switch {
                             id: switch_pairing
                             onCheckedChanged: {
-                                if (checked && !WivrnServer.pairingEnabled)
-                                    WivrnServer.enable_pairing();
-                                else if (!checked && WivrnServer.pairingEnabled)
-                                    WivrnServer.disable_pairing();
+                                if (checked && !DCVRServer.pairingEnabled)
+                                    DCVRServer.enable_pairing();
+                                else if (!checked && DCVRServer.pairingEnabled)
+                                    DCVRServer.disable_pairing();
                             }
                         }
 
                         Controls.Label {
-                            visible: WivrnServer.pairingEnabled
-                            text: WivrnServer.pin
+                            visible: DCVRServer.pairingEnabled
+                            text: DCVRServer.pin
                             font.pointSize: Kirigami.Theme.defaultFont.pointSize * 1.1
                         }
                     }
@@ -398,14 +398,14 @@ Kirigami.ApplicationWindow {
                         Kirigami.FormData.label: "Headset"
                         enabled: root.server_started
                         Controls.Label {
-                            text: WivrnServer.headsetConnected ? WivrnServer.systemName : "Not connected"
+                            text: DCVRServer.headsetConnected ? DCVRServer.systemName : "Not connected"
                         }
 
                         Controls.Button {
                             text: "Disconnect"
                             icon.name: "network-disconnect-symbolic"
-                            onClicked: WivrnServer.disconnect_headset()
-                            visible: root.server_started && WivrnServer.headsetConnected
+                            onClicked: DCVRServer.disconnect_headset()
+                            visible: root.server_started && DCVRServer.headsetConnected
                         }
                     }
 
@@ -414,20 +414,20 @@ Kirigami.ApplicationWindow {
                         Kirigami.FormData.label: "USB"
                         text: "Connect (wired)"
                         onClicked: select_usb_device.connect()
-                        enabled: root.server_started && !WivrnServer.headsetConnected
+                        enabled: root.server_started && !DCVRServer.headsetConnected
                         visible: Adb.adbInstalled && select_usb_device.connected_headset_count > 0
                     }
 
                     Controls.Label {
                         Kirigami.FormData.label: "USB"
-                        visible: !Adb.adbInstalled && !WivrnServer.headsetConnected
+                        visible: !Adb.adbInstalled && !DCVRServer.headsetConnected
                         enabled: root.server_started
                         text: "ADB is not installed"
                     }
 
                     Controls.Label {
                         Kirigami.FormData.label: "USB"
-                        visible: Adb.adbInstalled && select_usb_device.connected_headset_count == 0 && !WivrnServer.headsetConnected
+                        visible: Adb.adbInstalled && select_usb_device.connected_headset_count == 0 && !DCVRServer.headsetConnected
                         enabled: root.server_started
                         text: "No headset is connected or your headset is not in developer mode";
                         Layout.fillWidth: true
@@ -509,7 +509,7 @@ Kirigami.ApplicationWindow {
             }
             SteamLaunchOptions {
                 id: steam_info
-                visible: root.server_started && WivrnServer.steamCommand != ""
+                visible: root.server_started && DCVRServer.steamCommand != ""
             }
 
             Item {

@@ -1,21 +1,3 @@
-/*
- * WiVRn VR streaming
- * Copyright (C) 2024  Patrick Nicolas <patricknicolas@laposte.net>
- *
- * This program is free software: you can redistribute it and/or modify
- * it under the terms of the GNU General Public License as published by
- * the Free Software Foundation, either version 3 of the License, or
- * (at your option) any later version.
- *
- * This program is distributed in the hope that it will be useful,
- * but WITHOUT ANY WARRANTY; without even the implied warranty of
- * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
- * GNU General Public License for more details.
- *
- * You should have received a copy of the GNU General Public License
- * along with this program.  If not, see <https://www.gnu.org/licenses/>.
- */
-
 #include <systemd/sd-bus.h>
 
 #include <CLI/CLI.hpp>
@@ -44,9 +26,9 @@ struct headset {
 using sd_bus_ptr = std::unique_ptr<sd_bus, deleter>;
 using sd_bus_message_ptr = std::unique_ptr<sd_bus_message, deleter>;
 
-const char* destination = "io.github.wivrn.Server";
-const char* path = "/io/github/wivrn/Server";
-const char* interface = "io.github.wivrn.Server";
+const char* destination = "io.github.dcvr.Server";
+const char* path = "/io/github/dcvr/Server";
+const char* interface = "io.github.dcvr.Server";
 
 sd_bus_ptr get_user_bus() {
   sd_bus* bus = nullptr;
@@ -326,7 +308,7 @@ int main(int argc, char** argv) {
 
   list_command->add_flag("--keys, -k", show_keys, "Show public keys");
 
-  app.add_subcommand("stop-server", "Stop wivrn-server process")
+  app.add_subcommand("stop-server", "Stop dcvr-server process")
       ->callback(stop_server);
 
   app.add_subcommand("disconnect", "Disconnect headset")

@@ -1,22 +1,3 @@
-/*
- * WiVRn VR streaming
- * Copyright (C) 2022  Guillaume Meunier <guillaume.meunier@centraliens.net>
- * Copyright (C) 2022  Patrick Nicolas <patricknicolas@laposte.net>
- *
- * This program is free software: you can redistribute it and/or modify
- * it under the terms of the GNU General Public License as published by
- * the Free Software Foundation, either version 3 of the License, or
- * (at your option) any later version.
- *
- * This program is distributed in the hope that it will be useful,
- * but WITHOUT ANY WARRANTY; without even the implied warranty of
- * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
- * GNU General Public License for more details.
- *
- * You should have received a copy of the GNU General Public License
- * along with this program.  If not, see <https://www.gnu.org/licenses/>.
- */
-
 #include <arpa/inet.h>
 #include <netdb.h>
 #include <sys/socket.h>
@@ -43,16 +24,16 @@ void real_main(android_app* native_app)
 void real_main()
 #endif
 {
-  if (wivrn::is_tag)
-    spdlog::info("Starting WiVRn version {}", wivrn::display_version());
+  if (dcvr::is_tag)
+    spdlog::info("Starting DCVR version {}", dcvr::display_version());
   else
-    spdlog::info("Starting WiVRn version {} ({})", wivrn::display_version(), wivrn::git_commit);
+    spdlog::info("Starting DCVR version {} ({})", dcvr::display_version(), dcvr::git_commit);
   try {
     application_info info;
 #ifdef __ANDROID__
     info.native_app = native_app;
 #endif
-    info.name = "WiVRn";
+    info.name = "DCVR";
     info.version = VK_MAKE_VERSION(1, 0, 0);
     application app(info);
 
@@ -96,8 +77,8 @@ void android_main(android_app* native_app) {
   // practice; a wedged logd would show as multi-second log gaps.
   spdlog::init_thread_pool(8192, 1);
   static auto logger = std::make_shared<spdlog::async_logger>(
-      "WiVRn",
-      std::make_shared<spdlog::sinks::android_sink_mt>("WiVRn"),
+      "DCVR",
+      std::make_shared<spdlog::sinks::android_sink_mt>("DCVR"),
       spdlog::thread_pool(),
       spdlog::async_overflow_policy::block);
 
@@ -109,13 +90,13 @@ void android_main(android_app* native_app) {
 int main(int argc, char* argv[]) {
   spdlog::init_thread_pool(8192, 1);
   static auto logger = std::make_shared<spdlog::async_logger>(
-      "WiVRn",
+      "DCVR",
       std::make_shared<spdlog::sinks::stdout_color_sink_mt>(),
       spdlog::thread_pool(),
       spdlog::async_overflow_policy::block);
   spdlog::set_default_logger(logger);
 
-  char* loglevel = getenv("WIVRN_LOGLEVEL");
+  char* loglevel = getenv("DCVR_LOGLEVEL");
   if (loglevel) {
     if (!strcasecmp(loglevel, "trace"))
       spdlog::set_level(spdlog::level::trace);
@@ -132,7 +113,7 @@ int main(int argc, char* argv[]) {
     else if (!strcasecmp(loglevel, "off"))
       spdlog::set_level(spdlog::level::off);
     else
-      spdlog::warn("Invalid value for WIVRN_LOGLEVEL environment variable");
+      spdlog::warn("Invalid value for DCVR_LOGLEVEL environment variable");
   }
 
   real_main();

@@ -1,26 +1,7 @@
-/*
- * WiVRn VR streaming
- * Copyright (C) 2022  Guillaume Meunier <guillaume.meunier@centraliens.net>
- * Copyright (C) 2022  Patrick Nicolas <patricknicolas@laposte.net>
- *
- * This program is free software: you can redistribute it and/or modify
- * it under the terms of the GNU General Public License as published by
- * the Free Software Foundation, either version 3 of the License, or
- * (at your option) any later version.
- *
- * This program is distributed in the hope that it will be useful,
- * but WITHOUT ANY WARRANTY; without even the implied warranty of
- * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
- * GNU General Public License for more details.
- *
- * You should have received a copy of the GNU General Public License
- * along with this program.  If not, see <https://www.gnu.org/licenses/>.
- */
-
 #include "video_encoder_ffmpeg.h"
 
 #include "util/u_logging.h"
-#include "utils/wivrn_trace.h"
+#include "utils/trace.h"
 
 extern "C" {
 #include <libavcodec/avcodec.h>
@@ -58,11 +39,11 @@ bool set_log_level() {
 
 }  // namespace
 
-namespace wivrn {
+namespace dcvr {
 
 bool video_encoder_ffmpeg::once = set_log_level();
 
-std::optional<wivrn::video_encoder::data> video_encoder_ffmpeg::encode(uint8_t slot, uint64_t frame_index) {
+std::optional<dcvr::video_encoder::data> video_encoder_ffmpeg::encode(uint8_t slot, uint64_t frame_index) {
   auto& idr_handler = (default_idr_handler&)*idr;
   if (auto bitrate = pending_bitrate.exchange(0)) {
     idr_handler.reset();
@@ -79,7 +60,7 @@ std::optional<wivrn::video_encoder::data> video_encoder_ffmpeg::encode(uint8_t s
   std::shared_ptr<AVPacket> enc_pkt(av_packet_alloc(), [](AVPacket* d) { av_packet_free(&d); });
   int err;
   {
-    wivrn::trace::scope trace_send_recv(wivrn::trace::cpu_track::encoder, stream_idx, frame_index, "avcodec_send+receive");
+    dcvr::trace::scope trace_send_recv(dcvr::trace::cpu_track::encoder, stream_idx, frame_index, "avcodec_send+receive");
     push_frame(is_idr, slot);
     err = avcodec_receive_packet(encoder_ctx.get(), enc_pkt.get());
   }
@@ -106,4 +87,4 @@ video_encoder_ffmpeg::mute_logs::mute_logs() {
 video_encoder_ffmpeg::mute_logs::~mute_logs() {
   set_log_level();
 }
-}  // namespace wivrn
+}  // namespace dcvr

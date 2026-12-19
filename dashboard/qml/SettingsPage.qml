@@ -7,7 +7,7 @@ import QtQuick.Controls as Controls
 import QtQuick.Dialogs as Dialogs
 import org.kde.kirigami as Kirigami
 
-import io.github.wivrn.wivrn
+import io.github.dcvr.dcvr
 
 Kirigami.ScrollablePage {
     id: settings
@@ -216,7 +216,7 @@ Kirigami.ScrollablePage {
                         "value": "",
                         "is_custom": false
                     });
-                    var libs = WivrnServer.openVRCompat;
+                    var libs = DCVRServer.openVRCompat;
                     for (var i = 0; i < libs.length; i++) {
                         openvr_libs.append({
                             "name": libs[i].name,
@@ -301,7 +301,7 @@ Kirigami.ScrollablePage {
 
         onAccepted: {
             settings.save();
-            Settings.save(WivrnServer);
+            Settings.save(DCVRServer);
 
             applicationWindow().pageStack.pop();
         }
@@ -314,7 +314,7 @@ Kirigami.ScrollablePage {
 
     Component.onCompleted: {
         openvr_libs.init()
-        Settings.load(WivrnServer);
+        Settings.load(DCVRServer);
         settings.allowUpdates = true;
         settings.load();
     }

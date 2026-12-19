@@ -1,21 +1,3 @@
-/*
- * WiVRn VR streaming
- * Copyright (C) 2026  Patrick Nicolas <patricknicolas@laposte.net>
- *
- * This program is free software: you can redistribute it and/or modify
- * it under the terms of the GNU General Public License as published by
- * the Free Software Foundation, either version 3 of the License, or
- * (at your option) any later version.
- *
- * This program is distributed in the hope that it will be useful,
- * but WITHOUT ANY WARRANTY; without even the implied warranty of
- * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
- * GNU General Public License for more details.
- *
- * You should have received a copy of the GNU General Public License
- * along with this program.  If not, see <https://www.gnu.org/licenses/>.
- */
-
 // uses code borrowed from Monado with the following copyright notice:
 // Copyright 2019-2024, Collabora, Ltd.
 // Copyright 2025, NVIDIA CORPORATION.
@@ -37,14 +19,14 @@
 #include <format>
 #include <ranges>
 
-#include "driver/wivrn_hmd.h"
+#include "driver/hmd.h"
 #include "main/comp_compositor.h"
 #include "math/m_space.h"
 #include "render/render_interface.h"
 #include "render/shaders/layer_defines.inc.glsl"
 #include "util/comp_layer_accum.h"
 #include "util/comp_render_helpers.h"
-#include "utils/wivrn_vk_bundle.h"
+#include "utils/vk_bundle.h"
 #include "vk/specialization_constants.h"
 
 namespace {
@@ -78,7 +60,7 @@ struct pose_data {
   std::array<xrt_pose, XRT_MAX_VIEWS> world_poses;
   std::array<xrt_pose, XRT_MAX_VIEWS> eye_poses;
   pose_data(
-      wivrn::wivrn_hmd& hmd,
+      dcvr::dcvr_hmd& hmd,
       uint64_t frame_interval_ns,
       const comp_frame& frame,
       const comp_layer_accum& layers) {
@@ -162,7 +144,7 @@ buffer_allocation make_ubo(vk::raii::Device& device, int i) {
       std::format("layer squasher UBO {}", i)};
 }
 
-vk::raii::ImageView make_view(wivrn::vk_bundle& vk, image_allocation& image, vk::ImageUsageFlagBits flag, uint32_t view) {
+vk::raii::ImageView make_view(dcvr::vk_bundle& vk, image_allocation& image, vk::ImageUsageFlagBits flag, uint32_t view) {
   vk::raii::ImageView res{vk.device,
                           vk::StructureChain{
                               vk::ImageViewCreateInfo{
@@ -186,7 +168,7 @@ vk::raii::ImageView make_view(wivrn::vk_bundle& vk, image_allocation& image, vk:
   return res;
 }
 
-vk::raii::DescriptorSetLayout make_ds_layout(wivrn::vk_bundle& vk, uint32_t image_array_size, bool partially_bound_desc) {
+vk::raii::DescriptorSetLayout make_ds_layout(dcvr::vk_bundle& vk, uint32_t image_array_size, bool partially_bound_desc) {
   std::array bindings{
       vk::DescriptorSetLayoutBinding{
           .binding = 0,
@@ -230,7 +212,7 @@ vk::raii::DescriptorSetLayout make_ds_layout(wivrn::vk_bundle& vk, uint32_t imag
   vk.name(*res, "layer squasher descriptor set layout");
   return res;
 }
-vk::raii::PipelineLayout make_layout(wivrn::vk_bundle& vk, vk::DescriptorSetLayout ds_layout) {
+vk::raii::PipelineLayout make_layout(dcvr::vk_bundle& vk, vk::DescriptorSetLayout ds_layout) {
   vk::raii::PipelineLayout res(vk.device,
                                vk::PipelineLayoutCreateInfo{
                                    .setLayoutCount = 1,
@@ -240,7 +222,7 @@ vk::raii::PipelineLayout make_layout(wivrn::vk_bundle& vk, vk::DescriptorSetLayo
   return res;
 }
 
-vk::raii::Pipeline make_pipeline(wivrn::vk_bundle& vk, uint32_t image_array_size, vk::PipelineLayout layout) {
+vk::raii::Pipeline make_pipeline(dcvr::vk_bundle& vk, uint32_t image_array_size, vk::PipelineLayout layout) {
   auto specialization = make_specialization_constants(
       int32_t(0),      // unused
       VkBool32(true),  // do_timewarp
@@ -262,7 +244,7 @@ vk::raii::Pipeline make_pipeline(wivrn::vk_bundle& vk, uint32_t image_array_size
   return res;
 }
 
-vk::raii::DescriptorPool make_ds_pool(wivrn::vk_bundle& vk, uint32_t image_array_size) {
+vk::raii::DescriptorPool make_ds_pool(dcvr::vk_bundle& vk, uint32_t image_array_size) {
   const uint32_t view_size = 4;
   std::array pool_sizes{
       vk::DescriptorPoolSize{
@@ -292,7 +274,7 @@ vk::raii::DescriptorPool make_ds_pool(wivrn::vk_bundle& vk, uint32_t image_array
 
 }  // namespace
 
-namespace wivrn {
+namespace dcvr {
 
 layer_squasher::layer_squasher(vk_bundle& vk, vk::Extent3D target_size) : partially_bound_desc{bool(std::get<vk::PhysicalDeviceVulkan12Features>(vk.feat).descriptorBindingPartiallyBound)},
                                                                           image_array_size{std::min<uint32_t>(vk.physical_device.getProperties().limits.maxPerStageDescriptorSampledImages, RENDER_MAX_IMAGES_SIZE)},
@@ -366,7 +348,7 @@ layer_squasher::do_layers(
     vk::raii::Device& device,
     vk::raii::CommandBuffer& cmd,
     int slot,
-    wivrn_hmd& hmd,
+    dcvr_hmd& hmd,
     uint64_t frame_interval_ns,
     const comp_frame& frame,
     const comp_layer_accum& layers,
@@ -951,4 +933,4 @@ xrt_fov layer_squasher::do_equirect2_layer(const comp_layer& layer,
           .angle_down = -M_PI};
 }
 
-}  // namespace wivrn
+}  // namespace dcvr

@@ -1,21 +1,3 @@
-/*
- * WiVRn VR streaming
- * Copyright (C) 2026  Guillaume Meunier <guillaume.meunier@centraliens.net>
- *
- * This program is free software: you can redistribute it and/or modify
- * it under the terms of the GNU General Public License as published by
- * the Free Software Foundation, either version 3 of the License, or
- * (at your option) any later version.
- *
- * This program is distributed in the hope that it will be useful,
- * but WITHOUT ANY WARRANTY; without even the implied warranty of
- * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
- * GNU General Public License for more details.
- *
- * You should have received a copy of the GNU General Public License
- * along with this program.  If not, see <https://www.gnu.org/licenses/>.
- */
-
 #pragma once
 
 #include <array>
@@ -115,7 +97,7 @@ class depth_overlay_renderer {
   // (warp grid) and packed (per-eye SBS half) dims. Declared up here
   // so both record_virt and record_vr_raster below can use it.
   struct virt_unwarp_input {
-    const std::array<wivrn::to_headset::foveation_parameter, 2>* foveation = nullptr;
+    const std::array<dcvr::to_headset::foveation_parameter, 2>* foveation = nullptr;
     uint16_t render_w = 0, render_h = 0;
     uint16_t packed_w = 0, packed_h = 0;
   };
@@ -180,7 +162,7 @@ class depth_overlay_renderer {
   void record_vr_raster(vk::raii::CommandBuffer& cmd, size_t image_index,
                         const std::array<vk::Extent2D, 2>& extents,
                         vk::ImageView virt_view, vk::Sampler virt_sampler,
-                        const wivrn::decoder::ycbcr_definition& ycbcr,
+                        const dcvr::decoder::ycbcr_definition& ycbcr,
                         vk::Image layer_image, vk::ImageView layer_view,
                         const viz_params& params, const virt_unwarp_input& unwarp);
 
@@ -258,7 +240,7 @@ class depth_overlay_renderer {
   void record_virt(vk::raii::CommandBuffer& cmd, size_t image_index,
                    const std::array<vk::Extent2D, 2>& extents,
                    vk::ImageView virt_view, vk::Sampler virt_sampler,
-                   const wivrn::decoder::ycbcr_definition& ycbcr,
+                   const dcvr::decoder::ycbcr_definition& ycbcr,
                    const viz_params& params, const virt_unwarp_input& unwarp);
 
   // Release the acquired image (after submit, before endFrame).
@@ -382,16 +364,16 @@ class depth_overlay_renderer {
   // change rebuilds before the next bind (handle comparison in
   // ensure_vr_raster_layout).
   vk::Sampler vr_raster_immutable_src{nullptr};
-  wivrn::decoder::ycbcr_definition vr_raster_ycbcr_built{};
+  dcvr::decoder::ycbcr_definition vr_raster_ycbcr_built{};
   // Converted YCbCr state builder shared by the VR-depth (1-image)
   // and VR+raster (2-image) converted paths; with_layer selects the
   // member family. waitIdle'd caller only. def by value: retire
   // resets the tracked member the tail-call aliases pass by ref.
-  void create_converted_state(wivrn::decoder::ycbcr_definition def, vk::Sampler generation_sampler, bool with_layer);
+  void create_converted_state(dcvr::decoder::ycbcr_definition def, vk::Sampler generation_sampler, bool with_layer);
   // Tear down one converted family (dependency order); also resets
   // its built-definition/immutable-sampler tracking.
   void retire_converted_state(bool with_layer);
-  void ensure_vr_raster_layout(const wivrn::decoder::ycbcr_definition& def, vk::Sampler generation_sampler);
+  void ensure_vr_raster_layout(const dcvr::decoder::ycbcr_definition& def, vk::Sampler generation_sampler);
   vk::raii::DescriptorSetLayout vr_raster_layout{nullptr};
   vk::raii::DescriptorPool vr_raster_pool{nullptr};
   vk::raii::DescriptorSet vr_raster_set{nullptr};
@@ -408,8 +390,8 @@ class depth_overlay_renderer {
   // rebuilds before the next bind (handle comparison in
   // ensure_virt_layout).
   vk::Sampler virt_immutable_src{nullptr};
-  wivrn::decoder::ycbcr_definition virt_ycbcr_built{};
-  void ensure_virt_layout(const wivrn::decoder::ycbcr_definition& def, vk::Sampler generation_sampler);
+  dcvr::decoder::ycbcr_definition virt_ycbcr_built{};
+  void ensure_virt_layout(const dcvr::decoder::ycbcr_definition& def, vk::Sampler generation_sampler);
   vk::raii::DescriptorSetLayout virt_layout{nullptr};
   vk::raii::DescriptorPool virt_pool{nullptr};
   vk::raii::DescriptorSet virt_set{nullptr};

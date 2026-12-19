@@ -1,21 +1,3 @@
-/*
- * WiVRn VR streaming
- * Copyright (C) 2024 Guillaume Meunier <guillaume.meunier@centraliens.net>
- *
- * This program is free software: you can redistribute it and/or modify
- * it under the terms of the GNU General Public License as published by
- * the Free Software Foundation, either version 3 of the License, or
- * (at your option) any later version.
- *
- * This program is distributed in the hope that it will be useful,
- * but WITHOUT ANY WARRANTY; without even the implied warranty of
- * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
- * GNU General Public License for more details.
- *
- * You should have received a copy of the GNU General Public License
- * along with this program.  If not, see <https://www.gnu.org/licenses/>.
- */
-
 #pragma once
 
 #include <array>
@@ -159,7 +141,7 @@ class scene_renderer {
   renderpass& get_renderpass(const renderpass_info& info);
 
   // Returns e4 when 4x MSAA is usable for the given formats (e1 otherwise).
-  // Honors the msaa_enabled config option and the WIVRN_MSAA env override.
+  // Honors the msaa_enabled config option and the DCVR_MSAA env override.
   vk::SampleCountFlagBits preferred_msaa_samples(vk::Format color_format, vk::Format depth_format, bool keep_depth_buffer);
 
   vk::raii::DescriptorSetLayout layout_0;  // Descriptor set 0: per-frame/view data (UBO), per-instance data (UBO + SSBO), per-material data (5 combined image samplers and 1 uniform buffer)

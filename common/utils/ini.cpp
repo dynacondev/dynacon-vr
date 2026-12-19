@@ -1,21 +1,3 @@
-/*
- * WiVRn VR streaming
- * Copyright (C) 2025  Guillaume Meunier <guillaume.meunier@centraliens.net>
- *
- * This program is free software: you can redistribute it and/or modify
- * it under the terms of the GNU General Public License as published by
- * the Free Software Foundation, either version 3 of the License, or
- * (at your option) any later version.
- *
- * This program is distributed in the hope that it will be useful,
- * but WITHOUT ANY WARRANTY; without even the implied warranty of
- * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
- * GNU General Public License for more details.
- *
- * You should have received a copy of the GNU General Public License
- * along with this program.  If not, see <https://www.gnu.org/licenses/>.
- */
-
 #include "ini.h"
 
 #include <ranges>
@@ -37,7 +19,7 @@ static constexpr std::string_view strip(std::string_view sv) {
   return sv;
 }
 
-static constexpr std::optional<wivrn::ini::key_value> parse_key_value(std::string_view section, std::string_view line) {
+static constexpr std::optional<dcvr::ini::key_value> parse_key_value(std::string_view section, std::string_view line) {
   size_t equal_sign = line.find('=');
   if (equal_sign == std::string_view::npos)
     return {};
@@ -45,14 +27,14 @@ static constexpr std::optional<wivrn::ini::key_value> parse_key_value(std::strin
   auto key = strip(line.substr(0, equal_sign));
   auto value = strip(line.substr(equal_sign + 1));
 
-  return wivrn::ini::key_value{
+  return dcvr::ini::key_value{
       .section = section,
       .key = key,
       .value = value,
   };
 }
 
-std::optional<std::string_view> wivrn::ini::get_optional(std::string_view section, std::string_view key) const {
+std::optional<std::string_view> dcvr::ini::get_optional(std::string_view section, std::string_view key) const {
   for (const auto& line : lines) {
     if (line.section == section and line.key == key)
       return line.value;
@@ -61,7 +43,7 @@ std::optional<std::string_view> wivrn::ini::get_optional(std::string_view sectio
   return std::nullopt;
 }
 
-wivrn::ini::ini(std::istream& file) {
+dcvr::ini::ini(std::istream& file) {
   contents = {std::istreambuf_iterator<char>{file}, {}};
 
   std::string_view current_section;

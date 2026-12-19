@@ -5,7 +5,7 @@ import QtQuick.Layouts
 import QtQuick.Controls as Controls
 import org.kde.kirigami as Kirigami
 
-import io.github.wivrn.wivrn
+import io.github.dcvr.dcvr
 
 Kirigami.ScrollablePage {
     id: apk_install
@@ -22,11 +22,11 @@ Kirigami.ScrollablePage {
             required property string serial
             required property string model
             required property string manufacturer
-            required property bool isWivrnInstalled
+            required property bool isDCVRInstalled
 
             name: device_card.manufacturer + " " + device_card.model
             serial_number: device_card.serial
-            is_wivrn_installed: device_card.isWivrnInstalled
+            is_dcvr_installed: device_card.isDCVRInstalled
         }
 
         Kirigami.PlaceholderMessage {
@@ -48,7 +48,7 @@ Kirigami.ScrollablePage {
             }
             explanation: {
                 if (!ApkInstaller.busy && !ApkInstaller.apkAvailable)
-                    return "Follow the instructions in the <a href=\"https://github.com/WiVRn/WiVRn/blob/master/docs/building.md#client-headset\">documentation</a> to build your own client.";
+                    return "Follow the instructions in the <a href=\"https://github.com/DCVR/DCVR/blob/master/docs/building.md#client-headset\">documentation</a> to build your own client.";
                 else
                     return "";
             }

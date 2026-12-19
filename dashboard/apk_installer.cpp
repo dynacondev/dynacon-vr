@@ -1,21 +1,3 @@
-/*
- * WiVRn VR streaming
- * Copyright (C) 2025  Guillaume Meunier <guillaume.meunier@centraliens.net>
- *
- * This program is free software: you can redistribute it and/or modify
- * it under the terms of the GNU General Public License as published by
- * the Free Software Foundation, either version 3 of the License, or
- * (at your option) any later version.
- *
- * This program is distributed in the hope that it will be useful,
- * but WITHOUT ANY WARRANTY; without even the implied warranty of
- * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
- * GNU General Public License for more details.
- *
- * You should have received a copy of the GNU General Public License
- * along with this program.  If not, see <https://www.gnu.org/licenses/>.
- */
-
 #include "apk_installer.h"
 
 #include <QCoroNetworkReply>
@@ -29,15 +11,15 @@
 using namespace std::chrono_literals;
 
 apk_installer::apk_installer() {
-  m_apkFile.setFileName(QStandardPaths::writableLocation(QStandardPaths::CacheLocation) + "/wivrn-" + QString::fromStdString(wivrn::git_commit) + ".apk");
+  m_apkFile.setFileName(QStandardPaths::writableLocation(QStandardPaths::CacheLocation) + "/dcvr-" + QString::fromStdString(dcvr::git_commit) + ".apk");
 }
 
 bool apk_installer::isTagged() const {
-  return wivrn::is_tag;
+  return dcvr::is_tag;
 }
 
 QString apk_installer::currentVersion() const {
-  return wivrn::display_version();
+  return dcvr::display_version();
 }
 
 QCoro::Task<> apk_installer::doRefreshLatestVersion() {
@@ -47,10 +29,10 @@ QCoro::Task<> apk_installer::doRefreshLatestVersion() {
   busyChanged(m_busy = true);
   latestVersionChanged(m_latestVersion = "");
 
-  std::unique_ptr<QNetworkReply> reply{co_await manager.get(QNetworkRequest{QUrl{"https://api.github.com/repos/WiVRn/WiVRn/releases/latest"}})};
+  std::unique_ptr<QNetworkReply> reply{co_await manager.get(QNetworkRequest{QUrl{"https://api.github.com/repos/DCVR/DCVR/releases/latest"}})};
 
   if (auto error = reply->error(); error != QNetworkReply::NetworkError::NoError) {
-    qWarning() << "Cannot get version information from https://api.github.com/repos/WiVRn/WiVRn/releases/latest:" << error;
+    qWarning() << "Cannot get version information from https://api.github.com/repos/DCVR/DCVR/releases/latest:" << error;
   } else {
     auto json = nlohmann::json::parse(reply->readAll());
     m_latestVersion = QString::fromStdString(json["tag_name"]);
@@ -65,9 +47,9 @@ QCoro::Task<> apk_installer::doRefreshLatestVersion() {
 
   QUrl metadata_url;
   if (isTagged())
-    metadata_url = QString{"https://api.github.com/repos/WiVRn/WiVRn/releases/tags/"} + wivrn::git_commit;
+    metadata_url = QString{"https://api.github.com/repos/DCVR/DCVR/releases/tags/"} + dcvr::git_commit;
   else
-    metadata_url = QString{"https://api.github.com/repos/WiVRn/WiVRn-APK/releases/tags/apk-"} + wivrn::git_commit;
+    metadata_url = QString{"https://api.github.com/repos/DCVR/DCVR-APK/releases/tags/apk-"} + dcvr::git_commit;
 
   reply.reset(co_await manager.get(QNetworkRequest{metadata_url}));
 

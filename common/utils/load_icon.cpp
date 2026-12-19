@@ -1,21 +1,3 @@
-/*
- * WiVRn VR streaming
- * Copyright (C) 2025  Guillaume Meunier <guillaume.meunier@centraliens.net>
- *
- * This program is free software: you can redistribute it and/or modify
- * it under the terms of the GNU General Public License as published by
- * the Free Software Foundation, either version 3 of the License, or
- * (at your option) any later version.
- *
- * This program is distributed in the hope that it will be useful,
- * but WITHOUT ANY WARRANTY; without even the implied warranty of
- * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
- * GNU General Public License for more details.
- *
- * You should have received a copy of the GNU General Public License
- * along with this program.  If not, see <https://www.gnu.org/licenses/>.
- */
-
 #include "load_icon.h"
 
 #include <archive.h>
@@ -72,7 +54,7 @@ std::span<const T> read(std::span<const std::byte>& buffer, size_t count) {
   return value;
 }
 
-std::vector<wivrn::icon> try_load_svg(const std::vector<std::byte>& data, int size) {
+std::vector<dcvr::icon> try_load_svg(const std::vector<std::byte>& data, int size) {
   // TODO check if aspect ratio needs to be handled, dpi
 
   struct deleter {
@@ -135,7 +117,7 @@ std::vector<wivrn::icon> try_load_svg(const std::vector<std::byte>& data, int si
   return {{size, size, 32, std::move(png)}};
 }
 
-std::vector<wivrn::icon> try_load_ico(const std::vector<std::byte>& ico) {
+std::vector<dcvr::icon> try_load_ico(const std::vector<std::byte>& ico) {
   const uint32_t ICO_PNG_MAGIC = 0x474e5089;
 
   // See https://gitlab.gnome.org/GNOME/gimp/-/tree/master/plug-ins/file-ico?ref_type=heads
@@ -183,7 +165,7 @@ std::vector<wivrn::icon> try_load_ico(const std::vector<std::byte>& ico) {
   if (reserved != 0 or resource_type != 1)
     throw std::runtime_error{"Cannot read icon"};
 
-  std::vector<wivrn::icon> icons;
+  std::vector<dcvr::icon> icons;
 
   for (int i = 0; i < icon_count; i++) {
     auto width = read<uint8_t>(header);
@@ -443,7 +425,7 @@ std::vector<wivrn::icon> try_load_ico(const std::vector<std::byte>& ico) {
   return icons;
 }
 
-std::vector<wivrn::icon> try_load_zip(const std::vector<std::byte>& data) {
+std::vector<dcvr::icon> try_load_zip(const std::vector<std::byte>& data) {
   std::unique_ptr<archive, decltype(&archive_read_free)> zip{archive_read_new(), &archive_read_free};
 
   archive_read_support_filter_all(zip.get());
@@ -453,7 +435,7 @@ std::vector<wivrn::icon> try_load_zip(const std::vector<std::byte>& data) {
     throw std::runtime_error{std::string("Cannot open ZIP: ") + archive_error_string(zip.get())};
 
   archive_entry* entry;
-  std::vector<wivrn::icon> icons;
+  std::vector<dcvr::icon> icons;
 
   while (archive_read_next_header(zip.get(), &entry) == ARCHIVE_OK) {
     std::vector<std::byte> buffer;
@@ -490,8 +472,8 @@ std::vector<wivrn::icon> try_load_zip(const std::vector<std::byte>& data) {
   return icons;
 }
 
-std::vector<wivrn::icon> try_load_png(const std::vector<std::byte>& png_data) {
-  std::vector<wivrn::icon> icons;
+std::vector<dcvr::icon> try_load_png(const std::vector<std::byte>& png_data) {
+  std::vector<dcvr::icon> icons;
 
   // Try reading the PNG
   std::vector<uint8_t> pixels;
@@ -520,11 +502,11 @@ std::vector<wivrn::icon> try_load_png(const std::vector<std::byte>& png_data) {
   return icons;
 }
 
-std::unordered_map<std::filesystem::path, std::vector<wivrn::icon>> icon_cache;
+std::unordered_map<std::filesystem::path, std::vector<dcvr::icon>> icon_cache;
 
 }  // namespace
 
-const std::vector<wivrn::icon>& wivrn::load_icon(const std::filesystem::path& filename) {
+const std::vector<dcvr::icon>& dcvr::load_icon(const std::filesystem::path& filename) {
   auto it = icon_cache.find(filename);
   if (it != icon_cache.end() and not it->second.empty())
     return it->second;

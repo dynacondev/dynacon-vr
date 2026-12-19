@@ -9,18 +9,14 @@ exports_files(["dist/openxr_manifest.in.json"])
 
 _LINUX_ONLY = ["@platforms//os:linux"]
 
-# Stamped u_git_tag.cpp (old-build/cmake/GitVersion.cmake generated it next to
-# version.cpp from the same STABLE_GIT_* workspace-status keys).
+# Stamped u_git_tag.cpp (old-build/cmake/GitVersion.cmake generated it next to version.cpp from the same STABLE_GIT_* workspace-status keys).
 git_version(
     name = "u_git_tag",
     src = "u_git_tag.cpp.in",
     target_compatible_with = _LINUX_ONLY,
 )
 
-# Server shaders: compositor shaders + monado's render layer.comp (the old
-# CMake passed the latter from the monado source tree). Server target env is
-# vulkan1.3; map keys match old CMake's stems ("layer", "foveation",
-# "warp_vert", "warp_frag", "depth_foveate_pack").
+# Server shaders: compositor shaders + monado's render layer.comp (the old CMake passed the latter from the monado source tree). Server target env is vulkan1.3; map keys match old CMake's stems ("layer", "foveation", "warp_vert", "warp_frag", "depth_foveate_pack").
 dynacon_vr_shaders(
     name = "dynacon_vr_server_shaders",
     srcs = [
@@ -36,10 +32,7 @@ dynacon_vr_shaders(
     target_env = "vulkan1.3",
 )
 
-# DBus codegen (gdbus-codegen from the mise conda:glib prefix, exposed via
-# //third_party/host-tools). Isolated in its own cc_library with no project
-# copts so generated C warnings never trip -Werror, matching old CMake's
-# separate wivrn-server-dbus static lib.
+# DBus codegen (gdbus-codegen from the mise conda:glib prefix, exposed via //third_party/host-tools). Isolated in its own cc_library with no project copts so generated C warnings never trip -Werror, matching old CMake's separate dcvr-server-dbus static lib.
 _GDBUS_TOOLS = [
     "//third_party/host-tools:gdbus_codegen_bin",
     "//third_party/host-tools:gdbus_codegen_codegen",
@@ -47,12 +40,12 @@ _GDBUS_TOOLS = [
 
 genrule(
     name = "dynacon_vr_server_dbus_codegen",
-    srcs = ["//dbus:io.github.wivrn.Server.xml"],
+    srcs = ["//dbus:io.github.dcvr.Server.xml"],
     outs = [
-        "wivrn_server_dbus.c",
-        "wivrn_server_dbus.h",
+        "server_dbus.c",
+        "server_dbus.h",
     ],
-    cmd = "PYTHONDONTWRITEBYTECODE=1 $(execpath //third_party/host-tools:gdbus_codegen_bin) --interface-prefix io.github.wivrn --generate-c-code $(@D)/wivrn_server_dbus --c-namespace Wivrn $(execpath //dbus:io.github.wivrn.Server.xml)",
+    cmd = "PYTHONDONTWRITEBYTECODE=1 $(execpath //third_party/host-tools:gdbus_codegen_bin) --interface-prefix io.github.dcvr --generate-c-code $(@D)/server_dbus --c-namespace DCVR $(execpath //dbus:io.github.dcvr.Server.xml)",
     target_compatible_with = _LINUX_ONLY,
     tools = _GDBUS_TOOLS,
 )
@@ -86,12 +79,12 @@ cc_library(
     srcs = [
         ":systemd_manager.c",
         ":systemd_unit.c",
-        ":wivrn_server_dbus.c",
+        ":server_dbus.c",
     ],
     hdrs = [
         ":systemd_manager.h",
         ":systemd_unit.h",
-        ":wivrn_server_dbus.h",
+        ":server_dbus.h",
     ],
     includes = ["."],
     linkstatic = True,
@@ -99,12 +92,7 @@ cc_library(
     deps = ["@native_deps//:glib"],
 )
 
-# Default encoder/encoder/audio/source selection mirrors old-build's server
-# defaults: NVENC, VAAPI, Vulkan video encode, x264 and PipeWire all ON;
-# RenderDoc, debug GUI and Monado tracing OFF. Feature-flag
-# select() wiring (--define switches for encoders/PipeWire) is a
-# follow-up; the wivrn_config.h values are likewise pinned to these defaults
-# in //tools:dynacon_vr_config.bzl with notes.
+# Default encoder/encoder/audio/source selection mirrors old-build's server defaults: NVENC, VAAPI, Vulkan video encode, x264 and PipeWire all ON; RenderDoc, debug GUI and Monado tracing OFF. Feature-flag select() wiring (--define switches for encoders/PipeWire) is a follow-up; the dcvr_config.h values are likewise pinned to these defaults in //tools:dynacon_vr_config.bzl with notes.
 cc_binary(
     name = "dynacon-vr-server",
     srcs = glob(["**/*.h"]) + [
@@ -126,16 +114,16 @@ cc_binary(
         "driver/pose_list.cpp",
         "driver/tracking_control.cpp",
         "driver/view_list.cpp",
-        "driver/wivrn_body_tracker.cpp",
-        "driver/wivrn_connection.cpp",
-        "driver/wivrn_controller.cpp",
-        "driver/wivrn_eye_tracker.cpp",
-        "driver/wivrn_fb_face2_tracker.cpp",
-        "driver/wivrn_gamepad.cpp",
-        "driver/wivrn_generic_tracker.cpp",
-        "driver/wivrn_hmd.cpp",
-        "driver/wivrn_session.cpp",
-        "driver/wivrn_uinput.cpp",
+        "driver/body_tracker.cpp",
+        "driver/connection.cpp",
+        "driver/controller.cpp",
+        "driver/eye_tracker.cpp",
+        "driver/fb_face2_tracker.cpp",
+        "driver/gamepad.cpp",
+        "driver/generic_tracker.cpp",
+        "driver/hmd.cpp",
+        "driver/session.cpp",
+        "driver/uinput.cpp",
         "driver/xrt_cast.cpp",
         "encoder/encoder_settings.cpp",
         "encoder/ffmpeg/ffmpeg_helper.cpp",
@@ -156,24 +144,17 @@ cc_binary(
         "sleep_inhibitor.cpp",
         "start_application.cpp",
         "start_systemd_unit.cpp",
-        "target_instance_wivrn.cpp",
+        "target_instance_dcvr.cpp",
         "utils/gpu_timestamp_pool.cpp",
-        "utils/wivrn_trace.cpp",
-        "utils/wivrn_vk_bundle.cpp",
-        "wivrn_ipc.cpp",
+        "utils/trace.cpp",
+        "utils/vk_bundle.cpp",
+        "ipc.cpp",
         ":dynacon_vr_server_shaders_cpp",
         ":dynacon_vr_server_shaders_h",
         ":u_git_tag",
     ],
     additional_linker_inputs = [":exports.map"],
-    # C++23 via DYNACON_VR_COPTS: old-build sets CMAKE_CXX_STANDARD 23 globally
-    # and target_compile_features(cxx_std_20) only raises the floor, it does
-    # not downgrade; server sources use C++23 library features (ranges::contains).
-    # Eigen 3.4.1 (needed by manif 0.0.5) still uses the C++23-deprecated
-    # std::float_denorm_style aliases, which libc++ diagnoses under -Werror;
-    # old CMake linked distro Eigen against libstdc++ (not deprecated there).
-    # PipeWire's SPA headers use GNU statement expressions and ##__VA_ARGS__
-    # (old CMake consumed them as SYSTEM include dirs via pkg-config).
+# C++23 via DYNACON_VR_COPTS: old-build sets CMAKE_CXX_STANDARD 23 globally and target_compile_features(cxx_std_20) only raises the floor, it does not downgrade; server sources use C++23 library features (ranges::contains). Eigen 3.4.1 (needed by manif 0.0.5) still uses the C++23-deprecated std::float_denorm_style aliases, which libc++ diagnoses under -Werror; old CMake linked distro Eigen against libstdc++ (not deprecated there). PipeWire's SPA headers use GNU statement expressions and ##__VA_ARGS__ (old CMake consumed them as SYSTEM include dirs via pkg-config).
     copts = DYNACON_VR_COPTS + [
         "-Wno-deprecated-declarations",
         "-Wno-gnu-case-range",
@@ -181,7 +162,7 @@ cc_binary(
         "-Wno-gnu-zero-variadic-macro-arguments",
         "-Wno-nested-anon-types",
     ] + DYNACON_VR_RELEASE_COPTS + DYNACON_VR_ASAN_COPTS,
-    data = ["//:openxr_wivrn_dev_manifest"],
+    data = ["//:openxr_dcvr_dev_manifest"],
     defines = [
         "JSON_DIAGNOSTICS=1",
         "VULKAN_HPP_NO_CONSTRUCTORS",

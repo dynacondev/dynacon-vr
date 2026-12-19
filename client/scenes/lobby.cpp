@@ -1,22 +1,3 @@
-/*
- * WiVRn VR streaming
- * Copyright (C) 2022-2024  Guillaume Meunier <guillaume.meunier@centraliens.net>
- * Copyright (C) 2022-2024  Patrick Nicolas <patricknicolas@laposte.net>
- *
- * This program is free software: you can redistribute it and/or modify
- * it under the terms of the GNU General Public License as published by
- * the Free Software Foundation, either version 3 of the License, or
- * (at your option) any later version.
- *
- * This program is distributed in the hope that it will be useful,
- * but WITHOUT ANY WARRANTY; without even the implied warranty of
- * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
- * GNU General Public License for more details.
- *
- * You should have received a copy of the GNU General Public License
- * along with this program.  If not, see <https://www.gnu.org/licenses/>.
- */
-
 #include "lobby.h"
 
 #include <arpa/inet.h>
@@ -53,13 +34,13 @@
 #include "stream.h"
 #include "utils/files.h"
 #include "utils/glm_cast.h"
-#include "wivrn_client.h"
-#include "wivrn_config.h"
-#include "wivrn_discover.h"
-#include "wivrn_sockets.h"
+#include "client.h"
+#include "dcvr_config.h"
+#include "discover.h"
+#include "sockets.h"
 #include "xr/passthrough.h"
 #include "xr/space.h"
-#if WIVRN_FEATURE_RENDERDOC
+#if DCVR_FEATURE_RENDERDOC
 #include "vk/renderdoc.h"
 #endif
 
@@ -146,7 +127,7 @@ scenes::lobby::lobby() : scene_impl<lobby>(supported_color_formats, supported_de
   else
     spdlog::info("Composition layer color scale/bias NOT supported");
 
-  if (std::getenv("WIVRN_AUTOCONNECT"))
+  if (std::getenv("DCVR_AUTOCONNECT"))
     force_autoconnect = true;
 
   auto& config = application::get_config();
@@ -195,10 +176,10 @@ static std::string ip_address_to_string(const sockaddr_in6& addr) {
   return ip_address_to_string(addr.sin6_addr);
 }
 
-std::unique_ptr<wivrn_session> scenes::lobby::connect_to_session(wivrn_discover::service service, bool manual_connection) {
+std::unique_ptr<dcvr_session> scenes::lobby::connect_to_session(dcvr_discover::service service, bool manual_connection) {
   if (!manual_connection) {
     char protocol_string[17];
-    sprintf(protocol_string, "%016lx", wivrn::protocol_version);
+    sprintf(protocol_string, "%016lx", dcvr::protocol_version);
 
     spdlog::debug("Client protocol version: {}", protocol_string);
     spdlog::debug("Server TXT:");
@@ -258,7 +239,7 @@ std::unique_ptr<wivrn_session> scenes::lobby::connect_to_session(wivrn_discover:
       spdlog::info("Connection to {}", address_string);
 
       return std::visit([this, &service](auto& address) {
-        return std::make_unique<wivrn_session>(address, service.tcp_only, keypair, [&](int fd) {
+        return std::make_unique<dcvr_session>(address, service.tcp_only, keypair, [&](int fd) {
           auto request = pin_request.lock();
           request->pin_requested = true;
           request->pin_cancelled = false;
@@ -325,7 +306,7 @@ void scenes::lobby::update_server_list() {
     discover.emplace();
 #endif
 
-  std::vector<wivrn_discover::service> discovered_services = discover->get_services();
+  std::vector<dcvr_discover::service> discovered_services = discover->get_services();
 
   // TODO: only if discovered_services changed
   auto& servers = application::get_config().servers;
@@ -334,7 +315,7 @@ void scenes::lobby::update_server_list() {
   }
 
   char protocol_string[17];
-  sprintf(protocol_string, "%016lx", wivrn::protocol_version);
+  sprintf(protocol_string, "%016lx", dcvr::protocol_version);
 
   for (auto& service : discovered_services) {
     std::string cookie;
@@ -397,8 +378,8 @@ void scenes::lobby::connect(const configuration::server_data& data, bool is_retr
   has_retry_server = true;
   async_is_retry = is_retry;
 
-  async_session = utils::async<std::unique_ptr<wivrn_session>, std::string>(
-      [this](auto token, wivrn_discover::service service, bool manual) {
+  async_session = utils::async<std::unique_ptr<dcvr_session>, std::string>(
+      [this](auto token, dcvr_discover::service service, bool manual) {
         token.set_progress("Waiting for connection");
         return connect_to_session(service, manual);
       },
@@ -959,7 +940,7 @@ void scenes::lobby::render(const XrFrameState& frame_state) {
   session.begin_frame();
   renderer->debug_draw_clear();
 
-#if WIVRN_FEATURE_RENDERDOC
+#if DCVR_FEATURE_RENDERDOC
   renderdoc_begin(*vk_instance);
 #endif
 
@@ -1063,7 +1044,7 @@ void scenes::lobby::render(const XrFrameState& frame_state) {
     move_gui(head_position->first, *new_gui_position);
   }
 
-#if WIVRN_CLIENT_DEBUG_MENU
+#if DCVR_CLIENT_DEBUG_MENU
   {
     auto& left_node = world.get<components::node>(xyz_axes_left_controller);
     auto& right_node = world.get<components::node>(xyz_axes_right_controller);
@@ -1101,7 +1082,7 @@ void scenes::lobby::render(const XrFrameState& frame_state) {
 
   std::vector<std::pair<int, XrCompositionLayerQuad>> imgui_layers = draw_gui(frame_state.predictedDisplayTime);
 
-#if WIVRN_CLIENT_DEBUG_MENU
+#if DCVR_CLIENT_DEBUG_MENU
   if (auto* node = world.try_get<components::node>(debug_primitive_to_highlight.first);
       node and
       node->mesh and
@@ -1187,7 +1168,7 @@ void scenes::lobby::render(const XrFrameState& frame_state) {
 
   render_end();
 
-#if WIVRN_FEATURE_RENDERDOC
+#if DCVR_FEATURE_RENDERDOC
   renderdoc_end(*vk_instance);
 #endif
 }
@@ -1245,7 +1226,7 @@ void scenes::lobby::on_focused() {
                  rot.z);
   }
 
-#if WIVRN_CLIENT_DEBUG_MENU
+#if DCVR_CLIENT_DEBUG_MENU
   offset_position = input->offset[xr::spaces::grip_left].first;
   offset_orientation = glm::degrees(glm::eulerAngles(input->offset[xr::spaces::grip_left].second));
   ray_offset = input->offset[xr::spaces::aim_left].first.z;

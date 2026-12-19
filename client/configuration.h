@@ -1,22 +1,3 @@
-/*
- * WiVRn VR streaming
- * Copyright (C) 2024  Guillaume Meunier <guillaume.meunier@centraliens.net>
- * Copyright (C) 2024  Patrick Nicolas <patricknicolas@laposte.net>
- *
- * This program is free software: you can redistribute it and/or modify
- * it under the terms of the GNU General Public License as published by
- * the Free Software Foundation, either version 3 of the License, or
- * (at your option) any later version.
- *
- * This program is distributed in the hope that it will be useful,
- * but WITHOUT ANY WARRANTY; without even the implied warranty of
- * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
- * GNU General Public License for more details.
- *
- * You should have received a copy of the GNU General Public License
- * along with this program.  If not, see <https://www.gnu.org/licenses/>.
- */
-
 #pragma once
 
 #include <openxr/openxr.h>
@@ -30,8 +11,8 @@
 #include <type_traits>
 #include <vector>
 
-#include "wivrn_discover.h"
-#include "wivrn_packets.h"
+#include "discover.h"
+#include "packets.h"
 
 namespace xr {
 class session;
@@ -74,14 +55,14 @@ class configuration {
     bool visible;
     bool compatible;
 
-    wivrn_discover::service service;
+    dcvr_discover::service service;
   };
 
   std::map<std::string, server_data> servers;
   float preferred_refresh_rate = 0;
   std::optional<float> minimum_refresh_rate;
   float resolution_scale = 1.2;
-  std::optional<wivrn::video_codec> codec;
+  std::optional<dcvr::video_codec> codec;
   uint32_t bitrate_bps = 50'000'000;
   uint8_t bit_depth = 10;
 
@@ -124,13 +105,13 @@ class configuration {
   // is unchanged.
   bool show_hand_meshes_in_lobby = false;
 
-  std::underlying_type_t<wivrn::from_headset::body_part_mask> body_part_mask = ~0;
+  std::underlying_type_t<dcvr::from_headset::body_part_mask> body_part_mask = ~0;
 
   bool enable_stream_gui = true;
 
   // 4x MSAA for the client-side lobby/controllers renderer (transient
   // multisample images resolved into the single-sample swapchain images).
-  // WIVRN_MSAA=0/4 env var overrides this. Falls back to single-sample if
+  // DCVR_MSAA=0/4 env var overrides this. Falls back to single-sample if
   // the device does not support 4x for the swapchain formats.
   bool msaa_enabled = true;
 

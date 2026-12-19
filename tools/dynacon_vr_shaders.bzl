@@ -27,14 +27,14 @@ def _shader_stages(src):
     base = src.rpartition("/")[2]
     for stage in _STAGES:
         if base.endswith("." + stage + ".glsl"):
-            # Client convention: lit.vert.glsl -> files lit.vert.spv, key lit.vert.
+# Client convention: lit.vert.glsl -> files lit.vert.spv, key lit.vert.
             return base[:-(len(stage) + len(".glsl") + 1)], [(stage, base[:-len(".glsl")])]
         if base.endswith("." + stage):
-            # Server convention: layer.comp -> files layer.comp.spv, key layer.
+# Server convention: layer.comp -> files layer.comp.spv, key layer.
             stem = base[:-len("." + stage)]
             return stem, [(stage, stem)]
     if base.endswith(".glsl"):
-        # Stage-less file: compile twice, keyed with the synthesized stage.
+# Stage-less file: compile twice, keyed with the synthesized stage.
         stem = base[:-len(".glsl")]
         return stem, [("vert", stem + ".vert"), ("frag", stem + ".frag")]
     fail("dynacon_vr_shaders: cannot determine shader stage from %s" % src)
@@ -43,7 +43,7 @@ def dynacon_vr_shaders(name, srcs, incs, target_env = "vulkan1.0", optimize = Tr
     """Builds <out_name>_shaders.cpp/.h (default out_name = name).
 
     The rule targets are <name>_cpp / <name>_h. Matches the old defaults
-    (OPTIMIZE on, DEBUG off). WIVRN_DEBUG_SHADERS (-gVS) and an OPTIMIZE
+    (OPTIMIZE on, DEBUG off). DCVR_DEBUG_SHADERS (-gVS) and an OPTIMIZE
     off-switch are not wired yet; select() wiring belongs with the feature
     flag pass (noted in //server/BUILD.bazel).
 
@@ -99,9 +99,7 @@ def dynacon_vr_shaders(name, srcs, incs, target_env = "vulkan1.0", optimize = Tr
             )
             spv_hexes.append((key, ":" + shader_name + "_" + stage + "_hex"))
 
-    # Assemble <out_name>_shaders.cpp: one map entry per (shader, stage), with
-    # the hexdump text inlined (old format used #include "<name>.spv"; cat is
-    # equivalent without include-path plumbing).
+# Assemble <out_name>_shaders.cpp: one map entry per (shader, stage), with the hexdump text inlined (old format used #include "<name>.spv"; cat is equivalent without include-path plumbing).
     cpp_cmd = """
       echo '#include <cstdint>' > $@
       echo '#include <map>' >> $@

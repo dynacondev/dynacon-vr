@@ -23,23 +23,17 @@ cmake(
     visibility = ["//visibility:public"],
 )
 
-# Shared Android CMake cache entries: the loader must be dynamically loaded or
-# the Oculus store refuses it ("Oculus SDK not found or older than 1.0").
-# NOTE: rules_foreign_cc's NDK crosstool sets CMAKE_SYSTEM_NAME=Linux alongside
-# ANDROID=YES; patches/openxr-sdk/0002 makes OpenXR prefer the Android OS/platform
-# branches so the loader uses the Android runtime broker rather than XDG JSON.
+# Shared Android CMake cache entries: the loader must be dynamically loaded or the Oculus store refuses it ("Oculus SDK not found or older than 1.0"). NOTE: rules_foreign_cc's NDK crosstool sets CMAKE_SYSTEM_NAME=Linux alongside ANDROID=YES; patches/openxr-sdk/0002 makes OpenXR prefer the Android OS/platform branches so the loader uses the Android runtime broker rather than XDG JSON.
 _ANDROID_CACHE_ENTRIES = _COMMON_CACHE_ENTRIES | {
     "ANDROID_LIBRARY": "$$EXT_BUILD_ROOT/third_party/ndk-cxx-runtime/libandroid.so",
     "ANDROID_LOG_LIBRARY": "$$EXT_BUILD_ROOT/third_party/ndk-cxx-runtime/liblog.so",
     "DYNAMIC_LOADER": "ON",
 }
 
-# rules_foreign_cc's NDK crosstool does not link the static libc++ archives
-# into shared libraries, so both Android loader variants pre-seed them.
+# rules_foreign_cc's NDK crosstool does not link the static libc++ archives into shared libraries, so both Android loader variants pre-seed them.
 _ANDROID_CXX_LIBS = "$$EXT_BUILD_ROOT/third_party/ndk-cxx-runtime/libc++_static.a $$EXT_BUILD_ROOT/third_party/ndk-cxx-runtime/libc++abi.a"
 
-# Unstripped Android loader (fastbuild/debug): keep .symtab/.strtab for
-# symbolication; no explicit -Wl,-S/-s strip flag is appended here.
+# Unstripped Android loader (fastbuild/debug): keep .symtab/.strtab for symbolication; no explicit -Wl,-S/-s strip flag is appended here.
 cmake(
     name = "openxr_loader_android",
     cache_entries = with_cmake_build_type(_ANDROID_CACHE_ENTRIES | {
@@ -54,9 +48,7 @@ cmake(
     visibility = ["//visibility:public"],
 )
 
-# Release/opt Android loader: -Wl,-s (--strip-all) drops .symtab/.strtab
-# (including debug info pulled in from the NDK's libc++abi.a) while preserving
-# .dynsym; selected by //:opt in the :openxr_loader wrapper.
+# Release/opt Android loader: -Wl,-s (--strip-all) drops .symtab/.strtab (including debug info pulled in from the NDK's libc++abi.a) while preserving .dynsym; selected by //:opt in the :openxr_loader wrapper.
 cmake(
     name = "openxr_loader_android_stripped",
     cache_entries = with_cmake_build_type(_ANDROID_CACHE_ENTRIES | {

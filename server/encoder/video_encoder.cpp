@@ -1,50 +1,31 @@
-/*
- * WiVRn VR streaming
- * Copyright (C) 2022  Guillaume Meunier <guillaume.meunier@centraliens.net>
- * Copyright (C) 2022  Patrick Nicolas <patricknicolas@laposte.net>
- *
- * This program is free software: you can redistribute it and/or modify
- * it under the terms of the GNU General Public License as published by
- * the Free Software Foundation, either version 3 of the License, or
- * (at your option) any later version.
- *
- * This program is distributed in the hope that it will be useful,
- * but WITHOUT ANY WARRANTY; without even the implied warranty of
- * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
- * GNU General Public License for more details.
- *
- * You should have received a copy of the GNU General Public License
- * along with this program.  If not, see <https://www.gnu.org/licenses/>.
- */
-
 // Include first because of incompatibility between Eigen and X includes
 #include "video_encoder.h"
 
 #include <string>
 
-#include "driver/wivrn_session.h"
+#include "driver/session.h"
 #include "encoder_settings.h"
 #include "os/os_time.h"
 #include "util/u_logging.h"
-#include "utils/wivrn_trace.h"
-#include "wivrn_config.h"
+#include "utils/trace.h"
+#include "dcvr_config.h"
 
-#if WIVRN_USE_NVENC
+#if DCVR_USE_NVENC
 #include "video_encoder_nvenc.h"
 #endif
-#if WIVRN_USE_VAAPI
+#if DCVR_USE_VAAPI
 #include "ffmpeg/video_encoder_va.h"
 #endif
-#if WIVRN_USE_X264
+#if DCVR_USE_X264
 #include "video_encoder_x264.h"
 #endif
-#if WIVRN_USE_VULKAN_ENCODE
+#if DCVR_USE_VULKAN_ENCODE
 #include "video_encoder_vulkan_h264.h"
 #include "video_encoder_vulkan_h265.h"
 #endif
 #include "video_encoder_raw.h"
 
-namespace wivrn {
+namespace dcvr {
 
 video_encoder::sender::sender() : thread([this](std::stop_token t) {
                                     while (not t.stop_requested()) {
@@ -100,19 +81,19 @@ std::shared_ptr<video_encoder::sender> video_encoder::sender::get() {
 }
 
 std::unique_ptr<video_encoder> video_encoder::create(
-    wivrn::vk_bundle& wivrn_vk,
+    dcvr::vk_bundle& dcvr_vk,
     const encoder_settings& settings,
     uint8_t stream_idx) {
   using namespace std::string_literals;
   std::unique_ptr<video_encoder> res;
   if (settings.encoder_name == encoder_vulkan) {
-#if WIVRN_USE_VULKAN_ENCODE
+#if DCVR_USE_VULKAN_ENCODE
     switch (settings.codec) {
       case video_codec::h264:
-        res = video_encoder_vulkan_h264::create(wivrn_vk, settings, stream_idx);
+        res = video_encoder_vulkan_h264::create(dcvr_vk, settings, stream_idx);
         break;
       case video_codec::h265:
-        res = video_encoder_vulkan_h265::create(wivrn_vk, settings, stream_idx);
+        res = video_encoder_vulkan_h265::create(dcvr_vk, settings, stream_idx);
         break;
       case video_codec::av1:
         throw std::runtime_error("av1 not supported for vulkan video encode");
@@ -124,37 +105,37 @@ std::unique_ptr<video_encoder> video_encoder::create(
 #endif
   }
   if (settings.encoder_name == encoder_x264) {
-#if WIVRN_USE_X264
-    res = std::make_unique<video_encoder_x264>(wivrn_vk, settings, stream_idx);
+#if DCVR_USE_X264
+    res = std::make_unique<video_encoder_x264>(dcvr_vk, settings, stream_idx);
 #else
     throw std::runtime_error("x264 encoder not enabled");
 #endif
   }
   if (settings.encoder_name == encoder_nvenc) {
-#if WIVRN_USE_NVENC
-    res = std::make_unique<video_encoder_nvenc>(wivrn_vk, settings, stream_idx);
+#if DCVR_USE_NVENC
+    res = std::make_unique<video_encoder_nvenc>(dcvr_vk, settings, stream_idx);
 #else
     throw std::runtime_error("nvenc support not enabled");
 #endif
   }
   if (settings.encoder_name == encoder_vaapi) {
-#if WIVRN_USE_VAAPI
-    res = std::make_unique<video_encoder_va>(wivrn_vk, settings, stream_idx);
+#if DCVR_USE_VAAPI
+    res = std::make_unique<video_encoder_va>(dcvr_vk, settings, stream_idx);
 #else
     throw std::runtime_error("vaapi support not enabled");
 #endif
   }
 
   if (settings.encoder_name == encoder_raw) {
-    res = std::make_unique<video_encoder_raw>(wivrn_vk, settings, stream_idx);
+    res = std::make_unique<video_encoder_raw>(dcvr_vk, settings, stream_idx);
   }
 
   if (not res)
     throw std::runtime_error("Failed to create encoder " + settings.encoder_name);
 
-  auto wivrn_dump_video = std::getenv("WIVRN_DUMP_VIDEO");
-  if (wivrn_dump_video) {
-    std::string file(wivrn_dump_video);
+  auto dcvr_dump_video = std::getenv("DCVR_DUMP_VIDEO");
+  if (dcvr_dump_video) {
+    std::string file(dcvr_dump_video);
     file += "-" + std::to_string(stream_idx);
     switch (settings.codec) {
       case h264:
@@ -216,7 +197,7 @@ void video_encoder::set_framerate(float framerate) {
 }
 
 video_encoder::present_outcome video_encoder::present_image(vk::Image y_cbcr, vk::SemaphoreSubmitInfo info, uint64_t frame_index) {
-  wivrn::trace::scope trace_present(wivrn::trace::cpu_track::encoder, stream_idx, frame_index, "present_image");
+  dcvr::trace::scope trace_present(dcvr::trace::cpu_track::encoder, stream_idx, frame_index, "present_image");
   present_slot = (present_slot + 1) % num_slots;
   // Non-blocking: if the worker hasn't consumed this slot, skip the
   // frame (routine backpressure under load, never a park). The poll
@@ -238,7 +219,7 @@ video_encoder::present_outcome video_encoder::present_image(vk::Image y_cbcr, vk
   return present_outcome::presented;
 }
 
-void video_encoder::encode(wivrn_session& cnx,
+void video_encoder::encode(dcvr_session& cnx,
                            const to_headset::video_stream_data_shard::view_info_t& view_info,
                            uint64_t frame_index) {
   encode_slot = (encode_slot + 1) % num_slots;
@@ -264,7 +245,7 @@ void video_encoder::encode(wivrn_session& cnx,
   this->cnx = &cnx;
   clock = cnx.get_offset();
 
-  wivrn::trace::scope trace_encode(wivrn::trace::cpu_track::encoder, stream_idx, frame_index, "encode");
+  dcvr::trace::scope trace_encode(dcvr::trace::cpu_track::encoder, stream_idx, frame_index, "encode");
   auto encode_begin = os_monotonic_get_ns();
   timing_info = {
       .encode_begin = clock.to_headset(encode_begin),
@@ -344,7 +325,7 @@ void video_encoder::SendData(std::span<uint8_t> data, bool end_of_frame, bool co
     accumulate_size_locked(shard.frame_idx, data.size(), end_of_frame);
   if (shard.shard_idx == 0) {
     // One SendData call per NAL; span the whole frame, not each call.
-    wivrn::trace::cpu_begin(wivrn::trace::cpu_track::network, stream_idx, shard.frame_idx, "SendData");
+    dcvr::trace::cpu_begin(dcvr::trace::cpu_track::network, stream_idx, shard.frame_idx, "SendData");
     timing_info.send_begin = clock.to_headset(os_monotonic_get_ns());
   }
   if (end_of_frame) {
@@ -384,7 +365,7 @@ void video_encoder::SendData(std::span<uint8_t> data, bool end_of_frame, bool co
     begin = next;
   }
   if (end_of_frame)
-    wivrn::trace::cpu_end(wivrn::trace::cpu_track::network, stream_idx, shard.frame_idx, "SendData");
+    dcvr::trace::cpu_end(dcvr::trace::cpu_track::network, stream_idx, shard.frame_idx, "SendData");
 }
 
-}  // namespace wivrn
+}  // namespace dcvr

@@ -1,22 +1,3 @@
-/*
- * WiVRn VR streaming
- * Copyright (C) 2022  Guillaume Meunier <guillaume.meunier@centraliens.net>
- * Copyright (C) 2022  Patrick Nicolas <patricknicolas@laposte.net>
- *
- * This program is free software: you can redistribute it and/or modify
- * it under the terms of the GNU General Public License as published by
- * the Free Software Foundation, either version 3 of the License, or
- * (at your option) any later version.
- *
- * This program is distributed in the hope that it will be useful,
- * but WITHOUT ANY WARRANTY; without even the implied warranty of
- * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
- * GNU General Public License for more details.
- *
- * You should have received a copy of the GNU General Public License
- * along with this program.  If not, see <https://www.gnu.org/licenses/>.
- */
-
 #include <IconsFontAwesome7.h>
 #include <openxr/openxr.h>
 #include <spdlog/spdlog.h>
@@ -295,7 +276,7 @@ void scenes::stream::accumulate_metrics(XrTime predicted_display_time, const std
 
 void scenes::stream::gui_performance_metrics() {
   const ImGuiStyle& style = ImGui::GetStyle();
-  const wivrn::ui::theme& t = wivrn::ui::current();
+  const dcvr::ui::theme& t = dcvr::ui::current();
 
   ImVec2 window_size = ImGui::GetWindowSize() - ImVec2(2, 2) * style.WindowPadding;
 
@@ -540,7 +521,7 @@ void scenes::stream::gui_compact_view() {
   }
 }
 
-static void send_settings_changed_packet(xr::session& session, wivrn_session* network, const configuration& config) {
+static void send_settings_changed_packet(xr::session& session, dcvr_session* network, const configuration& config) {
   network->send_control(
       from_headset::settings_changed{
           .preferred_refresh_rate = config.preferred_refresh_rate,
@@ -553,7 +534,7 @@ static void send_settings_changed_packet(xr::session& session, wivrn_session* ne
 }
 
 void scenes::stream::gui_diagnostics() {
-  wivrn::ui::page_header("Diagnostics", "Live resolution chain: where each stage shrinks the image.");
+  dcvr::ui::page_header("Diagnostics", "Live resolution chain: where each stage shrinks the image.");
   ImGui::SeparatorText("Resolutions");
 
   // Traffic lights: green = matches the stage's expected size, yellow
@@ -864,7 +845,7 @@ void scenes::stream::gui_diagnostics() {
 
 void scenes::stream::gui_settings(float) {
   // same pages as the lobby, with in_game enabling the in-stream controls
-  wivrn::gui::settings_context ctx{
+  dcvr::gui::settings_context ctx{
       .config = application::get_config(),
       .default_config = application::get_default_config(),
       .instance = instance,
@@ -891,22 +872,22 @@ void scenes::stream::gui_settings(float) {
 
   switch (current_settings_page) {
     case settings_page::video:
-      wivrn::gui::settings_video(ctx);
+      dcvr::gui::settings_video(ctx);
       break;
     case settings_page::audio:
-      wivrn::gui::settings_audio(ctx);
+      dcvr::gui::settings_audio(ctx);
       break;
     case settings_page::streaming:
-      wivrn::gui::settings_streaming(ctx);
+      dcvr::gui::settings_streaming(ctx);
       break;
     case settings_page::post_processing:
-      wivrn::gui::settings_post_processing(ctx);
+      dcvr::gui::settings_post_processing(ctx);
       break;
     case settings_page::devices:
-      wivrn::gui::settings_devices(ctx);
+      dcvr::gui::settings_devices(ctx);
       break;
     case settings_page::tracking:
-      if (wivrn::gui::settings_tracking(ctx))
+      if (dcvr::gui::settings_tracking(ctx))
         send_settings_changed_packet(session, network_session.get(), ctx.config);
       break;
     case settings_page::passthrough:
@@ -916,10 +897,10 @@ void scenes::stream::gui_settings(float) {
       gui_diagnostics();
       break;
     case settings_page::system:
-      wivrn::gui::settings_system(ctx);
+      dcvr::gui::settings_system(ctx);
       break;
     case settings_page::theme:
-      wivrn::gui::settings_theme(ctx);
+      dcvr::gui::settings_theme(ctx);
       break;
   }
 }
@@ -1000,7 +981,7 @@ void scenes::stream::gui_applications() {
     network_session->send_control(from_headset::get_running_applications{});
   }
 
-  wivrn::ui::page_header("Applications", "Running XR applications on the server.");
+  dcvr::ui::page_header("Applications", "Running XR applications on the server.");
 
   auto apps = running_applications.lock();
   std::ranges::sort(apps->applications, [](auto& l, auto& r) {
@@ -1010,17 +991,17 @@ void scenes::stream::gui_applications() {
   });
 
   const float gap = ImGui::GetStyle().ItemSpacing.x;
-  const float ctrl_h = ImGui::GetFrameHeight() * wivrn::ui::metrics::control_height;
-  const std::string stop_label = wivrn::ui::icon_label(ICON_FA_XMARK, "Stop");
-  const float stop_w = wivrn::ui::button_width(stop_label);
-  const std::string active_label = wivrn::ui::icon_label(ICON_FA_CIRCLE_CHECK, "Active");
-  const float active_w = wivrn::ui::chip_width(active_label, false, stop_w);
+  const float ctrl_h = ImGui::GetFrameHeight() * dcvr::ui::metrics::control_height;
+  const std::string stop_label = dcvr::ui::icon_label(ICON_FA_XMARK, "Stop");
+  const float stop_w = dcvr::ui::button_width(stop_label);
+  const std::string active_label = dcvr::ui::icon_label(ICON_FA_CIRCLE_CHECK, "Active");
+  const float active_w = dcvr::ui::chip_width(active_label, false, stop_w);
 
-  ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, wivrn::ui::metrics::card_item_spacing);
-  wivrn::ui::begin_list_card("##running");
+  ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, dcvr::ui::metrics::card_item_spacing);
+  dcvr::ui::begin_list_card("##running");
   {
     if (apps->applications.empty()) {
-      ImGui::PushStyleColor(ImGuiCol_Text, wivrn::ui::current().text_muted);
+      ImGui::PushStyleColor(ImGuiCol_Text, dcvr::ui::current().text_muted);
       ImGui::TextUnformatted("No XR application is currently running.");
       ImGui::PopStyleColor();
     }
@@ -1030,24 +1011,24 @@ void scenes::stream::gui_applications() {
     for (const auto& app : apps->applications) {
       if (app.overlay and not overlay) {
         overlay = true;
-        ImGui::PushStyleColor(ImGuiCol_Text, wivrn::ui::current().text_muted);
+        ImGui::PushStyleColor(ImGuiCol_Text, dcvr::ui::current().text_muted);
         ImGui::TextUnformatted("Overlays");
         ImGui::PopStyleColor();
         first = true;
       }
       ImGui::PushID(static_cast<int>(app.id));
       if (not first)
-        wivrn::ui::row_separator();
+        dcvr::ui::row_separator();
       first = false;
 
       // overlays and the active app aren't selectable, only their stop button acts
       const bool interactive = not(app.active or app.overlay);
-      const float trailing = stop_w + (app.active ? gap + active_w : 0) + wivrn::ui::metrics::list_row_pad;
-      const auto row = wivrn::ui::begin_list_row("##row", ICON_FA_CUBE, 0, app.name, {}, app.active, trailing, 0, false, interactive);
+      const float trailing = stop_w + (app.active ? gap + active_w : 0) + dcvr::ui::metrics::list_row_pad;
+      const auto row = dcvr::ui::begin_list_row("##row", ICON_FA_CUBE, 0, app.name, {}, app.active, trailing, 0, false, interactive);
       float x = row.max.x;
 
       ImGui::SetCursorScreenPos(row.trailing(x, {stop_w, ctrl_h}));
-      if (wivrn::ui::button(stop_label, wivrn::ui::button_style::danger, {stop_w, 0}))
+      if (dcvr::ui::button(stop_label, dcvr::ui::button_style::danger, {stop_w, 0}))
         network_session->send_control(from_headset::stop_application{.id = app.id});
       if (ImGui::IsItemHovered())
         imgui_ctx->tooltip("Request to quit, may be ignored by the application");
@@ -1055,17 +1036,17 @@ void scenes::stream::gui_applications() {
 
       if (app.active) {
         ImGui::SetCursorScreenPos(row.trailing(x, {active_w, ctrl_h}));
-        wivrn::ui::chip(active_label, wivrn::ui::chip_style::success, false, ctrl_h);
+        dcvr::ui::chip(active_label, dcvr::ui::chip_style::success, false, ctrl_h);
       }
 
       if (row.clicked and interactive)
         network_session->send_control(from_headset::set_active_application{.id = app.id});
 
-      wivrn::ui::end_list_row();
+      dcvr::ui::end_list_row();
       ImGui::PopID();
     }
   }
-  wivrn::ui::end_card();
+  dcvr::ui::end_card();
   ImGui::PopStyleVar();
 }
 
@@ -1239,9 +1220,9 @@ void scenes::stream::draw_gui(XrTime predicted_display_time, XrDuration predicte
     imgui_ctx->place_layer_relative(1, 0, {0, -(main.size.y + strip.size.y) / 2, 0});
   }
 
-  const float tab_width = wivrn::ui::metrics::sidebar_width;
-  const float top_bar_h = wivrn::ui::metrics::top_bar_height;
-  const float content_margin = wivrn::ui::metrics::content_margin;
+  const float tab_width = dcvr::ui::metrics::sidebar_width;
+  const float top_bar_h = dcvr::ui::metrics::top_bar_height;
+  const float content_margin = dcvr::ui::metrics::content_margin;
   // vertical margin is tighter than the sides: the sidebar nav list
   // overflows by ~12px with 50px all around, 30px gives it room
   // without touching the XR viewport/swapchain sizes
@@ -1251,18 +1232,18 @@ void scenes::stream::draw_gui(XrTime predicted_display_time, XrDuration predicte
   imgui_ctx->new_frame(predicted_display_time);
 
   // theme the shared cards like the lobby, widget hooks are global so re-point at this scene
-  style.FontScaleMain = wivrn::ui::current().font_scale * wivrn::ui::metrics::font_base;
-  style.WindowRounding = wivrn::ui::current().card_rounding;
-  style.ChildRounding = wivrn::ui::current().card_rounding;
-  style.PopupRounding = wivrn::ui::current().card_rounding;
-  style.FrameRounding = wivrn::ui::current().rounding;
-  style.GrabRounding = wivrn::ui::current().rounding;
-  style.TabRounding = wivrn::ui::current().rounding;
-  style.Colors[ImGuiCol_Text] = wivrn::ui::current().text;
-  style.Colors[ImGuiCol_TextDisabled] = wivrn::ui::current().text_muted;
-  wivrn::ui::set_popup_center(imgui_ctx->layers()[2].vp_center(), float(imgui_ctx->layers()[2].vp_size.y));
-  wivrn::ui::set_hover_haptic([this] { imgui_ctx->vibrate_on_hover(); });
-  wivrn::ui::set_tooltip_hook([this](const char* text) { imgui_ctx->tooltip(text); });
+  style.FontScaleMain = dcvr::ui::current().font_scale * dcvr::ui::metrics::font_base;
+  style.WindowRounding = dcvr::ui::current().card_rounding;
+  style.ChildRounding = dcvr::ui::current().card_rounding;
+  style.PopupRounding = dcvr::ui::current().card_rounding;
+  style.FrameRounding = dcvr::ui::current().rounding;
+  style.GrabRounding = dcvr::ui::current().rounding;
+  style.TabRounding = dcvr::ui::current().rounding;
+  style.Colors[ImGuiCol_Text] = dcvr::ui::current().text;
+  style.Colors[ImGuiCol_TextDisabled] = dcvr::ui::current().text_muted;
+  dcvr::ui::set_popup_center(imgui_ctx->layers()[2].vp_center(), float(imgui_ctx->layers()[2].vp_size.y));
+  dcvr::ui::set_hover_haptic([this] { imgui_ctx->vibrate_on_hover(); });
+  dcvr::ui::set_tooltip_hook([this](const char* text) { imgui_ctx->tooltip(text); });
 
   // model planes parked around the waiting overlay (hidden otherwise).
   // Same swatter gathering as the lobby: hands when tracked, grips when
@@ -1274,7 +1255,7 @@ void scenes::stream::draw_gui(XrTime predicted_display_time, XrDuration predicte
       const auto& p = live_views[0].pose.position;
       camera = glm::vec3(p.x, p.y, p.z);
     }
-    auto swatters = wivrn::kiosk_planes::gather_swatters(predicted_display_time, world_space, left_hand, right_hand);
+    auto swatters = dcvr::kiosk_planes::gather_swatters(predicted_display_time, world_space, left_hand, right_hand);
     kiosk_planes_->update(predicted_display_time, imgui_ctx->layers()[0].position, imgui_ctx->layers()[0].orientation, stream_kiosk_shown, camera, swatters);
   }
 
@@ -1321,8 +1302,8 @@ void scenes::stream::draw_gui(XrTime predicted_display_time, XrDuration predicte
 
   // themed background, matching the lobby; fully opaque behind the kiosk
   // waiting overlay so spawning planes stay hidden behind it
-  const wivrn::ui::theme& th = wivrn::ui::current();
-  const float bg_alpha = (gui_status == stream_tab::hidden && stream_kiosk_shown) ? 1.f : wivrn::ui::background_alpha();
+  const dcvr::ui::theme& th = dcvr::ui::current();
+  const float bg_alpha = (gui_status == stream_tab::hidden && stream_kiosk_shown) ? 1.f : dcvr::ui::background_alpha();
   ImGui::PushStyleColor(ImGuiCol_WindowBg, ImVec4{th.background.x, th.background.y, th.background.z, bg_alpha});
 
   ImGui::PushStyleVar(ImGuiStyleVar_ChildBorderSize, 0);
@@ -1366,7 +1347,7 @@ void scenes::stream::draw_gui(XrTime predicted_display_time, XrDuration predicte
       ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, {20, 20});
       ImGui::BeginChild("Main", ImVec2(ImGui::GetWindowSize().x - ImGui::GetCursorPosX() - content_margin, 0));
       ImGui::SetCursorPosY(20);
-      wivrn::ui::page_header("Statistics", "Live streaming performance.");
+      dcvr::ui::page_header("Statistics", "Live streaming performance.");
       ImGui::BeginChild("plots", {0, 0});
       gui_performance_metrics();
       ImGui::EndChild();
@@ -1411,50 +1392,50 @@ void scenes::stream::draw_gui(XrTime predicted_display_time, XrDuration predicte
 
   if (display_tabs) {
     // top bar: logo left, battery/connection status/window controls right
-    const float side = ImGui::GetFrameHeight() * wivrn::ui::metrics::control_height;
-    std::vector<wivrn::ui::top_bar_item> top_items;
-    if (auto bat = wivrn::gui::battery_status_indicator(instance.now()))
-      top_items.push_back({wivrn::ui::chip_width(bat->label, false, side),
-                           [bat = *bat, side] { wivrn::ui::chip(bat.label, bat.style, false, side); }});
+    const float side = ImGui::GetFrameHeight() * dcvr::ui::metrics::control_height;
+    std::vector<dcvr::ui::top_bar_item> top_items;
+    if (auto bat = dcvr::gui::battery_status_indicator(instance.now()))
+      top_items.push_back({dcvr::ui::chip_width(bat->label, false, side),
+                           [bat = *bat, side] { dcvr::ui::chip(bat.label, bat.style, false, side); }});
     const std::string conn = "Connected";
-    top_items.push_back({wivrn::ui::chip_width(conn, true, side),
-                         [conn, side] { wivrn::ui::chip(conn, wivrn::ui::chip_style::success, true, side); }});
+    top_items.push_back({dcvr::ui::chip_width(conn, true, side),
+                         [conn, side] { dcvr::ui::chip(conn, dcvr::ui::chip_style::success, true, side); }});
     const std::string close_label = "Close";
-    top_items.push_back({wivrn::ui::button_width(ICON_FA_XMARK, close_label),
+    top_items.push_back({dcvr::ui::button_width(ICON_FA_XMARK, close_label),
                          [this, close_label, side] {
-                           if (wivrn::ui::button(ICON_FA_XMARK, close_label, wivrn::ui::button_style::secondary, {0, side}))
+                           if (dcvr::ui::button(ICON_FA_XMARK, close_label, dcvr::ui::button_style::secondary, {0, side}))
                              next_gui_status = stream_tab::hidden;
                          }});
     // disconnect asks for confirmation, OpenPopup/confirm_modal share the window id stack
     bool request_disconnect = false;
     const std::string disconnect_label = "Disconnect";
-    top_items.push_back({wivrn::ui::button_width(ICON_FA_DOOR_OPEN, disconnect_label),
+    top_items.push_back({dcvr::ui::button_width(ICON_FA_DOOR_OPEN, disconnect_label),
                          [&request_disconnect, disconnect_label, side] {
-                           if (wivrn::ui::button(ICON_FA_DOOR_OPEN, disconnect_label, wivrn::ui::button_style::danger, {0, side}))
+                           if (dcvr::ui::button(ICON_FA_DOOR_OPEN, disconnect_label, dcvr::ui::button_style::danger, {0, side}))
                              request_disconnect = true;
                          }});
-    wivrn::ui::top_bar(top_bar_h, wivrn_logo, top_items);
+    dcvr::ui::top_bar(top_bar_h, dcvr_logo, top_items);
 
     if (request_disconnect) {
       network_session->send_control(from_headset::get_running_applications{});
       ImGui::OpenPopup("confirm disconnect");
     }
 
-    if (wivrn::ui::begin_modal("confirm disconnect", "Disconnect")) {
+    if (dcvr::ui::begin_modal("confirm disconnect", "Disconnect")) {
       const std::string kill_apps = ui::icon_label(ICON_FA_XMARK, "Stop all applications");
       const std::string disconnect_only = ui::icon_label(ICON_FA_DOOR_OPEN, "Disconnect");
       const std::string cancel = "Cancel";
 
       const float gap = ImGui::GetStyle().ItemSpacing.x;
 
-      const float kill_apps_w = ImGui::CalcTextSize(kill_apps.c_str()).x + wivrn::ui::metrics::button_padding.x * 2;
-      const float disconnect_only_w = ImGui::CalcTextSize(disconnect_only.c_str()).x + wivrn::ui::metrics::button_padding.x * 2;
-      const float cancel_w = ImGui::CalcTextSize(cancel.c_str()).x + wivrn::ui::metrics::button_padding.x * 2;
+      const float kill_apps_w = ImGui::CalcTextSize(kill_apps.c_str()).x + dcvr::ui::metrics::button_padding.x * 2;
+      const float disconnect_only_w = ImGui::CalcTextSize(disconnect_only.c_str()).x + dcvr::ui::metrics::button_padding.x * 2;
+      const float cancel_w = ImGui::CalcTextSize(cancel.c_str()).x + dcvr::ui::metrics::button_padding.x * 2;
       const float buttons_width = disconnect_only_w + cancel_w + kill_apps_w + 2 * gap;
 
       ImGui::Dummy({std::max<float>(500, buttons_width), 0});
 
-      const auto& t = wivrn::ui::current();
+      const auto& t = dcvr::ui::current();
       ImGui::PushStyleColor(ImGuiCol_Text, t.text_muted);
       ImGui::TextWrapped("%s", "Disconnect from the server and return to the lobby?");
       ImGui::TextWrapped("%s", "The following applications/overlays are open:");
@@ -1467,7 +1448,7 @@ void scenes::stream::draw_gui(XrTime predicted_display_time, XrDuration predicte
 
       ImGui::SetCursorPosX(ImGui::GetCursorPosX() + ImGui::GetContentRegionAvail().x - buttons_width);
 
-      if (button(kill_apps, wivrn::ui::button_style::danger, {kill_apps_w, 0})) {
+      if (button(kill_apps, dcvr::ui::button_style::danger, {kill_apps_w, 0})) {
         for (const auto& app : running_applications.lock()->applications)
           network_session->send_control(from_headset::stop_application{.id = app.id});
         exit();
@@ -1475,36 +1456,36 @@ void scenes::stream::draw_gui(XrTime predicted_display_time, XrDuration predicte
       }
       ImGui::SameLine();
 
-      if (button(disconnect_only, wivrn::ui::button_style::primary, {disconnect_only_w, 0})) {
+      if (button(disconnect_only, dcvr::ui::button_style::primary, {disconnect_only_w, 0})) {
         exit();
         ImGui::CloseCurrentPopup();
       }
       ImGui::SameLine();
 
-      if (button(cancel, wivrn::ui::button_style::secondary, {cancel_w, 0})) {
+      if (button(cancel, dcvr::ui::button_style::secondary, {cancel_w, 0})) {
         ImGui::CloseCurrentPopup();
       }
 
-      wivrn::ui::end_modal();
+      dcvr::ui::end_modal();
     }
 
     // navigation sidebar, the settings items swap the page but keep the coarse settings tab
-    wivrn::ui::begin_sidebar(top_bar_h, tab_width, 2);
+    dcvr::ui::begin_sidebar(top_bar_h, tab_width, 2);
     {
-      wivrn::ui::nav_section("STREAM");
-      if (wivrn::ui::nav_item(ICON_FA_LIST, "Applications", gui_status == stream_tab::applications))
+      dcvr::ui::nav_section("STREAM");
+      if (dcvr::ui::nav_item(ICON_FA_LIST, "Applications", gui_status == stream_tab::applications))
         next_gui_status = stream_tab::applications;
-      if (wivrn::ui::nav_item(ICON_FA_ROCKET, "Start", false)) {
+      if (dcvr::ui::nav_item(ICON_FA_ROCKET, "Start", false)) {
         apps.reset();
         network_session->send_control(from_headset::get_application_list{});
         next_gui_status = stream_tab::application_launcher;
       }
-      if (wivrn::ui::nav_item(ICON_FA_COMPUTER, "Statistics", gui_status == stream_tab::stats))
+      if (dcvr::ui::nav_item(ICON_FA_COMPUTER, "Statistics", gui_status == stream_tab::stats))
         next_gui_status = stream_tab::stats;
 
-      wivrn::ui::nav_section("SETTINGS");
+      dcvr::ui::nav_section("SETTINGS");
       auto settings_item = [&](const char* icon, const std::string& label, settings_page page) {
-        if (wivrn::ui::nav_item(icon, label, gui_status == stream_tab::settings and current_settings_page == page)) {
+        if (dcvr::ui::nav_item(icon, label, gui_status == stream_tab::settings and current_settings_page == page)) {
           current_settings_page = page;
           next_gui_status = stream_tab::settings;
         }
@@ -1521,15 +1502,15 @@ void scenes::stream::draw_gui(XrTime predicted_display_time, XrDuration predicte
       settings_item(ICON_FA_PALETTE, "Theme", settings_page::theme);
 
       // pinned to the bottom
-      wivrn::ui::sidebar_footer();
-      if (wivrn::ui::nav_item(ICON_FA_CHART_LINE, "Statistics overlay", false))
+      dcvr::ui::sidebar_footer();
+      if (dcvr::ui::nav_item(ICON_FA_CHART_LINE, "Statistics overlay", false))
         next_gui_status = stream_tab::overlay_only;
-      if (wivrn::ui::nav_item(ICON_FA_MINIMIZE, "Compact view", false))
+      if (dcvr::ui::nav_item(ICON_FA_MINIMIZE, "Compact view", false))
         next_gui_status = stream_tab::compact;
     }
-    wivrn::ui::end_sidebar();
+    dcvr::ui::end_sidebar();
 
-    wivrn::ui::shell_dividers(top_bar_h, tab_width);
+    dcvr::ui::shell_dividers(top_bar_h, tab_width);
   }
   ImGui::End();
   ImGui::PopStyleVar(2);   // ImGuiStyleVar_ChildBorderSize, ImGuiStyleVar_WindowPadding

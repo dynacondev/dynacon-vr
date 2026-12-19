@@ -1,22 +1,3 @@
-/*
- * WiVRn VR streaming
- * Copyright (C) 2026  Guillaume Meunier <guillaume.meunier@centraliens.net>
- * Copyright (C) 2026  Patrick Nicolas <patricknicolas@laposte.net>
- *
- * This program is free software: you can redistribute it and/or modify
- * it under the terms of the GNU General Public License as published by
- * the Free Software Foundation, either version 3 of the License, or
- * (at your option) any later version.
- *
- * This program is distributed in the hope that it will be useful,
- * but WITHOUT ANY WARRANTY; without even the implied warranty of
- * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
- * GNU General Public License for more details.
- *
- * You should have received a copy of the GNU General Public License
- * along with this program.  If not, see <https://www.gnu.org/licenses/>.
- */
-
 #pragma once
 
 #include <openxr/openxr.h>
@@ -39,11 +20,11 @@ class hmd_traits {
   // 3/3S); other headsets use the generic defaults.
   // It is possible to override values:
   // on Android:
-  //   adb setprop debug.wivrn.{property-name} {property-value}
-  //   i.e. adb setprop debug.wivrn.controller_profile generic-trigger-squeeze
+  //   adb setprop debug.dcvr.{property-name} {property-value}
+  //   i.e. adb setprop debug.dcvr.controller_profile generic-trigger-squeeze
   // on Linux:
-  //   export WIVRN_{PROPERTY-NAME}={property-value}
-  //   i.e. export WIVRN_PANEL_WIDTH_OVERRIDE=2064
+  //   export DCVR_{PROPERTY-NAME}={property-value}
+  //   i.e. export DCVR_PANEL_WIDTH_OVERRIDE=2064
   std::string controller_profile = "generic-trigger-squeeze";
   std::string controller_ray_model = "assets://ray.glb";
   hmd_permissions permissions{};

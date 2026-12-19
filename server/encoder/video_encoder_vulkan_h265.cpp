@@ -1,21 +1,3 @@
-/*
- * WiVRn VR streaming
- * Copyright (C) 2024  Guillaume Meunier <guillaume.meunier@centraliens.net>
- * Copyright (C) 2024  Patrick Nicolas <patricknicolas@laposte.net>
- *
- * This program is free software: you can redistribute it and/or modify
- * it under the terms of the GNU General Public License as published by
- * the Free Software Foundation, either version 3 of the License, or
- * (at your option) any later version.
- *
- * This program is distributed in the hope that it will be useful,
- * but WITHOUT ANY WARRANTY; without even the implied warranty of
- * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
- * GNU General Public License for more details.
- *
- * You should have received a copy of the GNU General Public License
- * along with this program.  If not, see <https://www.gnu.org/licenses/>.
- */
 #include "video_encoder_vulkan_h265.h"
 
 #include <vulkan/vulkan_core.h>
@@ -24,7 +6,7 @@
 #include <vulkan/vulkan_enums.hpp>
 
 #include "encoder/encoder_settings.h"
-#include "utils/wivrn_vk_bundle.h"
+#include "utils/vk_bundle.h"
 
 static StdVideoH265LevelIdc choose_level(uint32_t w, uint32_t h, float fps) {
   const uint64_t pixrate = uint64_t(w) * uint64_t(h) * uint64_t(fps + 0.5f);
@@ -58,8 +40,8 @@ static uint32_t find_msb(uint32_t v) {
   throw std::runtime_error(std::string("invalid value in encode capabilities reported by gpu driver"));
 }
 
-wivrn::video_encoder_vulkan_h265::video_encoder_vulkan_h265(
-    wivrn::vk_bundle& vk,
+dcvr::video_encoder_vulkan_h265::video_encoder_vulkan_h265(
+    dcvr::vk_bundle& vk,
     const vk::VideoCapabilitiesKHR& video_caps,
     const vk::VideoEncodeCapabilitiesKHR& encode_caps,
     uint8_t stream_idx,
@@ -205,7 +187,7 @@ wivrn::video_encoder_vulkan_h265::video_encoder_vulkan_h265(
   }
 }
 
-std::vector<void*> wivrn::video_encoder_vulkan_h265::setup_slot_info(size_t dpb_size) {
+std::vector<void*> dcvr::video_encoder_vulkan_h265::setup_slot_info(size_t dpb_size) {
   dpb_std_info.resize(dpb_size, {});
   dpb_std_slots.reserve(dpb_size);
   std::vector<void*> res;
@@ -259,8 +241,8 @@ static auto get_video_caps(vk::raii::PhysicalDevice& phys_dev, int bit_depth) {
   return std::make_tuple(video_caps, encode_caps, encode_h265_caps, video_profile_info);
 }
 
-std::unique_ptr<wivrn::video_encoder_vulkan_h265> wivrn::video_encoder_vulkan_h265::create(
-    wivrn::vk_bundle& vk,
+std::unique_ptr<dcvr::video_encoder_vulkan_h265> dcvr::video_encoder_vulkan_h265::create(
+    dcvr::vk_bundle& vk,
     const encoder_settings& settings,
     uint8_t stream_idx) {
   auto [video_caps, encode_caps, encode_h265_caps, video_profile_info] = get_video_caps(vk.physical_device, settings.bit_depth);
@@ -340,7 +322,7 @@ std::unique_ptr<wivrn::video_encoder_vulkan_h265> wivrn::video_encoder_vulkan_h2
   return self;
 }
 
-std::vector<uint8_t> wivrn::video_encoder_vulkan_h265::get_vps_sps_pps() {
+std::vector<uint8_t> dcvr::video_encoder_vulkan_h265::get_vps_sps_pps() {
   vk::VideoEncodeH265SessionParametersGetInfoKHR next{
       .writeStdVPS = true,
       .writeStdSPS = true,
@@ -352,12 +334,12 @@ std::vector<uint8_t> wivrn::video_encoder_vulkan_h265::get_vps_sps_pps() {
   return get_encoded_parameters(&next);
 }
 
-void wivrn::video_encoder_vulkan_h265::send_idr_data() {
+void dcvr::video_encoder_vulkan_h265::send_idr_data() {
   auto data = get_vps_sps_pps();
   SendData(data, false, true);
 }
 
-void* wivrn::video_encoder_vulkan_h265::encode_info_next(uint32_t frame_num, size_t slot, std::optional<int32_t> ref_slot) {
+void* dcvr::video_encoder_vulkan_h265::encode_info_next(uint32_t frame_num, size_t slot, std::optional<int32_t> ref_slot) {
   slice_header = {
       .flags = {
           .first_slice_segment_in_pic_flag = 1,
@@ -463,7 +445,7 @@ void* wivrn::video_encoder_vulkan_h265::encode_info_next(uint32_t frame_num, siz
   return &picture_info;
 }
 
-vk::ExtensionProperties wivrn::video_encoder_vulkan_h265::std_header_version() {
+vk::ExtensionProperties dcvr::video_encoder_vulkan_h265::std_header_version() {
   vk::ExtensionProperties std_header_version{
       .specVersion = VK_MAKE_VIDEO_STD_VERSION(1, 0, 0),
   };

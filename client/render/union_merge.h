@@ -1,21 +1,3 @@
-/*
- * WiVRn VR streaming
- * Copyright (C) 2026  Guillaume Meunier <guillaume.meunier@centraliens.net>
- *
- * This program is free software: you can redistribute it and/or modify
- * it under the terms of the GNU General Public License as published by
- * the Free Software Foundation, either version 3 of the License, or
- * (at your option) any later version.
- *
- * This program is distributed in the hope that it will be useful,
- * but WITHOUT ANY WARRANTY; without even the implied warranty of
- * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
- * GNU General Public License for more details.
- *
- * You should have received a copy of the GNU General Public License
- * along with this program.  If not, see <https://www.gnu.org/licenses/>.
- */
-
 #pragma once
 
 // Mask merge: one submitted alpha layer for the flat passthrough
@@ -131,8 +113,8 @@ class union_merge_renderer {
     vk::ImageView view = nullptr;
     vk::Sampler sampler = nullptr;
     bool valid = false;
-    wivrn::decoder::ycbcr_definition ycbcr{};
-    std::array<wivrn::to_headset::foveation_parameter, 2> foveation{};
+    dcvr::decoder::ycbcr_definition ycbcr{};
+    std::array<dcvr::to_headset::foveation_parameter, 2> foveation{};
     uint16_t render_w = 0, render_h = 0;
     uint16_t packed_w = 0, packed_h = 0;
   };
@@ -417,15 +399,15 @@ class union_merge_renderer {
   // outlives sets (reverse destruction). Non-owning alias: refreshed
   // on every rebuild before any bind.
   vk::Sampler verdict_immutable_src{nullptr};
-  wivrn::decoder::ycbcr_definition verdict_ycbcr_built{};
+  dcvr::decoder::ycbcr_definition verdict_ycbcr_built{};
   // (Re)build the full verdict state for a conversion definition:
   // descriptor set layout (binding 1 immutable iff converted) +
   // ping-pong sets + pipeline layout + pipeline (a pipeline bakes
   // its set layout, so the two are never rebuilt apart).
   // Caller guarantees no in-flight readers: fresh object, or a
   // waitIdle'd rebuild.
-  void create_verdict_state(const wivrn::decoder::ycbcr_definition& def, vk::Sampler generation_sampler);
-  void ensure_verdict_layout(const wivrn::decoder::ycbcr_definition& def, vk::Sampler generation_sampler);
+  void create_verdict_state(const dcvr::decoder::ycbcr_definition& def, vk::Sampler generation_sampler);
+  void ensure_verdict_layout(const dcvr::decoder::ycbcr_definition& def, vk::Sampler generation_sampler);
   vk::raii::DescriptorSetLayout verdict_descriptor_layout{nullptr};
   vk::raii::DescriptorPool verdict_descriptor_pool{nullptr};
   std::vector<vk::raii::DescriptorSet> verdict_descriptor_sets;

@@ -1,21 +1,3 @@
-/*
- * WiVRn VR streaming
- * Copyright (C) 2026  Patrick Nicolas <patricknicolas@laposte.net>
- *
- * This program is free software: you can redistribute it and/or modify
- * it under the terms of the GNU General Public License as published by
- * the Free Software Foundation, either version 3 of the License, or
- * (at your option) any later version.
- *
- * This program is distributed in the hope that it will be useful,
- * but WITHOUT ANY WARRANTY; without even the implied warranty of
- * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
- * GNU General Public License for more details.
- *
- * You should have received a copy of the GNU General Public License
- * along with this program.  If not, see <https://www.gnu.org/licenses/>.
- */
-
 #pragma once
 
 #include <vulkan/vulkan_raii.hpp>
@@ -31,9 +13,9 @@ struct render_compute_layer_ubo_data;
 struct xrt_pose;
 struct xrt_matrix_4x4;
 
-namespace wivrn {
+namespace dcvr {
 struct vk_bundle;
-class wivrn_hmd;
+class dcvr_hmd;
 class layer_squasher {
   const bool partially_bound_desc;
   const uint32_t image_array_size;
@@ -65,7 +47,7 @@ class layer_squasher {
       vk::raii::Device&,
       vk::raii::CommandBuffer&,
       int slot,
-      wivrn_hmd&,
+      dcvr_hmd&,
       uint64_t frame_interval_ns,
       const comp_frame&,
       const comp_layer_accum&,
@@ -113,4 +95,4 @@ class layer_squasher {
                              std::span<vk::DescriptorImageInfo> src_image_info,
                              render_compute_layer_ubo_data& ubo);
 };
-}  // namespace wivrn
+}  // namespace dcvr

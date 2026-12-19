@@ -2,7 +2,7 @@ import QtQuick
 import QtQuick.Layouts
 import QtQuick.Dialogs as Dialogs
 import QtQuick.Controls as Controls
-import io.github.wivrn.wivrn
+import io.github.dcvr.dcvr
 
 ColumnLayout {
     id: select_game
@@ -53,7 +53,7 @@ ColumnLayout {
         Controls.TextField {
             id: app_text
             placeholderText: app_combobox.currentText
-            visible: !!app_combobox.model.get(app_combobox.currentIndex)?.is_custom && WivrnServer.serverStatus == WivrnServer.Started
+            visible: !!app_combobox.model.get(app_combobox.currentIndex)?.is_custom && DCVRServer.serverStatus == DCVRServer.Started
             Layout.fillWidth: true
             onTextEdited: select_game.save()
         }

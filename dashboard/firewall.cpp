@@ -1,21 +1,3 @@
-/*
- * WiVRn VR streaming
- * Copyright (C) 2025  Patrick Nicolas <patricknicolas@laposte.net>
- *
- * This program is free software: you can redistribute it and/or modify
- * it under the terms of the GNU General Public License as published by
- * the Free Software Foundation, either version 3 of the License, or
- * (at your option) any later version.
- *
- * This program is distributed in the hope that it will be useful,
- * but WITHOUT ANY WARRANTY; without even the implied warranty of
- * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
- * GNU General Public License for more details.
- *
- * You should have received a copy of the GNU General Public License
- * along with this program.  If not, see <https://www.gnu.org/licenses/>.
- */
-
 #include "firewall.h"
 
 #include <QDBusInterface>
@@ -28,7 +10,7 @@
 #include <string>
 
 #include "dashboard_utils.h"
-#include "wivrn_config.h"
+#include "dcvr_config.h"
 
 class firewall::Impl : public QObject {
   Q_OBJECT
@@ -57,7 +39,7 @@ class ufw : public firewall::Impl {
     pkexec->setArguments(QStringList{
         "sh",
         "-c",
-        "printf '[DynaconVR]\\ntitle=DynaconVR Server\ndescription=DynaconVR OpenXR streaming server\nports=" + std::to_string(wivrn::default_port) + "\n' > /" + conf.string() + " && ufw allow wivrn"});
+        "printf '[DynaconVR]\\ntitle=DynaconVR Server\ndescription=DynaconVR OpenXR streaming server\nports=" + std::to_string(dcvr::default_port) + "\n' > /" + conf.string() + " && ufw allow dcvr"});
     pkexec->setProcessChannelMode(QProcess::MergedChannels);
     pkexec->start();
 
@@ -70,7 +52,7 @@ class ufw : public firewall::Impl {
   }
 };
 
-const std::filesystem::path ufw::conf = "etc/ufw/applications.d/wivrn";
+const std::filesystem::path ufw::conf = "etc/ufw/applications.d/dcvr";
 
 class firewalld : public firewall::Impl {
   QDBusInterface fw = QDBusInterface("org.fedoraproject.FirewallD1", "/org/fedoraproject/FirewallD1", "org.fedoraproject.FirewallD1", QDBusConnection::systemBus());
@@ -90,7 +72,7 @@ class firewalld : public firewall::Impl {
       qWarning() << "Failed to list enabled firewalld services" << res.error();
       return false;
     }
-    return not res.value().contains("wivrn");
+    return not res.value().contains("dcvr");
   }
 
   void do_setup() override {
@@ -104,8 +86,8 @@ class firewalld : public firewall::Impl {
       qWarning() << "Failed to list firewalld services: " << res.error();
       return;
     }
-    if (not res.value().contains("wivrn")) {
-      qInfo() << "Creating firewalld wivrn service";
+    if (not res.value().contains("dcvr")) {
+      qInfo() << "Creating firewalld dcvr service";
       QMap<QString, QVariant> map;
 
       map["short"] = QString("DynaconVR");
@@ -115,15 +97,15 @@ class firewalld : public firewall::Impl {
         for (auto proto : {"tcp", "udp"}) {
           QDBusArgument port;
           port.beginStructure();
-          port << QString::number(wivrn::default_port) << QString(proto);
+          port << QString::number(dcvr::default_port) << QString(proto);
           port.endStructure();
           ports.push_back(QVariant::fromValue(port));
         }
         map["ports"] = ports;
       }
-      if (QDBusReply<void> res = conf.call("addService2", "wivrn", map);
+      if (QDBusReply<void> res = conf.call("addService2", "dcvr", map);
           not res.isValid()) {
-        qWarning() << "Failed to create firewalld wivrn service: " << res.error();
+        qWarning() << "Failed to create firewalld dcvr service: " << res.error();
         return;
       }
     }
@@ -141,8 +123,8 @@ class firewalld : public firewall::Impl {
 
     QDBusInterface zone_conf = QDBusInterface("org.fedoraproject.FirewallD1", zone_path.value().path(), "org.fedoraproject.FirewallD1.config.zone", QDBusConnection::systemBus());
 
-    if (QDBusReply<void> res = zone_conf.call("addService", "wivrn"); not res.isValid()) {
-      qWarning() << "Failed to enable firewalld wivrn service: " << res.error();
+    if (QDBusReply<void> res = zone_conf.call("addService", "dcvr"); not res.isValid()) {
+      qWarning() << "Failed to enable firewalld dcvr service: " << res.error();
       return;
     }
 

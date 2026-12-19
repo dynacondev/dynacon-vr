@@ -1,21 +1,3 @@
-/*
- * WiVRn VR streaming
- * Copyright (C) 2024  Guillaume Meunier <guillaume.meunier@centraliens.net>
- *
- * This program is free software: you can redistribute it and/or modify
- * it under the terms of the GNU General Public License as published by
- * the Free Software Foundation, either version 3 of the License, or
- * (at your option) any later version.
- *
- * This program is distributed in the hope that it will be useful,
- * but WITHOUT ANY WARRANTY; without even the implied warranty of
- * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
- * GNU General Public License for more details.
- *
- * You should have received a copy of the GNU General Public License
- * along with this program.  If not, see <https://www.gnu.org/licenses/>.
- */
-
 #include "adb.h"
 
 #include <QCoroProcess>
@@ -134,7 +116,7 @@ QCoro::Task<> adb::on_poll_devices_timeout() {
 // END
 
 // BEGIN Add device
-QCoro::QmlTask adb::checkIfWivrnIsInstalled(QString serial) {
+QCoro::QmlTask adb::checkIfDCVRIsInstalled(QString serial) {
   return add_device(std::move(serial));
 }
 
@@ -157,7 +139,7 @@ QCoro::Task<> adb::add_device(QString serial) {
 
   for (auto& line : QString{out_list_packages}.split('\n')) {
     if (line == "package:tech.dynacon.vr" or line.startsWith("package:tech.dynacon.vr.")) {
-      new_dev.is_wivrn_installed = true;
+      new_dev.is_dcvr_installed = true;
       new_dev.app = line.mid(8);
       break;
     }
@@ -205,7 +187,7 @@ QCoro::Task<> adb::add_device(QString serial) {
 QHash<int, QByteArray> adb::roleNames() const {
   return QHash<int, QByteArray>{
       {RoleSerial, "serial"},
-      {RoleIsWivrnInstalled, "isWivrnInstalled"},
+      {RoleIsDCVRInstalled, "isDCVRInstalled"},
       {RoleManufacturer, "manufacturer"},
       {RoleModel, "model"},
       {RoleProduct, "product"},
@@ -250,8 +232,8 @@ QVariant adb::data(const QModelIndex& index, int role) const {
         return it->second;
     }
 
-    case RoleIsWivrnInstalled:
-      return m_android_devices.at(index.row()).is_wivrn_installed;
+    case RoleIsDCVRInstalled:
+      return m_android_devices.at(index.row()).is_dcvr_installed;
 
     default:
       return {};
@@ -286,7 +268,7 @@ QCoro::Task<> adb::doStartUsbConnection(QString serial, QString pin) {
     co_return;
   }
 
-  QString uri = pin == "" ? "wivrn+tcp://127.0.0.1:9757" : "wivrn+tcp://:" + pin + "@127.0.0.1:9757";
+  QString uri = pin == "" ? "dcvr+tcp://127.0.0.1:9757" : "dcvr+tcp://:" + pin + "@127.0.0.1:9757";
 
   auto adb_start_activity = make_process(m_path, "-s", serial, "shell", "am", "start", "-a", "android.intent.action.VIEW", "-d", uri, it->app);
   adb_start_activity->setProcessChannelMode(QProcess::ForwardedChannels);

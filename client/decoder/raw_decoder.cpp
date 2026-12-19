@@ -1,40 +1,22 @@
-/*
- * WiVRn VR streaming
- * Copyright (C) 2025  Patrick Nicolas <patricknicolas@laposte.net>
- *
- * This program is free software: you can redistribute it and/or modify
- * it under the terms of the GNU General Public License as published by
- * the Free Software Foundation, either version 3 of the License, or
- * (at your option) any later version.
- *
- * This program is distributed in the hope that it will be useful,
- * but WITHOUT ANY WARRANTY; without even the implied warranty of
- * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
- * GNU General Public License for more details.
- *
- * You should have received a copy of the GNU General Public License
- * along with this program.  If not, see <https://www.gnu.org/licenses/>.
- */
-
 #include "raw_decoder.h"
 
 #include "application.h"
 #include "scenes/stream.h"
 
 namespace {
-struct raw_blit_handle : public wivrn::decoder::blit_handle {
+struct raw_blit_handle : public dcvr::decoder::blit_handle {
   std::atomic_bool& free;
 
   raw_blit_handle(
-      const wivrn::from_headset::feedback& feedback,
-      const wivrn::to_headset::video_stream_data_shard::view_info_t& view_info,
+      const dcvr::from_headset::feedback& feedback,
+      const dcvr::to_headset::video_stream_data_shard::view_info_t& view_info,
       vk::ImageView image_view,
       vk::Image image,
       vk::Extent2D extent,
       vk::ImageLayout& current_layout,
       vk::Semaphore semaphore,
       uint64_t& semaphore_val,
-      std::atomic_bool& free) : wivrn::decoder::blit_handle{feedback, view_info, image_view, image, extent, current_layout, semaphore, &semaphore_val},
+      std::atomic_bool& free) : dcvr::decoder::blit_handle{feedback, view_info, image_view, image, extent, current_layout, semaphore, &semaphore_val},
                                 free(free) {}
   ~raw_blit_handle() {
     free = true;
@@ -64,12 +46,12 @@ vk::raii::Sampler make_sampler(
 }
 }  // namespace
 
-namespace wivrn {
+namespace dcvr {
 raw_decoder::raw_decoder(
     vk::raii::Device& device,
     vk::raii::PhysicalDevice& physical_device,
     uint32_t vk_queue_family_index,
-    const wivrn::to_headset::video_stream_description& description,
+    const dcvr::to_headset::video_stream_description& description,
     uint8_t stream_index,
     std::weak_ptr<scenes::stream> scene,
     shard_accumulator* accumulator) : device(device),
@@ -342,7 +324,7 @@ raw_decoder::image* raw_decoder::get_free() {
   return nullptr;
 }
 
-std::vector<wivrn::video_codec> raw_decoder::supported_codecs() {
+std::vector<dcvr::video_codec> raw_decoder::supported_codecs() {
   return {video_codec::raw};
 }
-}  // namespace wivrn
+}  // namespace dcvr

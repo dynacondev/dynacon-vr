@@ -1,21 +1,3 @@
-/*
- * WiVRn VR streaming
- * Copyright (C) 2023-2024 Guillaume Meunier <guillaume.meunier@centraliens.net>
- *
- * This program is free software: you can redistribute it and/or modify
- * it under the terms of the GNU General Public License as published by
- * the Free Software Foundation, either version 3 of the License, or
- * (at your option) any later version.
- *
- * This program is distributed in the hope that it will be useful,
- * but WITHOUT ANY WARRANTY; without even the implied warranty of
- * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
- * GNU General Public License for more details.
- *
- * You should have received a copy of the GNU General Public License
- * along with this program.  If not, see <https://www.gnu.org/licenses/>.
- */
-
 #include "render/scene_renderer.h"
 
 #include <spdlog/spdlog.h>
@@ -127,16 +109,16 @@ vk::SampleCountFlagBits scene_renderer::preferred_msaa_samples(vk::Format color_
     };
   };
 
-  // Debug override: WIVRN_MSAA=0 forces single-sample, =4 forces 4x (if supported).
+  // Debug override: DCVR_MSAA=0 forces single-sample, =4 forces 4x (if supported).
   static const int env_msaa = [] {
-    const char* env = std::getenv("WIVRN_MSAA");
+    const char* env = std::getenv("DCVR_MSAA");
     if (not env)
       return -1;
     char* end = nullptr;
     long val = std::strtol(env, &end, 10);
     if (end != env and (val == 0 or val == 4))
       return (int)val;
-    spdlog::warn("Ignoring invalid WIVRN_MSAA=\"{}\", expected 0 or 4", env);
+    spdlog::warn("Ignoring invalid DCVR_MSAA=\"{}\", expected 0 or 4", env);
     return -1;
   }();
 

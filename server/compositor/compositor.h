@@ -1,21 +1,3 @@
-/*
- * WiVRn VR streaming
- * Copyright (C) 2026  Patrick Nicolas <patricknicolas@laposte.net>
- *
- * This program is free software: you can redistribute it and/or modify
- * it under the terms of the GNU General Public License as published by
- * the Free Software Foundation, either version 3 of the License, or
- * (at your option) any later version.
- *
- * This program is distributed in the hope that it will be useful,
- * but WITHOUT ANY WARRANTY; without even the implied warranty of
- * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
- * GNU General Public License for more details.
- *
- * You should have received a copy of the GNU General Public License
- * along with this program.  If not, see <https://www.gnu.org/licenses/>.
- */
-
 // Copyright 2019-2024, Collabora, Ltd.
 // Copyright 2025-2026, NVIDIA CORPORATION.
 
@@ -33,12 +15,12 @@
 #include "pacer.h"
 #include "util/comp_base.h"
 #include "util/u_logging.h"
-#include "utils/wivrn_vk_bundle.h"
+#include "utils/vk_bundle.h"
 #include "warp_reprojector.h"
 
-namespace wivrn {
+namespace dcvr {
 
-class wivrn_session;
+class dcvr_session;
 class video_encoder;
 
 class compositor : public comp_base {
@@ -93,7 +75,7 @@ class compositor : public comp_base {
   timings foveation_times;
   timings warp_times;
   timings pack_times;
-  wivrn_session& session;
+  dcvr_session& session;
   vk_bundle vk;
   static constexpr size_t num_frame_slots = 2;
   std::array<vk::raii::CommandPool, num_frame_slots> cmd_pools{nullptr, nullptr};
@@ -116,10 +98,10 @@ class compositor : public comp_base {
 
   std::atomic<float> requested_refresh_rate;
   std::atomic<float> frame_rate;
-  wivrn::pacer pacer;
+  dcvr::pacer pacer;
 
   layer_squasher squasher;
-  wivrn::foveation foveation;
+  dcvr::foveation foveation;
   warp_reprojector warper;
   depth_foveate_pack depth_pack;
 
@@ -182,7 +164,7 @@ class compositor : public comp_base {
 
  private:
   void destroy() {
-    // do nothing, actually owned by wivrn_session object
+    // do nothing, actually owned by dcvr_session object
   }
 
   int acquire_image();
@@ -193,7 +175,7 @@ class compositor : public comp_base {
 
  public:
   using base_t = xrt_compositor;
-  compositor(wivrn_session&);
+  compositor(dcvr_session&);
   ~compositor();
 
   xrt_system_compositor_info sys_info() const;
@@ -220,4 +202,4 @@ class compositor : public comp_base {
   void on_feedback(const from_headset::feedback&, const clock_offset&);
 };
 
-}  // namespace wivrn
+}  // namespace dcvr

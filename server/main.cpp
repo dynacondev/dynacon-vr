@@ -1,28 +1,9 @@
-/*
- * WiVRn VR streaming
- * Copyright (C) 2022-2026 Guillaume Meunier <guillaume.meunier@centraliens.net>
- * Copyright (C) 2022-2026  Patrick Nicolas <patricknicolas@laposte.net>
- *
- * This program is free software: you can redistribute it and/or modify
- * it under the terms of the GNU General Public License as published by
- * the Free Software Foundation, either version 3 of the License, or
- * (at your option) any later version.
- *
- * This program is distributed in the hope that it will be useful,
- * but WITHOUT ANY WARRANTY; without even the implied warranty of
- * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
- * GNU General Public License for more details.
- *
- * You should have received a copy of the GNU General Public License
- * along with this program.  If not, see <https://www.gnu.org/licenses/>.
- */
-
 // Original copyright, from very old copy-pasted parts
 // Copyright 2022, Collabora, Ltd.
 // SPDX-License-Identifier: BSL-1.0
 /*!
  * @file
- * @brief  Main file for WiVRn Monado service.
+ * @brief  Main file for DCVR Monado service.
  */
 
 #include <avahi-glib/glib-watch.h>
@@ -55,7 +36,7 @@
 #include "avahi_publisher.h"
 #include "driver/configuration.h"
 #include "driver/headset_cache.h"
-#include "driver/wivrn_connection.h"
+#include "driver/connection.h"
 #include "exit_codes.h"
 #include "ipc_server_cb.h"
 #include "protocol_version.h"
@@ -65,11 +46,11 @@
 #include "util/u_trace_marker.h"
 #include "utils/overloaded.h"
 #include "version.h"
-#include "wivrn_config.h"
-#include "wivrn_ipc.h"
-#include "wivrn_packets.h"
-#include "wivrn_server_dbus.h"
-#include "wivrn_sockets.h"
+#include "dcvr_config.h"
+#include "ipc.h"
+#include "packets.h"
+#include "server_dbus.h"
+#include "sockets.h"
 
 // Insert the on load constructor to init trace marker.
 U_TRACE_TARGET_SETUP(U_TRACE_WHICH_SERVICE)
@@ -78,12 +59,12 @@ extern "C" {
 int listen_socket = -1;
 }
 
-using namespace wivrn;
+using namespace dcvr;
 using namespace std::chrono_literals;
 
 static std::unique_ptr<TCPListener> listener;
-std::optional<wivrn::typed_socket<wivrn::UnixDatagram, from_monado::packets, to_monado::packets>> wivrn_ipc_socket_main_loop;
-std::optional<wivrn::typed_socket<wivrn::UnixDatagram, to_monado::packets, from_monado::packets>> wivrn_ipc_socket_monado;
+std::optional<dcvr::typed_socket<dcvr::UnixDatagram, from_monado::packets, to_monado::packets>> dcvr_ipc_socket_main_loop;
+std::optional<dcvr::typed_socket<dcvr::UnixDatagram, to_monado::packets, from_monado::packets>> dcvr_ipc_socket_monado;
 
 std::filesystem::path socket_path() {
   char sock_file[PATH_MAX];
@@ -119,7 +100,7 @@ int create_listen_socket() {
   if (ret < 0) {
     std::cerr << "Could not bind socket to path " << sock_file << ": " << strerror(errno) << ". Is the service running already?" << std::endl;
     if (errno == EADDRINUSE) {
-      std::cerr << "If WiVRn is not running, delete " << sock_file << " before starting a new instance" << std::endl;
+      std::cerr << "If DCVR is not running, delete " << sock_file << " before starting a new instance" << std::endl;
     }
     close(fd);
     throw std::system_error(errno, std::system_category());
@@ -179,14 +160,14 @@ std::unique_ptr<children_manager> children;
 bool quitting_main_loop;
 bool do_fork;
 bool do_active_runtime;
-#if WIVRN_FEATURE_DEBUG_GUI
+#if DCVR_FEATURE_DEBUG_GUI
 bool show_debug_gui;
 #endif
-wivrn::service_publication publication;
+dcvr::service_publication publication;
 
 guint listener_watch;
 
-wivrn_connection::encryption_state enc_state = wivrn_connection::encryption_state::enabled;
+dcvr_connection::encryption_state enc_state = dcvr_connection::encryption_state::enabled;
 guint pairing_timeout;
 std::string pin;
 NotifyNotification* pin_notification;
@@ -203,7 +184,7 @@ bool headset_ever_connected = false;
 const std::chrono::milliseconds default_delay_next_try = 10ms;
 std::chrono::milliseconds delay_next_try = default_delay_next_try;
 
-WivrnServer* dbus_server;
+DCVRServer* dbus_server;
 
 /* TODO: Document FSM
  */
@@ -213,9 +194,9 @@ std::optional<sleep_inhibitor> inhibitor;
 
 gboolean headset_connected(gint fd, GIOCondition condition, gpointer user_data);
 void stop_listening();
-void on_headset_info_packet(const wivrn::from_headset::headset_info_packet& info);
+void on_headset_info_packet(const dcvr::from_headset::headset_info_packet& info);
 void expose_known_keys_on_dbus();
-void set_encryption_state(wivrn_connection::encryption_state new_enc_state);
+void set_encryption_state(dcvr_connection::encryption_state new_enc_state);
 
 void start_publishing();
 void stop_publishing();
@@ -234,18 +215,18 @@ void start_server(configuration config) {
 
     setenv("AMD_DEBUG", "lowlatencyenc", false);
 
-    // https://github.com/WiVRn/WiVRn/issues/695
+    // https://github.com/DCVR/DCVR/issues/695
     // something is broken with Intel CCS under vaapi
     setenv("INTEL_DEBUG", "noccs", false);
 
     setenv("XRT_LOG", "info", false);
 
-    wivrn::ipc_server_cb server_cb;
+    dcvr::ipc_server_cb server_cb;
 
     ipc_server_main_info server_info{
         .udgci = {
-            .window_title = "WiVRn",
-#if WIVRN_FEATURE_DEBUG_GUI
+            .window_title = "DCVR",
+#if DCVR_FEATURE_DEBUG_GUI
             .open = (config.debug_gui or show_debug_gui) ? U_DEBUG_GUI_OPEN_ALWAYS : U_DEBUG_GUI_OPEN_AUTO,
 #else
             .open = U_DEBUG_GUI_OPEN_NEVER,
@@ -267,9 +248,9 @@ void start_server(configuration config) {
 
     assert(server_watch == 0);
     assert(server_kill_watch == 0);
-    wivrn_server_set_session_running(dbus_server, true);
+    dcvr_server_set_session_running(dbus_server, true);
     server_watch = g_child_watch_add(server_pid, [](pid_t, int status, void*) {
-			wivrn_server_set_session_running(dbus_server, false);
+			dcvr_server_set_session_running(dbus_server, false);
 			display_child_status(status, "Server");
 			g_source_remove(server_watch);
 			if (server_kill_watch)
@@ -293,7 +274,7 @@ void kill_server() {
   if (server_kill_watch)
     return;
 
-  wivrn_ipc_socket_main_loop->send(to_monado::stop{});
+  dcvr_ipc_socket_main_loop->send(to_monado::stop{});
 
   // Send SIGTERM after 1s if it is still running
   server_kill_watch = g_timeout_add(3500, [](void*) {
@@ -328,22 +309,22 @@ void stop_listening() {
 
 void start_publishing() {
   switch (publication) {
-    case wivrn::service_publication::none:
+    case dcvr::service_publication::none:
       return;
 
-    case wivrn::service_publication::avahi: {
+    case dcvr::service_publication::avahi: {
       if (publisher)
         return;
 
       char protocol_string[17];
-      sprintf(protocol_string, "%016" PRIx64, wivrn::protocol_version);
+      sprintf(protocol_string, "%016" PRIx64, dcvr::protocol_version);
       std::map<std::string, std::string> TXT = {
           {"protocol", protocol_string},
-          {"version", wivrn::display_version()},
+          {"version", dcvr::display_version()},
           {"cookie", server_cookie()},
       };
-      auto configuration = wivrn::configuration();
-      publisher.emplace(poll_api, configuration.hostname, "_wivrn._tcp", configuration.port, TXT);
+      auto configuration = dcvr::configuration();
+      publisher.emplace(poll_api, configuration.hostname, "_dcvr._tcp", configuration.port, TXT);
     }
   }
 }
@@ -366,7 +347,7 @@ void try_early_start() {
   std::cerr << "Starting session early from cached headset spec (" << cached->system_name << ")" << std::endl;
 
   // Handed to the forked child; the parent keeps no use for it.
-  connection = std::make_unique<wivrn_connection>(*cached, enc_state, pin);
+  connection = std::make_unique<dcvr_connection>(*cached, enc_state, pin);
 
   if (do_active_runtime and not runtime_setter)
     runtime_setter.emplace();
@@ -410,7 +391,7 @@ void update_fsm() {
 				// before the bus name was acquired (e.g. an early start
 				// failing at boot).
 				if (dbus_server)
-					wivrn_server_set_headset_connected(dbus_server, false);
+					dcvr_server_set_headset_connected(dbus_server, false);
 				return G_SOURCE_REMOVE; }, 0);
     }
   }
@@ -430,8 +411,8 @@ gboolean headset_connected_success(void*) {
   assert(connection_thread);
   connection_thread.reset();
 
-  if (enc_state == wivrn_connection::encryption_state::pairing)
-    set_encryption_state(wivrn_connection::encryption_state::enabled);
+  if (enc_state == dcvr_connection::encryption_state::pairing)
+    set_encryption_state(dcvr_connection::encryption_state::enabled);
 
   std::cerr << "Client connected" << std::endl;
 
@@ -480,11 +461,11 @@ gboolean headset_connected(gint fd, GIOCondition condition, gpointer user_data) 
   stop_listening();
   stop_publishing();
 
-  connection_thread.emplace([](std::stop_token stop_token, TCP&& tcp, std::string pin, wivrn_connection::encryption_state enc_state) {
+  connection_thread.emplace([](std::stop_token stop_token, TCP&& tcp, std::string pin, dcvr_connection::encryption_state enc_state) {
     try {
-      connection = std::make_unique<wivrn_connection>(stop_token, enc_state, pin, std::move(tcp));
+      connection = std::make_unique<dcvr_connection>(stop_token, enc_state, pin, std::move(tcp));
       g_main_context_invoke(nullptr, &headset_connected_success, nullptr);
-    } catch (wivrn::incorrect_pin&) {
+    } catch (dcvr::incorrect_pin&) {
       std::cerr << "Incorrect PIN" << std::endl;
       g_main_context_invoke(nullptr, &headset_connected_incorrect_pin, nullptr);
     } catch (std::exception& e) {
@@ -498,10 +479,10 @@ gboolean headset_connected(gint fd, GIOCondition condition, gpointer user_data) 
 }
 
 gboolean control_received(gint fd, GIOCondition condition, gpointer user_data) {
-  auto packet = wivrn_ipc_socket_main_loop->receive();
+  auto packet = dcvr_ipc_socket_main_loop->receive();
   if (packet) {
     std::visit(utils::overloaded{
-                   [&](const wivrn::from_headset::headset_info_packet& info) {
+                   [&](const dcvr::from_headset::headset_info_packet& info) {
                      on_headset_info_packet(info);
                      save_headset_cache(info);
                      // An early-started session echoes its cached spec at
@@ -511,17 +492,17 @@ gboolean control_received(gint fd, GIOCondition condition, gpointer user_data) {
                      if (early_server and not headset_ever_connected)
                        return;
                      inhibitor.emplace();
-                     wivrn_server_set_headset_connected(dbus_server, true);
+                     dcvr_server_set_headset_connected(dbus_server, true);
                    },
-                   [&](const wivrn::from_headset::settings_changed& settings) {
-                     wivrn_server_set_preferred_refresh_rate(dbus_server, settings.preferred_refresh_rate);
-                     wivrn_server_set_bitrate(dbus_server, settings.bitrate_bps);
+                   [&](const dcvr::from_headset::settings_changed& settings) {
+                     dcvr_server_set_preferred_refresh_rate(dbus_server, settings.preferred_refresh_rate);
+                     dcvr_server_set_bitrate(dbus_server, settings.bitrate_bps);
                      if (auto cached = load_headset_cache()) {
                        cached->settings = settings;
                        save_headset_cache(*cached);
                      }
                    },
-                   [&](const wivrn::from_headset::start_app& request) {
+                   [&](const dcvr::from_headset::start_app& request) {
                      const auto& apps = list_applications();
                      if (auto it = apps.find(request.app_id); it != apps.end()) {
                        try {
@@ -534,20 +515,20 @@ gboolean control_received(gint fd, GIOCondition condition, gpointer user_data) {
                    [&](const from_monado::headset_connected&) {
                      stop_publishing();
                      inhibitor.emplace();
-                     wivrn_server_set_headset_connected(dbus_server, true);
+                     dcvr_server_set_headset_connected(dbus_server, true);
                      headset_ever_connected = true;
                    },
                    [&](const from_monado::headset_disconnected&) {
                      start_publishing();
                      inhibitor.reset();
-                     wivrn_server_set_headset_connected(dbus_server, false);
-                     wivrn_server_set_client_tab(dbus_server, "");
+                     dcvr_server_set_headset_connected(dbus_server, false);
+                     dcvr_server_set_client_tab(dbus_server, "");
                    },
-                   [&](const wivrn::from_headset::stream_tab_changed& event) {
-                     wivrn_server_set_client_tab(dbus_server, magic_enum::enum_name(event.tab).data());
+                   [&](const dcvr::from_headset::stream_tab_changed& event) {
+                     dcvr_server_set_client_tab(dbus_server, magic_enum::enum_name(event.tab).data());
                    },
                    [&](const from_monado::server_error& e) {
-                     wivrn_server_emit_server_error(dbus_server, e.where.c_str(), e.message.c_str());
+                     dcvr_server_emit_server_error(dbus_server, e.where.c_str(), e.message.c_str());
                    },
                },
                *packet);
@@ -556,7 +537,7 @@ gboolean control_received(gint fd, GIOCondition condition, gpointer user_data) {
   return G_SOURCE_CONTINUE;
 }
 
-void set_encryption_state(wivrn_connection::encryption_state new_enc_state) {
+void set_encryption_state(dcvr_connection::encryption_state new_enc_state) {
   // TODO translate the notifications
   if (pin_notification) {
     notify_notification_close(pin_notification, nullptr);
@@ -565,23 +546,23 @@ void set_encryption_state(wivrn_connection::encryption_state new_enc_state) {
   }
 
   switch (new_enc_state) {
-    case wivrn_connection::encryption_state::disabled:
+    case dcvr_connection::encryption_state::disabled:
       pin = "";
       std::cerr << "Encryption is disabled" << std::endl;
-      wivrn_server_set_pairing_enabled(dbus_server, false);
-      wivrn_server_set_encryption_enabled(dbus_server, false);
+      dcvr_server_set_pairing_enabled(dbus_server, false);
+      dcvr_server_set_encryption_enabled(dbus_server, false);
       break;
 
-    case wivrn_connection::encryption_state::enabled:
+    case dcvr_connection::encryption_state::enabled:
       pin = "";
-      if (enc_state != wivrn_connection::encryption_state::enabled)
+      if (enc_state != dcvr_connection::encryption_state::enabled)
         std::cerr << "Headset pairing is disabled" << std::endl;
 
-      wivrn_server_set_pairing_enabled(dbus_server, false);
-      wivrn_server_set_encryption_enabled(dbus_server, true);
+      dcvr_server_set_pairing_enabled(dbus_server, false);
+      dcvr_server_set_encryption_enabled(dbus_server, true);
       break;
 
-    case wivrn_connection::encryption_state::pairing:
+    case dcvr_connection::encryption_state::pairing:
       std::random_device rd;
       std::mt19937 gen(rd());
       std::uniform_int_distribution<> distrib(0, 999999);
@@ -590,8 +571,8 @@ void set_encryption_state(wivrn_connection::encryption_state new_enc_state) {
       snprintf(buffer, 7, "%06d", distrib(gen));
       pin = buffer;
       std::cerr << "To pair a new headset use PIN code: " << pin << std::endl;
-      wivrn_server_set_pairing_enabled(dbus_server, true);
-      wivrn_server_set_encryption_enabled(dbus_server, true);
+      dcvr_server_set_pairing_enabled(dbus_server, true);
+      dcvr_server_set_encryption_enabled(dbus_server, true);
 
       // Desktop notification
       pin_notification = notify_notification_new("PIN", pin.c_str(), "dialog-password");
@@ -603,19 +584,19 @@ void set_encryption_state(wivrn_connection::encryption_state new_enc_state) {
   }
 
   enc_state = new_enc_state;
-  wivrn_server_set_pin(dbus_server, pin.c_str());
+  dcvr_server_set_pin(dbus_server, pin.c_str());
 }
 
-gboolean on_handle_disconnect(WivrnServer* skeleton,
+gboolean on_handle_disconnect(DCVRServer* skeleton,
                               GDBusMethodInvocation* invocation,
                               gpointer user_data) {
-  wivrn_ipc_socket_main_loop->send(to_monado::disconnect{});
+  dcvr_ipc_socket_main_loop->send(to_monado::disconnect{});
 
   g_dbus_method_invocation_return_value(invocation, nullptr);
   return G_SOURCE_CONTINUE;
 }
 
-gboolean on_handle_quit(WivrnServer* skeleton, GDBusMethodInvocation* invocation, gpointer user_data) {
+gboolean on_handle_quit(DCVRServer* skeleton, GDBusMethodInvocation* invocation, gpointer user_data) {
   quitting_main_loop = true;
   update_fsm();
 
@@ -623,13 +604,13 @@ gboolean on_handle_quit(WivrnServer* skeleton, GDBusMethodInvocation* invocation
   return G_SOURCE_CONTINUE;
 }
 
-gboolean on_handle_revoke_key(WivrnServer* skeleton, GDBusMethodInvocation* invocation, gpointer user_data) {
+gboolean on_handle_revoke_key(DCVRServer* skeleton, GDBusMethodInvocation* invocation, gpointer user_data) {
   GVariant* args = g_dbus_method_invocation_get_parameters(invocation);
 
   char* publickey;
   g_variant_get_child(args, 0, "s", &publickey);
 
-  wivrn::remove_known_key(publickey);
+  dcvr::remove_known_key(publickey);
 
   g_free(publickey);
 
@@ -638,7 +619,7 @@ gboolean on_handle_revoke_key(WivrnServer* skeleton, GDBusMethodInvocation* invo
   return G_SOURCE_CONTINUE;
 }
 
-gboolean on_handle_rename_key(WivrnServer* skeleton, GDBusMethodInvocation* invocation, gpointer user_data) {
+gboolean on_handle_rename_key(DCVRServer* skeleton, GDBusMethodInvocation* invocation, gpointer user_data) {
   GVariant* args = g_dbus_method_invocation_get_parameters(invocation);
 
   char* publickey;
@@ -646,7 +627,7 @@ gboolean on_handle_rename_key(WivrnServer* skeleton, GDBusMethodInvocation* invo
   g_variant_get_child(args, 0, "s", &publickey);
   g_variant_get_child(args, 1, "s", &name);
 
-  wivrn::rename_known_key({.public_key = publickey, .name = name});
+  dcvr::rename_known_key({.public_key = publickey, .name = name});
 
   g_free(publickey);
   g_free(name);
@@ -656,7 +637,7 @@ gboolean on_handle_rename_key(WivrnServer* skeleton, GDBusMethodInvocation* invo
   return G_SOURCE_CONTINUE;
 }
 
-gboolean on_handle_enable_pairing(WivrnServer* skeleton, GDBusMethodInvocation* invocation, gpointer user_data) {
+gboolean on_handle_enable_pairing(DCVRServer* skeleton, GDBusMethodInvocation* invocation, gpointer user_data) {
   bool server_running = server_watch != 0 or connection_thread;
   if (server_running) {
     std::cerr << "Cannot enable pairing while session is active." << pin << std::endl;
@@ -665,7 +646,7 @@ gboolean on_handle_enable_pairing(WivrnServer* skeleton, GDBusMethodInvocation* 
     return G_SOURCE_CONTINUE;
   }
 
-  set_encryption_state(wivrn_connection::encryption_state::pairing);
+  set_encryption_state(dcvr_connection::encryption_state::pairing);
 
   if (pairing_timeout)
     g_source_remove(pairing_timeout);
@@ -677,7 +658,7 @@ gboolean on_handle_enable_pairing(WivrnServer* skeleton, GDBusMethodInvocation* 
   if (timeout_secs > 0) {
     pairing_timeout = g_timeout_add(timeout_secs * 1000, [](void*) {
 			pairing_timeout = 0;
-			set_encryption_state(wivrn_connection::encryption_state::enabled);
+			set_encryption_state(dcvr_connection::encryption_state::enabled);
 			return G_SOURCE_REMOVE; }, nullptr);
   }
 
@@ -685,15 +666,15 @@ gboolean on_handle_enable_pairing(WivrnServer* skeleton, GDBusMethodInvocation* 
   return G_SOURCE_CONTINUE;
 }
 
-gboolean on_handle_disable_pairing(WivrnServer* skeleton, GDBusMethodInvocation* invocation, gpointer user_data) {
-  set_encryption_state(wivrn_connection::encryption_state::enabled);
+gboolean on_handle_disable_pairing(DCVRServer* skeleton, GDBusMethodInvocation* invocation, gpointer user_data) {
+  set_encryption_state(dcvr_connection::encryption_state::enabled);
   if (early_server and not headset_ever_connected)
     kill_server();
   g_dbus_method_invocation_return_value(invocation, nullptr);
   return G_SOURCE_CONTINUE;
 }
 
-gboolean on_handle_set_client_tab(WivrnServer* skeleton, GDBusMethodInvocation* invocation, gpointer user_data) {
+gboolean on_handle_set_client_tab(DCVRServer* skeleton, GDBusMethodInvocation* invocation, gpointer user_data) {
   GVariant* args = g_dbus_method_invocation_get_parameters(invocation);
   char* c_tab;
   g_variant_get_child(args, 0, "s", &c_tab);
@@ -702,25 +683,25 @@ gboolean on_handle_set_client_tab(WivrnServer* skeleton, GDBusMethodInvocation* 
 
   for (auto [val, name] : magic_enum::enum_entries<stream_tab>()) {
     if (tab == name) {
-      wivrn_ipc_socket_main_loop->send(to_headset::stream_tab_change{.tab = val});
+      dcvr_ipc_socket_main_loop->send(to_headset::stream_tab_change{.tab = val});
       g_dbus_method_invocation_return_value(invocation, nullptr);
       return G_SOURCE_CONTINUE;
     }
   }
 
   std::cerr << "Invalid tab name " << tab << std::endl;
-  g_dbus_method_invocation_return_dbus_error(invocation, "io.github.wivrn.Server.InvalidTab", "invalid tab");
+  g_dbus_method_invocation_return_dbus_error(invocation, "io.github.dcvr.Server.InvalidTab", "invalid tab");
   return G_SOURCE_CONTINUE;
 }
 
-void on_bitrate(WivrnServer* server, const GParamSpec* pspec, gpointer data) {
-  auto bitrate = wivrn_server_get_bitrate(server);
+void on_bitrate(DCVRServer* server, const GParamSpec* pspec, gpointer data) {
+  auto bitrate = dcvr_server_get_bitrate(server);
   if (bitrate > 0)
-    wivrn_ipc_socket_main_loop->send(to_monado::set_bitrate{bitrate});
+    dcvr_ipc_socket_main_loop->send(to_monado::set_bitrate{bitrate});
 }
 
-void on_json_configuration(WivrnServer* server, const GParamSpec* pspec, gpointer data) {
-  const char* json = wivrn_server_get_json_configuration(server);
+void on_json_configuration(DCVRServer* server, const GParamSpec* pspec, gpointer data) {
+  const char* json = dcvr_server_get_json_configuration(server);
 
   std::filesystem::path config = configuration::get_config_file();
   std::filesystem::path config_new = config;
@@ -737,12 +718,12 @@ void on_json_configuration(WivrnServer* server, const GParamSpec* pspec, gpointe
   if (ec)
     std::cerr << "Failed to save configuration: " << ec.message() << std::endl;
 
-  wivrn_server_set_steam_command(dbus_server, steam_command().c_str());
+  dcvr_server_set_steam_command(dbus_server, steam_command().c_str());
 }
 
 static void publish_config_files() {
   std::string config_files = configuration::config_files_json();
-  wivrn_server_set_config_files(dbus_server, config_files.c_str());
+  dcvr_server_set_config_files(dbus_server, config_files.c_str());
 }
 
 void expose_known_keys_on_dbus() {
@@ -756,10 +737,10 @@ void expose_known_keys_on_dbus() {
   }
   GVariant* value = g_variant_new("a(ssx)", builder);
   g_variant_builder_unref(builder);
-  wivrn_server_set_known_keys(dbus_server, value);
+  dcvr_server_set_known_keys(dbus_server, value);
 }
 
-void on_headset_info_packet(const wivrn::from_headset::headset_info_packet& info) {
+void on_headset_info_packet(const dcvr::from_headset::headset_info_packet& info) {
   GVariantBuilder* builder;
 
   builder = g_variant_builder_new(G_VARIANT_TYPE("ad"));
@@ -768,23 +749,23 @@ void on_headset_info_packet(const wivrn::from_headset::headset_info_packet& info
   }
   GVariant* value_refresh_rates = g_variant_new("ad", builder);
   g_variant_builder_unref(builder);
-  wivrn_server_set_available_refresh_rates(dbus_server, value_refresh_rates);
+  dcvr_server_set_available_refresh_rates(dbus_server, value_refresh_rates);
 
-  wivrn_server_set_preferred_refresh_rate(dbus_server, info.settings.preferred_refresh_rate);
+  dcvr_server_set_preferred_refresh_rate(dbus_server, info.settings.preferred_refresh_rate);
 
-  wivrn_server_set_bitrate(dbus_server, info.settings.bitrate_bps);
+  dcvr_server_set_bitrate(dbus_server, info.settings.bitrate_bps);
 
-  auto speaker = info.speaker.value_or(wivrn::from_headset::headset_info_packet::audio_description{});
-  wivrn_server_set_speaker_channels(dbus_server, speaker.num_channels);
-  wivrn_server_set_speaker_sample_rate(dbus_server, speaker.sample_rate);
+  auto speaker = info.speaker.value_or(dcvr::from_headset::headset_info_packet::audio_description{});
+  dcvr_server_set_speaker_channels(dbus_server, speaker.num_channels);
+  dcvr_server_set_speaker_sample_rate(dbus_server, speaker.sample_rate);
 
-  auto mic = info.microphone.value_or(wivrn::from_headset::headset_info_packet::audio_description{});
-  wivrn_server_set_mic_channels(dbus_server, mic.num_channels);
-  wivrn_server_set_mic_sample_rate(dbus_server, mic.sample_rate);
+  auto mic = info.microphone.value_or(dcvr::from_headset::headset_info_packet::audio_description{});
+  dcvr_server_set_mic_channels(dbus_server, mic.num_channels);
+  dcvr_server_set_mic_sample_rate(dbus_server, mic.sample_rate);
 
-  wivrn_server_set_hand_tracking(dbus_server, info.hand_tracking);
-  wivrn_server_set_eye_gaze(dbus_server, info.eye_gaze);
-  wivrn_server_set_face_tracking(dbus_server, info.face_tracking != wivrn::from_headset::face_type::none);
+  dcvr_server_set_hand_tracking(dbus_server, info.hand_tracking);
+  dcvr_server_set_eye_gaze(dbus_server, info.eye_gaze);
+  dcvr_server_set_face_tracking(dbus_server, info.face_tracking != dcvr::from_headset::face_type::none);
 
   std::vector<const char*> codecs;
   static const std::map<video_codec, const char*> codec_names = {
@@ -797,8 +778,8 @@ void on_headset_info_packet(const wivrn::from_headset::headset_info_packet& info
       codecs.push_back(it->second);
   }
   codecs.push_back(nullptr);
-  wivrn_server_set_supported_codecs(dbus_server, codecs.data());
-  wivrn_server_set_system_name(dbus_server, info.system_name.c_str());
+  dcvr_server_set_supported_codecs(dbus_server, codecs.data());
+  dcvr_server_set_system_name(dbus_server, info.system_name.c_str());
 
   // A headset (re)connect is a good time to re-check the config files:
   // the user may have created one since startup.
@@ -812,7 +793,7 @@ void on_name_acquired(GDBusConnection* connection, const gchar* name, gpointer u
     children = std::make_unique<forked_children>(update_fsm);
   }
 
-  dbus_server = wivrn_server_skeleton_new();
+  dbus_server = dcvr_server_skeleton_new();
 
   g_signal_connect(dbus_server,
                    "handle-disconnect",
@@ -834,7 +815,7 @@ void on_name_acquired(GDBusConnection* connection, const gchar* name, gpointer u
                    G_CALLBACK(on_handle_rename_key),
                    NULL);
 
-  if (enc_state != wivrn_connection::encryption_state::disabled) {
+  if (enc_state != dcvr_connection::encryption_state::disabled) {
     g_signal_connect(dbus_server,
                      "handle-enable-pairing",
                      G_CALLBACK(on_handle_enable_pairing),
@@ -848,7 +829,7 @@ void on_name_acquired(GDBusConnection* connection, const gchar* name, gpointer u
 
   g_signal_connect(dbus_server, "handle-set-client-tab", G_CALLBACK(on_handle_set_client_tab), NULL);
 
-  wivrn_server_set_steam_command(dbus_server, steam_command().c_str());
+  dcvr_server_set_steam_command(dbus_server, steam_command().c_str());
 
   on_headset_info_packet({});
 
@@ -858,7 +839,7 @@ void on_name_acquired(GDBusConnection* connection, const gchar* name, gpointer u
   } catch (std::exception& e) {
     std::cerr << "Invalid configuration: " << e.what() << std::endl;
   }
-  wivrn_server_set_json_configuration(dbus_server, config.c_str());
+  dcvr_server_set_json_configuration(dbus_server, config.c_str());
   publish_config_files();
 
   expose_known_keys_on_dbus();
@@ -868,11 +849,11 @@ void on_name_acquired(GDBusConnection* connection, const gchar* name, gpointer u
 
   g_dbus_interface_skeleton_export(G_DBUS_INTERFACE_SKELETON(dbus_server),
                                    connection,
-                                   "/io/github/wivrn/Server",
+                                   "/io/github/dcvr/Server",
                                    NULL);
 
-  if (enc_state != wivrn_connection::encryption_state::disabled and known_keys().empty()) {
-    set_encryption_state(wivrn_connection::encryption_state::pairing);
+  if (enc_state != dcvr_connection::encryption_state::disabled and known_keys().empty()) {
+    set_encryption_state(dcvr_connection::encryption_state::pairing);
     // A pairing-state change invalidates the headless crypto state:
     // fall back to a lazy accept so the next handshake is fresh.
     if (early_server and not headset_ever_connected)
@@ -880,7 +861,7 @@ void on_name_acquired(GDBusConnection* connection, const gchar* name, gpointer u
   } else
     set_encryption_state(enc_state);
 
-  wivrn_server_set_client_tab(dbus_server, "");
+  dcvr_server_set_client_tab(dbus_server, "");
 }
 
 auto create_dbus_connection() {
@@ -912,7 +893,7 @@ auto create_dbus_connection() {
 }  // namespace
 
 int inner_main(int argc, char* argv[], bool show_instructions) {
-  std::cerr << "WiVRn " << wivrn::display_version() << " starting" << std::endl;
+  std::cerr << "DCVR " << dcvr::display_version() << " starting" << std::endl;
   if (show_instructions) {
     if (auto command = steam_command(); not command.empty())
       std::cerr << "For Steam games, set command to " << command << std::endl;
@@ -935,12 +916,12 @@ int inner_main(int argc, char* argv[], bool show_instructions) {
   // Create a socket to report monado status to the main loop
   if (socketpair(AF_UNIX, SOCK_DGRAM, 0, control_pipe_fds) < 0) {
     perror("socketpair");
-    return wivrn_exit_code::cannot_create_socketpair;
+    return dcvr_exit_code::cannot_create_socketpair;
   }
   fcntl(control_pipe_fds[0], F_SETFD, FD_CLOEXEC);
   fcntl(control_pipe_fds[1], F_SETFD, FD_CLOEXEC);
-  wivrn_ipc_socket_main_loop.emplace(control_pipe_fds[0]);
-  wivrn_ipc_socket_monado.emplace(control_pipe_fds[1]);
+  dcvr_ipc_socket_main_loop.emplace(control_pipe_fds[0]);
+  dcvr_ipc_socket_monado.emplace(control_pipe_fds[1]);
 
   auto control_listener = g_unix_fd_source_new(control_pipe_fds[0], GIOCondition::G_IO_IN);
   g_source_set_callback(control_listener, G_SOURCE_FUNC(&control_received), nullptr, nullptr);
@@ -954,7 +935,7 @@ int inner_main(int argc, char* argv[], bool show_instructions) {
   start_listening();
 
   // Start the session early from the cached headset spec so OpenXR
-  // apps can target WiVRn before any headset connects. Falls back to
+  // apps can target DCVR before any headset connects. Falls back to
   // the classic headset-wait when disabled or without cache.
   try_early_start();
 
@@ -965,7 +946,7 @@ int inner_main(int argc, char* argv[], bool show_instructions) {
   // Add dbus server
   auto connection = create_dbus_connection();
   g_bus_own_name_on_connection(connection,
-                               "io.github.wivrn.Server",
+                               "io.github.dcvr.Server",
                                G_BUS_NAME_OWNER_FLAGS_NONE,
                                on_name_acquired,
                                nullptr,
@@ -973,7 +954,7 @@ int inner_main(int argc, char* argv[], bool show_instructions) {
                                nullptr);
 
   // Initialize libnotify
-  notify_init("WiVRn");
+  notify_init("DCVR");
 
   // Main loop
   g_main_loop_run(main_loop);
@@ -989,7 +970,7 @@ int inner_main(int argc, char* argv[], bool show_instructions) {
   std::error_code ec;
   std::filesystem::remove(socket_path(), ec);
 
-  return wivrn_exit_code::success;
+  return dcvr_exit_code::success;
 }
 
 int main(int argc, char* argv[]) {
@@ -1008,14 +989,14 @@ int main(int argc, char* argv[]) {
   auto no_fork = app.add_flag("--no-fork")->description("disable fork to serve connection")->group("Debug");
   auto no_publish = app.add_flag("--no-publish-service")->description("disable publishing the service through avahi");
   auto no_encrypt = app.add_flag("--no-encrypt")->description("disable encryption")->group("Debug");
-#if WIVRN_FEATURE_DEBUG_GUI
+#if DCVR_FEATURE_DEBUG_GUI
   auto debug_gui = app.add_flag("--debug-gui")->description("show the debug GUI")->group("Debug");
 #endif
 
   CLI11_PARSE(app, argc, argv);
 
   if (*version_flag) {
-    std::cout << "WiVRn version " << wivrn::display_version() << std::endl;
+    std::cout << "DCVR version " << dcvr::display_version() << std::endl;
     return 0;
   }
 
@@ -1030,14 +1011,14 @@ int main(int argc, char* argv[]) {
 
   do_fork = not *no_fork;
   if (*no_encrypt)
-    enc_state = wivrn_connection::encryption_state::disabled;
+    enc_state = dcvr_connection::encryption_state::disabled;
 
   if (*no_publish)
-    publication = wivrn::service_publication::none;
+    publication = dcvr::service_publication::none;
   else
     publication = configuration().publication;
 
-#if WIVRN_FEATURE_DEBUG_GUI
+#if DCVR_FEATURE_DEBUG_GUI
   show_debug_gui = bool(*debug_gui);
 #endif
 
@@ -1046,9 +1027,9 @@ int main(int argc, char* argv[]) {
   } catch (std::system_error& e) {
     std::cerr << e.what() << std::endl;
     if (e.code().category() == avahi_error_category())
-      return wivrn_exit_code::cannot_connect_to_avahi;
+      return dcvr_exit_code::cannot_connect_to_avahi;
   } catch (std::exception& e) {
     std::cerr << e.what() << std::endl;
-    return wivrn_exit_code::unknown_error;
+    return dcvr_exit_code::unknown_error;
   }
 }

@@ -1,21 +1,3 @@
-/*
- * WiVRn VR streaming
- * Copyright (C) 2024  Patrick Nicolas <patricknicolas@laposte.net>
- *
- * This program is free software: you can redistribute it and/or modify
- * it under the terms of the GNU General Public License as published by
- * the Free Software Foundation, either version 3 of the License, or
- * (at your option) any later version.
- *
- * This program is distributed in the hope that it will be useful,
- * but WITHOUT ANY WARRANTY; without even the implied warranty of
- * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
- * GNU General Public License for more details.
- *
- * You should have received a copy of the GNU General Public License
- * along with this program.  If not, see <https://www.gnu.org/licenses/>.
- */
-
 #include "audio_pipewire.h"
 
 #include <pipewire/pipewire.h>
@@ -24,12 +6,12 @@
 #include <magic_enum.hpp>
 #include <memory>
 
-#include "driver/wivrn_session.h"
+#include "driver/session.h"
 #include "os/os_time.h"
 #include "util/u_logging.h"
 #include "utils/ring_buffer.h"
 
-namespace wivrn {
+namespace dcvr {
 
 namespace {
 struct deleter {
@@ -43,7 +25,7 @@ struct deleter {
 
 struct pipewire_device : public audio_device {
   to_headset::audio_stream_description desc;
-  wivrn_session& session;
+  dcvr_session& session;
 
   std::unique_ptr<pw_main_loop, deleter> pw_loop;
 
@@ -69,7 +51,7 @@ struct pipewire_device : public audio_device {
   static void mic_process(void* self_v);
   static void mic_state_changed(void* self_v, pw_stream_state old, pw_stream_state state, const char* error);
 
-  void process_mic_data(wivrn::audio_data&&) override;
+  void process_mic_data(dcvr::audio_data&&) override;
   void pause() override;
   void resume() override;
 
@@ -82,8 +64,8 @@ struct pipewire_device : public audio_device {
       const std::string& source_description,
       const std::string& sink_name,
       const std::string& sink_description,
-      const wivrn::from_headset::headset_info_packet& info,
-      wivrn::wivrn_session& session) : session(session) {
+      const dcvr::from_headset::headset_info_packet& info,
+      dcvr::dcvr_session& session) : session(session) {
     int argc = 0;
     pw_init(&argc, nullptr);
 
@@ -372,7 +354,7 @@ void pipewire_device::speaker_process(void* self_v) {
   pw_stream_queue_buffer(self->speaker.get(), buffer);
 }
 
-void pipewire_device::process_mic_data(wivrn::audio_data&& sample) {
+void pipewire_device::process_mic_data(dcvr::audio_data&& sample) {
   auto size = sample.payload.size_bytes();
   if (mic_samples.write(std::move(sample)))
     mic_buffer_size_bytes += size;
@@ -391,8 +373,8 @@ std::unique_ptr<audio_device> create_pipewire_handle(
     const std::string& source_description,
     const std::string& sink_name,
     const std::string& sink_description,
-    const wivrn::from_headset::headset_info_packet& info,
-    wivrn_session& session) {
+    const dcvr::from_headset::headset_info_packet& info,
+    dcvr_session& session) {
   try {
     return std::make_unique<pipewire_device>(
         source_name, source_description, sink_name, sink_description, info, session);
@@ -401,4 +383,4 @@ std::unique_ptr<audio_device> create_pipewire_handle(
     return nullptr;
   }
 }
-}  // namespace wivrn
+}  // namespace dcvr

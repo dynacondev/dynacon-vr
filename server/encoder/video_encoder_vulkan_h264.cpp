@@ -1,24 +1,7 @@
-/*
- * WiVRn VR streaming
- * Copyright (C) 2024  Patrick Nicolas <patricknicolas@laposte.net>
- *
- * This program is free software: you can redistribute it and/or modify
- * it under the terms of the GNU General Public License as published by
- * the Free Software Foundation, either version 3 of the License, or
- * (at your option) any later version.
- *
- * This program is distributed in the hope that it will be useful,
- * but WITHOUT ANY WARRANTY; without even the implied warranty of
- * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
- * GNU General Public License for more details.
- *
- * You should have received a copy of the GNU General Public License
- * along with this program.  If not, see <https://www.gnu.org/licenses/>.
- */
 #include "video_encoder_vulkan_h264.h"
 
 #include "encoder/encoder_settings.h"
-#include "utils/wivrn_vk_bundle.h"
+#include "utils/vk_bundle.h"
 
 static StdVideoH264LevelIdc compute_level(const StdVideoH264SequenceParameterSet& sps, float fps, uint32_t num_dpb_frames, size_t bitrate) {
   // H264 required level, table A-1 of specification
@@ -66,8 +49,8 @@ static StdVideoH264LevelIdc compute_level(const StdVideoH264SequenceParameterSet
   return STD_VIDEO_H264_LEVEL_IDC_6_2;
 }
 
-wivrn::video_encoder_vulkan_h264::video_encoder_vulkan_h264(
-    wivrn::vk_bundle& vk,
+dcvr::video_encoder_vulkan_h264::video_encoder_vulkan_h264(
+    dcvr::vk_bundle& vk,
     const vk::VideoCapabilitiesKHR& video_caps,
     const vk::VideoEncodeCapabilitiesKHR& encode_caps,
     uint8_t stream_idx,
@@ -146,7 +129,7 @@ wivrn::video_encoder_vulkan_h264::video_encoder_vulkan_h264(
   }
 }
 
-std::vector<void*> wivrn::video_encoder_vulkan_h264::setup_slot_info(size_t dpb_size) {
+std::vector<void*> dcvr::video_encoder_vulkan_h264::setup_slot_info(size_t dpb_size) {
   dpb_std_info.resize(dpb_size, {});
   dpb_std_slots.reserve(dpb_size);
   std::vector<void*> res;
@@ -198,8 +181,8 @@ auto get_video_caps(vk::raii::PhysicalDevice& phys_dev) {
   return std::make_tuple(video_caps, encode_caps, encode_h264_caps, video_profile_info);
 }
 
-std::unique_ptr<wivrn::video_encoder_vulkan_h264> wivrn::video_encoder_vulkan_h264::create(
-    wivrn::vk_bundle& vk,
+std::unique_ptr<dcvr::video_encoder_vulkan_h264> dcvr::video_encoder_vulkan_h264::create(
+    dcvr::vk_bundle& vk,
     const encoder_settings& settings,
     uint8_t stream_idx) {
   if (settings.bit_depth != 8)
@@ -257,7 +240,7 @@ std::unique_ptr<wivrn::video_encoder_vulkan_h264> wivrn::video_encoder_vulkan_h2
   return self;
 }
 
-std::vector<uint8_t> wivrn::video_encoder_vulkan_h264::get_sps_pps() {
+std::vector<uint8_t> dcvr::video_encoder_vulkan_h264::get_sps_pps() {
   vk::VideoEncodeH264SessionParametersGetInfoKHR next{
       .writeStdSPS = true,
       .writeStdPPS = true,
@@ -265,12 +248,12 @@ std::vector<uint8_t> wivrn::video_encoder_vulkan_h264::get_sps_pps() {
   return get_encoded_parameters(&next);
 }
 
-void wivrn::video_encoder_vulkan_h264::send_idr_data() {
+void dcvr::video_encoder_vulkan_h264::send_idr_data() {
   auto data = get_sps_pps();
   SendData(data, false, true);
 }
 
-void* wivrn::video_encoder_vulkan_h264::encode_info_next(uint32_t frame_num, size_t slot, std::optional<int32_t> ref_slot) {
+void* dcvr::video_encoder_vulkan_h264::encode_info_next(uint32_t frame_num, size_t slot, std::optional<int32_t> ref_slot) {
   slice_header = {
       .flags =
           {
@@ -369,7 +352,7 @@ void* wivrn::video_encoder_vulkan_h264::encode_info_next(uint32_t frame_num, siz
 
   return &picture_info;
 }
-vk::ExtensionProperties wivrn::video_encoder_vulkan_h264::std_header_version() {
+vk::ExtensionProperties dcvr::video_encoder_vulkan_h264::std_header_version() {
   vk::ExtensionProperties std_header_version{
       .specVersion = VK_MAKE_VIDEO_STD_VERSION(1, 0, 0),
   };

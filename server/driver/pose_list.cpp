@@ -1,22 +1,3 @@
-/*
- * WiVRn VR streaming
- * Copyright (C) 2022  Guillaume Meunier <guillaume.meunier@centraliens.net>
- * Copyright (C) 2022  Patrick Nicolas <patricknicolas@laposte.net>
- *
- * This program is free software: you can redistribute it and/or modify
- * it under the terms of the GNU General Public License as published by
- * the Free Software Foundation, either version 3 of the License, or
- * (at your option) any later version.
- *
- * This program is distributed in the hope that it will be useful,
- * but WITHOUT ANY WARRANTY; without even the implied warranty of
- * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
- * GNU General Public License for more details.
- *
- * You should have received a copy of the GNU General Public License
- * along with this program.  If not, see <https://www.gnu.org/licenses/>.
- */
-
 #include "pose_list.h"
 
 #include <Eigen/Core>
@@ -35,7 +16,7 @@
 
 using namespace xrt::auxiliary::math;
 
-namespace wivrn {
+namespace dcvr {
 
 xrt_space_relation pose_list::interpolate(const xrt_space_relation& a, const xrt_space_relation& b, float t) {
   xrt_space_relation result;
@@ -87,10 +68,10 @@ xrt_space_relation pose_list::extrapolate(const xrt_space_relation& a, const xrt
   return res;
 }
 
-pose_list::pose_list(wivrn::device_id id) : device(id) {
-  if (auto dump = std::getenv("WIVRN_DUMP"); dump and dump == std::string_view("list"))
-    std::cerr << "WIVRN_DUMP_" << magic_enum::enum_name(id) << std::endl;
-  if (auto dump = std::getenv(std::format("WIVRN_DUMP_{}", magic_enum::enum_name(id)).c_str()))
+pose_list::pose_list(dcvr::device_id id) : device(id) {
+  if (auto dump = std::getenv("DCVR_DUMP"); dump and dump == std::string_view("list"))
+    std::cerr << "DCVR_DUMP_" << magic_enum::enum_name(id) << std::endl;
+  if (auto dump = std::getenv(std::format("DCVR_DUMP_{}", magic_enum::enum_name(id)).c_str()))
     dumper.emplace(dump);
 }
 
@@ -290,4 +271,4 @@ std::pair<XrTime, xrt_space_relation> pose_list::get_at(XrTime at_timestamp_ns) 
   return {position.production_timestamp, ret};
 }
 
-}  // namespace wivrn
+}  // namespace dcvr

@@ -1,22 +1,3 @@
-/*
- * WiVRn VR streaming
- * Copyright (C) 2022  Guillaume Meunier <guillaume.meunier@centraliens.net>
- * Copyright (C) 2022  Patrick Nicolas <patricknicolas@laposte.net>
- *
- * This program is free software: you can redistribute it and/or modify
- * it under the terms of the GNU General Public License as published by
- * the Free Software Foundation, either version 3 of the License, or
- * (at your option) any later version.
- *
- * This program is distributed in the hope that it will be useful,
- * but WITHOUT ANY WARRANTY; without even the implied warranty of
- * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
- * GNU General Public License for more details.
- *
- * You should have received a copy of the GNU General Public License
- * along with this program.  If not, see <https://www.gnu.org/licenses/>.
- */
-
 #pragma once
 
 #ifdef __ANDROID__
@@ -156,7 +137,7 @@ class application : public singleton<application> {
   std::shared_ptr<wifi_lock> wifi;
 
   std::mutex server_intent_mutex;
-  std::optional<wivrn_discover::service> server_intent;
+  std::optional<dcvr_discover::service> server_intent;
 
   std::mutex scene_stack_lock;
   std::vector<std::shared_ptr<scene>> scene_stack;
@@ -341,7 +322,7 @@ class application : public singleton<application> {
     return instance().vk_queue;
   }
 
-  static std::optional<wivrn_discover::service> get_intent() {
+  static std::optional<dcvr_discover::service> get_intent() {
     std::unique_lock _{instance().server_intent_mutex};
 
     auto intent = instance().server_intent;

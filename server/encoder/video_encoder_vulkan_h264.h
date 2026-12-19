@@ -1,20 +1,3 @@
-/*
- * WiVRn VR streaming
- * Copyright (C) 2024  Patrick Nicolas <patricknicolas@laposte.net>
- *
- * This program is free software: you can redistribute it and/or modify
- * it under the terms of the GNU General Public License as published by
- * the Free Software Foundation, either version 3 of the License, or
- * (at your option) any later version.
- *
- * This program is distributed in the hope that it will be useful,
- * but WITHOUT ANY WARRANTY; without even the implied warranty of
- * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
- * GNU General Public License for more details.
- *
- * You should have received a copy of the GNU General Public License
- * along with this program.  If not, see <https://www.gnu.org/licenses/>.
- */
 #pragma once
 
 #include <memory>
@@ -23,7 +6,7 @@
 
 #include "video_encoder_vulkan.h"
 
-namespace wivrn {
+namespace dcvr {
 class video_encoder_vulkan_h264 : public video_encoder_vulkan {
   uint16_t idr_id = 0;
   StdVideoH264SequenceParameterSet sps;
@@ -45,7 +28,7 @@ class video_encoder_vulkan_h264 : public video_encoder_vulkan {
   vk::VideoEncodeH264RateControlInfoKHR rate_control_h264;
   vk::VideoEncodeH264RateControlLayerInfoKHR rate_control_layer_h264;
 
-  video_encoder_vulkan_h264(wivrn::vk_bundle& vk,
+  video_encoder_vulkan_h264(dcvr::vk_bundle& vk,
                             const vk::VideoCapabilitiesKHR& video_caps,
                             const vk::VideoEncodeCapabilitiesKHR& encode_caps,
                             uint8_t stream_idx,
@@ -60,10 +43,10 @@ class video_encoder_vulkan_h264 : public video_encoder_vulkan {
   void send_idr_data() override;
 
  public:
-  static std::unique_ptr<video_encoder_vulkan_h264> create(wivrn::vk_bundle& vk,
+  static std::unique_ptr<video_encoder_vulkan_h264> create(dcvr::vk_bundle& vk,
                                                            const encoder_settings& settings,
                                                            uint8_t stream_idx);
 
   std::vector<uint8_t> get_sps_pps();
 };
-}  // namespace wivrn
+}  // namespace dcvr

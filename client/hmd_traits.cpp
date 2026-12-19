@@ -1,22 +1,3 @@
-/*
- * WiVRn VR streaming
- * Copyright (C) 2023  Guillaume Meunier <guillaume.meunier@centraliens.net>
- * Copyright (C) 2023  Patrick Nicolas <patricknicolas@laposte.net>
- *
- * This program is free software: you can redistribute it and/or modify
- * it under the terms of the GNU General Public License as published by
- * the Free Software Foundation, either version 3 of the License, or
- * (at your option) any later version.
- *
- * This program is distributed in the hope that it will be useful,
- * but WITHOUT ANY WARRANTY; without even the implied warranty of
- * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
- * GNU General Public License for more details.
- *
- * You should have received a copy of the GNU General Public License
- * along with this program.  If not, see <https://www.gnu.org/licenses/>.
- */
-
 #include "hmd_traits.h"
 
 #include <spdlog/spdlog.h>
@@ -63,10 +44,10 @@ std::optional<T> env(std::string_view name);
 template <>
 std::optional<std::string> env(std::string_view name) {
 #ifdef __ANDROID__
-  auto android_sysprop_name = std::format("debug.wivrn.{}", name);
+  auto android_sysprop_name = std::format("debug.dcvr.{}", name);
   return get_property(android_sysprop_name.c_str());
 #else
-  std::string env_name = "WIVRN_";
+  std::string env_name = "DCVR_";
   env_name.reserve(env_name.size() + name.size());
   for (const auto& c : name)
     env_name += std::toupper(c);
@@ -241,13 +222,13 @@ std::pair<glm::vec3, glm::quat> hmd_traits::controller_offset(xr::spaces space) 
   if (const char* offset = [space]() -> const char* {
         switch (space) {
           case xr::spaces::grip_left:
-            return std::getenv("WIVRN_GRIP_LEFT_OFFSET");
+            return std::getenv("DCVR_GRIP_LEFT_OFFSET");
           case xr::spaces::grip_right:
-            return std::getenv("WIVRN_GRIP_RIGHT_OFFSET");
+            return std::getenv("DCVR_GRIP_RIGHT_OFFSET");
           case xr::spaces::aim_left:
-            return std::getenv("WIVRN_AIM_LEFT_OFFSET");
+            return std::getenv("DCVR_AIM_LEFT_OFFSET");
           case xr::spaces::aim_right:
-            return std::getenv("WIVRN_AIM_RIGHT_OFFSET");
+            return std::getenv("DCVR_AIM_RIGHT_OFFSET");
           default:
             return nullptr;
         }

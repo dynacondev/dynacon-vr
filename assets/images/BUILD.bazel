@@ -1,8 +1,6 @@
 package(default_visibility = ["//visibility:public"])
 
-# Declares the source files for cross-package references
-# (//client/assets addresses them directly; the filegroup is the
-# declaration mechanism, not just a convenience).
+# Declares the source files for cross-package references (//client/assets addresses them directly; the filegroup is the declaration mechanism, not just a convenience).
 filegroup(
     name = "images",
     srcs = glob([
@@ -11,8 +9,7 @@ filegroup(
     ]),
 )
 
-# Stylesheet selected by --define=dynacon_vr_css=nightly|release (default
-# local); consumed by the SVG rasterizers in //client/assets and //client/apk.
+# Stylesheet selected by --define=dynacon_vr_css=nightly|release (default local); consumed by the SVG rasterizers in //client/assets and //client/apk.
 filegroup(
     name = "stylesheet",
     srcs = select({

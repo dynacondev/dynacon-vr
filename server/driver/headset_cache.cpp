@@ -1,21 +1,3 @@
-/*
- * WiVRn VR streaming
- * Copyright (C) 2026  Guillaume Meunier <guillaume.meunier@centraliens.net>
- *
- * This program is free software: you can redistribute it and/or modify
- * it under the terms of the GNU General Public License as published by
- * the Free Software Foundation, either version 3 of the License, or
- * (at your option) any later version.
- *
- * This program is distributed in the hope that it will be useful,
- * but WITHOUT ANY WARRANTY; without even the implied warranty of
- * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
- * GNU General Public License for more details.
- *
- * You should have received a copy of the GNU General Public License
- * along with this program.  If not, see <https://www.gnu.org/licenses/>.
- */
-
 #include "headset_cache.h"
 
 #include <unistd.h>
@@ -29,10 +11,10 @@
 #include "util/u_logging.h"
 #include "utils/xdg_base_directory.h"
 
-namespace wivrn {
+namespace dcvr {
 
 std::filesystem::path headset_cache_file() {
-  return xdg_config_home() / "wivrn" / "last_headset.json";
+  return xdg_config_home() / "dcvr" / "last_headset.json";
 }
 
 namespace {
@@ -233,4 +215,4 @@ std::optional<from_headset::headset_info_packet> load_headset_cache() {
   }
 }
 
-}  // namespace wivrn
+}  // namespace dcvr

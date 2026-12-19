@@ -1,22 +1,3 @@
-/*
- * WiVRn VR streaming
- * Copyright (C) 2022  Guillaume Meunier <guillaume.meunier@centraliens.net>
- * Copyright (C) 2022  Patrick Nicolas <patricknicolas@laposte.net>
- *
- * This program is free software: you can redistribute it and/or modify
- * it under the terms of the GNU General Public License as published by
- * the Free Software Foundation, either version 3 of the License, or
- * (at your option) any later version.
- *
- * This program is distributed in the hope that it will be useful,
- * but WITHOUT ANY WARRANTY; without even the implied warranty of
- * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
- * GNU General Public License for more details.
- *
- * You should have received a copy of the GNU General Public License
- * along with this program.  If not, see <https://www.gnu.org/licenses/>.
- */
-
 #pragma once
 
 #include <list>
@@ -27,7 +8,7 @@
 #include "vk/allocation.h"
 #include "x264.h"
 
-namespace wivrn {
+namespace dcvr {
 
 class video_encoder_x264 : public video_encoder {
   x264_param_t param = {};
@@ -36,7 +17,7 @@ class video_encoder_x264 : public video_encoder {
 
   x264_picture_t pic_out = {};
 
-  wivrn::vk_bundle& vk;
+  dcvr::vk_bundle& vk;
   uint64_t sem_value = 0;  // current value of the semaphore
   vk::raii::CommandPool cmd_pool;
 
@@ -62,7 +43,7 @@ class video_encoder_x264 : public video_encoder {
   std::list<pending_nal> pending_nals;
 
  public:
-  video_encoder_x264(wivrn::vk_bundle& vk, const encoder_settings& settings, uint8_t stream_idx);
+  video_encoder_x264(dcvr::vk_bundle& vk, const encoder_settings& settings, uint8_t stream_idx);
 
   bool try_present_image(vk::Image y_cbcr, vk::SemaphoreSubmitInfo, uint8_t slot, uint64_t frame_index) override;
 
@@ -78,4 +59,4 @@ class video_encoder_x264 : public video_encoder {
   void InsertInPendingNal(pending_nal&& nal);
 };
 
-}  // namespace wivrn
+}  // namespace dcvr

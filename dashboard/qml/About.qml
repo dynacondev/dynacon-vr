@@ -6,7 +6,7 @@ import org.kde.kirigamiaddons.formcard as FormCard
 
 FormCard.AboutPage {
 	aboutData: KCoreAddons.AboutData
-	donateUrl: "https://opencollective.com/wivrn"
+	donateUrl: "https://opencollective.com/dcvr"
 	getInvolvedUrl: ""
 
 	footer: Controls.DialogButtonBox {

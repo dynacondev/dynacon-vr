@@ -1,22 +1,3 @@
-/*
- * WiVRn VR streaming
- * Copyright (C) 2025  Guillaume Meunier <guillaume.meunier@centraliens.net>
- * Copyright (C) 2026  Patrick Nicolas <patricknicolas@laposte.net>
- *
- * This program is free software: you can redistribute it and/or modify
- * it under the terms of the GNU General Public License as published by
- * the Free Software Foundation, either version 3 of the License, or
- * (at your option) any later version.
- *
- * This program is distributed in the hope that it will be useful,
- * but WITHOUT ANY WARRANTY; without even the implied warranty of
- * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
- * GNU General Public License for more details.
- *
- * You should have received a copy of the GNU General Public License
- * along with this program.  If not, see <https://www.gnu.org/licenses/>.
- */
-
 #include "steam_info.h"
 
 #include <bit>
@@ -136,18 +117,18 @@ std::optional<uint32_t> guess_steam_userid(const std::filesystem::path& root) {
     return {};
 
   try {
-    wivrn::vdf::root loginusers(localconfig);
+    dcvr::vdf::root loginusers(localconfig);
     if (loginusers.key != "users")
       return {};
 
     std::optional<uint32_t> res;
-    for (const auto& [userid, entries] : std::get<std::vector<wivrn::vdf::keyvalue>>(loginusers.value)) {
+    for (const auto& [userid, entries] : std::get<std::vector<dcvr::vdf::keyvalue>>(loginusers.value)) {
       uint64_t v;
       if (std::from_chars(userid.data.begin(), userid.data.end(), v).ec != std::errc{})
         continue;
       res = v;  // truncate to 32 bits
-      for (const auto& [key, value] : std::get<std::vector<wivrn::vdf::keyvalue>>(entries)) {
-        if (key == "MostRecent" and std::get<wivrn::vdf::string>(value) == "1")
+      for (const auto& [key, value] : std::get<std::vector<dcvr::vdf::keyvalue>>(entries)) {
+        if (key == "MostRecent" and std::get<dcvr::vdf::string>(value) == "1")
           return res;
       }
     }
@@ -159,7 +140,7 @@ std::optional<uint32_t> guess_steam_userid(const std::filesystem::path& root) {
 
 }  // namespace
 
-void read_steam_icons(std::filesystem::path path, std::unordered_map<uint32_t, wivrn::steam::icon>& icons) {
+void read_steam_icons(std::filesystem::path path, std::unordered_map<uint32_t, dcvr::steam::icon>& icons) {
   binary_reader in{std::ifstream{path}};
 
   uint32_t magic = in.read<uint32_t>();
@@ -178,7 +159,7 @@ void read_steam_icons(std::filesystem::path path, std::unordered_map<uint32_t, w
   }
 
   struct V {
-    wivrn::steam::icon current{};
+    dcvr::steam::icon current{};
 
     void begin_dict(const std::string& key) {
     }
@@ -226,7 +207,7 @@ void read_steam_icons(std::filesystem::path path, std::unordered_map<uint32_t, w
 
 void read_steam_shortcuts(
     const std::filesystem::path& path,
-    std::vector<wivrn::steam::application>& apps,
+    std::vector<dcvr::steam::application>& apps,
     std::unordered_map<uint32_t, std::filesystem::path>& icons) {
   if (not std::filesystem::exists(path))
     return;
@@ -237,13 +218,13 @@ void read_steam_shortcuts(
   if (type != 0 or name != "shortcuts")
     throw std::runtime_error{"Invalid type for shortcuts file"};
 
-  std::vector<wivrn::steam_shortcut> res;
+  std::vector<dcvr::steam_shortcut> res;
   struct V {
-    std::vector<wivrn::steam::application>& apps;
+    std::vector<dcvr::steam::application>& apps;
     std::unordered_map<uint32_t, std::filesystem::path>& icons;
 
     int depth = 0;
-    wivrn::steam::application current{};
+    dcvr::steam::application current{};
     std::filesystem::path icon;
     bool VR = false;
 
@@ -289,18 +270,18 @@ void read_steam_shortcuts(
   read_dict(in, v);
 }
 
-wivrn::steam::steam(std::filesystem::path root) : root(std::move(root)),
+dcvr::steam::steam(std::filesystem::path root) : root(std::move(root)),
                                                   default_userid(guess_steam_userid(this->root)) {
 }
 
-std::vector<wivrn::steam> wivrn::steam::find_installations() {
-  std::vector<wivrn::steam> res;
+std::vector<dcvr::steam> dcvr::steam::find_installations() {
+  std::vector<dcvr::steam> res;
   auto h = home();
 
   auto try_construct = [&res](std::filesystem::path root) {
     try {
       if (std::filesystem::exists(root)) {
-        res.push_back(wivrn::steam(std::move(root)));
+        res.push_back(dcvr::steam(std::move(root)));
         return true;
       }
     } catch (std::exception&) {
@@ -316,8 +297,8 @@ std::vector<wivrn::steam> wivrn::steam::find_installations() {
   return res;
 }
 
-std::vector<wivrn::steam::application> wivrn::steam::list_applications() {
-  std::vector<wivrn::steam::application> res;
+std::vector<dcvr::steam::application> dcvr::steam::list_applications() {
+  std::vector<dcvr::steam::application> res;
   // Steam games, from VR manifest
   try {
     std::ifstream manifest(root / "config/steamapps.vrmanifest");
@@ -387,7 +368,7 @@ std::vector<wivrn::steam::application> wivrn::steam::list_applications() {
   return res;
 }
 
-std::optional<std::filesystem::path> wivrn::steam::get_icon(uint64_t appid) {
+std::optional<std::filesystem::path> dcvr::steam::get_icon(uint64_t appid) {
   if (appid & 0x02000000) {
     // Shortcut
     auto it = shortcut_icons.find(appid >> 32);
@@ -419,6 +400,6 @@ std::optional<std::filesystem::path> wivrn::steam::get_icon(uint64_t appid) {
   return {};
 }
 
-std::string wivrn::steam::get_steam_command() const {
+std::string dcvr::steam::get_steam_command() const {
   return "steam";
 }

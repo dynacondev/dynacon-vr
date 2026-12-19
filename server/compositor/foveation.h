@@ -1,22 +1,3 @@
-/*
- * WiVRn VR streaming
- * Copyright (C) 2024  galister <galister@librevr.org>
- * Copyright (C) 2025  Patrick Nicolas <patricknicolas@laposte.net>
- *
- * This program is free software: you can redistribute it and/or modify
- * it under the terms of the GNU General Public License as published by
- * the Free Software Foundation, either version 3 of the License, or
- * (at your option) any later version.
- *
- * This program is distributed in the hope that it will be useful,
- * but WITHOUT ANY WARRANTY; without even the implied warranty of
- * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
- * GNU General Public License for more details.
- *
- * You should have received a copy of the GNU General Public License
- * along with this program.  If not, see <https://www.gnu.org/licenses/>.
- */
-
 #pragma once
 
 #include <cassert>
@@ -24,12 +5,12 @@
 #include <vulkan/vulkan_raii.hpp>
 
 #include "vk/allocation.h"
-#include "wivrn_packets.h"
+#include "packets.h"
 #include "xrt/xrt_defines.h"
 
 struct render_resources;
 
-namespace wivrn {
+namespace dcvr {
 
 struct clock_offset;
 struct vk_bundle;
@@ -105,7 +86,7 @@ class foveation {
   };
   density_sample solve_density(const std::array<xrt_fov, 2>& fovs, vk::Extent2D src_size);
 
-  foveation(wivrn::vk_bundle&,
+  foveation(dcvr::vk_bundle&,
             vk::Extent3D foveated_size);
 
   void update_tracking(const from_headset::tracking&);
@@ -133,4 +114,4 @@ class foveation {
     return vk::Buffer(gpu_buffers[slot]);  // implicit operator T(), unambiguous
   }
 };
-}  // namespace wivrn
+}  // namespace dcvr

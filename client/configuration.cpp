@@ -1,22 +1,3 @@
-/*
- * WiVRn VR streaming
- * Copyright (C) 2024  Guillaume Meunier <guillaume.meunier@centraliens.net>
- * Copyright (C) 2024  Patrick Nicolas <patricknicolas@laposte.net>
- *
- * This program is free software: you can redistribute it and/or modify
- * it under the terms of the GNU General Public License as published by
- * the Free Software Foundation, either version 3 of the License, or
- * (at your option) any later version.
- *
- * This program is distributed in the hope that it will be useful,
- * but WITHOUT ANY WARRANTY; without even the implied warranty of
- * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
- * GNU General Public License for more details.
- *
- * You should have received a copy of the GNU General Public License
- * along with this program.  If not, see <https://www.gnu.org/licenses/>.
- */
-
 #include "configuration.h"
 
 #include <fstream>
@@ -29,7 +10,7 @@
 #include "application.h"
 #include "utils/contains.h"
 #include "utils/json_string.h"
-#include "wivrn_packets.h"
+#include "packets.h"
 
 #ifdef __ANDROID__
 #include "android/permissions.h"
@@ -257,7 +238,7 @@ configuration::configuration(xr::system& system, xr::session& session, const std
       preferred_refresh_rate = default_refresh_rate;
 
     if (auto val = root["body_parts"]; val.is_object()) {
-      for (const auto& [b, name] : magic_enum::enum_entries<wivrn::from_headset::body_part_mask>()) {
+      for (const auto& [b, name] : magic_enum::enum_entries<dcvr::from_headset::body_part_mask>()) {
         const auto& body_part = val[name];
         if (!body_part.is_bool())
           continue;

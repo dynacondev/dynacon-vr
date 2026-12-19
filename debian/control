@@ -41,9 +41,9 @@ Build-Depends:
  qcoro-qt6-dev,
  xz-utils
 Standards-Version: 4.6.2
-Homepage: https://wivrn.github.io
-#Vcs-Browser: https://salsa.debian.org/debian/wivrn
-#Vcs-Git: https://salsa.debian.org/debian/wivrn.git
+Homepage: https://dcvr.github.io
+#Vcs-Browser: https://salsa.debian.org/debian/dcvr
+#Vcs-Git: https://salsa.debian.org/debian/dcvr.git
 
 Package: dynaconvr
 Architecture: any

@@ -1,6 +1,6 @@
-# Debugging WiVRn
+# Debugging DCVR
 
-This guide covers debugging techniques for WiVRn, including log collection, crash analysis, performance profiling, and common troubleshooting scenarios.
+This guide covers debugging techniques for DCVR, including log collection, crash analysis, performance profiling, and common troubleshooting scenarios.
 
 ## Table of Contents
 
@@ -37,11 +37,11 @@ When debugging, ensure the HMD client matches the server version. Perform a clea
 
 ```bash
 # Find and uninstall existing installation
-WIVRN_PKG=$(adb shell pm list packages | grep wivrn | cut -d: -f2)
-adb uninstall ${WIVRN_PKG}
+DCVR_PKG=$(adb shell pm list packages | grep dcvr | cut -d: -f2)
+adb uninstall ${DCVR_PKG}
 
 # Install the debug APK
-adb install /path/to/wivrn-standard-debug.apk
+adb install /path/to/dcvr-standard-debug.apk
 ```
 
 ---
@@ -64,22 +64,22 @@ Record ERROR and above:
 adb logcat '*:E' | tee -a errors-$(date "+%Y-%m-%d-%H").log
 ```
 
-WiVRn-only logs (verbose):
+DCVR-only logs (verbose):
 
 ```bash
-adb logcat '*:S' WiVRn:V
+adb logcat '*:S' DCVR:V
 ```
 
-Watch WiVRn client logs:
+Watch DCVR client logs:
 
 ```bash
-adb logcat | grep WiVRn
+adb logcat | grep DCVR
 ```
 
-Watch Android system logs related to WiVRn:
+Watch Android system logs related to DCVR:
 
 ```bash
-adb logcat | grep wivrn
+adb logcat | grep dcvr
 ```
 
 ### Server Logs
@@ -87,13 +87,13 @@ adb logcat | grep wivrn
 Start the server with debug logging enabled:
 
 ```bash
-XRT_LOG=debug XRT_COMPOSITOR_LOG=debug wivrn-server
+XRT_LOG=debug XRT_COMPOSITOR_LOG=debug dcvr-server
 ```
 
 To also dump video frames for analysis:
 
 ```bash
-XRT_LOG=debug XRT_COMPOSITOR_LOG=debug WIVRN_DUMP_VIDEO=/tmp/video-dump wivrn-server
+XRT_LOG=debug XRT_COMPOSITOR_LOG=debug DCVR_DUMP_VIDEO=/tmp/video-dump dcvr-server
 ```
 
 The video dump can be played back with `mpv` or other media players to verify what video was being sent to the HMD.
@@ -117,14 +117,14 @@ The package name varies by build variant:
 Find your installed package with:
 
 ```bash
-adb shell pm list packages | grep wivrn
+adb shell pm list packages | grep dcvr
 ```
 
 Start via ADB:
 
 ```bash
-WIVRN_PKG=$(adb shell pm list packages | grep wivrn | cut -d: -f2)
-adb shell am start ${WIVRN_PKG}/tech.dynacon.vr.MainActivity
+DCVR_PKG=$(adb shell pm list packages | grep dcvr | cut -d: -f2)
+adb shell am start ${DCVR_PKG}/tech.dynacon.vr.MainActivity
 ```
 
 Connect to a specific server:
@@ -132,16 +132,16 @@ Connect to a specific server:
 Replace `ADDRESS=localhost` with the address of the server you want to connect to.
 
 ```bash
-WIVRN_PKG=$(adb shell pm list packages | grep wivrn | cut -d: -f2)
+DCVR_PKG=$(adb shell pm list packages | grep dcvr | cut -d: -f2)
 ADDRESS=localhost
-adb shell am start -a android.intent.action.VIEW -d "wivrn://${ADDRESS}" ${WIVRN_PKG}
+adb shell am start -a android.intent.action.VIEW -d "dcvr://${ADDRESS}" ${DCVR_PKG}
 ```
 
 Stop the client:
 
 ```bash
-WIVRN_PKG=$(adb shell pm list packages | grep wivrn | cut -d: -f2)
-adb shell am force-stop ${WIVRN_PKG}
+DCVR_PKG=$(adb shell pm list packages | grep dcvr | cut -d: -f2)
+adb shell am force-stop ${DCVR_PKG}
 ```
 
 ### Server
@@ -149,7 +149,7 @@ adb shell am force-stop ${WIVRN_PKG}
 Start the server with debug logging:
 
 ```bash
-XRT_LOG=debug XRT_COMPOSITOR_LOG=debug wivrn-server
+XRT_LOG=debug XRT_COMPOSITOR_LOG=debug dcvr-server
 ```
 
 The server will publish itself on the network via mDNS/Zeroconf for discovery by the HMD client.
@@ -224,7 +224,7 @@ This writes cores to `/tmp/` with the format `core.<executable>.<pid>.<timestamp
 Analyze a core dump with GDB:
 
 ```bash
-gdb /usr/bin/wivrn-server /tmp/core.wivrn-server.12345.1706234567
+gdb /usr/bin/dcvr-server /tmp/core.dcvr-server.12345.1706234567
 ```
 
 Inside GDB:
@@ -248,7 +248,7 @@ thread apply all bt
 Copy the traceback from the HMD logs using logcat:
 
 ```bash
-adb logcat '*:F' | grep -A 50 wivrn
+adb logcat '*:F' | grep -A 50 dcvr
 ```
 
 ---
@@ -257,14 +257,14 @@ adb logcat '*:F' | grep -A 50 wivrn
 
 ## USB Tunneling
 
-For debugging network issues or testing with a wired connection, you can tunnel WiVRn over USB.
+For debugging network issues or testing with a wired connection, you can tunnel DCVR over USB.
 
 Set up the tunnel and connect:
 
 ```bash
-WIVRN_PKG=$(adb shell pm list packages | grep wivrn | cut -d: -f2)
+DCVR_PKG=$(adb shell pm list packages | grep dcvr | cut -d: -f2)
 adb reverse tcp:9757 tcp:9757
-adb shell am start -a android.intent.action.VIEW -d "wivrn+tcp://localhost:9757" ${WIVRN_PKG}
+adb shell am start -a android.intent.action.VIEW -d "dcvr+tcp://localhost:9757" ${DCVR_PKG}
 ```
 
 You are also able to make this connection through the dashboard.
@@ -320,9 +320,9 @@ The log is located at `$XDG_STATE_HOME/xrizer/xrizer.txt`, or `$HOME/.local/stat
 
 | Variable | Description |
 | ---------- | ------------- |
-| `WIVRN_DUMP_VIDEO` | Path to dump video frames (e.g., `/tmp/video-dump`) |
-| `WIVRN_LOGLEVEL` | Log level for the native client |
-| `WIVRN_AUTOCONNECT` | Auto-connect to the first discovered server |
+| `DCVR_DUMP_VIDEO` | Path to dump video frames (e.g., `/tmp/video-dump`) |
+| `DCVR_LOGLEVEL` | Log level for the native client |
+| `DCVR_AUTOCONNECT` | Auto-connect to the first discovered server |
 
 ### Vulkan
 
@@ -350,12 +350,12 @@ Active runtime symlink:
 ls -la $HOME/.config/openxr/1/active_runtime.json
 ```
 
-Should point to `/usr/share/openxr/1/openxr_wivrn.json` or similar.
+Should point to `/usr/share/openxr/1/openxr_dcvr.json` or similar.
 
 Check runtime configuration:
 
 ```bash
-cat /usr/share/openxr/1/openxr_wivrn.json
+cat /usr/share/openxr/1/openxr_dcvr.json
 ```
 
 Example output:
@@ -365,8 +365,8 @@ Example output:
     "file_format_version": "1.0.0",
     "runtime": {
         "name": "Monado",
-        "library_path": "../../../lib64/wivrn/libopenxr_wivrn.so",
-        "MND_libmonado_path": "../../../lib64/wivrn/libmonado_wivrn.so"
+        "library_path": "../../../lib64/dcvr/libopenxr_dcvr.so",
+        "MND_libmonado_path": "../../../lib64/dcvr/libmonado_dcvr.so"
     }
 }
 ```
@@ -375,11 +375,11 @@ Verify library dependencies:
 
 ```bash
 pushd /usr/share/openxr/1/
-ldd ../../../lib64/wivrn/libopenxr_wivrn.so
+ldd ../../../lib64/dcvr/libopenxr_dcvr.so
 popd
 ```
 
-### WiVRn Server Configuration
+### DCVR Server Configuration
 
 See [docs/configuration.md](configuration.md).
 
@@ -421,8 +421,8 @@ This section covers attaching a native debugger to the HMD client remotely. This
 Start the client with debugging enabled:
 
 ```bash
-WIVRN_PKG=$(adb shell pm list packages | grep wivrn | cut -d: -f2)
-adb shell am start -D ${WIVRN_PKG}/tech.dynacon.vr.MainActivity
+DCVR_PKG=$(adb shell pm list packages | grep dcvr | cut -d: -f2)
+adb shell am start -D ${DCVR_PKG}/tech.dynacon.vr.MainActivity
 ```
 
 Set up LLDB debugging:
@@ -457,7 +457,7 @@ Set up LLDB debugging:
 Resume the app (required for `-D` flag):
 
 ```bash
-adb forward tcp:12345 jdwp:$(adb shell pidof ${WIVRN_PKG})
+adb forward tcp:12345 jdwp:$(adb shell pidof ${DCVR_PKG})
 jdb -attach localhost:12345
 ```
 

@@ -1,22 +1,3 @@
-/*
- * WiVRn VR streaming
- * Copyright (C) 2024  Guillaume Meunier <guillaume.meunier@centraliens.net>
- * Copyright (C) 2024  Patrick Nicolas <patricknicolas@laposte.net>
- *
- * This program is free software: you can redistribute it and/or modify
- * it under the terms of the GNU General Public License as published by
- * the Free Software Foundation, either version 3 of the License, or
- * (at your option) any later version.
- *
- * This program is distributed in the hope that it will be useful,
- * but WITHOUT ANY WARRANTY; without even the implied warranty of
- * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
- * GNU General Public License for more details.
- *
- * You should have received a copy of the GNU General Public License
- * along with this program.  If not, see <https://www.gnu.org/licenses/>.
- */
-
 #include "active_runtime.h"
 
 #include <algorithm>
@@ -28,7 +9,7 @@
 #include "driver/configuration.h"
 #include "utils/overloaded.h"
 #include "utils/xdg_base_directory.h"
-#include "wivrn_config.h"
+#include "dcvr_config.h"
 
 static std::vector<std::filesystem::path> filter_files(const std::filesystem::path& directory, const std::string prefix) {
   std::vector<std::filesystem::path> result;
@@ -39,20 +20,20 @@ static std::vector<std::filesystem::path> filter_files(const std::filesystem::pa
   return result;
 }
 
-namespace wivrn {
+namespace dcvr {
 
 std::vector<std::filesystem::path> active_runtime::manifest_path() {
   const std::filesystem::path location = "share/openxr/1";
-  const std::filesystem::path prefix = "openxr_wivrn";
+  const std::filesystem::path prefix = "openxr_dcvr";
 
   // Check if running from build directory
   auto exe = std::filesystem::read_symlink("/proc/self/exe");
-  auto dev_manifest = exe.parent_path().parent_path() / "openxr_wivrn-dev.json";
+  auto dev_manifest = exe.parent_path().parent_path() / "openxr_dcvr-dev.json";
   if (std::filesystem::exists(dev_manifest))
     return {dev_manifest};
 
   // Assume we are installed
-  return filter_files(WIVRN_INSTALL_PREFIX / location, prefix);
+  return filter_files(DCVR_INSTALL_PREFIX / location, prefix);
 }
 
 std::filesystem::path active_runtime::openvr_compat_path() {
@@ -79,7 +60,7 @@ std::filesystem::path active_runtime::openvr_compat_path() {
 }
 
 static std::filesystem::path backup_name(std::filesystem::path file) {
-  file += ".wivrn-backup";
+  file += ".dcvr-backup";
   return file;
 }
 
@@ -211,4 +192,4 @@ void active_runtime::cleanup_openxr() {
   }
 }
 
-}  // namespace wivrn
+}  // namespace dcvr

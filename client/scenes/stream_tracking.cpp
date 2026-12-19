@@ -1,22 +1,3 @@
-/*
- * WiVRn VR streaming
- * Copyright (C) 2022  Guillaume Meunier <guillaume.meunier@centraliens.net>
- * Copyright (C) 2022  Patrick Nicolas <patricknicolas@laposte.net>
- *
- * This program is free software: you can redistribute it and/or modify
- * it under the terms of the GNU General Public License as published by
- * the Free Software Foundation, either version 3 of the License, or
- * (at your option) any later version.
- *
- * This program is distributed in the hope that it will be useful,
- * but WITHOUT ANY WARRANTY; without even the implied warranty of
- * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
- * GNU General Public License for more details.
- *
- * You should have received a copy of the GNU General Public License
- * along with this program.  If not, see <https://www.gnu.org/licenses/>.
- */
-
 #include <spdlog/spdlog.h>
 
 #include <algorithm>
@@ -33,7 +14,7 @@
 #include "battery.h"
 #include "stream.h"
 #include "utils/overloaded.h"
-#include "wivrn_packets.h"
+#include "packets.h"
 #include "xr/body_tracker.h"
 #include "xr/face_tracker.h"
 #include "xr/fb_body_tracker.h"
@@ -68,7 +49,7 @@ from_headset::tracking::pose locate_space(device_id device, XrSpace space, XrSpa
 class locate_spaces_functor {
   std::vector<XrSpaceLocationData> locations;
   std::vector<XrSpaceVelocityData> velocities;
-  std::vector<wivrn::device_id> devices;
+  std::vector<dcvr::device_id> devices;
   std::vector<XrSpace> spaces;
   XrSpace reference;
   PFN_xrLocateSpaces locate_spaces = nullptr;
@@ -85,7 +66,7 @@ class locate_spaces_functor {
     }
   }
 
-  void add_space(wivrn::device_id device, XrSpace space, XrTime t, std::vector<from_headset::tracking::pose>& out) {
+  void add_space(dcvr::device_id device, XrSpace space, XrTime t, std::vector<from_headset::tracking::pose>& out) {
     if (locate_spaces) {
       // store, will be located later
       devices.push_back(device);
@@ -450,7 +431,7 @@ void scenes::stream::tracking() {
       tracking.face = {};
 
       if (recenter_requested.exchange(false))
-        tracking.state_flags = wivrn::from_headset::tracking::recentered;
+        tracking.state_flags = dcvr::from_headset::tracking::recentered;
 
       try {
         for (; pattern_position < pattern.size(); ++pattern_position) {
@@ -471,23 +452,23 @@ void scenes::stream::tracking() {
               }
               locate_spaces.add_space(item.device, view_space, tracking.timestamp, tracking.device_poses);
               break;
-            case wivrn::device_id::LEFT_GRIP:
-            case wivrn::device_id::LEFT_AIM:
-            case wivrn::device_id::LEFT_PALM:
-            case wivrn::device_id::RIGHT_GRIP:
-            case wivrn::device_id::RIGHT_AIM:
-            case wivrn::device_id::RIGHT_PALM:
-            case wivrn::device_id::LEFT_PINCH_POSE:
-            case wivrn::device_id::LEFT_POKE:
-            case wivrn::device_id::RIGHT_PINCH_POSE:
-            case wivrn::device_id::RIGHT_POKE:
+            case dcvr::device_id::LEFT_GRIP:
+            case dcvr::device_id::LEFT_AIM:
+            case dcvr::device_id::LEFT_PALM:
+            case dcvr::device_id::RIGHT_GRIP:
+            case dcvr::device_id::RIGHT_AIM:
+            case dcvr::device_id::RIGHT_PALM:
+            case dcvr::device_id::LEFT_PINCH_POSE:
+            case dcvr::device_id::LEFT_POKE:
+            case dcvr::device_id::RIGHT_PINCH_POSE:
+            case dcvr::device_id::RIGHT_POKE:
               locate_spaces.add_space(item.device, spaces[item.device], tracking.timestamp, tracking.device_poses);
               break;
-            case wivrn::device_id::EYE_GAZE:
+            case dcvr::device_id::EYE_GAZE:
               // Eye gaze uses view pose as the origin
-              tracking.device_poses.push_back(locate_space(item.device, spaces[item.device], spaces[wivrn::device_id::HEAD], tracking.timestamp));
+              tracking.device_poses.push_back(locate_space(item.device, spaces[item.device], spaces[dcvr::device_id::HEAD], tracking.timestamp));
               break;
-            case wivrn::device_id::FACE:
+            case dcvr::device_id::FACE:
               std::visit(utils::overloaded{
                              [](std::monostate&) {},
                              [&](auto& ft) {
@@ -496,7 +477,7 @@ void scenes::stream::tracking() {
                          },
                          face_tracker);
               break;
-            case wivrn::device_id::LEFT_HAND:
+            case dcvr::device_id::LEFT_HAND:
               if (left_hand) {
                 hands.emplace_back(
                     t0,
@@ -505,7 +486,7 @@ void scenes::stream::tracking() {
                     locate_hands(*left_hand, height_offset_space, tracking.timestamp));
               }
               break;
-            case wivrn::device_id::RIGHT_HAND:
+            case dcvr::device_id::RIGHT_HAND:
               if (right_hand) {
                 hands.emplace_back(
                     t0,
@@ -514,7 +495,7 @@ void scenes::stream::tracking() {
                     locate_hands(*right_hand, height_offset_space, tracking.timestamp));
               }
               break;
-            case wivrn::device_id::BODY:
+            case dcvr::device_id::BODY:
               std::visit(utils::overloaded{
                              [](std::monostate&) {},
                              [&](auto& b) {
@@ -696,18 +677,18 @@ void scenes::stream::tracking() {
       if (not(tracking.device_poses.empty() and std::holds_alternative<std::monostate>(tracking.face))) {
         auto& packet = packets[packet_count++];
         packet.clear();
-        wivrn_session::stream_socket_t::serialize(packet, tracking);
+        dcvr_session::stream_socket_t::serialize(packet, tracking);
       }
 
       for (const auto& i : hands) {
         auto& packet = packets[packet_count++];
         packet.clear();
-        wivrn_session::stream_socket_t::serialize(packet, i);
+        dcvr_session::stream_socket_t::serialize(packet, i);
       }
       for (const auto& i : body) {
         auto& packet = packets[packet_count++];
         packet.clear();
-        wivrn_session::stream_socket_t::serialize(packet, i);
+        dcvr_session::stream_socket_t::serialize(packet, i);
       }
 
       network_session->send_stream(std::span(packets.data(), packet_count));

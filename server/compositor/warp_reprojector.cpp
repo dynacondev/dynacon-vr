@@ -1,21 +1,3 @@
-/*
- * WiVRn VR streaming
- * Copyright (C) 2026  Patrick Nicolas <patricknicolas@laposte.net>
- *
- * This program is free software: you can redistribute it and/or modify
- * it under the terms of the GNU General Public License as published by
- * the Free Software Foundation, either version 3 of the License, or
- * (at your option) any later version.
- *
- * This program is distributed in the hope that it will be useful,
- * but WITHOUT ANY WARRANTY; without even the implied warranty of
- * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
- * GNU General Public License for more details.
- *
- * You should have received a copy of the GNU General Public License
- * along with this program.  If not, see <https://www.gnu.org/>.
- */
-
 #include "warp_reprojector.h"
 
 #include <cmath>
@@ -26,7 +8,7 @@
 
 #include "math/m_space.h"
 #include "util/u_logging.h"
-#include "utils/wivrn_vk_bundle.h"
+#include "utils/vk_bundle.h"
 #include "vk/specialization_constants.h"
 
 namespace {
@@ -79,7 +61,7 @@ bool frustum_gl(const xrt_fov& fov, float near_z, float far_z, xrt_matrix_4x4& o
   return true;
 }
 
-vk::raii::Sampler make_sampler(wivrn::vk_bundle& vk, vk::Filter filter, const char* name) {
+vk::raii::Sampler make_sampler(dcvr::vk_bundle& vk, vk::Filter filter, const char* name) {
   vk::raii::Sampler res{
       vk.device,
       vk::SamplerCreateInfo{
@@ -97,7 +79,7 @@ vk::raii::Sampler make_sampler(wivrn::vk_bundle& vk, vk::Filter filter, const ch
 }
 
 image_allocation make_target(
-    wivrn::vk_bundle& vk,
+    dcvr::vk_bundle& vk,
     vk::Extent2D extent,
     vk::Format format,
     vk::ImageUsageFlags usage,
@@ -118,7 +100,7 @@ image_allocation make_target(
 }
 
 vk::raii::ImageView make_color_view(
-    wivrn::vk_bundle& vk,
+    dcvr::vk_bundle& vk,
     vk::Image image,
     vk::ImageUsageFlags usage,
     const char* name) {
@@ -144,7 +126,7 @@ vk::raii::ImageView make_color_view(
 }
 
 vk::raii::ImageView make_depth_view(
-    wivrn::vk_bundle& vk,
+    dcvr::vk_bundle& vk,
     vk::Image image,
     vk::ImageUsageFlags usage,
     const char* name) {
@@ -228,7 +210,7 @@ void build_mesh(uint32_t qw, uint32_t qh, uint32_t ring, std::vector<mesh_vert>&
   }
 }
 
-vk::raii::DescriptorSetLayout make_warp_ds_layout(wivrn::vk_bundle& vk) {
+vk::raii::DescriptorSetLayout make_warp_ds_layout(dcvr::vk_bundle& vk) {
   // b0 depth sampler (vert + frag: the vertex weld and the fragment
   // bg-collapse sample the same views, same layout — read/read across
   // stages needs no extra sync beyond what the existing vertex + frag
@@ -259,7 +241,7 @@ vk::raii::DescriptorSetLayout make_warp_ds_layout(wivrn::vk_bundle& vk) {
 }
 
 vk::raii::Pipeline make_warp_pipeline(
-    wivrn::vk_bundle& vk,
+    dcvr::vk_bundle& vk,
     vk::PipelineLayout layout,
     vk::ShaderModule vert,
     vk::ShaderModule frag,
@@ -374,7 +356,7 @@ vk::raii::Pipeline make_warp_pipeline(
 
 }  // namespace
 
-namespace wivrn {
+namespace dcvr {
 
 warp_reprojector::warp_reprojector(vk_bundle& vk, vk::Extent2D render_size, vk::Extent2D foveated_size, bool reverse_z, bool enable_warp) : reverse_z(reverse_z),
                                                                                                                                             warp_enabled(enable_warp),
@@ -912,4 +894,4 @@ bool depth_foveate_pack::pack(vk::raii::Device& device,
   return true;
 }
 
-}  // namespace wivrn
+}  // namespace dcvr

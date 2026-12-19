@@ -1,21 +1,3 @@
-/*
- * WiVRn VR streaming
- * Copyright (C) 2026  galister <galister-dev@pm.me>
- *
- * This program is free software: you can redistribute it and/or modify
- * it under the terms of the GNU General Public License as published by
- * the Free Software Foundation, either version 3 of the License, or
- * (at your option) any later version.
- *
- * This program is distributed in the hope that it will be useful,
- * but WITHOUT ANY WARRANTY; without even the implied warranty of
- * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
- * GNU General Public License for more details.
- *
- * You should have received a copy of the GNU General Public License
- * along with this program.  If not, see <https://www.gnu.org/licenses/>.
- */
-
 #include "audio.h"
 
 #include <pipewire/pipewire.h>
@@ -35,10 +17,10 @@
 
 #include "spdlog/spdlog.h"
 #include "utils/named_thread.h"
-#include "wivrn_client.h"
+#include "client.h"
 #include "xr/instance.h"
 
-namespace wivrn::linux_audio {
+namespace dcvr::linux_audio {
 void pipewire_deleter::operator()(pw_main_loop* loop) const noexcept {
   pw_main_loop_destroy(loop);
 }
@@ -229,12 +211,12 @@ const pw_stream_events audio::microphone_events{
 void audio::build_speaker(const to_headset::audio_stream_description::device& device) {
   speaker.reset(pw_stream_new_simple(
       pw_thread_loop_get_loop(loop.get()),
-      "WiVRn",
+      "DCVR",
       make_properties(
           "Playback",
           "Game",
-          "wivrn-client-speaker",
-          "WiVRn headset audio",
+          "dcvr-client-speaker",
+          "DCVR headset audio",
           device.sample_rate),
       &speaker_events,
       this));
@@ -274,12 +256,12 @@ void audio::build_speaker(const to_headset::audio_stream_description::device& de
 void audio::build_microphone(const to_headset::audio_stream_description::device& device) {
   microphone.reset(pw_stream_new_simple(
       pw_thread_loop_get_loop(loop.get()),
-      "WiVRn",
+      "DCVR",
       make_properties(
           "Capture",
           "Communication",
-          "wivrn-client-microphone",
-          "WiVRn headset microphone",
+          "dcvr-client-microphone",
+          "DCVR headset microphone",
           device.sample_rate),
       &microphone_events,
       this));
@@ -317,12 +299,12 @@ void audio::build_microphone(const to_headset::audio_stream_description::device&
 }
 
 audio::audio(
-    const wivrn::to_headset::audio_stream_description& desc,
-    wivrn_session& session,
+    const dcvr::to_headset::audio_stream_description& desc,
+    dcvr_session& session,
     xr::instance& instance) : desc(desc), session(session), instance(instance) {
   init_pipewire();
 
-  loop.reset(pw_thread_loop_new("WiVRn audio", nullptr));
+  loop.reset(pw_thread_loop_new("DCVR audio", nullptr));
   if (not loop)
     throw std::runtime_error("Failed to create PipeWire thread loop");
 
@@ -350,7 +332,7 @@ audio::audio(
   pw_thread_loop_unlock(loop.get());
 
   if (microphone)
-    microphone_thread = utils::named_thread("wivrn-mic-send", &audio::microphone_sender, this);
+    microphone_thread = utils::named_thread("dcvr-mic-send", &audio::microphone_sender, this);
 }
 
 audio::~audio() {
@@ -376,7 +358,7 @@ void audio::shutdown_pipewire() {
   loop.reset();
 }
 
-void audio::operator()(wivrn::audio_data&& data) {
+void audio::operator()(dcvr::audio_data&& data) {
   if (not desc.speaker)
     return;
 
@@ -498,7 +480,7 @@ void audio::microphone_process(void* userdata) {
       size -= size % frame_size;
 
     if (size != 0) {
-      wivrn::audio_data packet;
+      dcvr::audio_data packet;
       packet.timestamp = self->instance.now();
       packet.data.c = std::make_shared_for_overwrite<uint8_t[]>(size);
       packet.payload = std::span(packet.data.c.get(), size);
@@ -556,7 +538,7 @@ void audio::microphone_sender() {
   }
 }
 
-void audio::get_audio_description(wivrn::from_headset::headset_info_packet& info) {
+void audio::get_audio_description(dcvr::from_headset::headset_info_packet& info) {
   const auto devices = detect_devices();
   if (not devices.pipewire) {
     spdlog::warn("PipeWire is unavailable, disabling client audio");
@@ -577,4 +559,4 @@ void audio::get_audio_description(wivrn::from_headset::headset_info_packet& info
     };
   }
 }
-}  // namespace wivrn::linux_audio
+}  // namespace dcvr::linux_audio

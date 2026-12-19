@@ -7,44 +7,44 @@
 From your checkout directory
 
 ```bash
-cmake -B build-server . -GNinja -DWIVRN_BUILD_CLIENT=OFF -DCMAKE_BUILD_TYPE=RelWithDebInfo
+cmake -B build-server . -GNinja -DDCVR_BUILD_CLIENT=OFF -DCMAKE_BUILD_TYPE=RelWithDebInfo
 cmake --build build-server
 ```
 
 By default, all encoders are enabled. It is possible to disable them at build time with the following options:
 
 ```text
--DWIVRN_USE_NVENC=OFF
--DWIVRN_USE_VAAPI=OFF
--DWIVRN_USE_VULKAN_ENCODE=OFF
--DWIVRN_USE_X264=OFF
+-DDCVR_USE_NVENC=OFF
+-DDCVR_USE_VAAPI=OFF
+-DDCVR_USE_VULKAN_ENCODE=OFF
+-DDCVR_USE_X264=OFF
 ```
 
-wivrnctl is an optional tool enabled by default and the only part that requires libsystemd/libelogind.
+dcvrctl is an optional tool enabled by default and the only part that requires libsystemd/libelogind.
 It can be disabled with
 
 ```text
--DWIVRN_USE_WIVRNCTL=OFF
+-DDCVR_USE_DCVRCTL=OFF
 ```
 
 Lighthouse driver support for use with lighthouse-tracked devices
 
 ```text
--DWIVRN_FEATURE_STEAMVR_LIGHTHOUSE=ON
+-DDCVR_FEATURE_STEAMVR_LIGHTHOUSE=ON
 ```
 
-For a few dependencies it is possible to select system or embedded versions, check `WIVRN_USE_SYSTEM_xxx` in case you are missing dependencies.
+For a few dependencies it is possible to select system or embedded versions, check `DCVR_USE_SYSTEM_xxx` in case you are missing dependencies.
 
 ## Dashboard
 
-The WiVRn dashboard requires Qt6, Kirigami, and the WiVRn server.
+The DCVR dashboard requires Qt6, Kirigami, and the DCVR server.
 
 ### Compile Dashboard
 
 From your checkout directory, compile both the server and the dashboard:
 
 ```bash
-cmake -B build-dashboard . -GNinja -DWIVRN_BUILD_CLIENT=OFF -DWIVRN_BUILD_SERVER=ON -DWIVRN_BUILD_DASHBOARD=ON -DCMAKE_BUILD_TYPE=RelWithDebInfo
+cmake -B build-dashboard . -GNinja -DDCVR_BUILD_CLIENT=OFF -DDCVR_BUILD_SERVER=ON -DDCVR_BUILD_DASHBOARD=ON -DCMAKE_BUILD_TYPE=RelWithDebInfo
 cmake --build build-dashboard
 ```
 
@@ -100,7 +100,7 @@ export JAVA_HOME=/usr/lib/jvm/java-17-openjdk/
 ./gradlew assembleRelease
 ```
 
-Outputs will be in `build/outputs/apk/release/WiVRn-release.apk`
+Outputs will be in `build/outputs/apk/release/DCVR-release.apk`
 
 ##### Install Apk with Adb
 
@@ -120,7 +120,7 @@ adb start-server
 adb devices
 
 # Install apk
-adb install build/outputs/apk/release/WiVRn-release.apk
+adb install build/outputs/apk/release/DCVR-release.apk
 
 # When you're done, you can stop the adb server
 adb kill-server

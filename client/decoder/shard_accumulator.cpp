@@ -1,31 +1,12 @@
-/*
- * WiVRn VR streaming
- * Copyright (C) 2022-2023  Guillaume Meunier <guillaume.meunier@centraliens.net>
- * Copyright (C) 2022-2023  Patrick Nicolas <patricknicolas@laposte.net>
- *
- * This program is free software: you can redistribute it and/or modify
- * it under the terms of the GNU General Public License as published by
- * the Free Software Foundation, either version 3 of the License, or
- * (at your option) any later version.
- *
- * This program is distributed in the hope that it will be useful,
- * but WITHOUT ANY WARRANTY; without even the implied warranty of
- * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
- * GNU General Public License for more details.
- *
- * You should have received a copy of the GNU General Public License
- * along with this program.  If not, see <https://www.gnu.org/licenses/>.
- */
-
 #include "shard_accumulator.h"
 
 #include "scenes/stream.h"  // IWYU pragma: keep
 #include "spdlog/spdlog.h"
 #include "xr/instance.h"
 
-namespace wivrn {
+namespace dcvr {
 
-using namespace wivrn::to_headset;
+using namespace dcvr::to_headset;
 using shard_set = shard_accumulator::shard_set;
 using data_shard = shard_accumulator::data_shard;
 
@@ -187,11 +168,11 @@ void shard_accumulator::try_submit_frame(uint16_t shard_idx) {
   advance();
 }
 
-void shard_accumulator::send_feedback(wivrn::from_headset::feedback& feedback) {
+void shard_accumulator::send_feedback(dcvr::from_headset::feedback& feedback) {
   if (not feedback.received_last_packet)
     feedback.received_first_packet = instance.now();
   auto scene = weak_scene.lock();
   if (scene)
     scene->send_feedback(feedback);
 }
-}  // namespace wivrn
+}  // namespace dcvr

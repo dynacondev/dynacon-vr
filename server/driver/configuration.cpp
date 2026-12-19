@@ -1,22 +1,3 @@
-/*
- * WiVRn VR streaming
- * Copyright (C) 2022-2024  Guillaume Meunier <guillaume.meunier@centraliens.net>
- * Copyright (C) 2022  Patrick Nicolas <patricknicolas@laposte.net>
- *
- * This program is free software: you can redistribute it and/or modify
- * it under the terms of the GNU General Public License as published by
- * the Free Software Foundation, either version 3 of the License, or
- * (at your option) any later version.
- *
- * This program is distributed in the hope that it will be useful,
- * but WITHOUT ANY WARRANTY; without even the implied warranty of
- * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
- * GNU General Public License for more details.
- *
- * You should have received a copy of the GNU General Public License
- * along with this program.  If not, see <https://www.gnu.org/licenses/>.
- */
-
 #define JSON_DISABLE_ENUM_SERIALIZATION 1
 
 #include "configuration.h"
@@ -40,7 +21,7 @@
 
 #include "util/u_logging.h"
 #include "utils/xdg_base_directory.h"
-#include "wivrn_config.h"
+#include "dcvr_config.h"
 
 static auto resolve_path(std::filesystem::path path) {
   std::error_code ec;
@@ -74,10 +55,10 @@ static std::array<float, 4> euler_deg_to_quat(float rx_deg, float ry_deg, float 
 }
 
 static std::filesystem::path config_file;
-static std::filesystem::path known_keys_file = resolve_path(xdg_config_home() / "wivrn" / "known_keys.json");
-static std::filesystem::path cookie_file = resolve_path(xdg_config_home() / "wivrn" / "cookie");
+static std::filesystem::path known_keys_file = resolve_path(xdg_config_home() / "dcvr" / "known_keys.json");
+static std::filesystem::path cookie_file = resolve_path(xdg_config_home() / "dcvr" / "cookie");
 
-namespace wivrn {
+namespace dcvr {
 NLOHMANN_JSON_SERIALIZE_ENUM(
     video_codec,
     {
@@ -105,7 +86,7 @@ void configuration::set_config_file(const std::filesystem::path& path) {
 }
 std::filesystem::path configuration::get_config_file() {
   if (config_file.empty())
-    return resolve_path(xdg_config_home() / "wivrn" / "config.json");
+    return resolve_path(xdg_config_home() / "dcvr" / "config.json");
   return config_file;
 }
 
@@ -130,7 +111,7 @@ static void log_effective_config_once(const nlohmann::json& merged) {
   U_LOG_I("Effective configuration keys: %s", keys.empty() ? "(none)" : keys.c_str());
 }
 
-// One searched location for wivrn/config.json, shared by the config merge,
+// One searched location for dcvr/config.json, shared by the config merge,
 // the search log and the ConfigFiles D-Bus property so all three agree.
 struct config_candidate {
   std::string id;
@@ -185,9 +166,9 @@ static std::vector<config_candidate> collect_config_candidates() {
   // dashboard edits (per-app config) win.
   try_direct("bundle",
              "bundled defaults",
-             std::filesystem::path(WIVRN_INSTALL_PREFIX "/share") / "wivrn" / "config.json");
-  try_direct("etc", "system config", std::filesystem::path("/etc") / "wivrn" / "config.json");
-  try_direct("xdg", "user config", xdg_config_home() / "wivrn" / "config.json");
+             std::filesystem::path(DCVR_INSTALL_PREFIX "/share") / "dcvr" / "config.json");
+  try_direct("etc", "system config", std::filesystem::path("/etc") / "dcvr" / "config.json");
+  try_direct("xdg", "user config", xdg_config_home() / "dcvr" / "config.json");
   return candidates;
 }
 
@@ -260,7 +241,7 @@ configuration::encoder parse_encoder(const nlohmann::json& item) {
     e.property = item[#property];
 
   SET_IF(codec);
-  if (e.codec == wivrn::video_codec(-1))
+  if (e.codec == dcvr::video_codec(-1))
     throw std::runtime_error("invalid codec value " + item["codec"].get<std::string>());
   SET_IF(options);
   SET_IF(device);
@@ -819,4 +800,4 @@ void update_last_connection_timestamp(const std::string& key) {
   }
 }
 
-}  // namespace wivrn
+}  // namespace dcvr

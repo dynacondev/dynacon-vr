@@ -1,0 +1,30 @@
+#pragma once
+
+#include <cstdint>
+namespace dcvr
+{
+// Default port for server to listen, both TCP and UDP
+static const int default_port = 9757;
+
+static const int64_t max_extrapolation_ns = 80'000'000;
+} // namespace dcvr
+
+#cmakedefine01 DCVR_USE_NVENC
+#cmakedefine01 DCVR_USE_VAAPI
+#cmakedefine01 DCVR_USE_VULKAN_ENCODE
+#cmakedefine01 DCVR_USE_X264
+#cmakedefine01 DCVR_USE_V4L2
+
+#cmakedefine01 DCVR_USE_PIPEWIRE
+
+#cmakedefine01 DCVR_FEATURE_DEBUG_GUI
+#cmakedefine01 DCVR_FEATURE_RENDERDOC
+#cmakedefine01 DCVR_FEATURE_STEAMVR_LIGHTHOUSE
+#cmakedefine01 DCVR_FEATURE_SOLARXR
+
+#cmakedefine01 DCVR_CLIENT_DEBUG_MENU
+
+#define DCVR_INSTALL_PREFIX "@CMAKE_INSTALL_PREFIX@"
+#define OVR_COMPAT_SEARCH_PATH "@OVR_COMPAT_SEARCH_PATH@"
+
+#define DCVR_ENVIRONMENTS_URL "@DCVR_ENVIRONMENTS_URL@"

@@ -1,6 +1,6 @@
-load("@bazel_skylib//rules:common_settings.bzl", "bool_flag", "string_flag")
 load("@rules_cc//cc:defs.bzl", "cc_import", "cc_library")
 load("@rules_android//android:rules.bzl", "android_binary")
+load("@rules_android//rules:rules.bzl", "android_library")
 load("@rules_java//java:defs.bzl", "java_library")
 load(":apk.bzl", "android_manifest", "android_strings", "apk_output", "stage_apk_assets")
 
@@ -12,42 +12,14 @@ _ANDROID = [
     "@platforms//cpu:arm64",
 ]
 
-# DynaconVR Android APK packaging (rules_android android_binary).
-# Usage:
-#   bazel build //android/apk:dynaconvr-debug --config=android_arm64
-#   bazel build //android/apk:dynaconvr-debug-with-validation-layer --config=android_arm64
-#   bazel build //android/apk:dynaconvr-release --config=android_release
-# Flags: --//android/apk:app_name=... --//android/apk:suffix=... --//android/apk:sign=false
-#        --define=dynacon_vr_css=nightly|release  --define=android_asan=1
-# --- Build-time flags (old Gradle -P properties) ---
+# DynaconVR Android APK packaging (rules_android android_binary). Usage:   bazel build //android/apk:dynaconvr-debug --config=android_arm64   bazel build //android/apk:dynaconvr-debug-with-validation-layer --config=android_arm64   bazel build //android/apk:dynaconvr-release --config=android_release        --define=dynacon_vr_css=nightly|release  --define=android_asan=1
 
-# Device / launcher label (old Gradle app-name property; default "DynaconVR Local").
-string_flag(
-    name = "app_name",
-    build_setting_default = "DynaconVR Local",
-    visibility = ["//visibility:public"],
+android_library(
+    name = "dynacon_vr_java",
+    srcs = ["//android:java_sources"],
+    custom_package = "tech.dynacon.vr",
+    target_compatible_with = _ANDROID,
 )
-
-# applicationId suffix (old -Psuffix). Applies to all variants; empty string
-# disables the suffix.
-string_flag(
-    name = "suffix",
-    build_setting_default = ".local",
-    visibility = ["//visibility:public"],
-)
-
-# When false, the final APK targets expose the unsigned APK from
-# rules_android instead of the signed one (for testing before a signing key
-# is available). Toggle with --//android/apk:sign=false.
-bool_flag(
-    name = "sign",
-    build_setting_default = True,
-    visibility = ["//visibility:public"],
-)
-
-# Dev signing key for rules_android's built-in signer (password "android",
-# alias default_key); see the keytool command in BAZEL.md.
-exports_files(["dev.keystore"])
 
 # --- Manifest + resources ---
 
@@ -107,20 +79,14 @@ filegroup(
 
 # --- Native libraries ---
 
-# libdynacon_vr.so is a cc_binary(linkshared) in //client; rules_android's
-# android_binary.deps only accepts cc_library/aar/java rules, so wrap the
-# shared object in cc_import for packaging.
+# libdynacon_vr.so is a cc_binary(linkshared) in //client; rules_android's android_binary.deps only accepts cc_library/aar/java rules, so wrap the shared object in cc_import for packaging.
 cc_import(
     name = "dynacon_vr_native",
     shared_library = "//client:dynacon_vr",
     target_compatible_with = _ANDROID,
 )
 
-# Release keeps a stripped client library (debug variants stay unstripped for
-# symbolication). //client:dynacon_vr.stripped is the cc_binary implicit output
-# produced by the NDK cc_toolchain (--strip-unneeded in opt mode, see
-# .bazelrc android_release). Copy it to the libdynacon_vr.so basename so
-# rules_android packages it as lib/arm64-v8a/libdynacon_vr.so.
+# Release keeps a stripped client library (debug variants stay unstripped for symbolication). //client:dynacon_vr.stripped is the cc_binary implicit output produced by the NDK cc_toolchain (--strip-unneeded in opt mode, see .bazelrc android_release). Copy it to the libdynacon_vr.so basename so rules_android packages it as lib/arm64-v8a/libdynacon_vr.so.
 genrule(
     name = "release_dynacon_vr_stripped",
     srcs = ["//client:dynacon_vr.stripped"],
@@ -135,9 +101,7 @@ cc_import(
     target_compatible_with = _ANDROID,
 )
 
-# The OpenXR Android loader is built with DYNAMIC_LOADER=ON, so libdynacon_vr.so
-# has a DT_NEEDED on libopenxr_loader.so; re-export the cmake-built shared
-# library through a cc_library so rules_android packages it alongside.
+# The OpenXR Android loader is built with DYNAMIC_LOADER=ON, so libdynacon_vr.so has a DT_NEEDED on libopenxr_loader.so; re-export the cmake-built shared library through a cc_library so rules_android packages it alongside.
 cc_library(
     name = "openxr_loader_native",
     deps = ["//third_party/openxr_loader"],
@@ -146,8 +110,7 @@ cc_library(
 
 # --- Assets ---
 
-# Stage generated assets (//client/assets) and static assets (//assets) into
-# one tree artifact whose entries sit at the APK assets/ root.
+# Stage generated assets (//client/assets) and static assets (//assets) into one tree artifact whose entries sit at the APK assets/ root.
 stage_apk_assets(
     name = "apk_assets",
     assets = ["//android/assets:assets"],
@@ -160,18 +123,14 @@ cc_import(
     target_compatible_with = _ANDROID,
 )
 
-# Selected only under --define=android_asan=1 (see //:asan): the
-# shared ASan runtime (libdynacon_vr.so has a DT_NEEDED on it) + the NDK
-# wrap.sh that LD_PRELOADs it before app startup.
+# Selected only under --define=android_asan=1 (see //:asan): the shared ASan runtime (libdynacon_vr.so has a DT_NEEDED on it) + the NDK wrap.sh that LD_PRELOADs it before app startup.
 cc_import(
     name = "asan_runtime_native",
     shared_library = "//third_party:ndk_asan_runtime",
     target_compatible_with = _ANDROID,
 )
 
-# wrap.sh is a Java resource at lib/arm64-v8a/wrap.sh (same trick old AGP
-# used with src/main/resources/lib/<abi>/wrap.sh): rules_android packs Java
-# resources into the APK root, bypassing cc_import's .so-only check.
+# wrap.sh is a Java resource at lib/arm64-v8a/wrap.sh (same trick old AGP used with src/main/resources/lib/<abi>/wrap.sh): rules_android packs Java resources into the APK root, bypassing cc_import's .so-only check.
 genrule(
     name = "asan_wrap_resource",
     srcs = ["//third_party:ndk_asan_wrap"],
@@ -193,7 +152,7 @@ android_binary(
     name = "release_binary",
     manifest = ":release_manifest",
     custom_package = "tech.dynacon.vr",
-    # minSdkVersion/targetSdkVersion also feed R8's --min-api.
+# minSdkVersion/targetSdkVersion also feed R8's --min-api.
     manifest_values = {
         "minSdkVersion": "29",
         "targetSdkVersion": "32",
@@ -201,12 +160,12 @@ android_binary(
     resource_files = [":resources"],
     assets = [":apk_assets"],
     assets_dir = "apk_assets",
-    debug_key = "dev.keystore",
+    debug_key = "//android:dev.keystore",
     proguard_specs = ["proguard.cfg"],
     shrink_resources = True,
     proguard_generate_mapping = True,
     deps = [
-        "//client/java:dynacon_vr_java",
+        ":dynacon_vr_java",
         ":release_dynacon_vr_native",
         ":openxr_loader_native",
     ],
@@ -220,9 +179,9 @@ android_binary(
     resource_files = [":resources"],
     assets = [":apk_assets"],
     assets_dir = "apk_assets",
-    debug_key = "dev.keystore",
+    debug_key = "//android:dev.keystore",
     deps = [
-        "//client/java:dynacon_vr_java",
+        ":dynacon_vr_java",
         ":dynacon_vr_native",
         ":openxr_loader_native",
     ] + select({
@@ -242,9 +201,9 @@ android_binary(
     resource_files = [":resources"],
     assets = [":apk_assets"],
     assets_dir = "apk_assets",
-    debug_key = "dev.keystore",
+    debug_key = "//android:dev.keystore",
     deps = [
-        "//client/java:dynacon_vr_java",
+        ":dynacon_vr_java",
         ":dynacon_vr_native",
         ":openxr_loader_native",
         ":vvl_native",

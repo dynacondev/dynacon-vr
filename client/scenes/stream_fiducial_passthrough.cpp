@@ -1,21 +1,3 @@
-/*
- * WiVRn VR streaming
- * Copyright (C) 2026  Guillaume Meunier <guillaume.meunier@centraliens.net>
- *
- * This program is free software: you can redistribute it and/or modify
- * it under the terms of the GNU General Public License as published by
- * the Free Software Foundation, either version 3 of the License, or
- * (at your option) any later version.
- *
- * This program is distributed in the hope that it will be useful,
- * but WITHOUT ANY WARRANTY; without even the implied warranty of
- * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
- * GNU General Public License for more details.
- *
- * You should have received a copy of the GNU General Public License
- * along with this program.  If not, see <https://www.gnu.org/licenses/>.
- */
-
 // Fiducial marker tracking (Quest only, see docs/configuration.md).
 // Syncs one runtime tracker per (marker size, static) group from the server
 // map, resolves sightings to fiducial frames, and smooths each frame with
@@ -144,7 +126,7 @@ XrPosef compose_pose(const XrPosef& base, const std::array<float, 3>& p, const s
 // No-config discovery vehicle payload: a sentinel no real QR payload will
 // equal (leading control char), so every sighting through the vehicle
 // reports unmatched (red). Never inserted into the map union.
-const std::string kDiscoveryVehiclePayload = "\x01__wivrn_discovery__";
+const std::string kDiscoveryVehiclePayload = "\x01__dcvr_discovery__";
 
 void scenes::stream::sync_fiducial_trackers(const to_headset::fiducial_map& map) {
   // Group (size, static) -> {size, static}: one shared spatial context
@@ -1051,7 +1033,7 @@ void scenes::stream::update_fiducial_passthrough(XrTime predicted_display_time, 
 }
 
 void scenes::stream::gui_passthrough() {
-  wivrn::ui::page_header("Passthrough", "QR marker tracking and alignment.");
+  dcvr::ui::page_header("Passthrough", "QR marker tracking and alignment.");
   gui_fiducial_status();
 
   ImGui::SeparatorText("VR occlusion");

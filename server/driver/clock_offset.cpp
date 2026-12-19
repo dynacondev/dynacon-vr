@@ -1,29 +1,10 @@
-/*
- * WiVRn VR streaming
- * Copyright (C) 2022-2024  Guillaume Meunier <guillaume.meunier@centraliens.net>
- * Copyright (C) 2022-2024  Patrick Nicolas <patricknicolas@laposte.net>
- *
- * This program is free software: you can redistribute it and/or modify
- * it under the terms of the GNU General Public License as published by
- * the Free Software Foundation, either version 3 of the License, or
- * (at your option) any later version.
- *
- * This program is distributed in the hope that it will be useful,
- * but WITHOUT ANY WARRANTY; without even the implied warranty of
- * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
- * GNU General Public License for more details.
- *
- * You should have received a copy of the GNU General Public License
- * along with this program.  If not, see <https://www.gnu.org/licenses/>.
- */
-
 #include "clock_offset.h"
 
-#include "driver/wivrn_connection.h"
+#include "driver/connection.h"
 #include "os/os_time.h"
 #include "util/u_logging.h"
 
-namespace wivrn {
+namespace dcvr {
 
 static const size_t num_samples = 100;
 
@@ -40,18 +21,18 @@ void clock_offset_estimator::reset() {
   sample_interval = std::chrono::milliseconds(10);
 }
 
-void clock_offset_estimator::request_sample(std::chrono::steady_clock::time_point now, wivrn_connection& connection) {
+void clock_offset_estimator::request_sample(std::chrono::steady_clock::time_point now, dcvr_connection& connection) {
   if (now < next_sample)
     return;
 
   next_sample = now + sample_interval.load();
   connection.send_stream(
-      wivrn::to_headset::timesync_query{
+      dcvr::to_headset::timesync_query{
           .query = XrTime(os_monotonic_get_ns()),
       });
 }
 
-void clock_offset_estimator::add_sample(const wivrn::from_headset::timesync_response& base_sample) {
+void clock_offset_estimator::add_sample(const dcvr::from_headset::timesync_response& base_sample) {
   XrTime now = os_monotonic_get_ns();
   clock_offset_estimator::sample sample{base_sample, now};
   std::lock_guard lock(mutex);
@@ -143,4 +124,4 @@ XrTime clock_offset::from_headset(XrTime ts) const {
 XrTime clock_offset::to_headset(XrTime timestamp_ns) const {
   return timestamp_ns + b;
 }
-}  // namespace wivrn
+}  // namespace dcvr

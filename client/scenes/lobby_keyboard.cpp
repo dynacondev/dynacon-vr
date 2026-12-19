@@ -1,22 +1,3 @@
-/*
- * WiVRn VR streaming
- * Copyright (C) 2022-2024  Guillaume Meunier <guillaume.meunier@centraliens.net>
- * Copyright (C) 2022-2024  Patrick Nicolas <patricknicolas@laposte.net>
- *
- * This program is free software: you can redistribute it and/or modify
- * it under the terms of the GNU General Public License as published by
- * the Free Software Foundation, either version 3 of the License, or
- * (at your option) any later version.
- *
- * This program is distributed in the hope that it will be useful,
- * but WITHOUT ANY WARRANTY; without even the implied warranty of
- * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
- * GNU General Public License for more details.
- *
- * You should have received a copy of the GNU General Public License
- * along with this program.  If not, see <https://www.gnu.org/licenses/>.
- */
-
 #include "lobby_keyboard.h"
 
 #include <spdlog/spdlog.h>
@@ -446,7 +427,7 @@ void virtual_keyboard::press_single_key(const key& k) {
 
 void virtual_keyboard::display(imgui_context& ctx) {
   ImGuiStyle& style = ImGui::GetStyle();
-  const wivrn::ui::theme& th = wivrn::ui::current();
+  const dcvr::ui::theme& th = dcvr::ui::current();
 
   ImGuiInputTextState* input_state = ImGui::GetInputTextState(ImGui::GetCurrentContext()->ActiveId);
   bool want_digits = input_state and (input_state->Flags & ImGuiInputTextFlags_CharsDecimal) != 0;
@@ -464,7 +445,7 @@ void virtual_keyboard::display(imgui_context& ctx) {
     ImGui::SetNextWindowSize({1400, 400});
 
   // window background follows the theme, with a user-controlled opacity
-  ImGui::PushStyleColor(ImGuiCol_WindowBg, ImVec4{th.background.x, th.background.y, th.background.z, wivrn::ui::background_alpha()});
+  ImGui::PushStyleColor(ImGuiCol_WindowBg, ImVec4{th.background.x, th.background.y, th.background.z, dcvr::ui::background_alpha()});
   ImGui::PushStyleColor(ImGuiCol_Button, th.control);
   ImGui::PushStyleColor(ImGuiCol_ButtonHovered, th.control_hovered);
   ImGui::PushStyleColor(ImGuiCol_ButtonActive, th.control_active);

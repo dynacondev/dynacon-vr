@@ -1,22 +1,3 @@
-/*
- * WiVRn VR streaming
- * Copyright (C) 2024  galister <galister@librevr.org>
- * Copyright (C) 2025  Patrick Nicolas <patricknicolas@laposte.net>
- *
- * This program is free software: you can redistribute it and/or modify
- * it under the terms of the GNU General Public License as published by
- * the Free Software Foundation, either version 3 of the License, or
- * (at your option) any later version.
- *
- * This program is distributed in the hope that it will be useful,
- * but WITHOUT ANY WARRANTY; without even the implied warranty of
- * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
- * GNU General Public License for more details.
- *
- * You should have received a copy of the GNU General Public License
- * along with this program.  If not, see <https://www.gnu.org/licenses/>.
- */
-
 #include "foveation.h"
 
 #include <openxr/openxr.h>
@@ -30,9 +11,9 @@
 #include <vulkan/vulkan_structs.hpp>
 
 #include "driver/xrt_cast.h"
-#include "utils/wivrn_vk_bundle.h"
+#include "utils/vk_bundle.h"
 #include "vk/specialization_constants.h"
-#include "wivrn_packets.h"
+#include "packets.h"
 #include "xrt/xrt_defines.h"
 #include "xrt/xrt_limits.h"
 
@@ -44,7 +25,7 @@ struct ubo_data {
   uint32_t y[XRT_MAX_VIEWS * RENDER_FOVEATION_BUFFER_DIMENSIONS];
 };
 
-vk::raii::Sampler make_sampler(wivrn::vk_bundle& vk) {
+vk::raii::Sampler make_sampler(dcvr::vk_bundle& vk) {
   vk::raii::Sampler res(
       vk.device,
       vk::SamplerCreateInfo{
@@ -60,7 +41,7 @@ vk::raii::Sampler make_sampler(wivrn::vk_bundle& vk) {
   return res;
 }
 
-vk::raii::DescriptorSetLayout make_ds_layout(wivrn::vk_bundle& vk) {
+vk::raii::DescriptorSetLayout make_ds_layout(dcvr::vk_bundle& vk) {
   std::array bindings{
       vk::DescriptorSetLayoutBinding{
           .binding = 0,
@@ -98,7 +79,7 @@ vk::raii::DescriptorSetLayout make_ds_layout(wivrn::vk_bundle& vk) {
   return res;
 }
 
-vk::raii::PipelineLayout make_layout(wivrn::vk_bundle& vk, vk::DescriptorSetLayout ds_layout) {
+vk::raii::PipelineLayout make_layout(dcvr::vk_bundle& vk, vk::DescriptorSetLayout ds_layout) {
   vk::raii::PipelineLayout res(vk.device,
                                vk::PipelineLayoutCreateInfo{
                                    .setLayoutCount = 1,
@@ -108,7 +89,7 @@ vk::raii::PipelineLayout make_layout(wivrn::vk_bundle& vk, vk::DescriptorSetLayo
   return res;
 }
 
-std::array<vk::raii::Pipeline, 2> make_pipelines(wivrn::vk_bundle& vk, vk::PipelineLayout layout, int32_t alpha_width) {
+std::array<vk::raii::Pipeline, 2> make_pipelines(dcvr::vk_bundle& vk, vk::PipelineLayout layout, int32_t alpha_width) {
   auto shader = vk.load_shader("foveation");
   auto spc = make_specialization_constants(alpha_width);
   std::array res{
@@ -143,7 +124,7 @@ std::array<vk::raii::Pipeline, 2> make_pipelines(wivrn::vk_bundle& vk, vk::Pipel
   return res;
 }
 
-vk::raii::DescriptorPool make_ds_pool(wivrn::vk_bundle& vk) {
+vk::raii::DescriptorPool make_ds_pool(dcvr::vk_bundle& vk) {
   std::array pool_sizes{
       vk::DescriptorPoolSize{
           .type = vk::DescriptorType::eCombinedImageSampler,
@@ -335,7 +316,7 @@ static void fill_param_2d(
   out.resize(count * 2 - 1);
 }
 
-namespace wivrn {
+namespace dcvr {
 
 static void fill_ubo(
     std::span<uint32_t> ubo,
@@ -378,7 +359,7 @@ void foveation::compute_params(int slot) {
   }
 }
 
-foveation::foveation(wivrn::vk_bundle& bundle, vk::Extent3D foveated_size) : foveated_size(foveated_size),
+foveation::foveation(dcvr::vk_bundle& bundle, vk::Extent3D foveated_size) : foveated_size(foveated_size),
                                                                              // normal sight line is between 10° and 15° below horizontal
                                                                              // https://apps.dtic.mil/sti/tr/pdf/AD0758339.pdf pages 393-394
                                                                              // testing shows 10° looks better
@@ -690,4 +671,4 @@ std::array<to_headset::foveation_parameter, 2> foveation::foveate(
 
   return params[slot];
 }
-}  // namespace wivrn
+}  // namespace dcvr

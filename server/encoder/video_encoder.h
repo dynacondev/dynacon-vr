@@ -1,22 +1,3 @@
-/*
- * WiVRn VR streaming
- * Copyright (C) 2022  Guillaume Meunier <guillaume.meunier@centraliens.net>
- * Copyright (C) 2022  Patrick Nicolas <patricknicolas@laposte.net>
- *
- * This program is free software: you can redistribute it and/or modify
- * it under the terms of the GNU General Public License as published by
- * the Free Software Foundation, either version 3 of the License, or
- * (at your option) any later version.
- *
- * This program is distributed in the hope that it will be useful,
- * but WITHOUT ANY WARRANTY; without even the implied warranty of
- * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
- * GNU General Public License for more details.
- *
- * You should have received a copy of the GNU General Public License
- * along with this program.  If not, see <https://www.gnu.org/licenses/>.
- */
-
 #pragma once
 
 #include <atomic>
@@ -32,13 +13,13 @@
 
 #include "driver/clock_offset.h"
 #include "idr_handler.h"
-#include "wivrn_packets.h"
+#include "packets.h"
 
-namespace wivrn {
+namespace dcvr {
 
 struct encoder_settings;
 struct vk_bundle;
-class wivrn_session;
+class dcvr_session;
 
 inline const char* encoder_nvenc = "nvenc";
 inline const char* encoder_vaapi = "vaapi";
@@ -107,7 +88,7 @@ class video_encoder {
   std::mutex mutex;
 
   // temporary data
-  wivrn_session* cnx;
+  dcvr_session* cnx;
 
   // shard to send
   to_headset::video_stream_data_shard shard;
@@ -141,7 +122,7 @@ class video_encoder {
 
  public:
   static std::unique_ptr<video_encoder> create(
-      wivrn::vk_bundle&,
+      dcvr::vk_bundle&,
       const encoder_settings& settings,
       uint8_t stream_idx);
 
@@ -169,7 +150,7 @@ class video_encoder {
   void set_bitrate(uint32_t bitrate_bps);
   void set_framerate(float framerate);
 
-  void encode(wivrn_session& cnx,
+  void encode(dcvr_session& cnx,
               const to_headset::video_stream_data_shard::view_info_t& view_info,
               uint64_t frame_index);
 
@@ -193,4 +174,4 @@ class video_encoder {
   void SendData(std::span<uint8_t> data, bool end_of_frame, bool control = false);
 };
 
-}  // namespace wivrn
+}  // namespace dcvr

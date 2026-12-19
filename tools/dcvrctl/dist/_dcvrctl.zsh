@@ -118,7 +118,7 @@ _dcvrctl_commands(){
          'unpair:Remove a headset'
          'rename:Rename a headset'
          'list-paired:List headsets allowed to connect'
-         'stop-server:Stop wivrn-server process'
+         'stop-server:Stop dcvr-server process'
          'disconnect:Disconnect headset'
          'tab:Show or set current tab on headset'
     )
