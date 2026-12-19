@@ -78,36 +78,3 @@ cc_library(
     ],
     target_compatible_with = ["@platforms//os:linux"],
 )
-
-cc_library(
-    name = "libpng",
-    srcs = ["usr/lib/x86_64-linux-gnu/libpng16.so.16"],
-    hdrs = glob([
-        "usr/include/png*.h",
-        "usr/include/libpng16/**/*.h",
-    ]),
-    includes = ["usr/include"],
-    target_compatible_with = ["@platforms//os:linux"],
-)
-
-cc_library(
-    name = "libxml2",
-    srcs = ["usr/lib/x86_64-linux-gnu/libxml2.so.16"],
-    hdrs = glob(["usr/include/libxml2/**/*.h"]),
-    includes = [
-        "usr/include/libxml2",
-    ],
-    target_compatible_with = ["@platforms//os:linux"],
-)
-
-cc_library(
-    name = "libarchive",
-    srcs = ["usr/lib/x86_64-linux-gnu/libarchive.so.13"],
-    hdrs = [
-        "usr/include/archive.h",
-        "usr/include/archive_entry.h",
-    ],
-    includes = ["usr/include"],
-    target_compatible_with = ["@platforms//os:linux"],
-    deps = [":libxml2"],
-)

@@ -25,7 +25,6 @@ ANDROID_NDK_VERSION = "29.0.14206865"
 "github:kucherenko/jscpd" = "v5.4.3"               # Used for detecting code duplication
 "conda:clang-tools" = "23.1.7"                     # Used for clang-tidy for linting c++
 "conda:clang-format" = "23.1.7"                    # Used for formatting c++
-"conda:glib" = { version = "2.90.2", os = ["linux"] }  # gdbus-codegen host tool (not provided by @native_deps debs)
 # Native link libs (FFmpeg, x264, libdrm, pipewire, libarchive) now come
 # from the pinned Ubuntu .debs in //third_party (MODULE.bazel @native_deps).
 

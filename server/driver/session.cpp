@@ -832,22 +832,11 @@ void dcvr_session::operator()(from_headset::get_application_list&&) {
   for (const auto& [id, app] : apps) {
     if (app.icon_path) {
       try {
-        const auto& icons = load_icon(*app.icon_path);
-
-        if (icons.empty())
-          continue;
-
-        const auto& largest_icon = std::ranges::max(icons, [](const dcvr::icon& a, const dcvr::icon& b) {
-          if (a.bpp < b.bpp)
-            return true;
-          if (a.bpp > b.bpp)
-            return false;
-          return a.width * a.height < b.width * b.height;
-        });
+        const auto& icon = load_icon(*app.icon_path);
 
         send_control(to_headset::application_icon{
             .id = id,
-            .image = largest_icon.png_data,
+            .image = icon.png_data,
         });
       } catch (std::exception& e) {
         U_LOG_W("Error loading icon %s: %s", app.icon_path->c_str(), e.what());

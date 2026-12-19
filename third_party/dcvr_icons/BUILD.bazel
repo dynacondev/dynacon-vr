@@ -1,0 +1,31 @@
+load("@rules_cc//cc:defs.bzl", "cc_library")
+load("@rules_rust//rust:defs.bzl", "rust_static_library")
+
+package(default_visibility = ["//visibility:public"])
+
+# First-party icon loader: PNG/ZIP via the Rust crates resolved from this
+# crate's own Cargo.toml/Cargo.lock by the @dcvr_icons_crates crate_universe
+# instance (MODULE.bazel), and ICO/BMP-in-ICO decoders ported 1:1 from the
+# previous C++ implementation (see src/ico.rs for the preserved quirks).
+# The SVG path stays with resvg in //common; dcvr_icons_encode_png serves as
+# its PNG encoder so //common needs no libpng either.
+
+rust_static_library(
+    name = "dcvr_icons_rust",
+    srcs = glob(["src/**/*.rs"]),
+    crate_name = "dcvr_icons",
+    edition = "2021",
+    rustc_flags = ["--cap-lints=allow"],
+    deps = [
+        "@dcvr_icons_crates//:png",
+        "@dcvr_icons_crates//:zip",
+    ],
+)
+
+# C ABI for cc consumers: the in-tree header + the static lib.
+cc_library(
+    name = "icons",
+    hdrs = ["dcvr_icons.h"],
+    includes = ["."],
+    deps = [":dcvr_icons_rust"],
+)

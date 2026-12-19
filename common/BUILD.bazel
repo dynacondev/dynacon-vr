@@ -47,7 +47,7 @@ cc_library(
     linkstatic = True,
 )
 
-# dynacon-vr-common-server (was dcvr-common-server): application discovery, .desktop/icon loading, INI/VDF/Steam metadata helpers. Only the server links it for now (dashboard later). SVG rasterization is the hermetic resvg C ABI (//third_party/resvg:c_api); png/libarchive come from the pinned deb tree in @native_deps, nlohmann_json/Boost.iostreams from BCR.
+# dynacon-vr-common-server (was dcvr-common-server): application discovery, .desktop/icon loading, INI/VDF/Steam metadata helpers. Only the server links it for now (dashboard later). Icon loading (SVG via resvg, ICO/ZIP/PNG via the Rust dcvr-icons crate) is fully hermetic; nlohmann_json/Boost.iostreams from BCR.
 cc_library(
     name = "dynacon-vr-common-server",
     srcs = [
@@ -66,10 +66,9 @@ cc_library(
     target_compatible_with = ["@platforms//os:linux"],
     deps = [
         ":dynacon-vr-common-base",
+        "//third_party/dcvr_icons:icons",
         "//third_party/resvg:c_api",
         "@boost.iostreams//:boost.iostreams",
-        "@native_deps//:libarchive",
-        "@native_deps//:libpng",
         "@nlohmann_json//:json",
     ],
 )

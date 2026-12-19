@@ -5,6 +5,7 @@ module(
 )
 
 bazel_dep(name = "rules_cc", version = "0.2.30")
+bazel_dep(name = "rules_python", version = "2.5.2")
 bazel_dep(name = "rules_rust", version = "0.76.0")
 
 # resvg (hermetic SVG rasterization: build-time CLI tool + C API static lib).
@@ -52,6 +53,13 @@ crate.from_cargo(
     manifests = ["//third_party/dcvr_mdns:Cargo.toml"],
 )
 use_repo(crate, "dcvr_mdns_crates")
+
+crate.from_cargo(
+    name = "dcvr_icons_crates",
+    cargo_lockfile = "//third_party/dcvr_icons:Cargo.lock",
+    manifests = ["//third_party/dcvr_icons:Cargo.toml"],
+)
+use_repo(crate, "dcvr_icons_crates")
 
 # Rust toolchain: resvg 0.51.0's MSRV is 1.89 and rules_rust's default pin is
 # older, so pin the newest stable release with a checksum in rules_rust's
@@ -117,6 +125,15 @@ llvm.toolchain(
 use_repo(llvm, "llvm_toolchain")
 
 register_toolchains("@llvm_toolchain//:all")
+
+# Hermetic Python (rules_python / python-build-standalone) for build-time
+# tools: the gdbus-codegen script staged in //third_party/gdbus_codegen runs
+# on the exec-configuration interpreter from the _host repo.
+python = use_extension("@rules_python//python/extensions:python.bzl", "python")
+python.toolchain(
+    python_version = "3.12",
+)
+use_repo(python, "python_3_12", "python_3_12_host")
 
 # fastgltf: BCR excludes glm_element_traits.hpp from hdrs (it needs glm,
 # which the module doesn't depend on). This project's client uses it and
@@ -378,12 +395,6 @@ native_deps(
         "6063120f443d30738e5cb85c6885096b50672a9a638f231e7ca2c060d87f1c98",
         "d07cc658cf1238e22523513428b86968e6c87b76519fce399f1abf0755b655e2",
         "78998f561591656f0d394eac50c52aabbb9f9e895725d7fda11a16c90d5eb4a6",
-        "7186da2c1b77a683c3ef42660b9a66f6ed17bb9ef5bb75c191b26e91a5a39a3c",
-        "f24a7f7c0428d74e33ea934696987b7336ec0962f212535185f0493792e7536e",
-        "905780261c147773705caf0ff5995701b253f95e35c60f4b4ac2cc491dbffa38",
-        "666c458ea8fe386300a442f74e8d5644b152c76e2312a0625450d79cafe746d6",
-        "6c2fbe6cab6baf35cb734d5fb60347a4221be3acf54adce58244f965097fd441",
-        "e82ce35fd61483c1febf83232e76e54a296a6a78391983a24a904ff640b75c09",
         "61064485b5aca20235061ba40ad96479b157d01dd665eae5ada1d6ea633082b5",
         "f745417bdc172605f53169541604bd56e18fd8eae0970fec31f3cc0660498d19",
         "b29179c516389c54c0f5cc1fccdd572a8379ae97f932f44d5f75b378cacaa169",
@@ -405,12 +416,6 @@ native_deps(
         "http://archive.ubuntu.com/ubuntu/pool/main/p/pipewire/libpipewire-0.3-dev_1.6.2-1ubuntu1.3_amd64.deb",
         "http://archive.ubuntu.com/ubuntu/pool/main/p/pipewire/libpipewire-0.3-0t64_1.6.2-1ubuntu1.3_amd64.deb",
         "http://archive.ubuntu.com/ubuntu/pool/main/p/pipewire/libspa-0.2-dev_1.6.2-1ubuntu1.3_amd64.deb",
-        "http://archive.ubuntu.com/ubuntu/pool/main/libp/libpng1.6/libpng-dev_1.6.57-1ubuntu0.1_amd64.deb",
-        "http://archive.ubuntu.com/ubuntu/pool/main/libp/libpng1.6/libpng16-16t64_1.6.57-1ubuntu0.1_amd64.deb",
-        "http://archive.ubuntu.com/ubuntu/pool/main/liba/libarchive/libarchive-dev_3.8.5-1ubuntu2.4_amd64.deb",
-        "http://archive.ubuntu.com/ubuntu/pool/main/liba/libarchive/libarchive13t64_3.8.5-1ubuntu2.4_amd64.deb",
-        "http://archive.ubuntu.com/ubuntu/pool/main/libx/libxml2/libxml2-dev_2.15.2+dfsg-0.1ubuntu0.3_amd64.deb",
-        "http://archive.ubuntu.com/ubuntu/pool/main/libx/libxml2/libxml2-16_2.15.2+dfsg-0.1ubuntu0.3_amd64.deb",
         "http://archive.ubuntu.com/ubuntu/pool/main/g/glib2.0/libgio-2.0-dev_2.88.0-1ubuntu0.1_amd64.deb",
         "http://archive.ubuntu.com/ubuntu/pool/universe/f/ffmpeg/libswresample-dev_8.0.1-3ubuntu2_amd64.deb",
         "http://archive.ubuntu.com/ubuntu/pool/universe/f/ffmpeg/libswresample6_8.0.1-3ubuntu2_amd64.deb",
@@ -428,6 +433,20 @@ _webxr(
 )
 
 _glslang = use_repo_rule("@bazel_tools//tools/build_defs/repo:http.bzl", "http_archive")
+
+# glib: only the gdbus-codegen tool ships from this pinned source tarball
+# (//third_party/gdbus_codegen stages it); the glib C headers/libs the server
+# links come from @native_deps debs. Same version as the codegen that
+# generated the current dbus code, so output stays byte-identical.
+_glib_src = use_repo_rule("@bazel_tools//tools/build_defs/repo:http.bzl", "http_archive")
+
+_glib_src(
+    name = "glib_src",
+    build_file = "//third_party:glib_src.BUILD",
+    sha256 = "edf473b4f5ee70a31d2410622ee605dc4a2c8c46dbc0ec53c9abbaf3960232fd",
+    strip_prefix = "glib-2.90.2",
+    urls = ["https://download.gnome.org/sources/glib/2.90/glib-2.90.2.tar.xz"],
+)
 
 _glslang(
     name = "glslang_src",

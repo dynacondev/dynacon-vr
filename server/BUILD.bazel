@@ -32,10 +32,14 @@ dynacon_vr_shaders(
     target_env = "vulkan1.3",
 )
 
-# DBus codegen (gdbus-codegen from the mise conda:glib prefix, exposed via //third_party/host-tools). Isolated in its own cc_library with no project copts so generated C warnings never trip -Werror, matching old CMake's separate dcvr-server-dbus static lib.
+# DBus codegen (hermetic //third_party/gdbus_codegen: glib's own codegen script staged from the pinned @glib_src tarball, run on the rules_python interpreter). Isolated in its own cc_library with no project copts so generated C warnings never trip -Werror, matching old CMake's separate dcvr-server-dbus static lib.
 _GDBUS_TOOLS = [
-    "//third_party/host-tools:gdbus_codegen_bin",
-    "//third_party/host-tools:gdbus_codegen_codegen",
+    # The filegroup materializes the whole staged tree (the script resolves
+    # its python package relative to itself); the individual file label backs
+    # the $(execpath ...) in the genrule cmds.
+    "//third_party/gdbus_codegen:gdbus_codegen_tree",
+    "//third_party/gdbus_codegen:gdbus_codegen/codegen/gdbus-codegen",
+    "@python_3_12_host//:python",
 ]
 
 genrule(
@@ -45,7 +49,7 @@ genrule(
         "server_dbus.c",
         "server_dbus.h",
     ],
-    cmd = "PYTHONDONTWRITEBYTECODE=1 $(execpath //third_party/host-tools:gdbus_codegen_bin) --interface-prefix io.github.dcvr --generate-c-code $(@D)/server_dbus --c-namespace DCVR $(execpath //dbus:io.github.dcvr.Server.xml)",
+    cmd = "PYTHONDONTWRITEBYTECODE=1 $(execpath @python_3_12_host//:python) $(execpath //third_party/gdbus_codegen:gdbus_codegen/codegen/gdbus-codegen) --interface-prefix io.github.dcvr --generate-c-code $(@D)/server_dbus --c-namespace DCVR $(execpath //dbus:io.github.dcvr.Server.xml)",
     target_compatible_with = _LINUX_ONLY,
     tools = _GDBUS_TOOLS,
 )
@@ -57,7 +61,7 @@ genrule(
         "systemd_manager.c",
         "systemd_manager.h",
     ],
-    cmd = "PYTHONDONTWRITEBYTECODE=1 $(execpath //third_party/host-tools:gdbus_codegen_bin) --interface-prefix org.freedesktop.systemd1 --generate-c-code $(@D)/systemd_manager --c-namespace systemd $(execpath //dbus:org.freedesktop.systemd1.Manager.xml)",
+    cmd = "PYTHONDONTWRITEBYTECODE=1 $(execpath @python_3_12_host//:python) $(execpath //third_party/gdbus_codegen:gdbus_codegen/codegen/gdbus-codegen) --interface-prefix org.freedesktop.systemd1 --generate-c-code $(@D)/systemd_manager --c-namespace systemd $(execpath //dbus:org.freedesktop.systemd1.Manager.xml)",
     target_compatible_with = _LINUX_ONLY,
     tools = _GDBUS_TOOLS,
 )
@@ -69,7 +73,7 @@ genrule(
         "systemd_unit.c",
         "systemd_unit.h",
     ],
-    cmd = "PYTHONDONTWRITEBYTECODE=1 $(execpath //third_party/host-tools:gdbus_codegen_bin) --interface-prefix org.freedesktop.systemd1 --generate-c-code $(@D)/systemd_unit --c-namespace unit $(execpath //dbus:org.freedesktop.systemd1.Unit.xml)",
+    cmd = "PYTHONDONTWRITEBYTECODE=1 $(execpath @python_3_12_host//:python) $(execpath //third_party/gdbus_codegen:gdbus_codegen/codegen/gdbus-codegen) --interface-prefix org.freedesktop.systemd1 --generate-c-code $(@D)/systemd_unit --c-namespace unit $(execpath //dbus:org.freedesktop.systemd1.Unit.xml)",
     target_compatible_with = _LINUX_ONLY,
     tools = _GDBUS_TOOLS,
 )
