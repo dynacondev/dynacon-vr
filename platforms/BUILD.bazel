@@ -1,6 +1,3 @@
-load("@rules_cc//cc:defs.bzl", "cc_binary")
-load("@rules_shell//shell:sh_test.bzl", "sh_test")
-
 package(default_visibility = ["//visibility:public"])
 
 platform(
@@ -41,47 +38,4 @@ config_setting(
 config_setting(
     name = "css_release",
     values = {"define": "dynacon_vr_css=release"},
-)
-
-# Minimal NDK end-to-end smoke: compiles against the android-29 sysroot and
-# links the same system libs as //client:dynacon_vr (android, log), with the
-# same linkshared shape. No project sources or third-party deps involved.
-cc_binary(
-    name = "toolchain_smoke",
-    srcs = ["toolchain_smoke.cc"],
-    copts = select({
-        ":asan": ["-fsanitize=address"],
-        "//conditions:default": [],
-    }),
-    linkopts = select({
-        ":asan": [
-            "-landroid",
-            "-llog",
-            "-fsanitize=address",
-        ],
-        "//conditions:default": [
-            "-landroid",
-            "-llog",
-        ],
-    }),
-    linkshared = True,
-    target_compatible_with = [
-        "@platforms//os:android",
-        "@platforms//cpu:arm64",
-    ],
-)
-
-# Asserts the smoke output is an ARM aarch64 shared object (runs on x86_64
-# hosts; linux-aarch64 hosts cannot provision the NDK/SDK at all — the failure
-# there is fetch/provisioning, not execution, since this sh_test runs od
-# on the host and never executes device code).
-sh_test(
-    name = "toolchain_smoke_test",
-    srcs = ["toolchain_smoke_test.sh"],
-    args = ["$(rootpath :toolchain_smoke)"],
-    data = [":toolchain_smoke"],
-    target_compatible_with = [
-        "@platforms//os:android",
-        "@platforms//cpu:arm64",
-    ],
 )

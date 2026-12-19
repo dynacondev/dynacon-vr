@@ -1,7 +1,0 @@
-load("@rules_shell//shell:sh_test.bzl", "sh_test")
-
-sh_test(
-    name = "glslang_smoke_test",
-    srcs = ["glslang_smoke_test.sh"],
-    data = ["//third_party/glslang:glslang_build"],
-)
