@@ -341,7 +341,7 @@ scenes::lobby::environment_item_action scenes::lobby::environment_item(environme
             for (auto& m : downloadable_environments)
               if (m.screenshot_url == url) {
                 m.screenshot_url = "";
-                m.screenshot = default_environment_screenshot;
+                m.screenshot = 0;
               }
           }
         });
@@ -354,7 +354,7 @@ scenes::lobby::environment_item_action scenes::lobby::environment_item(environme
         std::error_code ec;
         std::filesystem::remove(model.local_screenshot_path, ec);
         model.local_screenshot_path = "";
-        model.screenshot = default_environment_screenshot;
+        model.screenshot = 0;
       }
     }
   }

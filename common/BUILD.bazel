@@ -19,7 +19,7 @@ dynacon_vr_config(
     name = "dynacon_vr_config_h",
     src = "wivrn_config.h.in",
     client_debug_menu = select({
-        "//platforms:client_debug_menu": "1",
+        "//:client_debug_menu": "1",
         "//conditions:default": "0",
     }),
 )

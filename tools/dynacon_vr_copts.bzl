@@ -68,13 +68,13 @@ DYNACON_VR_COPTS = [
 # (e.g. assert(index >= 0 && index < m[0].length()) in matrix_access.inl) once
 # asserts are live; release keeps the diagnostic active.
 DYNACON_VR_RELEASE_COPTS = select({
-    "//platforms:opt": ["-DNDEBUG"],
+    "//:opt": ["-DNDEBUG"],
     "//conditions:default": ["-Wno-unused-result"],
 })
 
 # Set via --define=android_asan=1 (mirrors WIVRN_ADDRESS_SANITIZER).
 DYNACON_VR_ASAN_COPTS = select({
-    "//platforms:asan": [
+    "//:asan": [
         "-fsanitize=address",
         "-fno-omit-frame-pointer",
     ],
@@ -85,6 +85,6 @@ DYNACON_VR_ASAN_COPTS = select({
 # shared ASan runtime .so + wrap.sh are packaged by //client/apk for debuggable
 # variants (static libc++ retained; no c++_shared switch).
 DYNACON_VR_ASAN_LINKOPTS = select({
-    "//platforms:asan": ["-fsanitize=address"],
+    "//:asan": ["-fsanitize=address"],
     "//conditions:default": [],
 })

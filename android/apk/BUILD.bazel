@@ -14,10 +14,10 @@ _ANDROID = [
 
 # DynaconVR Android APK packaging (rules_android android_binary).
 # Usage:
-#   bazel build //client/apk:dynaconvr-debug --config=android_arm64
-#   bazel build //client/apk:dynaconvr-debug-with-validation-layer --config=android_arm64
-#   bazel build //client/apk:dynaconvr-release --config=android_release
-# Flags: --//client/apk:app_name=... --//client/apk:suffix=... --//client/apk:sign=false
+#   bazel build //android/apk:dynaconvr-debug --config=android_arm64
+#   bazel build //android/apk:dynaconvr-debug-with-validation-layer --config=android_arm64
+#   bazel build //android/apk:dynaconvr-release --config=android_release
+# Flags: --//android/apk:app_name=... --//android/apk:suffix=... --//android/apk:sign=false
 #        --define=dynacon_vr_css=nightly|release  --define=android_asan=1
 # --- Build-time flags (old Gradle -P properties) ---
 
@@ -38,7 +38,7 @@ string_flag(
 
 # When false, the final APK targets expose the unsigned APK from
 # rules_android instead of the signed one (for testing before a signing key
-# is available). Toggle with --//client/apk:sign=false.
+# is available). Toggle with --//android/apk:sign=false.
 bool_flag(
     name = "sign",
     build_setting_default = True,
@@ -82,11 +82,11 @@ _MIPMAPS = {
     genrule(
         name = "mipmap_" + dpi,
         srcs = [
-            "//images:dynacon-vr.svg",
-            "//images:stylesheet",
+            "//assets/images:dynacon-vr.svg",
+            "//assets/images:stylesheet",
         ],
         outs = ["res/mipmap-%s/ic_dynaconvr_launcher.png" % dpi],
-        cmd = "$(location //third_party/host-tools:rsvg-convert) $(location //images:dynacon-vr.svg) --stylesheet=$(location //images:stylesheet) --width %d --height %d -o $@" % (size, size),
+        cmd = "$(location //third_party/host-tools:rsvg-convert) $(location //assets/images:dynacon-vr.svg) --stylesheet=$(location //assets/images:stylesheet) --width %d --height %d -o $@" % (size, size),
         tools = [
             "//third_party/host-tools:rsvg-convert",
             "//third_party/host-tools:rsvg_convert_files",
@@ -150,7 +150,7 @@ cc_library(
 # one tree artifact whose entries sit at the APK assets/ root.
 stage_apk_assets(
     name = "apk_assets",
-    assets = ["//client/assets:assets"],
+    assets = ["//android/assets:assets"],
     target_compatible_with = _ANDROID,
 )
 
@@ -160,7 +160,7 @@ cc_import(
     target_compatible_with = _ANDROID,
 )
 
-# Selected only under --define=android_asan=1 (see //platforms:asan): the
+# Selected only under --define=android_asan=1 (see //:asan): the
 # shared ASan runtime (libdynacon_vr.so has a DT_NEEDED on it) + the NDK
 # wrap.sh that LD_PRELOADs it before app startup.
 cc_import(
@@ -226,7 +226,7 @@ android_binary(
         ":dynacon_vr_native",
         ":openxr_loader_native",
     ] + select({
-        "//platforms:asan": [
+        "//:asan": [
             ":asan_runtime_native",
             ":asan_wrap_native",
         ],
@@ -249,7 +249,7 @@ android_binary(
         ":openxr_loader_native",
         ":vvl_native",
     ] + select({
-        "//platforms:asan": [
+        "//:asan": [
             ":asan_runtime_native",
             ":asan_wrap_native",
         ],
@@ -264,7 +264,7 @@ apk_output(
     out_name = "dynaconvr-release.apk",
     require_opt = True,
     forbid_asan = select({
-        "//platforms:asan": True,
+        "//:asan": True,
         "//conditions:default": False,
     }),
     target_compatible_with = _ANDROID,

@@ -16,8 +16,8 @@ filegroup(
 filegroup(
     name = "stylesheet",
     srcs = select({
-        "//platforms:css_nightly": ["dynacon-vr-nightly.css"],
-        "//platforms:css_release": ["dynacon-vr-release.css"],
+        "//:css_nightly": ["dynacon-vr-nightly.css"],
+        "//:css_release": ["dynacon-vr-release.css"],
         "//conditions:default": ["dynacon-vr-local.css"],
     }),
 )

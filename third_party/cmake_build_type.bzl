@@ -7,6 +7,6 @@ for fastbuild so debug APKs remain unoptimized end-to-end.
 
 def with_cmake_build_type(entries):
     return select({
-        "//platforms:opt": entries | {"CMAKE_BUILD_TYPE": "Release"},
+        "//:opt": entries | {"CMAKE_BUILD_TYPE": "Release"},
         "//conditions:default": entries | {"CMAKE_BUILD_TYPE": "Debug"},
     })

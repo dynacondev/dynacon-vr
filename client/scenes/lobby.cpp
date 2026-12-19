@@ -1363,8 +1363,6 @@ void scenes::lobby::on_focused() {
 
   about_picture = imgui_ctx->load_texture("assets://dynacon-vr.ktx2");
 
-  default_environment_screenshot = imgui_ctx->load_texture("assets://default-environment.ktx2");
-
   try {
     local_environments = load_environment_json(utils::read_whole_file<std::string>(application::get_config_path() / "environments.json"));
 
@@ -1386,7 +1384,7 @@ void scenes::lobby::on_focused() {
           .builtin = true,
           .override_order = -2,
           .local_gltf_path = "",
-          .screenshot = imgui_ctx->load_texture("assets://passthrough.ktx2")});
+          .screenshot = 0});
 
   local_environments.push_back(
       environment_model{
@@ -1398,7 +1396,7 @@ void scenes::lobby::on_focused() {
           .builtin = true,
           .override_order = -1,
           .local_gltf_path = application::get_default_config().environment_model,
-          .screenshot = imgui_ctx->load_texture("assets://default-environment.ktx2")});
+          .screenshot = 0});
 
   std::ranges::sort(local_environments, std::less{});
 
@@ -1446,7 +1444,6 @@ void scenes::lobby::on_unfocused() {
   renderer->wait_idle();  // Must be before the scene data because the renderer uses its descriptor sets
 
   about_picture = 0;
-  default_environment_screenshot = 0;
   local_environments.clear();
 
   imgui_ctx.reset();

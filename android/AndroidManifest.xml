@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Template: //client/apk:android_manifest substitutes the application id,
+<!-- Template: //android/apk:android_manifest substitutes the application id,
      version, debuggable flag and Oculus supported-devices placeholders for
      each APK variant. -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"

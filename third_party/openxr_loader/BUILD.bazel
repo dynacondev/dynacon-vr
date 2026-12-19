@@ -56,7 +56,7 @@ cmake(
 
 # Release/opt Android loader: -Wl,-s (--strip-all) drops .symtab/.strtab
 # (including debug info pulled in from the NDK's libc++abi.a) while preserving
-# .dynsym; selected by //platforms:opt in the :openxr_loader wrapper.
+# .dynsym; selected by //:opt in the :openxr_loader wrapper.
 cmake(
     name = "openxr_loader_android_stripped",
     cache_entries = with_cmake_build_type(_ANDROID_CACHE_ENTRIES | {
@@ -74,7 +74,7 @@ cmake(
 alias(
     name = "openxr_loader_android_release",
     actual = select({
-        "//platforms:opt": ":openxr_loader_android_stripped",
+        "//:opt": ":openxr_loader_android_stripped",
         "//conditions:default": ":openxr_loader_android",
     }),
 )

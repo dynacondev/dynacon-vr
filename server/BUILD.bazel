@@ -101,8 +101,8 @@ cc_library(
 
 # Default encoder/encoder/audio/source selection mirrors old-build's server
 # defaults: NVENC, VAAPI, Vulkan video encode, x264 and PipeWire all ON;
-# Perfetto, RenderDoc, debug GUI and Monado tracing OFF. Feature-flag
-# select() wiring (--define switches for encoders/PipeWire/Perfetto) is a
+# RenderDoc, debug GUI and Monado tracing OFF. Feature-flag
+# select() wiring (--define switches for encoders/PipeWire) is a
 # follow-up; the wivrn_config.h values are likewise pinned to these defaults
 # in //tools:dynacon_vr_config.bzl with notes.
 cc_binary(

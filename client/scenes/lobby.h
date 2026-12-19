@@ -222,7 +222,6 @@ class lobby : public scene_impl<lobby> {
     }
   };
 
-  ImTextureID default_environment_screenshot;
   std::vector<environment_model> downloadable_environments;
   std::vector<environment_model> local_environments;
   environment_model* environment_to_be_deleted = nullptr;

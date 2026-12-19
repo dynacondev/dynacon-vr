@@ -20,7 +20,7 @@
 
 #include <cstdint>
 
-// Perfetto tracing via the Perfetto SDK. No-op unless built with WIVRN_USE_PERFETTO.
+// Tracing hooks are no-ops (tracing integration removed).
 
 // Monado's vk_bundle (C struct from util/vk/vk_helpers.h); used as the
 // calibration source for converting GPU timestamp-query ticks to host
@@ -29,9 +29,6 @@ struct vk_bundle;
 
 namespace wivrn::trace {
 // The single tracing entry point. Idempotent. Always runs Monado's u_trace_marker_init()
-// (and, with WIVRN_TRACE_MONADO, bridges WIVRN_TRACING onto Monado's tracing first); Perfetto
-// tracing is a no-op without WIVRN_USE_PERFETTO or WIVRN_TRACING. WIVRN_TRACING selects the
-// backend (system / inprocess / system+inprocess) — see wivrn_trace.cpp for the full env-var docs.
 void init();
 
 // Writes the current in-process trace to its own file and re-arms a fresh session, without
@@ -44,8 +41,7 @@ void flush_session();
 // no-op otherwise. Must be called once at process/session teardown.
 void shutdown();
 
-// True iff WIVRN_TRACING is set in the environment (and WIVRN_USE_PERFETTO
-// is enabled). Cached after the first read.
+// Always false (tracing removed).
 bool is_enabled();
 
 // Set by the compositor after vk_init_from_given so query-pool ticks can be
@@ -55,7 +51,6 @@ void set_calibration_source(::vk_bundle* monado_vk);
 ::vk_bundle* calibration_source();
 
 // Instant on the feedback track at an explicit monotonic timestamp.
-// name is copied at emit time (perfetto::DynamicString), so it need not outlive the call.
 void instant_feedback(const char* name, int64_t time_ns, uint64_t frame, uint8_t stream = -1);
 
 // GPU-hardware-timestamped slice on the WiVRn encoder track.
@@ -98,7 +93,6 @@ void cpu_instant(cpu_track which, const char* name, uint64_t frame, uint8_t stre
 
 // Non-RAII begin/end pair, for spans whose lifetime crosses function calls
 // (e.g. video_encoder::SendData where a frame is split across several calls).
-// Only cpu_begin reads name (copied via perfetto::DynamicString); cpu_end ignores it.
 void cpu_begin(cpu_track which, uint8_t stream, uint64_t frame, const char* name);
 void cpu_end(cpu_track which, uint8_t stream, uint64_t frame, const char* name);
 }  // namespace wivrn::trace

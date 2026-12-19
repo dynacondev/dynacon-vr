@@ -253,13 +253,6 @@ adb logcat '*:F' | grep -A 50 wivrn
 
 ---
 
-## Performance Profiling
-
-WiVRn supports timing analysis and detailed system-wide profiling with Perfetto.
-See [docs/profiling.md](profiling.md) for capturing
-timing data, profiling the HMD client and server, and comparing the Vulkan,
-NVENC, and VAAPI encoder paths.
-
 ---
 
 ## USB Tunneling
@@ -330,7 +323,6 @@ The log is located at `$XDG_STATE_HOME/xrizer/xrizer.txt`, or `$HOME/.local/stat
 | `WIVRN_DUMP_VIDEO` | Path to dump video frames (e.g., `/tmp/video-dump`) |
 | `WIVRN_LOGLEVEL` | Log level for the native client |
 | `WIVRN_AUTOCONNECT` | Auto-connect to the first discovered server |
-| `WIVRN_TRACING` | Enable WiVRn Perfetto tracing: `system` / `inprocess`. Requires `WIVRN_USE_PERFETTO=ON` at build time. See [docs/profiling.md](profiling.md). |
 
 ### Vulkan
 
@@ -400,13 +392,10 @@ See [docs/configuration.md](configuration.md).
 - [ADB Documentation](https://developer.android.com/tools/adb) - Android Debug Bridge
 - [ADB Logcat](https://developer.android.com/tools/logcat) - Log filtering and analysis
 - [coredumpctl](https://www.freedesktop.org/software/systemd/man/latest/coredumpctl.html) - Core dump management
-- [Perfetto](https://perfetto.dev/docs/) - System profiling and tracing
-- [Perfetto UI](https://ui.perfetto.dev/) - Web-based trace viewer
 
 ### Monado/OpenXR
 
 - [Monado Getting Started](https://monado.freedesktop.org/getting-started.html) - Compositor configuration
-- [Monado Tracing with Perfetto](https://monado.pages.freedesktop.org/monado/tracing-perfetto.html) - Server-side tracing
 - [OpenXR](https://www.khronos.org/openxr/) - Khronos OpenXR standard
 - [xrgears](https://github.com/ila-embsys/monado_demo_xrgears) - OpenXR test application
 
@@ -422,7 +411,6 @@ See [docs/configuration.md](configuration.md).
 ### Android Debugging
 
 - [Android NDK Debugging](https://developer.android.com/ndk/guides/ndk-gdb) - Native debugging with ndk-gdb
-- [Android Tracing Quickstart](https://perfetto.dev/docs/quickstart/android-tracing) - Perfetto on Android
 
 ---
 

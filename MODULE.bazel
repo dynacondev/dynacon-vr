@@ -65,7 +65,7 @@ register_toolchains("@llvm_toolchain//:all")
 single_version_override(
     module_name = "fastgltf",
     patch_strip = 1,
-    patches = ["//patches/fastgltf:0001-Include-glm_element_traits-in-hdrs.patch"],
+    patches = ["//third_party/patches/fastgltf:0001-Include-glm_element_traits-in-hdrs.patch"],
     version = "1.0.2",
 )
 
@@ -76,7 +76,7 @@ single_version_override(
 single_version_override(
     module_name = "simdjson",
     patch_strip = 1,
-    patches = ["//patches/simdjson:0001-Default-undefined-feature-test-macros-to-0-for-Wundef.patch"],
+    patches = ["//third_party/patches/simdjson:0001-Default-undefined-feature-test-macros-to-0-for-Wundef.patch"],
     version = "5.4.0",
 )
 
@@ -84,7 +84,7 @@ single_version_override(
 single_version_override(
     module_name = "xz",
     patch_strip = 1,
-    patches = ["//patches/xz:0001-Disable-libintl-on-Android.patch"],
+    patches = ["//third_party/patches/xz:0001-Disable-libintl-on-Android.patch"],
     version = "5.4.5.bcr.9",
 )
 
@@ -93,7 +93,7 @@ single_version_override(
 single_version_override(
     module_name = "rules_android_ndk",
     patch_strip = 1,
-    patches = ["//patches/rules_android_ndk:0001-tolerate-missing-ndk-clang-on-linux-arm64.patch"],
+    patches = ["//third_party/patches/rules_android_ndk:0001-tolerate-missing-ndk-clang-on-linux-arm64.patch"],
     version = "0.1.5",
 )
 
@@ -119,8 +119,8 @@ _imgui(
     build_file = "//third_party:imgui.BUILD",
     patch_args = ["-p1"],
     patches = [
-        "//patches/imgui:0001-Change-ImGui-ButtonBehavior-default-flags-when-using.patch",
-        "//patches/imgui:0002-Add-ImGuiWindowFlags_NoFocusOnClick-flag.patch",
+        "//third_party/patches/imgui:0001-Change-ImGui-ButtonBehavior-default-flags-when-using.patch",
+        "//third_party/patches/imgui:0002-Add-ImGuiWindowFlags_NoFocusOnClick-flag.patch",
     ],
     sha256 = "af97ed649182c39314320514a672b82008ab462b9293fe23d37b30bfa5d05519",
     strip_prefix = "imgui-1.92.9",
@@ -227,8 +227,8 @@ _openxr(
     patch_args = ["-p1"],
     patch_cmds = ["find . -name BUILD.bazel -not -path './BUILD.bazel' -delete"],
     patches = [
-        "//patches/openxr-sdk:0001-Skip-presentation-backend-without-samples-or-tests.patch",
-        "//patches/openxr-sdk:0002-Select-Android-OS-before-Linux.patch",
+        "//third_party/patches/openxr-sdk:0001-Skip-presentation-backend-without-samples-or-tests.patch",
+        "//third_party/patches/openxr-sdk:0002-Select-Android-OS-before-Linux.patch",
     ],
     sha256 = "d45d12d71cbe381a6fc510ec95ec84a88fe30724674e63bb038dfc9a481d8885",
     strip_prefix = "OpenXR-SDK-release-1.1.59",
@@ -242,20 +242,20 @@ _monado(
     build_file = "//third_party:monado_src.BUILD",
     patch_args = ["-p1"],
     patches = [
-        "//patches/monado:0001-c-multi-early-wake-of-compositor.patch",
-        "//patches/monado:0002-Use-extern-socket-fd.patch",
-        "//patches/monado:0003-change-environment-blend-mode-selection-logic.patch",
-        "//patches/monado:0004-st-oxr-forward-0-refresh-rate.patch",
-        "//patches/monado:0005-d-steamvr_lh-prevent-crash-on-vive-pro2-WiVRn.patch",
-        "//patches/monado:0006-st-oxr-push-XrEventDataInteractionProfileChanged-whe.patch",
-        "//patches/monado:0007-don-t-verify-GL-stuff.patch",
-        "//patches/monado:0009-ipc-join-client-threads-before-teardown.patch",
-        "//patches/monado:0010-a-math-Add-m_relation_history_get_clamped.patch",
-        "//patches/monado:0011-d-steamvr_lh-Add-LH_MAX_EXTRAPOLATION_MS.patch",
-        "//patches/monado:0012-frame-controller-interaction.patch",
-        "//patches/monado:0013-bazel-eigen-config-package.patch",
-        "//patches/monado:0014-bazel-udev-not-required.patch",
-        "//patches/monado:0015-steamvr_lh-include-semaphore.patch",
+        "//third_party/patches/monado:0001-c-multi-early-wake-of-compositor.patch",
+        "//third_party/patches/monado:0002-Use-extern-socket-fd.patch",
+        "//third_party/patches/monado:0003-change-environment-blend-mode-selection-logic.patch",
+        "//third_party/patches/monado:0004-st-oxr-forward-0-refresh-rate.patch",
+        "//third_party/patches/monado:0005-d-steamvr_lh-prevent-crash-on-vive-pro2-WiVRn.patch",
+        "//third_party/patches/monado:0006-st-oxr-push-XrEventDataInteractionProfileChanged-whe.patch",
+        "//third_party/patches/monado:0007-don-t-verify-GL-stuff.patch",
+        "//third_party/patches/monado:0009-ipc-join-client-threads-before-teardown.patch",
+        "//third_party/patches/monado:0010-a-math-Add-m_relation_history_get_clamped.patch",
+        "//third_party/patches/monado:0011-d-steamvr_lh-Add-LH_MAX_EXTRAPOLATION_MS.patch",
+        "//third_party/patches/monado:0012-frame-controller-interaction.patch",
+        "//third_party/patches/monado:0013-bazel-eigen-config-package.patch",
+        "//third_party/patches/monado:0014-bazel-udev-not-required.patch",
+        "//third_party/patches/monado:0015-steamvr_lh-include-semaphore.patch",
     ],
     sha256 = "8e2d35974d0d788758c4899c30fd8fd2967f65f982cf2028039494ec1e164bf5",
     strip_prefix = "monado-09741cbcb45236f4f4f79790ea133cd90d68d5eb",

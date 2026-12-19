@@ -59,7 +59,7 @@ android_manifest = rule(
             doc = "Fills the com.oculus.supportedDevices placeholder.",
         ),
         "_suffix": attr.label(
-            default = "//client/apk:suffix",
+            default = "//android/apk:suffix",
             providers = [BuildSettingInfo],
         ),
     },
@@ -94,7 +94,7 @@ android_strings = rule(
     implementation = _android_strings_impl,
     attrs = {
         "_app_name": attr.label(
-            default = "//client/apk:app_name",
+            default = "//android/apk:app_name",
             providers = [BuildSettingInfo],
         ),
     },
@@ -104,7 +104,7 @@ def _apk_output_impl(ctx):
     if ctx.attr.require_opt and ctx.var["COMPILATION_MODE"] != "opt":
         fail("target %s requires opt compilation mode; build with --config=android_release (sets --compilation_mode=opt and the Android platform)" % ctx.label)
     if ctx.attr.forbid_asan:
-        fail("target %s cannot be combined with --define=android_asan=1: Android only runs wrap.sh/LD_PRELOAD for debuggable APKs; use a debug variant (e.g. //client/apk:dynaconvr-debug)" % ctx.label)
+        fail("target %s cannot be combined with --define=android_asan=1: Android only runs wrap.sh/LD_PRELOAD for debuggable APKs; use a debug variant (e.g. //android/apk:dynaconvr-debug)" % ctx.label)
     info = ctx.attr.binary[ApkInfo]
     src = info.signed_apk if ctx.attr._sign[BuildSettingInfo].value else info.unsigned_apk
     out = ctx.actions.declare_file(ctx.attr.out_name)
@@ -137,7 +137,7 @@ apk_output = rule(
             doc = "Fail when combined with --define=android_asan=1 (non-debuggable APKs cannot run wrap.sh).",
         ),
         "_sign": attr.label(
-            default = "//client/apk:sign",
+            default = "//android/apk:sign",
             providers = [BuildSettingInfo],
         ),
     },
@@ -185,7 +185,7 @@ stage_apk_assets = rule(
         "assets": attr.label_list(
             mandatory = True,
             allow_files = True,
-            doc = "Merged asset filegroup (//client/assets:assets); packaged relative to client/assets (generated) or assets (static).",
+            doc = "Merged asset filegroup (//android/assets:assets); packaged relative to client/assets (generated) or assets (static).",
         ),
     },
 )

@@ -16,33 +16,11 @@ package(default_visibility = ["//visibility:public"])
 genrule(
     name = "dynacon_vr_png",
     srcs = [
-        "//images:dynacon-vr.svg",
-        "//images:stylesheet",
+        "//assets/images:dynacon-vr.svg",
+        "//assets/images:stylesheet",
     ],
     outs = ["dynacon-vr.png"],
-    cmd = "$(location //third_party/host-tools:rsvg-convert) $(location //images:dynacon-vr.svg) --stylesheet=$(location //images:stylesheet) --width 540 --height 540 -o $@",
-    tools = [
-        "//third_party/host-tools:rsvg-convert",
-        "//third_party/host-tools:rsvg_convert_files",
-    ],
-)
-
-genrule(
-    name = "passthrough_png",
-    srcs = ["//assets-source:passthrough.svg"],
-    outs = ["passthrough.png"],
-    cmd = "$(location //third_party/host-tools:rsvg-convert) $(location //assets-source:passthrough.svg) --width 256 --height 256 -o $@",
-    tools = [
-        "//third_party/host-tools:rsvg-convert",
-        "//third_party/host-tools:rsvg_convert_files",
-    ],
-)
-
-genrule(
-    name = "default_environment_png",
-    srcs = ["//assets-source:default-environment.svg"],
-    outs = ["default-environment.png"],
-    cmd = "$(location //third_party/host-tools:rsvg-convert) $(location //assets-source:default-environment.svg) --width 256 --height 256 -o $@",
+    cmd = "$(location //third_party/host-tools:rsvg-convert) $(location //assets/images:dynacon-vr.svg) --stylesheet=$(location //assets/images:stylesheet) --width 540 --height 540 -o $@",
     tools = [
         "//third_party/host-tools:rsvg-convert",
         "//third_party/host-tools:rsvg_convert_files",
@@ -62,26 +40,10 @@ genrule(
 )
 
 genrule(
-    name = "passthrough_ktx2",
-    srcs = [":passthrough_png"],
-    outs = ["passthrough.ktx2"],
-    cmd = _KTX_CREATE + " $(location :passthrough_png) $@",
-    tools = ["//third_party/ktx:ktx_bin"],
-)
-
-genrule(
-    name = "default_environment_ktx2",
-    srcs = [":default_environment_png"],
-    outs = ["default-environment.ktx2"],
-    cmd = _KTX_CREATE + " $(location :default_environment_png) $@",
-    tools = ["//third_party/ktx:ktx_bin"],
-)
-
-genrule(
     name = "default_icon_ktx2",
-    srcs = ["//assets-source:default_icon.png"],
+    srcs = ["//assets/source:default_icon.png"],
     outs = ["default_icon.ktx2"],
-    cmd = _KTX_CREATE + " $(location //assets-source:default_icon.png) $@",
+    cmd = _KTX_CREATE + " $(location //assets/source:default_icon.png) $@",
     tools = ["//third_party/ktx:ktx_bin"],
 )
 
@@ -89,14 +51,14 @@ genrule(
 
 genrule(
     name = "ground_glb",
-    srcs = ["//assets-source:ground.glb"],
+    srcs = ["//assets/source:ground.glb"],
     outs = ["ground.glb"],
     cmd = "cp $(SRCS) $@",
 )
 
 genrule(
     name = "plane_kiosk_glb",
-    srcs = ["//assets-source:plane-kiosk.glb"],
+    srcs = ["//assets/source:plane-kiosk.glb"],
     outs = ["plane-kiosk.glb"],
     cmd = "cp $(SRCS) $@",
 )
@@ -178,11 +140,9 @@ filegroup(
     name = "assets",
     srcs = [
         ":controllers",
-        ":default_environment_ktx2",
         ":default_icon_ktx2",
         ":ground_glb",
         ":licenses",
-        ":passthrough_ktx2",
         ":plane_kiosk_glb",
         ":vr_splash_png",
         ":dynacon_vr_ktx2",
