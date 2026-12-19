@@ -12,7 +12,7 @@ genrule(
     outs = ["openxr_wivrn-dev.json"],
     cmd = """
       lib=""
-      for f in $(locations //third_party/monado:monado_shared_build); do
+      for f in $(execpaths //third_party/monado:monado_shared_build); do
         case "$$f" in
           */libmonado.so) lib="$$f"; break ;;
         esac

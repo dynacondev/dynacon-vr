@@ -86,9 +86,9 @@ cc_library(
     target_compatible_with = ["@platforms//os:linux"],
     deps = [
         ":dynacon-vr-common-base",
-        "//third_party/conda:libarchive",
-        "//third_party/conda:libpng",
-        "//third_party/conda:librsvg",
+        "@native_deps//:libarchive",
+        "@native_deps//:libpng",
+        "@native_deps//:librsvg",
         "@boost.iostreams//:boost.iostreams",
         "@nlohmann_json//:json",
     ],

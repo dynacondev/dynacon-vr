@@ -3,9 +3,9 @@ load("//tools:dynacon_vr_copts.bzl", "DYNACON_VR_ASAN_COPTS", "DYNACON_VR_ASAN_L
 load("//tools:dynacon_vr_shaders.bzl", "dynacon_vr_shaders")
 load("//tools:git_version.bzl", "git_version")
 
-exports_files(["dist/openxr_manifest.in.json"])
-
 package(default_visibility = ["//visibility:public"])
+
+exports_files(["dist/openxr_manifest.in.json"])
 
 _LINUX_ONLY = ["@platforms//os:linux"]
 
@@ -41,8 +41,8 @@ dynacon_vr_shaders(
 # copts so generated C warnings never trip -Werror, matching old CMake's
 # separate wivrn-server-dbus static lib.
 _GDBUS_TOOLS = [
-    "//third_party/host-tools:gdbus_codegen_bin",
-    "//third_party/host-tools:gdbus_codegen_codegen",
+    "@native_deps//:gdbus_codegen_bin",
+    "@native_deps//:gdbus_codegen_codegen",
 ]
 
 genrule(
@@ -52,7 +52,7 @@ genrule(
         "wivrn_server_dbus.c",
         "wivrn_server_dbus.h",
     ],
-    cmd = "PYTHONDONTWRITEBYTECODE=1 $(execpath //third_party/host-tools:gdbus_codegen_bin) --interface-prefix io.github.wivrn --generate-c-code $(@D)/wivrn_server_dbus --c-namespace Wivrn $(execpath //dbus:io.github.wivrn.Server.xml)",
+    cmd = "PYTHONDONTWRITEBYTECODE=1 python3 $(execpath @native_deps//:gdbus_codegen_bin) --interface-prefix io.github.wivrn --generate-c-code $(@D)/wivrn_server_dbus --c-namespace Wivrn $(execpath //dbus:io.github.wivrn.Server.xml)",
     target_compatible_with = _LINUX_ONLY,
     tools = _GDBUS_TOOLS,
 )
@@ -64,7 +64,7 @@ genrule(
         "systemd_manager.c",
         "systemd_manager.h",
     ],
-    cmd = "PYTHONDONTWRITEBYTECODE=1 $(execpath //third_party/host-tools:gdbus_codegen_bin) --interface-prefix org.freedesktop.systemd1 --generate-c-code $(@D)/systemd_manager --c-namespace systemd $(execpath //dbus:org.freedesktop.systemd1.Manager.xml)",
+    cmd = "PYTHONDONTWRITEBYTECODE=1 python3 $(execpath @native_deps//:gdbus_codegen_bin) --interface-prefix org.freedesktop.systemd1 --generate-c-code $(@D)/systemd_manager --c-namespace systemd $(execpath //dbus:org.freedesktop.systemd1.Manager.xml)",
     target_compatible_with = _LINUX_ONLY,
     tools = _GDBUS_TOOLS,
 )
@@ -76,7 +76,7 @@ genrule(
         "systemd_unit.c",
         "systemd_unit.h",
     ],
-    cmd = "PYTHONDONTWRITEBYTECODE=1 $(execpath //third_party/host-tools:gdbus_codegen_bin) --interface-prefix org.freedesktop.systemd1 --generate-c-code $(@D)/systemd_unit --c-namespace unit $(execpath //dbus:org.freedesktop.systemd1.Unit.xml)",
+    cmd = "PYTHONDONTWRITEBYTECODE=1 python3 $(execpath @native_deps//:gdbus_codegen_bin) --interface-prefix org.freedesktop.systemd1 --generate-c-code $(@D)/systemd_unit --c-namespace unit $(execpath //dbus:org.freedesktop.systemd1.Unit.xml)",
     target_compatible_with = _LINUX_ONLY,
     tools = _GDBUS_TOOLS,
 )
@@ -96,7 +96,7 @@ cc_library(
     includes = ["."],
     linkstatic = True,
     target_compatible_with = _LINUX_ONLY,
-    deps = ["//third_party/conda:glib"],
+    deps = ["@native_deps//:glib"],
 )
 
 # Default encoder/encoder/audio/source selection mirrors old-build's server
@@ -189,8 +189,6 @@ cc_binary(
     includes = ["."],
     linkopts = [
         "-Wl,--version-script,$(execpath :exports.map)",
-        "-Wl,--disable-new-dtags",
-        "-Wl,-rpath,$$ORIGIN/../../../../third_party/conda/runtime/sonames",
         "-flto=thin",
     ] + DYNACON_VR_ASAN_LINKOPTS,
     target_compatible_with = _LINUX_ONLY,
@@ -198,18 +196,18 @@ cc_binary(
         ":dbus_codegen",
         "//common:dynacon-vr-common",
         "//common:dynacon-vr-common-server",
-        "//third_party/conda:avahi",
-        "//third_party/conda:ffmpeg",
-        "//third_party/conda:glib",
-        "//third_party/conda:libdrm",
-        "//third_party/conda:pipewire",
-        "//third_party/conda:x264",
         "//third_party/libnotify:notify",
         "//third_party/monado",
         "//third_party/vendored",
         "//third_party/vulkan_loader:vulkan_loader_build",
         "@cli11",
         "@eigen",
+        "@native_deps//:avahi",
+        "@native_deps//:ffmpeg",
+        "@native_deps//:glib",
+        "@native_deps//:libdrm",
+        "@native_deps//:pipewire",
+        "@native_deps//:x264",
         "@nlohmann_json//:json",
         "@vulkan_headers",
     ],
