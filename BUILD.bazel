@@ -14,7 +14,7 @@ genrule(
       lib=""
       for f in $(execpaths //third_party/monado:monado_shared_build); do
         case "$$f" in
-          */libmonado.so) lib="$$f"; break ;;
+          */libopenxr_wivrn.so) lib="$$f"; break ;;
         esac
       done
       [ -n "$$lib" ] || { echo "libmonado.so not found in monado build outputs" >&2; exit 1; }

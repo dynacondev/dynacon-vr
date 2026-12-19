@@ -47,6 +47,7 @@ cc_library(
         "usr/lib/x86_64-linux-gnu/libavcodec.so.62",
         "usr/lib/x86_64-linux-gnu/libavutil.so.60",
         "usr/lib/x86_64-linux-gnu/libswscale.so.9",
+        "usr/lib/x86_64-linux-gnu/libswresample.so.6",
     ],
     hdrs = glob([
         "usr/include/x86_64-linux-gnu/libavcodec/**/*.h",

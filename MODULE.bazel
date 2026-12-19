@@ -326,7 +326,6 @@ _deb(
 )
 
 native_deps = use_repo_rule("//third_party:deb_repository.bzl", "deb_repository")
-
 native_deps(
     name = "native_deps",
     build_file = "//third_party:native_deps.BUILD",
@@ -368,6 +367,8 @@ native_deps(
         "6c2fbe6cab6baf35cb734d5fb60347a4221be3acf54adce58244f965097fd441",
         "e82ce35fd61483c1febf83232e76e54a296a6a78391983a24a904ff640b75c09",
         "61064485b5aca20235061ba40ad96479b157d01dd665eae5ada1d6ea633082b5",
+        "f745417bdc172605f53169541604bd56e18fd8eae0970fec31f3cc0660498d19",
+        "b29179c516389c54c0f5cc1fccdd572a8379ae97f932f44d5f75b378cacaa169",
     ],
     urls = [
         "http://archive.ubuntu.com/ubuntu/pool/main/g/glib2.0/libglib2.0-dev_2.88.0-1ubuntu0.1_amd64.deb",
@@ -407,6 +408,8 @@ native_deps(
         "http://archive.ubuntu.com/ubuntu/pool/main/libx/libxml2/libxml2-dev_2.15.2+dfsg-0.1ubuntu0.3_amd64.deb",
         "http://archive.ubuntu.com/ubuntu/pool/main/libx/libxml2/libxml2-16_2.15.2+dfsg-0.1ubuntu0.3_amd64.deb",
         "http://archive.ubuntu.com/ubuntu/pool/main/g/glib2.0/libgio-2.0-dev_2.88.0-1ubuntu0.1_amd64.deb",
+        "http://archive.ubuntu.com/ubuntu/pool/universe/f/ffmpeg/libswresample-dev_8.0.1-3ubuntu2_amd64.deb",
+        "http://archive.ubuntu.com/ubuntu/pool/universe/f/ffmpeg/libswresample6_8.0.1-3ubuntu2_amd64.deb",
     ],
 )
 
