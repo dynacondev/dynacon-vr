@@ -293,14 +293,6 @@ _tiny_solver(
     urls = ["https://raw.githubusercontent.com/ceres-solver/ceres-solver/5ca5edf2a0b5/include/ceres/tiny_solver.h"],
 )
 
-_perfetto = use_repo_rule("@bazel_tools//tools/build_defs/repo:http.bzl", "http_archive")
-
-_perfetto(
-    name = "perfetto_cpp_sdk",
-    build_file = "//third_party:perfetto_sdk.BUILD",
-    sha256 = "79951246078ea0406eb4c7c6bb71dbbc31849d5dc13de2c0697995c7acfd0b04",
-    urls = ["https://github.com/google/perfetto/releases/download/v59.1/perfetto-cpp-sdk-src.zip"],
-)
 
 # Debian bookworm .debs (data.tar.xz: extractable with stock `tar`
 _deb = use_repo_rule("//third_party:deb_repository.bzl", "deb_repository")

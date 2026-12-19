@@ -105,7 +105,6 @@ cc_library(
         "crypto.cpp",
         "secrets.cpp",
         "smp.cpp",
-        "utils/strings.cpp",
         "vk/allocation.cpp",
         "vk/error_category.cpp",
         "vk/vk_allocator.cpp",

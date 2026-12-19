@@ -1,12 +1,5 @@
 load("@rules_cc//cc:defs.bzl", "cc_library")
 
-# Vendored third-party headers.
-filegroup(
-    name = "src",
-    srcs = glob(["**"]),
-    visibility = ["//visibility:public"],
-)
-
 cc_library(
     name = "vendored",
     hdrs = glob([

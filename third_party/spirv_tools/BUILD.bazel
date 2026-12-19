@@ -1,5 +1,4 @@
 load("@rules_foreign_cc//foreign_cc:defs.bzl", "cmake")
-load("@rules_shell//shell:sh_binary.bzl", "sh_binary")
 load("//third_party:cmake_build_type.bzl", "with_cmake_build_type")
 
 # Hermetic spirv-opt built from source (SPIRV-Tools @ glslang 16.7.0's known_good.json commit, with SPIRV-Headers at its paired commit)
@@ -15,13 +14,6 @@ cmake(
     lib_source = "@spirv_tools_src//:src",
     out_binaries = ["spirv-opt"],
     resource_size = "large",
-    visibility = ["//visibility:public"],
-)
-
-sh_binary(
-    name = "spirv_opt",
-    srcs = ["spirv_opt.sh"],
-    data = [":spirv_opt_build"],
     visibility = ["//visibility:public"],
 )
 

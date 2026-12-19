@@ -1,6 +1,5 @@
 load("@rules_cc//cc:defs.bzl", "cc_library")
 load("@rules_foreign_cc//foreign_cc:defs.bzl", "cmake")
-load("@rules_shell//shell:sh_binary.bzl", "sh_binary")
 load("//third_party:cmake_build_type.bzl", "with_cmake_build_type")
 
 _COMMON_CACHE_ENTRIES = {
@@ -90,13 +89,6 @@ cmake(
     lib_source = "@ktx_src//:src",
     out_binaries = ["ktx"],
     resource_size = "large",
-    visibility = ["//visibility:public"],
-)
-
-sh_binary(
-    name = "ktx_cli",
-    srcs = ["ktx.sh"],
-    data = [":ktx_tool_build"],
     visibility = ["//visibility:public"],
 )
 

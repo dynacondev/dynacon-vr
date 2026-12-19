@@ -1,5 +1,4 @@
 load("@rules_foreign_cc//foreign_cc:defs.bzl", "cmake")
-load("@rules_shell//shell:sh_binary.bzl", "sh_binary")
 load("//third_party:cmake_build_type.bzl", "with_cmake_build_type")
 
 # Hermetic glslangValidator built from source (16.7.0). Used as a tool: genrules consume :glslang_build via tools + $(location), users use :glslang_validator / :glslang via `bazel run`.
@@ -20,20 +19,6 @@ cmake(
         "glslangValidator",
     ],
     resource_size = "large",
-    visibility = ["//visibility:public"],
-)
-
-sh_binary(
-    name = "glslang_validator",
-    srcs = ["glslang_validator.sh"],
-    data = [":glslang_build"],
-    visibility = ["//visibility:public"],
-)
-
-sh_binary(
-    name = "glslang",
-    srcs = ["glslang.sh"],
-    data = [":glslang_build"],
     visibility = ["//visibility:public"],
 )
 
