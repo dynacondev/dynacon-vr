@@ -1,0 +1,4 @@
+[source]
+github = "Quasiflo/configs"
+ref = "v0.4.1"
+enable_labels = ["cpp", "bazel", "toml"]

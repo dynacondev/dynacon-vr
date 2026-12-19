@@ -1,0 +1,13 @@
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -183,7 +183,9 @@
+ 	# Compositor backend
+ 	find_package(X11)
+
+-	find_package(udev REQUIRED)
++	# NOTE (DynaconVR): udev is only consumed by st_prober, which is not built
++	# with all drivers off; do not hard-require it.
++	find_package(udev)
+ 	set(XRT_HAVE_V4L2 TRUE)
+ 	if(PKGCONFIG_FOUND)
+ 		pkg_check_modules(XRANDR xrandr)

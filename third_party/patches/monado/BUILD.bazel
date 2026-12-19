@@ -1,0 +1,16 @@
+exports_files([
+    "0001-c-multi-early-wake-of-compositor.patch",
+    "0002-Use-extern-socket-fd.patch",
+    "0003-change-environment-blend-mode-selection-logic.patch",
+    "0004-st-oxr-forward-0-refresh-rate.patch",
+    "0005-d-steamvr_lh-prevent-crash-on-vive-pro2-DCVR.patch",
+    "0006-st-oxr-push-XrEventDataInteractionProfileChanged-whe.patch",
+    "0007-don-t-verify-GL-stuff.patch",
+    "0009-ipc-join-client-threads-before-teardown.patch",
+    "0010-a-math-Add-m_relation_history_get_clamped.patch",
+    "0011-d-steamvr_lh-Add-LH_MAX_EXTRAPOLATION_MS.patch",
+    "0012-frame-controller-interaction.patch",
+    "0013-bazel-eigen-config-package.patch",
+    "0014-bazel-udev-not-required.patch",
+    "0015-steamvr_lh-include-semaphore.patch",
+])

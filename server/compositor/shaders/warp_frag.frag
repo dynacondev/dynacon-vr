@@ -1,27 +1,3 @@
-/*
- * WiVRn VR streaming
- * Copyright (C) 2026  Patrick Nicolas <patricknicolas@laposte.net>
- *
- * Baseline mesh warp, fragment stage: bilinear color sample plus
- * per-fragment background collapse of depth. A stretched triangle
- * spanning a depth edge interpolates a fg->bg ramp (the rasterizer
- * cannot represent the step); the downstream pack MIN keeps the near
- * end and smears foreground into background. The fragment instead
- * votes a small source-domain neighborhood around its own tap:
- * uniform regions reproduce the rasterizer depth exactly (guide),
- * edge neighborhoods collapse to the center texel's side extreme, so
- * the mixed band becomes a hard step at the source edge instead of
- * alternating ramp/flat (spotty smear).
- * Center-keyed: the center texel decides its side, so depth follows
- * the displayed color texel — no wire deletion, no contour chatter.
- * Above a small spread gate; sub-gate neighborhoods (smooth surfaces,
- * sub-mm gaps) keep the rasterizer depth — thin-feature residual, see
- * below. (Sub-texel features may still disagree with the blended color
- * by up to half a texel: bilinear color blends up to 4 texels while
- * depth keys off trunc(src_uv*size) — deterministic and stable,
- * accepted tradeoff.) Color is untouched (single bilinear tap).
- */
-
 #version 450
 
 layout(set = 0, binding = 0) uniform sampler2D src_depth;

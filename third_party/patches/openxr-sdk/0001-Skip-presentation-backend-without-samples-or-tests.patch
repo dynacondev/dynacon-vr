@@ -1,0 +1,17 @@
+--- a/src/CMakeLists.txt
++++ b/src/CMakeLists.txt
+@@ -282,8 +282,13 @@
+
+ # Determine the presentation backend for Linux systems.
+ # Use an include because the code is pretty big.
+-if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
++# NOTE (DynaconVR): only needed for hello_xr/loader_test/conformance, which we
++# do not build. Skipping keeps loader-only configures working without X11.
++if(
++    CMAKE_SYSTEM_NAME STREQUAL "Linux"
++    AND (BUILD_TESTS OR BUILD_CONFORMANCE_TESTS OR BUILD_SDK_TESTS)
++)
+     include(presentation)
+ endif()
+
+ # Several files use these compile time platform switches

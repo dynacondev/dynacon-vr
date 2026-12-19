@@ -1,6 +1,5 @@
 #include <vulkan/vulkan.h>
-namespace wivrn
-{
+namespace dcvr {
 void renderdoc_begin(VkInstance);
 void renderdoc_end(VkInstance);
-} // namespace wivrn
+}  // namespace dcvr

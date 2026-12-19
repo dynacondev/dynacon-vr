@@ -1,20 +1,3 @@
-/*
- * WiVRn VR streaming
- * Copyright (C) 2026  Patrick Nicolas <patricknicolas@laposte.net>
- *
- * Baseline mesh warp, vertex stage: foveated-density grid lookup with
- * narrow + wide foreground-bias collapse, then a single clip->clip warp.
- *
- * in_uv is a uniform grid in foveated s-space (interior [0,1], overscan
- * ring extending whole cells beyond each edge — never renormalized, so
- * the frustum edge stays exactly 0.0/1.0 and the perimeter pin below
- * keeps testing the right verts). It is mapped through the SAME
- * defoveate(a,b,lambda,c) the color foveation tables are solved from
- * (per-commit push, per-eye), so mesh breakpoints match color
- * foveation by construction. Output is full-res: no foveated fold —
- * the foveation compute runs after this pass.
- */
-
 #version 450
 
 layout(location = 0) in vec2 in_uv;

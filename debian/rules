@@ -24,18 +24,18 @@
 override_dh_auto_configure:
 	dh_auto_configure --              \
 	-DCMAKE_BUILD_TYPE=RelWithDebInfo \
-	-DWIVRN_BUILD_CLIENT=OFF          \
-	-DWIVRN_BUILD_SERVER=ON           \
-	-DWIVRN_BUILD_DASHBOARD=ON        \
-	-DWIVRN_BUILD_DISSECTOR=OFF       \
-	-DWIVRN_USE_VAAPI=ON              \
-	-DWIVRN_USE_VULKAN_ENCODE=OFF     \
-	-DWIVRN_USE_X264=ON               \
-	-DWIVRN_USE_NVENC=ON              \
-	-DWIVRN_USE_SYSTEMD=ON            \
-	-DWIVRN_USE_SYSTEM_BOOST=ON       \
-	-DWIVRN_USE_PIPEWIRE=ON           \
-	-DWIVRN_WERROR=OFF                \
+	-DDCVR_BUILD_CLIENT=OFF          \
+	-DDCVR_BUILD_SERVER=ON           \
+	-DDCVR_BUILD_DASHBOARD=ON        \
+	-DDCVR_BUILD_DISSECTOR=OFF       \
+	-DDCVR_USE_VAAPI=ON              \
+	-DDCVR_USE_VULKAN_ENCODE=OFF     \
+	-DDCVR_USE_X264=ON               \
+	-DDCVR_USE_NVENC=ON              \
+	-DDCVR_USE_SYSTEMD=ON            \
+	-DDCVR_USE_SYSTEM_BOOST=ON       \
+	-DDCVR_USE_PIPEWIRE=ON           \
+	-DDCVR_WERROR=OFF                \
 	-DFETCHCONTENT_BASE_DIR=$(shell pwd)
 
 # Don't add the ldconfig trigger

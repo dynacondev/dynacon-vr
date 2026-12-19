@@ -1,35 +1,24 @@
-/*
- * WiVRn VR streaming
- * Copyright (C) 2025  Guillaume Meunier <guillaume.meunier@centraliens.net>
- *
- * This program is free software: you can redistribute it and/or modify
- * it under the terms of the GNU General Public License as published by
- * the Free Software Foundation, either version 3 of the License, or
- * (at your option) any later version.
- *
- * This program is distributed in the hope that it will be useful,
- * but WITHOUT ANY WARRANTY; without even the implied warranty of
- * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
- * GNU General Public License for more details.
- *
- * You should have received a copy of the GNU General Public License
- * along with this program.  If not, see <https://www.gnu.org/licenses/>.
- */
-
 #pragma once
 
+#include <cstdint>
 #include <filesystem>
 #include <vector>
 
-namespace wivrn
-{
-struct icon
-{
-	int width;
-	int height;
-	int bpp;
-	std::vector<std::byte> png_data;
+namespace dcvr {
+
+// An icon normalized to PNG bytes (the application_icon IPC payload).
+struct icon_png {
+  uint32_t width = 0;
+  uint32_t height = 0;
+  uint32_t bpp = 0;
+  std::vector<std::byte> png_data;
 };
 
-const std::vector<icon> & load_icon(const std::filesystem::path & filename);
-} // namespace wivrn
+// Loads the best icon from an image file and returns it as PNG bytes: SVG via
+// the hermetic resvg C ABI (//third_party/resvg:c_api), ICO/ZIP/PNG via the
+// Rust icon crate (//third_party/dcvr_icons), which also performs the
+// best-icon ranking (highest bpp, then largest area). Results are cached per
+// path. Throws std::runtime_error when the file is none of the above.
+const icon_png& load_icon(const std::filesystem::path& filename);
+
+}  // namespace dcvr

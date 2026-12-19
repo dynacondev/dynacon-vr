@@ -1,0 +1,477 @@
+"""DynaconVR Bazel module."""
+
+module(
+    name = "dynaconvr",
+)
+
+bazel_dep(name = "rules_cc", version = "0.2.30")
+bazel_dep(name = "rules_python", version = "2.5.2")
+bazel_dep(name = "rules_rust", version = "0.76.0")
+
+# resvg (hermetic SVG rasterization: build-time CLI tool + C API static lib).
+# One pinned upstream tree is the single source of truth for everything — the
+# CLI, the Rust library stack and the C API with its header. crate_universe
+# resolves and fetches every registry dependency from upstream's own
+# Cargo.toml/Cargo.lock (cargo is used for resolution only; Bazel builds all
+# of it), and //third_party/resvg compiles the workspace-member crates.
+http_archive = use_repo_rule("@bazel_tools//tools/build_defs/repo:http.bzl", "http_archive")
+
+http_archive(
+    name = "resvg_src",
+    build_file = "//third_party:resvg_src.BUILD",
+    sha256 = "ea1217acbbc07a5260ebf824503cb75d4080493485235cbe67f97e7921b076ba",
+    strip_prefix = "resvg-0.51.0",
+    urls = ["https://github.com/linebender/resvg/archive/refs/tags/v0.51.0.tar.gz"],
+)
+
+crate = use_extension("@rules_rust//crate_universe:extensions.bzl", "crate")
+
+# Workspace members (svgtypes, usvg, resvg, c-api) are deliberately excluded
+# from the generated repo — crate_universe only generates targets for registry
+# dependencies. The members are defined in //third_party/resvg, which uses
+# @resvg_crates//:defs.bzl's all_crate_deps(package_name = "<cargo path>") to
+# mirror each member's dependency set.
+crate.from_cargo(
+    name = "resvg_crates",
+    cargo_lockfile = "@resvg_src//:Cargo.lock",
+    manifests = [
+        "@resvg_src//:Cargo.toml",
+        "@resvg_src//:crates/c-api/Cargo.toml",
+        "@resvg_src//:crates/resvg/Cargo.toml",
+        "@resvg_src//:crates/svgtypes/Cargo.toml",
+        "@resvg_src//:crates/usvg/Cargo.toml",
+    ],
+)
+use_repo(crate, "resvg_crates")
+
+# First-party Rust crates: registry deps are resolved from each crate's own
+# in-tree Cargo.toml/Cargo.lock (the crate itself stays a hand-written target
+# in its BUILD file, like the resvg workspace members).
+crate.from_cargo(
+    name = "dcvr_mdns_crates",
+    cargo_lockfile = "//third_party/dcvr_mdns:Cargo.lock",
+    manifests = ["//third_party/dcvr_mdns:Cargo.toml"],
+)
+use_repo(crate, "dcvr_mdns_crates")
+
+crate.from_cargo(
+    name = "dcvr_icons_crates",
+    cargo_lockfile = "//third_party/dcvr_icons:Cargo.lock",
+    manifests = ["//third_party/dcvr_icons:Cargo.toml"],
+)
+use_repo(crate, "dcvr_icons_crates")
+
+# Rust toolchain: resvg 0.51.0's MSRV is 1.89 and rules_rust's default pin is
+# older, so pin the newest stable release with a checksum in rules_rust's
+# known_shas (1.100.1). The generated repo names stay version-independent, so
+# rules_rust's own MODULE.bazel use_repo/register_toolchains keep working and
+# this module needs no use_repo of its own. The edition matches rules_rust's
+# default tag (a fallback only; every resvg target sets its own edition).
+rust = use_extension("@rules_rust//rust:extensions.bzl", "rust")
+rust.toolchain(
+    edition = "2021",
+    versions = ["1.100.1"],
+)
+
+bazel_dep(name = "rules_foreign_cc", version = "0.17.0")
+bazel_dep(name = "rules_shell", version = "0.10.0")
+bazel_dep(name = "toolchains_llvm", version = "1.14.0")
+bazel_dep(name = "bazel_skylib", version = "1.9.2")
+bazel_dep(name = "platforms", version = "1.1.0")
+bazel_dep(name = "rules_android_ndk", version = "0.1.5")
+bazel_dep(name = "rules_android", version = "0.8.2")
+bazel_dep(name = "rules_java", version = "10.0.0")
+
+android_ndk_repository_extension = use_extension("@rules_android_ndk//:extension.bzl", "android_ndk_repository_extension")
+
+# NOTE: api_level/path are static by design — module extensions evaluate hermetically with no environment access, so the NDK revision cannot be read from mise env. Single source of truth is ANDROID_NDK_VERSION in .config/mise.toml; keep the two in sync manually (AGP + this path both pin)
+android_ndk_repository_extension.configure(
+    api_level = 29,
+    path = "$WORKSPACE_ROOT/third_party/android-sdk/ndk/29.0.14206865",
+)
+use_repo(android_ndk_repository_extension, "androidndk")
+
+register_toolchains("@androidndk//:all")
+
+# rules_android's Android toolchain jars (manifest merger, resource busybox, ...).
+remote_android_extensions = use_extension(
+    "@rules_android//bzlmod_extensions:android_extensions.bzl",
+    "remote_android_tools_extensions",
+)
+use_repo(remote_android_extensions, "android_tools")
+
+android_sdk_repository_extension = use_extension("@rules_android//rules/android_sdk_repository:rule.bzl", "android_sdk_repository_extension")
+
+# No configure() args: the SDK resolves from the host env (ANDROID_HOME via mise) at fetch time — the same hermeticity hole as the NDK path, but for the SDK there is no literal-path knob in this extension version. Same checkout + different SDK = different outputs, zero lockfile coverage.
+use_repo(android_sdk_repository_extension, "androidsdk")
+
+register_toolchains(
+    "@rules_android//toolchains/android:android_default_toolchain",
+    "@rules_android//toolchains/android_sdk:android_sdk_tools",
+    "@androidsdk//:sdk-toolchain",
+    "@androidsdk//:all",
+)
+
+# Pinned host C/C++ toolchain. Applies to host builds AND foreign_cc (which generates its crosstool from the resolved Bazel toolchain); Android keeps the NDK.
+llvm = use_extension("@toolchains_llvm//toolchain/extensions:llvm.bzl", "llvm")
+llvm.toolchain(
+    name = "llvm_toolchain",
+    cxx_standard = {"": "c++23"},
+    llvm_versions = {
+        "": "23.1.7",
+        "darwin-aarch64": "23.1.5",
+    },
+)
+use_repo(llvm, "llvm_toolchain")
+
+register_toolchains("@llvm_toolchain//:all")
+
+# Hermetic Python (rules_python / python-build-standalone) for build-time
+# tools: the gdbus-codegen script staged in //third_party/gdbus_codegen runs
+# on the exec-configuration interpreter from the _host repo.
+python = use_extension("@rules_python//python/extensions:python.bzl", "python")
+python.toolchain(
+    python_version = "3.12",
+)
+use_repo(python, "python_3_12", "python_3_12_host")
+
+# fastgltf: BCR excludes glm_element_traits.hpp from hdrs (it needs glm,
+# which the module doesn't depend on). This project's client uses it and
+# supplies glm itself, so un-exclude it. Pinned to the resolved version so
+# the override changes nothing except injecting the patch.
+single_version_override(
+    module_name = "fastgltf",
+    patch_strip = 1,
+    patches = ["//third_party/patches/fastgltf:0001-Include-glm_element_traits-in-hdrs.patch"],
+    version = "1.0.2",
+)
+
+# simdjson: default the feature-test macros upstream leaves undefined to 0
+# (bare `#if` on them trips -Wundef, which this project builds with).
+# Pinned to the resolved version so the override changes nothing except
+# injecting the patch. See patches/simdjson/.
+single_version_override(
+    module_name = "simdjson",
+    patch_strip = 1,
+    patches = ["//third_party/patches/simdjson:0001-Default-undefined-feature-test-macros-to-0-for-Wundef.patch"],
+    version = "5.4.0",
+)
+
+# xz NLS off on Android (Bionic has no gettext/libintl; NDK sysroot ships no libintl.h). Pinned to the resolved version so the override changes nothing except injecting the patch (pulled in transitively via boost.iostreams).
+single_version_override(
+    module_name = "xz",
+    patch_strip = 1,
+    patches = ["//third_party/patches/xz:0001-Disable-libintl-on-Android.patch"],
+    version = "5.4.5.bcr.9",
+)
+
+# rules_android_ndk: tolerate the clang-probe fetch failure on linux-aarch64 (NDK r29+ ships no arm64 host toolchain). Pinned to the resolved version so
+# the override changes nothing except injecting the patch. The patch lets repo fetch succeed there (verified: host `bazel build //...` + `//tests/...` go green on linux-aarch64); only Android compiles fail, later, at NDK-clang execution — those need an x86_64 host. x86_64 keeps the hard fail() path.
+single_version_override(
+    module_name = "rules_android_ndk",
+    patch_strip = 1,
+    patches = ["//third_party/patches/rules_android_ndk:0001-tolerate-missing-ndk-clang-on-linux-arm64.patch"],
+    version = "0.1.5",
+)
+
+bazel_dep(name = "boost.pfr", version = "1.92.0")
+bazel_dep(name = "boost.url", version = "1.92.0")
+bazel_dep(name = "boost.iostreams", version = "1.92.0")
+bazel_dep(name = "simdjson", version = "5.4.0")
+bazel_dep(name = "fastgltf", version = "1.0.2")
+bazel_dep(name = "glm", version = "1.0.3.bcr.1")
+bazel_dep(name = "spdlog", version = "1.17.0")
+bazel_dep(name = "curl", version = "8.23.0")
+bazel_dep(name = "eigen", version = "3.4.1.bcr.2")
+bazel_dep(name = "openssl", version = "4.1.1.bcr.1")
+bazel_dep(name = "nlohmann_json", version = "3.12.0.bcr.3")
+bazel_dep(name = "cli11", version = "2.7.2")
+bazel_dep(name = "freetype", version = "2.15.0")
+bazel_dep(name = "harfbuzz", version = "14.2.1")
+
+_imgui = use_repo_rule("@bazel_tools//tools/build_defs/repo:http.bzl", "http_archive")
+
+_imgui(
+    name = "imgui",
+    build_file = "//third_party:imgui.BUILD",
+    patch_args = ["-p1"],
+    patches = [
+        "//third_party/patches/imgui:0001-Change-ImGui-ButtonBehavior-default-flags-when-using.patch",
+        "//third_party/patches/imgui:0002-Add-ImGuiWindowFlags_NoFocusOnClick-flag.patch",
+    ],
+    sha256 = "af97ed649182c39314320514a672b82008ab462b9293fe23d37b30bfa5d05519",
+    strip_prefix = "imgui-1.92.9",
+    urls = ["https://github.com/ocornut/imgui/archive/refs/tags/v1.92.9.tar.gz"],
+)
+
+_stb = use_repo_rule("@bazel_tools//tools/build_defs/repo:http.bzl", "http_archive")
+
+_stb(
+    name = "stb",
+    build_file = "//third_party:stb.BUILD",
+    sha256 = "b7f476902bbef1b30f8ecc2d9d95c459c32302c8b559d09b589b5955463b7af8",
+    strip_prefix = "stb-013ac3beddff3dbffafd5177e7972067cd2b5083",
+    urls = ["https://github.com/nothings/stb/archive/013ac3beddff3dbffafd5177e7972067cd2b5083.zip"],
+)
+
+_implot = use_repo_rule("@bazel_tools//tools/build_defs/repo:http.bzl", "http_archive")
+
+_implot(
+    name = "implot",
+    build_file = "//third_party:implot.BUILD",
+    sha256 = "20ca14d5a46f36a650746096c74eba8bea99c9432cd3c877343b96b17a6ae566",
+    strip_prefix = "implot-v1.0",
+    urls = ["https://github.com/epezent/implot/releases/download/v1.0/implot-v1.0.tar.gz"],
+)
+
+_uni_algo = use_repo_rule("@bazel_tools//tools/build_defs/repo:http.bzl", "http_archive")
+
+_uni_algo(
+    name = "uni-algo",
+    build_file = "//third_party:uni-algo.BUILD",
+    sha256 = "f2a1539cd8635bc6088d05144a73ecfe7b4d74ee0361fabed6f87f9f19e74ca9",
+    strip_prefix = "uni-algo-1.2.0",
+    urls = ["https://github.com/uni-algo/uni-algo/archive/v1.2.0.tar.gz"],
+)
+
+_entt = use_repo_rule("@bazel_tools//tools/build_defs/repo:http.bzl", "http_archive")
+
+_entt(
+    name = "entt",
+    build_file = "//third_party:entt.BUILD",
+    patch_cmds = ["find . -name BUILD.bazel -not -path './BUILD.bazel' -delete"],
+    sha256 = "32a2ff2c72cb047dfd57306006ef238820b70da7c6ce4e7e8a507ac63365212e",
+    strip_prefix = "entt-4.0.0",
+    urls = ["https://github.com/skypjack/entt/archive/refs/tags/v4.0.0.tar.gz"],
+)
+
+_spirv_reflect = use_repo_rule("@bazel_tools//tools/build_defs/repo:http.bzl", "http_archive")
+
+_spirv_reflect(
+    name = "spirv_reflect",
+    build_file = "//third_party:spirv_reflect.BUILD",
+    sha256 = "77f4b5b5630d960d7c17e39ddd5bf2e7dd62e6d8da24259ed14ca5b59783ea35",
+    strip_prefix = "SPIRV-Reflect-vulkan-sdk-1.4.328.1",
+    urls = ["https://github.com/KhronosGroup/SPIRV-Reflect/archive/refs/tags/vulkan-sdk-1.4.328.1.tar.gz"],
+)
+
+_vulkan_headers = use_repo_rule("@bazel_tools//tools/build_defs/repo:http.bzl", "http_archive")
+
+_vulkan_headers(
+    name = "vulkan_headers",
+    build_file = "//third_party:vulkan_headers.BUILD",
+    sha256 = "c465aa56757e7746ac707f582b6e2d51546569a4a2488c1172fb543aa5fdfc2c",
+    strip_prefix = "Vulkan-Headers-vulkan-sdk-1.4.328.1",
+    urls = ["https://github.com/KhronosGroup/Vulkan-Headers/archive/vulkan-sdk-1.4.328.1.tar.gz"],
+)
+
+_vvl = use_repo_rule("@bazel_tools//tools/build_defs/repo:http.bzl", "http_archive")
+
+_vvl(
+    name = "vulkan_validation_layers",
+    build_file = "//third_party:vulkan_validation_layers.BUILD",
+    sha256 = "af0b635992b0f4cc20cb04ac17f5915c36d81eb492c65d63e3d4975c2e409465",
+    strip_prefix = "android-binaries-1.4.328.1",
+    urls = ["https://github.com/KhronosGroup/Vulkan-ValidationLayers/releases/download/vulkan-sdk-1.4.328.1/android-binaries-1.4.328.1.zip"],
+)
+
+# Vulkan-Loader (same 1.4.328.1 SDK line as headers): hermetic libvulkan.so for host links (monado pre-seed, //server final link). WSI off (headless compositor; debug-GUI would need revisiting), tests/codegen off.
+_vulkan_loader = use_repo_rule("@bazel_tools//tools/build_defs/repo:http.bzl", "http_archive")
+
+_vulkan_loader(
+    name = "vulkan_loader_src",
+    build_file = "//third_party:vulkan_loader_src.BUILD",
+    sha256 = "65a2a063a8a33ff298848bb1e70deff8499f1ea8aa486feaa8b2f507d8e9989d",
+    strip_prefix = "Vulkan-Loader-vulkan-sdk-1.4.328.1",
+    urls = ["https://github.com/KhronosGroup/Vulkan-Loader/archive/refs/tags/vulkan-sdk-1.4.328.1.tar.gz"],
+)
+
+_ktx_src = use_repo_rule("@bazel_tools//tools/build_defs/repo:http.bzl", "http_archive")
+
+_ktx_src(
+    name = "ktx_src",
+    build_file = "//third_party:ktx_src.BUILD",
+    sha256 = "9412cb45045a503005acd47d98f9e8b47154634a50b4df21e17a1dfa8971d323",
+    strip_prefix = "KTX-Software-4.4.2",
+    urls = ["https://github.com/KhronosGroup/KTX-Software/archive/refs/tags/v4.4.2.tar.gz"],
+)
+
+_openxr = use_repo_rule("@bazel_tools//tools/build_defs/repo:http.bzl", "http_archive")
+
+_openxr(
+    name = "openxr_loader_src",
+    build_file = "//third_party:openxr_src.BUILD",
+    patch_args = ["-p1"],
+    patch_cmds = ["find . -name BUILD.bazel -not -path './BUILD.bazel' -delete"],
+    patches = [
+        "//third_party/patches/openxr-sdk:0001-Skip-presentation-backend-without-samples-or-tests.patch",
+        "//third_party/patches/openxr-sdk:0002-Select-Android-OS-before-Linux.patch",
+    ],
+    sha256 = "d45d12d71cbe381a6fc510ec95ec84a88fe30724674e63bb038dfc9a481d8885",
+    strip_prefix = "OpenXR-SDK-release-1.1.59",
+    urls = ["https://github.com/KhronosGroup/OpenXR-SDK/archive/refs/tags/release-1.1.59.tar.gz"],
+)
+
+_monado = use_repo_rule("@bazel_tools//tools/build_defs/repo:http.bzl", "http_archive")
+
+_monado(
+    name = "monado_src",
+    build_file = "//third_party:monado_src.BUILD",
+    patch_args = ["-p1"],
+    patches = [
+        "//third_party/patches/monado:0001-c-multi-early-wake-of-compositor.patch",
+        "//third_party/patches/monado:0002-Use-extern-socket-fd.patch",
+        "//third_party/patches/monado:0003-change-environment-blend-mode-selection-logic.patch",
+        "//third_party/patches/monado:0004-st-oxr-forward-0-refresh-rate.patch",
+        "//third_party/patches/monado:0005-d-steamvr_lh-prevent-crash-on-vive-pro2-DCVR.patch",
+        "//third_party/patches/monado:0006-st-oxr-push-XrEventDataInteractionProfileChanged-whe.patch",
+        "//third_party/patches/monado:0007-don-t-verify-GL-stuff.patch",
+        "//third_party/patches/monado:0009-ipc-join-client-threads-before-teardown.patch",
+        "//third_party/patches/monado:0010-a-math-Add-m_relation_history_get_clamped.patch",
+        "//third_party/patches/monado:0011-d-steamvr_lh-Add-LH_MAX_EXTRAPOLATION_MS.patch",
+        "//third_party/patches/monado:0012-frame-controller-interaction.patch",
+        "//third_party/patches/monado:0013-bazel-eigen-config-package.patch",
+        "//third_party/patches/monado:0014-bazel-udev-not-required.patch",
+        "//third_party/patches/monado:0015-steamvr_lh-include-semaphore.patch",
+    ],
+    sha256 = "8e2d35974d0d788758c4899c30fd8fd2967f65f982cf2028039494ec1e164bf5",
+    strip_prefix = "monado-09741cbcb45236f4f4f79790ea133cd90d68d5eb",
+    urls = ["https://gitlab.freedesktop.org/monado/monado/-/archive/09741cbcb45236f4f4f79790ea133cd90d68d5eb/monado-09741cbcb45236f4f4f79790ea133cd90d68d5eb.tar.gz"],
+)
+
+_manif = use_repo_rule("@bazel_tools//tools/build_defs/repo:http.bzl", "http_archive")
+
+_manif(
+    name = "manif",
+    build_file = "//third_party:manif.BUILD",
+    sha256 = "246a781c54a5c57179d48096faca0d108944e120f69d8fd7fb69e3cb4a0a67fb",
+    strip_prefix = "manif-0.0.5",
+    urls = ["https://github.com/artivis/manif/archive/refs/tags/0.0.5.tar.gz"],
+)
+
+_tiny_solver = use_repo_rule("@bazel_tools//tools/build_defs/repo:http.bzl", "http_file")
+
+# simdjson LICENSE text for the client asset pipeline (the BCR module does
+# not export its LICENSE file, so fetch it directly — same http_file pattern
+# as tiny_solver).
+_simdjson_license = use_repo_rule("@bazel_tools//tools/build_defs/repo:http.bzl", "http_file")
+
+_simdjson_license(
+    name = "simdjson_license",
+    downloaded_file_path = "LICENSE",
+    sha256 = "5fa8894e890bd77958f93b165433e0fb0dffa5bc982bfb147e4748e95bad24e5",
+    urls = ["https://raw.githubusercontent.com/simdjson/simdjson/v5.4.0/LICENSE"],
+)
+
+_tiny_solver(
+    name = "tiny_solver_file",
+    downloaded_file_path = "tiny_solver.h",
+    sha256 = "9afeaf8b9a4891197b0da81a3e25b47f0f340a51f03efb2733eecf181529b155",
+    urls = ["https://raw.githubusercontent.com/ceres-solver/ceres-solver/5ca5edf2a0b5/include/ceres/tiny_solver.h"],
+)
+
+# Ubuntu .debs (data.tar.xz: extractable with stock `tar`) for the A/V encode
+# stack and glib/dbus — everything else is source-built (BCR, http_archive or
+# crate_universe/Rust).
+native_deps = use_repo_rule("//third_party:deb_repository.bzl", "deb_repository")
+
+native_deps(
+    name = "native_deps",
+    build_file = "//third_party:native_deps.BUILD",
+    sha256 = [
+        "6238834dab8cccc5f7bfc4b7f534a44b54e50b1edd96ef28a30529d9f8689c35",
+        "7868fd4b24fd4b6e644a63685b6d0c282c6b636deac842d1455d71ff5c9ecd07",
+        "989ae4b1ab4a7dff4e1750a34fedee76fb0c9ed8332ae66dbd6054b5520d9b68",
+        "c6ac870c49f245b51d4a54e230f485970fbdbed154bf3375bae44078ebf4cef8",
+        "3afab9dafae3b26b7c4cffcee92395c28c10ea026dece5ea1aaee2e72297ee9b",
+        "2f5614eea98a5b842131ddbe3c21acbbe7ec2820600a351f676b149d12911486",
+        "708566c7b998afc1665a531ba712bbd440e12d260e8c7d102a0d9fd655886c52",
+        "ef4d2c7fad87ce343422d9a6943459028ba41809f31a186fe3867d49b97571e5",
+        "6c1357bac21631c09f5a2ddc3308a7889308c91a7477b190a799b7a9ae4682be",
+        "64d0d3af937583374d0b55a78e739c36961a61c072f26e556657b9bfd1b74bfb",
+        "dffb657f7f1b31d7b8510e486ed36bebd3a01984dd6d4d57f748860241be6779",
+        "3e23e7b233a78ce92edb221912598f256519bff280d02fca699dfa188b5aa062",
+        "241892e87536b734becdae89571e22ad68db6fa3be8f274df7b1690afe9b7738",
+        "6063120f443d30738e5cb85c6885096b50672a9a638f231e7ca2c060d87f1c98",
+        "d07cc658cf1238e22523513428b86968e6c87b76519fce399f1abf0755b655e2",
+        "78998f561591656f0d394eac50c52aabbb9f9e895725d7fda11a16c90d5eb4a6",
+        "61064485b5aca20235061ba40ad96479b157d01dd665eae5ada1d6ea633082b5",
+        "f745417bdc172605f53169541604bd56e18fd8eae0970fec31f3cc0660498d19",
+        "b29179c516389c54c0f5cc1fccdd572a8379ae97f932f44d5f75b378cacaa169",
+    ],
+    urls = [
+        "http://archive.ubuntu.com/ubuntu/pool/main/g/glib2.0/libglib2.0-dev_2.88.0-1ubuntu0.1_amd64.deb",
+        "http://archive.ubuntu.com/ubuntu/pool/main/g/glib2.0/libglib2.0-0t64_2.88.0-1ubuntu0.1_amd64.deb",
+        "http://archive.ubuntu.com/ubuntu/pool/main/g/glib2.0/libglib2.0-dev-bin_2.88.0-1ubuntu0.1_amd64.deb",
+        "http://archive.ubuntu.com/ubuntu/pool/universe/f/ffmpeg/libavcodec-dev_8.0.1-3ubuntu2_amd64.deb",
+        "http://archive.ubuntu.com/ubuntu/pool/universe/f/ffmpeg/libavcodec62_8.0.1-3ubuntu2_amd64.deb",
+        "http://archive.ubuntu.com/ubuntu/pool/universe/f/ffmpeg/libavutil-dev_8.0.1-3ubuntu2_amd64.deb",
+        "http://archive.ubuntu.com/ubuntu/pool/universe/f/ffmpeg/libavutil60_8.0.1-3ubuntu2_amd64.deb",
+        "http://archive.ubuntu.com/ubuntu/pool/universe/f/ffmpeg/libswscale-dev_8.0.1-3ubuntu2_amd64.deb",
+        "http://archive.ubuntu.com/ubuntu/pool/universe/f/ffmpeg/libswscale9_8.0.1-3ubuntu2_amd64.deb",
+        "http://archive.ubuntu.com/ubuntu/pool/main/libd/libdrm/libdrm-dev_2.4.134-3~ubuntu0.26.04.1_amd64.deb",
+        "http://archive.ubuntu.com/ubuntu/pool/main/libd/libdrm/libdrm2_2.4.134-3~ubuntu0.26.04.1_amd64.deb",
+        "http://archive.ubuntu.com/ubuntu/pool/universe/x/x264/libx264-dev_0.165.3222+gitb35605ac-3build1_amd64.deb",
+        "http://archive.ubuntu.com/ubuntu/pool/universe/x/x264/libx264-165_0.165.3222+gitb35605ac-3build1_amd64.deb",
+        "http://archive.ubuntu.com/ubuntu/pool/main/p/pipewire/libpipewire-0.3-dev_1.6.2-1ubuntu1.3_amd64.deb",
+        "http://archive.ubuntu.com/ubuntu/pool/main/p/pipewire/libpipewire-0.3-0t64_1.6.2-1ubuntu1.3_amd64.deb",
+        "http://archive.ubuntu.com/ubuntu/pool/main/p/pipewire/libspa-0.2-dev_1.6.2-1ubuntu1.3_amd64.deb",
+        "http://archive.ubuntu.com/ubuntu/pool/main/g/glib2.0/libgio-2.0-dev_2.88.0-1ubuntu0.1_amd64.deb",
+        "http://archive.ubuntu.com/ubuntu/pool/universe/f/ffmpeg/libswresample-dev_8.0.1-3ubuntu2_amd64.deb",
+        "http://archive.ubuntu.com/ubuntu/pool/universe/f/ffmpeg/libswresample6_8.0.1-3ubuntu2_amd64.deb",
+    ],
+)
+
+_webxr = use_repo_rule("@bazel_tools//tools/build_defs/repo:http.bzl", "http_archive")
+
+_webxr(
+    name = "webxr_input_profiles",
+    build_file = "//third_party:webxr_input_profiles.BUILD",
+    sha256 = "30df2a2268220fc0d0e034bed1550aabdd7a2500573c5216f64fc70d59c3d91e",
+    strip_prefix = "package",
+    urls = ["https://registry.npmjs.com/@webxr-input-profiles/assets/-/assets-1.0.20.tgz"],
+)
+
+_glslang = use_repo_rule("@bazel_tools//tools/build_defs/repo:http.bzl", "http_archive")
+
+# glib: only the gdbus-codegen tool ships from this pinned source tarball
+# (//third_party/gdbus_codegen stages it); the glib C headers/libs the server
+# links come from @native_deps debs. Same version as the codegen that
+# generated the current dbus code, so output stays byte-identical.
+_glib_src = use_repo_rule("@bazel_tools//tools/build_defs/repo:http.bzl", "http_archive")
+
+_glib_src(
+    name = "glib_src",
+    build_file = "//third_party:glib_src.BUILD",
+    sha256 = "edf473b4f5ee70a31d2410622ee605dc4a2c8c46dbc0ec53c9abbaf3960232fd",
+    strip_prefix = "glib-2.90.2",
+    urls = ["https://download.gnome.org/sources/glib/2.90/glib-2.90.2.tar.xz"],
+)
+
+_glslang(
+    name = "glslang_src",
+    build_file = "//third_party:glslang_src.BUILD",
+    sha256 = "68b6beb0d4575fdac61b0530a46a427993543124f751fd08954048b4bf6ec04e",
+    strip_prefix = "glslang-16.7.0",
+    urls = ["https://github.com/KhronosGroup/glslang/archive/refs/tags/16.7.0.tar.gz"],
+)
+
+_spirv_tools = use_repo_rule("@bazel_tools//tools/build_defs/repo:http.bzl", "http_archive")
+
+_spirv_tools(
+    name = "spirv_tools_src",
+    build_file = "//third_party:spirv_tools_src.BUILD",
+    sha256 = "a8dc95612d2d8f75b3b5a71030043f3bfb72e5038c446d6ca49a997b50482521",
+    strip_prefix = "SPIRV-Tools-bae21b0eccf2959ae63addd37723403a30eb1070",
+    urls = ["https://github.com/KhronosGroup/SPIRV-Tools/archive/bae21b0eccf2959ae63addd37723403a30eb1070.tar.gz"],
+)
+
+_spirv_headers = use_repo_rule("@bazel_tools//tools/build_defs/repo:http.bzl", "http_archive")
+
+_spirv_headers(
+    name = "spirv_headers_src",
+    build_file = "//third_party:spirv_headers_src.BUILD",
+    sha256 = "392a1bdee677e72186fa1bebca50231bc66a3c266ea3288a8aec5f2ff61e0074",
+    strip_prefix = "SPIRV-Headers-fb1379425b16e58dcbdda7be0f8604a7f5cdce78",
+    urls = ["https://github.com/KhronosGroup/SPIRV-Headers/archive/fb1379425b16e58dcbdda7be0f8604a7f5cdce78.tar.gz"],
+)

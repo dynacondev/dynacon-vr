@@ -1,0 +1,131 @@
+load("@rules_cc//cc:defs.bzl", "cc_binary", "cc_library")
+load("//tools:dynacon_vr_copts.bzl", "DYNACON_VR_ASAN_COPTS", "DYNACON_VR_ASAN_LINKOPTS", "DYNACON_VR_COPTS", "DYNACON_VR_RELEASE_COPTS")
+load("//tools:dynacon_vr_shaders.bzl", "dynacon_vr_shaders")
+
+package(default_visibility = ["//visibility:public"])
+
+# dcvr-imgui equivalent (old-build/client/CMakeLists.txt:214-237): imgui core + freetype backend + vulkan backend + implot, built as one static lib with a single consistent ABI (IMGUI_USE_WCHAR32 changes ImWchar width across imgui, implot, backend, and every consumer such as client/render/imgui_impl.cpp). The defines propagate to dependents (CMake PUBLIC). The header shims provide the -I roots transitively (no `includes` here by design): <imgui.h> and <backends/...> via @imgui//:imgui_hdrs, <implot.h> via @implot//:implot_hdrs.
+cc_library(
+    name = "imgui",
+    srcs = [
+        "@imgui//:core_srcs",
+        "@imgui//:freetype_srcs",
+        "@imgui//:vulkan_backend_srcs",
+        "@implot//:srcs",
+    ],
+    hdrs = [
+        "@imgui//:core_hdrs",
+        "@imgui//:freetype_hdrs",
+        "@imgui//:vulkan_backend_hdrs",
+        "@implot//:hdrs",
+    ],
+    defines = [
+        "IMGUI_ENABLE_FREETYPE",
+        "IMGUI_USE_WCHAR32",
+    ],
+# Vulkan backend calls vk* directly: host links the hermetic source-built loader (same 1.4.328.1 line as the headers — every host consumer pays a full loader build, intentional for hermeticity); Android links the NDK stub (like -landroid at //client:dynacon_vr). The loader never builds for Android. Final binaries bundling this lib need //third_party:ndk_cxx_runtime on their own link (as the smoke tests do); it is not propagated here.
+    linkopts = select({
+        "@platforms//os:android": ["-lvulkan"],
+        "//conditions:default": [],
+    }),
+# Old CMake builds a static archive; also avoids host .so links, which the hermetic LLVM toolchain can't do on macOS (emits ELF-only -soname to ld64.lld). Static archives link into the final .so just fine.
+    linkstatic = True,
+    deps = [
+        "@freetype",
+# HarfBuzz rides with FreeType (BCR freetype edge + future text shaping).
+        "@harfbuzz",
+        "@imgui//:imgui_hdrs",
+        "@implot//:implot_hdrs",
+        "@vulkan_headers",
+    ] + select({
+        "@platforms//os:android": [],
+        "//conditions:default": ["//third_party/vulkan_loader:vulkan_loader_build"],
+    }),
+)
+
+# Vulkan shaders (mirrors old-build/cmake/CompileGLSL.cmake via //tools:dynacon_vr_shaders.bzl): client Vulkan 1.0 target env, OPTIMIZE on. Named `dynacon_vr`; generated header is dynacon_vr_shaders.h.
+dynacon_vr_shaders(
+    name = "dynacon_vr_shaders",
+    srcs = glob(["shaders/*.glsl"]),
+    incs = glob(["shaders/*.inc"]),
+    out_name = "dynacon_vr",
+    target_env = "vulkan1.0",
+)
+
+# libdynacon_vr.so (was old-build/client/CMakeLists.txt `dcvr` MODULE): Android only for now (target_compatible_with); the Linux executable variant (decoder/ffmpeg|v4l2, audio/linux, linux/, fontconfig) comes later on a Linux host. Named `dynacon_vr` so the linkshared output is libdynacon_vr.so, which is what the Java side loads (underscore because System.loadLibrary / Android native lib names follow that convention).
+cc_binary(
+    name = "dynacon_vr",
+# Headers ride in srcs (cc_binary has no hdrs): they are not compiled, but listed here so they are visible to the compile and tracked. Linux-only dirs are excluded (Linux executable variant comes later).
+    srcs = glob(
+        [
+            "*.cpp",
+            "**/*.cpp",
+            "**/*.h",
+        ],
+        exclude = [
+            "audio/linux/**",
+            "decoder/ffmpeg/**",
+            "decoder/v4l2/**",
+            "linux/**",
+        ],
+    ) + [
+        ":dynacon_vr_shaders_cpp",
+        ":dynacon_vr_shaders_h",
+    ],
+    additional_linker_inputs = ["android/exported_symbols.txt"],
+    copts = DYNACON_VR_COPTS + DYNACON_VR_RELEASE_COPTS + DYNACON_VR_ASAN_COPTS,
+    defines = [
+        "GLM_ENABLE_EXPERIMENTAL",
+        "IMGUI_DEFINE_MATH_OPERATORS",
+        "VMA_STATS_STRING_ENABLED=0",
+        "XR_USE_GRAPHICS_API_VULKAN",
+        "XR_USE_PLATFORM_ANDROID",
+        "XR_USE_TIMESPEC=1",
+        "VK_USE_PLATFORM_ANDROID_KHR",
+    ],
+    includes = ["."],
+# -landroid (incl. the fastgltf Android-asset quirk, same as its smoke test) + NDK media/audio + Vulkan stubs from the NDK sysroot; the version script + ANativeActivity_onCreate replicate the old link.
+    linkopts = [
+        "-Wl,--version-script,$(execpath :android/exported_symbols.txt)",
+        "-Wl,--no-undefined-version",
+        "-Wl,--undefined=ANativeActivity_onCreate",
+        "-landroid",
+        "-llog",
+        "-lmediandk",
+        "-laaudio",
+        "-lvulkan",
+        "-flto=thin",
+    ] + DYNACON_VR_ASAN_LINKOPTS,
+    linkshared = True,
+    target_compatible_with = [
+        "@platforms//os:android",
+        "@platforms//cpu:arm64",
+    ],
+    deps = [
+        ":imgui",
+        "//common:dynacon-vr-common",
+        "//third_party:native_app_glue",
+        "//third_party:ndk_cxx_runtime",
+        "//third_party/ktx",
+        "//third_party/openxr_loader",
+        "//third_party/tiny_solver",
+        "//third_party/vendored",
+        "@boost.iostreams//:boost.iostreams",
+        "@boost.pfr//:boost.pfr",
+        "@boost.url//:boost.url",
+        "@curl",
+        "@eigen",
+        "@entt",
+        "@fastgltf",
+        "@freetype",
+        "@glm",
+        "@harfbuzz",
+        "@manif",
+        "@simdjson",
+        "@spdlog",
+        "@spirv_reflect",
+        "@stb",
+        "@uni-algo",
+        "@vulkan_headers",
+    ],
+)

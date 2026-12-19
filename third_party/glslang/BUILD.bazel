@@ -1,0 +1,40 @@
+load("@rules_foreign_cc//foreign_cc:defs.bzl", "cmake")
+load("//third_party:cmake_build_type.bzl", "with_cmake_build_type")
+
+# Hermetic glslangValidator built from source (16.7.0). Used as a tool: genrules consume :glslang_build via tools + $(location), users use :glslang_validator / :glslang via `bazel run`.
+cmake(
+    name = "glslang_build",
+    cache_entries = with_cmake_build_type({
+        "ALLOW_EXTERNAL_SPIRV_TOOLS": "OFF",
+        "BUILD_TESTING": "OFF",
+        "ENABLE_GLSLANG_BINARIES": "ON",
+        "ENABLE_HLSL": "OFF",
+        "ENABLE_OPT": "OFF",
+        "GLSLANG_TESTS": "OFF",
+    }),
+    install = True,
+    lib_source = "@glslang_src//:src",
+    out_binaries = [
+        "glslang",
+        "glslangValidator",
+    ],
+    resource_size = "large",
+    visibility = ["//visibility:public"],
+)
+
+# Single-file alias for the validator so foreign_cc `cache_entries` in other packages can use $(location) (multi-output targets can't). Copies the hermetic binary out of the install tree and marks it executable.
+genrule(
+    name = "validator_bin",
+    srcs = [":glslang_build"],
+    outs = ["glslangValidator"],
+    cmd = """
+      for f in $(execpaths :glslang_build); do
+        case "$$f" in
+          */bin/glslangValidator) cp "$$f" "$@" && chmod +x "$@" && exit 0 ;;
+        esac
+      done
+      echo "glslangValidator not found" >&2
+      exit 1
+    """,
+    visibility = ["//visibility:public"],
+)

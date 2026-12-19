@@ -1,23 +1,5 @@
 // kate: hl glsl
 
-/*
- * WiVRn VR streaming
- * Copyright (C) 2026  Guillaume Meunier <guillaume.meunier@centraliens.net>
- *
- * This program is free software: you can redistribute it and/or modify
- * it under the terms of the GNU General Public License as published by
- * the Free Software Foundation, either version 3 of the License, or
- * (at your option) any later version.
- *
- * This program is distributed in the hope that it will be useful,
- * but WITHOUT ANY WARRANTY; without even the implied warranty of
- * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
- * GNU General Public License for more details.
- *
- * You should have received a copy of the GNU General Public License
- * along with this program.  If not, see <https://www.gnu.org/licenses/>.
- */
-
 const int nb_views = 2;
 const int nb_windows = 4;
 
@@ -61,18 +43,13 @@ layout(location = 3) in vec4 in_weights;
 
 // Vertex-to-fragment
 layout(location = 0) VS_TO_FS vec2 texcoord;
-#ifndef HTC_WORKAROUND
 layout(location = 1) VS_TO_FS vec4 position_wrt_window[nb_windows];
 layout(location = 1 + nb_windows) VS_TO_FS vec4 base_wrt_window[nb_windows];
-#endif // HTC_WORKAROUND
 
 #ifdef VERT_SHADER
 out gl_PerVertex
 {
     vec4 gl_Position;
-#ifdef HTC_WORKAROUND
-    float gl_ClipDistance[nb_windows];
-#endif
 };
 
 void main()
@@ -97,13 +74,8 @@ void main()
 
     for(uint i = 0; i < nb_windows; i++)
     {
-#ifdef HTC_WORKAROUND
-        vec4 tmp = mesh.world_to_window[i] * world_position;
-        gl_ClipDistance[i] = tmp.z;
-#else // HTC_WORKAROUND
         position_wrt_window[i] = mesh.world_to_window[i] * world_position;
         base_wrt_window[i] = mesh.world_to_window[i] * base_position;
-#endif // HTC_WORKAROUND
     }
 }
 #endif // VERT_SHADER
@@ -114,9 +86,6 @@ layout(location = 0) out vec4 out_color;
 
 void main()
 {
-#ifdef HTC_WORKAROUND
-    out_color = vec4(mesh.emissive_factor * texture(emissive_texture, texcoord).rgb, 1.0 / 255.0);
-#else // HTC_WORKAROUND
     for (uint i = 0; i < nb_windows; i++)
     {
         if (position_wrt_window[i].w < 0.5)
@@ -136,7 +105,6 @@ void main()
     // https://registry.khronos.org/OpenXR/specs/1.1/html/xrspec.html#fundamentals-colors
     // alpha can't be 0 or it will zero RGB values too
     out_color = vec4(mesh.emissive_factor * texture(emissive_texture, texcoord).rgb, 1.0 / 255.0);
-#endif // HTC_WORKAROUND
 
 }
 #endif // FRAG_SHADER

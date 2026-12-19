@@ -1,0 +1,80 @@
+# * Backend Priority Order: Core, Aqua, Github, Package Manager (cargo, npm, pipx, conda, ubi)
+
+[env]
+ANDROID_BUILD_TOOLS = "36.0.0"
+ANDROID_NDK_VERSION = "29.0.14206865"
+
+
+[tools]
+"core:python" = "3.15.3"                      # Used within rules_foreign_cc for monado as well as for some linting tools
+"core:java" = "temurin-25.0.5.1+2.0.LTS"      # Used for running sdkmanager to source ndk
+"aqua:bazelbuild/bazel" = "9.3.3"             # Bazel via Bzlmod (MODULE.bazel)
+"aqua:Kitware/CMake" = "4.4.3"                # CMake for rules_foreign_cc (OpenXR loader)
+"aqua:ninja-build/ninja" = "1.13.2"           # Ninja backend for rules_foreign_cc
+"vfox:mise-plugins/vfox-android-sdk" = "24.0" # Used for aquiring android sdk tools, which install the sdk using the mise postinstall script
+# Linting & Formatting
+"github:quasiflo/templatry" = "0.2.1"              # Used for generating config files
+"aqua:jdx/hk" = "2.16.0"                           # Used for linting, formatting & git hooks
+"aqua:bazelbuild/buildtools/buildifier" = "10.3.0" # Starlark formatter/linter for BUILD/MODULE/.bzl files
+"aqua:rvben/rumdl" = "0.4.1"                       # Used for linting & formatting markdown
+"aqua:tombi-toml/tombi" = "1.11.4"                 # Used for validating & formatting TOML
+"aqua:mikefarah/yq" = "4.53.6"                     # Used for validating & formatting JSON & toml parsing
+"aqua:loeffel-io/ls-lint" = "2.3.2"                # Used for enforcing folder & file naming conventions
+"aqua:lycheeverse/lychee" = "0.24.2"               # Used for checking for dead links
+"github:mongodb/kingfisher" = "v2.22.0"            # Used for checking for leaked credentials & secrets
+"github:kucherenko/jscpd" = "v5.4.3"               # Used for detecting code duplication
+"conda:clang-tools" = "23.1.7"                     # Used for clang-tidy for linting c++
+"conda:clang-format" = "23.1.7"                    # Used for formatting c++
+# Native link libs (FFmpeg, x264, libdrm, pipewire, libarchive) now come
+# from the pinned Ubuntu .debs in //third_party (MODULE.bazel @native_deps).
+
+
+[hooks]
+postinstall = """
+#!/bin/sh
+#* Installs required Android SDK components. Uses various envs set earlier in this file.
+#* vfox `android sdk` flow (works on mac + x86_64 linux; linux-aarch64 hosts
+#* cannot run NDK r29 at all, so provisioning is skipped there — see below).
+set -e
+
+ROOT="$(git rev-parse --show-toplevel 2>/dev/null || pwd)"
+
+# Stable workspace symlink trees for the mise/conda-provided native link libs
+# (third_party/conda/BUILD.bazel wraps these as Bazel cc_library targets).
+# The trees are gitignored and contain file-level symlinks into the pinned
+# conda prefixes; Bazel resolves/caches the target files like any source input.
+
+if [ "$(uname -s)" = "Linux" ] && [ "$(uname -m)" = "aarch64" ]; then
+  echo "--> linux-aarch64: NDK r29 ships no arm64 host toolchain; skipping Android SDK provisioning (host-only builds are unaffected)."
+  exit 0
+fi
+
+echo "--> Installing Android SDK components inside mise tool directory..."
+android sdk install \
+  "platforms;android-34" \
+  "build-tools;${ANDROID_BUILD_TOOLS}" \
+  "platform-tools" \
+  "ndk;${ANDROID_NDK_VERSION}"
+# Stable workspace path for Bazel's NDK/SDK repository rules (they need a
+# literal path; ANDROID_HOME is plugin-managed and version-dependent).
+# $WORKSPACE_ROOT/third_party/android-sdk -> $ANDROID_HOME
+ln -sfn "$ANDROID_HOME" "$ROOT/third_party/android-sdk"
+# Stable path for the NDK static C++ runtime (the toolchain does not link it
+# into executables; host prebuilt dir differs per machine: linux-x86_64 vs
+# darwin-x86_64, so discover it instead of hardcoding).
+HOST_TAG="$(ls "$ANDROID_HOME/ndk/$ANDROID_NDK_VERSION/toolchains/llvm/prebuilt")"
+SYSROOT_LIB="$ANDROID_HOME/ndk/$ANDROID_NDK_VERSION/toolchains/llvm/prebuilt/$HOST_TAG/sysroot/usr/lib/aarch64-linux-android"
+mkdir -p "$ROOT/third_party/ndk-cxx-runtime"
+ln -sfn "$SYSROOT_LIB/libc++_static.a" "$SYSROOT_LIB/libc++abi.a" "$ROOT/third_party/ndk-cxx-runtime/"
+# System stubs live in the per-API subdir (matches the extension's api_level).
+ln -sfn "$SYSROOT_LIB/29/libandroid.so" "$SYSROOT_LIB/29/liblog.so" "$ROOT/third_party/ndk-cxx-runtime/"
+# ASan runtime + NDK wrap script for --define=android_asan=1 APK builds (the
+# runtime name is arch-specific; the wrap script must be named wrap.sh in the
+# APK's lib/<abi>/ dir).
+ASAN_RUNTIME="$(ls "$ANDROID_HOME/ndk/$ANDROID_NDK_VERSION/toolchains/llvm/prebuilt/$HOST_TAG"/lib/clang/*/lib/linux/libclang_rt.asan-aarch64-android.so 2>/dev/null | head -n 1)"
+[ -f "$ASAN_RUNTIME" ] || { echo "ASan runtime libclang_rt.asan-aarch64-android.so not found under NDK" >&2; exit 1; }
+ln -sfn "$ASAN_RUNTIME" "$ROOT/third_party/ndk-cxx-runtime/"
+WRAP_SH="$ANDROID_HOME/ndk/$ANDROID_NDK_VERSION/wrap.sh/asan.sh"
+[ -f "$WRAP_SH" ] || { echo "NDK wrap.sh/asan.sh not found at $WRAP_SH" >&2; exit 1; }
+ln -sfn "$WRAP_SH" "$ROOT/third_party/ndk-cxx-runtime/wrap.sh"
+"""

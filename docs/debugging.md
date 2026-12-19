@@ -1,6 +1,6 @@
-# Debugging WiVRn
+# Debugging DCVR
 
-This guide covers debugging techniques for WiVRn, including log collection, crash analysis, performance profiling, and common troubleshooting scenarios.
+This guide covers debugging techniques for DCVR, including log collection, crash analysis, performance profiling, and common troubleshooting scenarios.
 
 ## Table of Contents
 
@@ -37,11 +37,11 @@ When debugging, ensure the HMD client matches the server version. Perform a clea
 
 ```bash
 # Find and uninstall existing installation
-WIVRN_PKG=$(adb shell pm list packages | grep wivrn | cut -d: -f2)
-adb uninstall ${WIVRN_PKG}
+DCVR_PKG=$(adb shell pm list packages | grep dcvr | cut -d: -f2)
+adb uninstall ${DCVR_PKG}
 
 # Install the debug APK
-adb install /path/to/wivrn-standard-debug.apk
+adb install /path/to/dcvr-standard-debug.apk
 ```
 
 ---
@@ -64,22 +64,22 @@ Record ERROR and above:
 adb logcat '*:E' | tee -a errors-$(date "+%Y-%m-%d-%H").log
 ```
 
-WiVRn-only logs (verbose):
+DCVR-only logs (verbose):
 
 ```bash
-adb logcat '*:S' WiVRn:V
+adb logcat '*:S' DCVR:V
 ```
 
-Watch WiVRn client logs:
+Watch DCVR client logs:
 
 ```bash
-adb logcat | grep WiVRn
+adb logcat | grep DCVR
 ```
 
-Watch Android system logs related to WiVRn:
+Watch Android system logs related to DCVR:
 
 ```bash
-adb logcat | grep wivrn
+adb logcat | grep dcvr
 ```
 
 ### Server Logs
@@ -87,13 +87,13 @@ adb logcat | grep wivrn
 Start the server with debug logging enabled:
 
 ```bash
-XRT_LOG=debug XRT_COMPOSITOR_LOG=debug wivrn-server
+XRT_LOG=debug XRT_COMPOSITOR_LOG=debug dcvr-server
 ```
 
 To also dump video frames for analysis:
 
 ```bash
-XRT_LOG=debug XRT_COMPOSITOR_LOG=debug WIVRN_DUMP_VIDEO=/tmp/video-dump wivrn-server
+XRT_LOG=debug XRT_COMPOSITOR_LOG=debug DCVR_DUMP_VIDEO=/tmp/video-dump dcvr-server
 ```
 
 The video dump can be played back with `mpv` or other media players to verify what video was being sent to the HMD.
@@ -107,6 +107,7 @@ There will be multiple files in the directory, one for each video stream per cod
 ### HMD Client
 
 The package name varies by build variant:
+
 - `tech.dynacon.vr` - for app store builds
 - `tech.dynacon.vr.github` - for GitHub release builds
 - `tech.dynacon.vr.local` - for locally built APK
@@ -116,14 +117,14 @@ The package name varies by build variant:
 Find your installed package with:
 
 ```bash
-adb shell pm list packages | grep wivrn
+adb shell pm list packages | grep dcvr
 ```
 
 Start via ADB:
 
 ```bash
-WIVRN_PKG=$(adb shell pm list packages | grep wivrn | cut -d: -f2)
-adb shell am start ${WIVRN_PKG}/tech.dynacon.vr.MainActivity
+DCVR_PKG=$(adb shell pm list packages | grep dcvr | cut -d: -f2)
+adb shell am start ${DCVR_PKG}/tech.dynacon.vr.MainActivity
 ```
 
 Connect to a specific server:
@@ -131,16 +132,16 @@ Connect to a specific server:
 Replace `ADDRESS=localhost` with the address of the server you want to connect to.
 
 ```bash
-WIVRN_PKG=$(adb shell pm list packages | grep wivrn | cut -d: -f2)
+DCVR_PKG=$(adb shell pm list packages | grep dcvr | cut -d: -f2)
 ADDRESS=localhost
-adb shell am start -a android.intent.action.VIEW -d "wivrn://${ADDRESS}" ${WIVRN_PKG}
+adb shell am start -a android.intent.action.VIEW -d "dcvr://${ADDRESS}" ${DCVR_PKG}
 ```
 
 Stop the client:
 
 ```bash
-WIVRN_PKG=$(adb shell pm list packages | grep wivrn | cut -d: -f2)
-adb shell am force-stop ${WIVRN_PKG}
+DCVR_PKG=$(adb shell pm list packages | grep dcvr | cut -d: -f2)
+adb shell am force-stop ${DCVR_PKG}
 ```
 
 ### Server
@@ -148,7 +149,7 @@ adb shell am force-stop ${WIVRN_PKG}
 Start the server with debug logging:
 
 ```bash
-XRT_LOG=debug XRT_COMPOSITOR_LOG=debug wivrn-server
+XRT_LOG=debug XRT_COMPOSITOR_LOG=debug dcvr-server
 ```
 
 The server will publish itself on the network via mDNS/Zeroconf for discovery by the HMD client.
@@ -191,7 +192,7 @@ coredumpctl -1 debug
 
 Inside GDB/LLDB:
 
-```
+```text
 # Select frame 2
 f 2
 
@@ -223,12 +224,12 @@ This writes cores to `/tmp/` with the format `core.<executable>.<pid>.<timestamp
 Analyze a core dump with GDB:
 
 ```bash
-gdb /usr/bin/wivrn-server /tmp/core.wivrn-server.12345.1706234567
+gdb /usr/bin/dcvr-server /tmp/core.dcvr-server.12345.1706234567
 ```
 
 Inside GDB:
 
-```
+```text
 # Print backtrace
 bt
 
@@ -247,30 +248,23 @@ thread apply all bt
 Copy the traceback from the HMD logs using logcat:
 
 ```bash
-adb logcat '*:F' | grep -A 50 wivrn
+adb logcat '*:F' | grep -A 50 dcvr
 ```
 
 ---
-
-## Performance Profiling
-
-WiVRn supports timing analysis and detailed system-wide profiling with Perfetto.
-See [docs/profiling.md](profiling.md) for capturing
-timing data, profiling the HMD client and server, and comparing the Vulkan,
-NVENC, and VAAPI encoder paths.
 
 ---
 
 ## USB Tunneling
 
-For debugging network issues or testing with a wired connection, you can tunnel WiVRn over USB.
+For debugging network issues or testing with a wired connection, you can tunnel DCVR over USB.
 
 Set up the tunnel and connect:
 
 ```bash
-WIVRN_PKG=$(adb shell pm list packages | grep wivrn | cut -d: -f2)
+DCVR_PKG=$(adb shell pm list packages | grep dcvr | cut -d: -f2)
 adb reverse tcp:9757 tcp:9757
-adb shell am start -a android.intent.action.VIEW -d "wivrn+tcp://localhost:9757" ${WIVRN_PKG}
+adb shell am start -a android.intent.action.VIEW -d "dcvr+tcp://localhost:9757" ${DCVR_PKG}
 ```
 
 You are also able to make this connection through the dashboard.
@@ -283,13 +277,13 @@ You are also able to make this connection through the dashboard.
 
 Enable additional logging for Windows compatibility layers:
 
-```
+```text
 PROTON_LOG=1 WINEDEBUG=vrclient,openxr,steam %command%
 ```
 
 ### OpenComposite
 
-For games using OpenVR, and you are using [OpenComposite](https://gitlab.com/znixian/OpenOVR) to translate calls to OpenXR. 
+For games using OpenVR, and you are using [OpenComposite](https://gitlab.com/znixian/OpenOVR) to translate calls to OpenXR.
 
 The OpenComposite log can be found at `$HOME/.local/state/OpenComposite/logs/opencomposite.log`.
 
@@ -297,14 +291,14 @@ The OpenComposite log can be found at `$HOME/.local/state/OpenComposite/logs/ope
 
 To debug [xrizer](https://github.com/Supreeeme/xrizer), you can set the `RUST_LOG` environment variable to control the log level.
 
-| Variable   | Description                                                                 | Default |
-|------------|-----------------------------------------------------------------------------|---------|
-| `RUST_LOG` | Configures the logging level for Rust applications. Accepts a comma-separated list of directives in the format `module::path=level`, where `level` can be `error`, `warn`, `info`, `debug`, or `trace`. For example, `RUST_LOG=info,my_crate=debug` sets the global level to `info` and the `my_crate` module to `debug`. | `warn`   |
+| Variable   | Description                                                                                                                                                                                                                                                                                                               | Default |
+| ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------- |
+| `RUST_LOG` | Configures the logging level for Rust applications. Accepts a comma-separated list of directives in the format `module::path=level`, where `level` can be `error`, `warn`, `info`, `debug`, or `trace`. For example, `RUST_LOG=info,my_crate=debug` sets the global level to `info` and the `my_crate` module to `debug`. | `warn`  |
 
 In xrizer, `RUST_LOG` follows the standard [`env_logger` semantics](https://docs.rs/env_logger/latest/env_logger/#enabling-logging) described above. In addition, xrizer defines the following useful nonstandard logging targets:
 
 | Logging Target | Description |
-|-----------------|-------------|
+| ----------------- | ------------- |
 | `openvr_calls` | Logs the name of each OpenVR function as they are called |
 | `tracked_property` | Logs the name and device index of each requested tracked device property |
 
@@ -317,7 +311,7 @@ The log is located at `$XDG_STATE_HOME/xrizer/xrizer.txt`, or `$HOME/.local/stat
 ### Compositor Settings
 
 | Variable | Description | Default |
-|----------|-------------|---------|
+| ---------- | ------------- | --------- |
 | `XRT_LOG` | Log level (`trace`, `debug`, `info`, `warn`, `error`) | `warn` |
 | `XRT_COMPOSITOR_LOG` | Compositor log level (`trace`, `debug`, `info`, `warn`, `error`) | `info` |
 | `OXR_VIEWPORT_SCALE_PERCENTAGE` | Per-application viewport scale (set on application, not server) | `100` |
@@ -325,22 +319,21 @@ The log is located at `$XDG_STATE_HOME/xrizer/xrizer.txt`, or `$HOME/.local/stat
 ### Debugging
 
 | Variable | Description |
-|----------|-------------|
-| `WIVRN_DUMP_VIDEO` | Path to dump video frames (e.g., `/tmp/video-dump`) |
-| `WIVRN_LOGLEVEL` | Log level for the native client |
-| `WIVRN_AUTOCONNECT` | Auto-connect to the first discovered server |
-| `WIVRN_TRACING` | Enable WiVRn Perfetto tracing: `system` / `inprocess`. Requires `WIVRN_USE_PERFETTO=ON` at build time. See [docs/profiling.md](profiling.md). |
+| ---------- | ------------- |
+| `DCVR_DUMP_VIDEO` | Path to dump video frames (e.g., `/tmp/video-dump`) |
+| `DCVR_LOGLEVEL` | Log level for the native client |
+| `DCVR_AUTOCONNECT` | Auto-connect to the first discovered server |
 
 ### Vulkan
 
 | Variable | Description |
-|----------|-------------|
+| ---------- | ------------- |
 | `VK_INSTANCE_LAYERS` | Vulkan validation layers (e.g., `VK_LAYER_KHRONOS_validation`) |
 
 ### OpenXR
 
 | Variable | Description |
-|----------|-------------|
+| ---------- | ------------- |
 | `XR_RUNTIME_JSON` | Path to OpenXR runtime configuration |
 
 See also the [Monado compositor documentation](https://monado.freedesktop.org/getting-started.html#compositor) for additional options.
@@ -357,12 +350,12 @@ Active runtime symlink:
 ls -la $HOME/.config/openxr/1/active_runtime.json
 ```
 
-Should point to `/usr/share/openxr/1/openxr_wivrn.json` or similar.
+Should point to `/usr/share/openxr/1/openxr_dcvr.json` or similar.
 
 Check runtime configuration:
 
 ```bash
-cat /usr/share/openxr/1/openxr_wivrn.json
+cat /usr/share/openxr/1/openxr_dcvr.json
 ```
 
 Example output:
@@ -372,8 +365,8 @@ Example output:
     "file_format_version": "1.0.0",
     "runtime": {
         "name": "Monado",
-        "library_path": "../../../lib64/wivrn/libopenxr_wivrn.so",
-        "MND_libmonado_path": "../../../lib64/wivrn/libmonado_wivrn.so"
+        "library_path": "../../../lib64/dcvr/libopenxr_dcvr.so",
+        "MND_libmonado_path": "../../../lib64/dcvr/libmonado_dcvr.so"
     }
 }
 ```
@@ -382,11 +375,11 @@ Verify library dependencies:
 
 ```bash
 pushd /usr/share/openxr/1/
-ldd ../../../lib64/wivrn/libopenxr_wivrn.so
+ldd ../../../lib64/dcvr/libopenxr_dcvr.so
 popd
 ```
 
-### WiVRn Server Configuration
+### DCVR Server Configuration
 
 See [docs/configuration.md](configuration.md).
 
@@ -399,13 +392,10 @@ See [docs/configuration.md](configuration.md).
 - [ADB Documentation](https://developer.android.com/tools/adb) - Android Debug Bridge
 - [ADB Logcat](https://developer.android.com/tools/logcat) - Log filtering and analysis
 - [coredumpctl](https://www.freedesktop.org/software/systemd/man/latest/coredumpctl.html) - Core dump management
-- [Perfetto](https://perfetto.dev/docs/) - System profiling and tracing
-- [Perfetto UI](https://ui.perfetto.dev/) - Web-based trace viewer
 
 ### Monado/OpenXR
 
 - [Monado Getting Started](https://monado.freedesktop.org/getting-started.html) - Compositor configuration
-- [Monado Tracing with Perfetto](https://monado.pages.freedesktop.org/monado/tracing-perfetto.html) - Server-side tracing
 - [OpenXR](https://www.khronos.org/openxr/) - Khronos OpenXR standard
 - [xrgears](https://github.com/ila-embsys/monado_demo_xrgears) - OpenXR test application
 
@@ -421,7 +411,6 @@ See [docs/configuration.md](configuration.md).
 ### Android Debugging
 
 - [Android NDK Debugging](https://developer.android.com/ndk/guides/ndk-gdb) - Native debugging with ndk-gdb
-- [Android Tracing Quickstart](https://perfetto.dev/docs/quickstart/android-tracing) - Perfetto on Android
 
 ---
 
@@ -432,8 +421,8 @@ This section covers attaching a native debugger to the HMD client remotely. This
 Start the client with debugging enabled:
 
 ```bash
-WIVRN_PKG=$(adb shell pm list packages | grep wivrn | cut -d: -f2)
-adb shell am start -D ${WIVRN_PKG}/tech.dynacon.vr.MainActivity
+DCVR_PKG=$(adb shell pm list packages | grep dcvr | cut -d: -f2)
+adb shell am start -D ${DCVR_PKG}/tech.dynacon.vr.MainActivity
 ```
 
 Set up LLDB debugging:
@@ -468,7 +457,7 @@ Set up LLDB debugging:
 Resume the app (required for `-D` flag):
 
 ```bash
-adb forward tcp:12345 jdwp:$(adb shell pidof ${WIVRN_PKG})
+adb forward tcp:12345 jdwp:$(adb shell pidof ${DCVR_PKG})
 jdb -attach localhost:12345
 ```
 

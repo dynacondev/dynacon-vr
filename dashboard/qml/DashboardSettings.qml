@@ -12,4 +12,3 @@ Settings {
 
 	property bool auto_connect_usb: false
 }
-

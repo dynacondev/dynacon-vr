@@ -1,0 +1,10 @@
+--- a/src/xrt/drivers/steamvr_lh/interfaces/context.hpp
++++ b/src/xrt/drivers/steamvr_lh/interfaces/context.hpp
+@@ -16,6 +16,7 @@
+ #include <chrono>
+ #include <deque>
+ #include <mutex>
++#include <semaphore>
+ #include <thread>
+
+ #include "openvr_driver.h"

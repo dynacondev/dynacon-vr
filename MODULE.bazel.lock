@@ -1,0 +1,950 @@
+{
+  "lockFileVersion": 28,
+  "registryFileHashes": {
+    "https://bcr.bazel.build/bazel_registry.json": "8a28e4aff06ee60aed2a8c281907fb8bcbf3b753c91fb5a5c57da3215d5b3497",
+    "https://bcr.bazel.build/modules/abseil-cpp/20210324.2/MODULE.bazel": "7cd0312e064fde87c8d1cd79ba06c876bd23630c83466e9500321be55c96ace2",
+    "https://bcr.bazel.build/modules/abseil-cpp/20211102.0/MODULE.bazel": "70390338f7a5106231d20620712f7cccb659cd0e9d073d1991c038eb9fc57589",
+    "https://bcr.bazel.build/modules/abseil-cpp/20230125.1/MODULE.bazel": "89047429cb0207707b2dface14ba7f8df85273d484c2572755be4bab7ce9c3a0",
+    "https://bcr.bazel.build/modules/abseil-cpp/20230802.0.bcr.1/MODULE.bazel": "1c8cec495288dccd14fdae6e3f95f772c1c91857047a098fad772034264cc8cb",
+    "https://bcr.bazel.build/modules/abseil-cpp/20230802.0/MODULE.bazel": "d253ae36a8bd9ee3c5955384096ccb6baf16a1b1e93e858370da0a3b94f77c16",
+    "https://bcr.bazel.build/modules/abseil-cpp/20230802.1/MODULE.bazel": "fa92e2eb41a04df73cdabeec37107316f7e5272650f81d6cc096418fe647b915",
+    "https://bcr.bazel.build/modules/abseil-cpp/20240116.1/MODULE.bazel": "37bcdb4440fbb61df6a1c296ae01b327f19e9bb521f9b8e26ec854b6f97309ed",
+    "https://bcr.bazel.build/modules/abseil-cpp/20240116.2/MODULE.bazel": "73939767a4686cd9a520d16af5ab440071ed75cec1a876bf2fcfaf1f71987a16",
+    "https://bcr.bazel.build/modules/abseil-cpp/20250127.1/MODULE.bazel": "c4a89e7ceb9bf1e25cf84a9f830ff6b817b72874088bf5141b314726e46a57c1",
+    "https://bcr.bazel.build/modules/abseil-cpp/20250512.1/MODULE.bazel": "d209fdb6f36ffaf61c509fcc81b19e81b411a999a934a032e10cd009a0226215",
+    "https://bcr.bazel.build/modules/abseil-cpp/20250814.1/MODULE.bazel": "51f2312901470cdab0dbdf3b88c40cd21c62a7ed58a3de45b365ddc5b11bcab2",
+    "https://bcr.bazel.build/modules/abseil-cpp/20250814.1/source.json": "cea3901d7e299da7320700abbaafe57a65d039f10d0d7ea601c4a66938ea4b0c",
+    "https://bcr.bazel.build/modules/abseil-py/2.1.0/MODULE.bazel": "5ebe5bf853769c65707e5c28f216798f7a4b1042015e6a36e6d03094d94bec8a",
+    "https://bcr.bazel.build/modules/abseil-py/2.1.0/source.json": "0e8fc4f088ce07099c1cd6594c20c7ddbb48b4b3c0849b7d94ba94be88ff042b",
+    "https://bcr.bazel.build/modules/apple_support/1.11.1/MODULE.bazel": "1843d7cd8a58369a444fc6000e7304425fba600ff641592161d9f15b179fb896",
+    "https://bcr.bazel.build/modules/apple_support/1.15.1/MODULE.bazel": "a0556fefca0b1bb2de8567b8827518f94db6a6e7e7d632b4c48dc5f865bc7c85",
+    "https://bcr.bazel.build/modules/apple_support/1.21.0/MODULE.bazel": "ac1824ed5edf17dee2fdd4927ada30c9f8c3b520be1b5fd02a5da15bc10bff3e",
+    "https://bcr.bazel.build/modules/apple_support/1.21.1/MODULE.bazel": "5809fa3efab15d1f3c3c635af6974044bac8a4919c62238cce06acee8a8c11f1",
+    "https://bcr.bazel.build/modules/apple_support/1.22.1/MODULE.bazel": "90bd1a660590f3ceffbdf524e37483094b29352d85317060b2327fff8f3f4458",
+    "https://bcr.bazel.build/modules/apple_support/1.24.1/MODULE.bazel": "f46e8ddad60aef170ee92b2f3d00ef66c147ceafea68b6877cb45bd91737f5f8",
+    "https://bcr.bazel.build/modules/apple_support/1.24.2/MODULE.bazel": "0e62471818affb9f0b26f128831d5c40b074d32e6dda5a0d3852847215a41ca4",
+    "https://bcr.bazel.build/modules/apple_support/2.5.2/MODULE.bazel": "bb1b7081e390a8d3885f642cb0073dfcf8e7a36525e079fa8f5835af7079c0fe",
+    "https://bcr.bazel.build/modules/apple_support/2.8.0/MODULE.bazel": "c45f5176057092afba0be6c48a9ea02101666802f8be536947e099e94757f8ed",
+    "https://bcr.bazel.build/modules/apple_support/2.9.1/MODULE.bazel": "fb209b83ed172af587419acb3340389cfe3260669e5f1c05e1ac3974aca614e0",
+    "https://bcr.bazel.build/modules/apple_support/2.9.1/source.json": "247d9f86d94c546533fb01e6e18b018486f9a6dff5faccae8838ef12e659b2a7",
+    "https://bcr.bazel.build/modules/bazel_features/1.1.0/MODULE.bazel": "cfd42ff3b815a5f39554d97182657f8c4b9719568eb7fded2b9135f084bf760b",
+    "https://bcr.bazel.build/modules/bazel_features/1.1.1/MODULE.bazel": "27b8c79ef57efe08efccbd9dd6ef70d61b4798320b8d3c134fd571f78963dbcd",
+    "https://bcr.bazel.build/modules/bazel_features/1.10.0/MODULE.bazel": "f75e8807570484a99be90abcd52b5e1f390362c258bcb73106f4544957a48101",
+    "https://bcr.bazel.build/modules/bazel_features/1.11.0/MODULE.bazel": "f9382337dd5a474c3b7d334c2f83e50b6eaedc284253334cf823044a26de03e8",
+    "https://bcr.bazel.build/modules/bazel_features/1.13.0/MODULE.bazel": "c14c33c7c3c730612bdbe14ebbb5e61936b6f11322ea95a6e91cd1ba962f94df",
+    "https://bcr.bazel.build/modules/bazel_features/1.15.0/MODULE.bazel": "d38ff6e517149dc509406aca0db3ad1efdd890a85e049585b7234d04238e2a4d",
+    "https://bcr.bazel.build/modules/bazel_features/1.17.0/MODULE.bazel": "039de32d21b816b47bd42c778e0454217e9c9caac4a3cf8e15c7231ee3ddee4d",
+    "https://bcr.bazel.build/modules/bazel_features/1.18.0/MODULE.bazel": "1be0ae2557ab3a72a57aeb31b29be347bcdc5d2b1eb1e70f39e3851a7e97041a",
+    "https://bcr.bazel.build/modules/bazel_features/1.19.0/MODULE.bazel": "59adcdf28230d220f0067b1f435b8537dd033bfff8db21335ef9217919c7fb58",
+    "https://bcr.bazel.build/modules/bazel_features/1.21.0/MODULE.bazel": "675642261665d8eea09989aa3b8afb5c37627f1be178382c320d1b46afba5e3b",
+    "https://bcr.bazel.build/modules/bazel_features/1.23.0/MODULE.bazel": "fd1ac84bc4e97a5a0816b7fd7d4d4f6d837b0047cf4cbd81652d616af3a6591a",
+    "https://bcr.bazel.build/modules/bazel_features/1.27.0/MODULE.bazel": "621eeee06c4458a9121d1f104efb80f39d34deff4984e778359c60eaf1a8cb65",
+    "https://bcr.bazel.build/modules/bazel_features/1.28.0/MODULE.bazel": "4b4200e6cbf8fa335b2c3f43e1d6ef3e240319c33d43d60cc0fbd4b87ece299d",
+    "https://bcr.bazel.build/modules/bazel_features/1.3.0/MODULE.bazel": "cdcafe83ec318cda34e02948e81d790aab8df7a929cec6f6969f13a489ccecd9",
+    "https://bcr.bazel.build/modules/bazel_features/1.30.0/MODULE.bazel": "a14b62d05969a293b80257e72e597c2da7f717e1e69fa8b339703ed6731bec87",
+    "https://bcr.bazel.build/modules/bazel_features/1.33.0/MODULE.bazel": "8b8dc9d2a4c88609409c3191165bccec0e4cb044cd7a72ccbe826583303459f6",
+    "https://bcr.bazel.build/modules/bazel_features/1.34.0/MODULE.bazel": "e8475ad7c8965542e0c7aac8af68eb48c4af904be3d614b6aa6274c092c2ea1e",
+    "https://bcr.bazel.build/modules/bazel_features/1.36.0/MODULE.bazel": "596cb62090b039caf1cad1d52a8bc35cf188ca9a4e279a828005e7ee49a1bec3",
+    "https://bcr.bazel.build/modules/bazel_features/1.38.0/MODULE.bazel": "f9b8a9c890ebd216b4049fd12a31d3c2602e3403c7af636b04fbbd7453edc9c9",
+    "https://bcr.bazel.build/modules/bazel_features/1.4.1/MODULE.bazel": "e45b6bb2350aff3e442ae1111c555e27eac1d915e77775f6fdc4b351b758b5d7",
+    "https://bcr.bazel.build/modules/bazel_features/1.42.1/MODULE.bazel": "275a59b5406ff18c01739860aa70ad7ccb3cfb474579411decca11c93b951080",
+    "https://bcr.bazel.build/modules/bazel_features/1.43.0/MODULE.bazel": "defa2226f06ba20550d6548c3a2ea2a7929634437a52973869c20c225450eb91",
+    "https://bcr.bazel.build/modules/bazel_features/1.47.0/MODULE.bazel": "e34df3cb35b1684cfa69923a61ae3803595babd3942cd306a488d51400886b30",
+    "https://bcr.bazel.build/modules/bazel_features/1.47.1/MODULE.bazel": "e6be691539341681678a68c2076771f6a73fcdc9823c5b6bf280d2e916d1ad80",
+    "https://bcr.bazel.build/modules/bazel_features/1.48.1/MODULE.bazel": "8f43b2b90bd70402825ab07a85bf26079935271e2662a1df37fe0de969aa3ecf",
+    "https://bcr.bazel.build/modules/bazel_features/1.50.0/MODULE.bazel": "2083ef9c7a469f520890483ccf8e0189d6e71e2117e7752e15e6554433d5ae3e",
+    "https://bcr.bazel.build/modules/bazel_features/1.55.0/MODULE.bazel": "6cd2e9a25e1f28957c87c94ebf7a5a730d2312582d97c24ec1e1e9a5e6aca596",
+    "https://bcr.bazel.build/modules/bazel_features/1.55.0/source.json": "0bc67827e4a293029523788d7c0099a14fd6e55ec44f539731dad00edf9c5ddc",
+    "https://bcr.bazel.build/modules/bazel_features/1.9.0/MODULE.bazel": "885151d58d90d8d9c811eb75e3288c11f850e1d6b481a8c9f766adee4712358b",
+    "https://bcr.bazel.build/modules/bazel_features/1.9.1/MODULE.bazel": "8f679097876a9b609ad1f60249c49d68bfab783dd9be012faf9d82547b14815a",
+    "https://bcr.bazel.build/modules/bazel_lib/3.0.0/MODULE.bazel": "22b70b80ac89ad3f3772526cd9feee2fa412c2b01933fea7ed13238a448d370d",
+    "https://bcr.bazel.build/modules/bazel_lib/3.2.0/MODULE.bazel": "39b50d94b9be6bda507862254e20c263f9b950e3160112348d10a938be9ce2c2",
+    "https://bcr.bazel.build/modules/bazel_lib/3.7.2/MODULE.bazel": "cbc920fff00a55b2fd663d40850560a6fb17fd5ef3a9f3d6cbf0d32908dd8a40",
+    "https://bcr.bazel.build/modules/bazel_lib/3.8.0/MODULE.bazel": "ac892a5b9b1d6b755c915f1e82663cb71ebffb4183d57f95c6507fafc2cac53a",
+    "https://bcr.bazel.build/modules/bazel_lib/3.8.0/source.json": "45eb621b9efa8fbc4c1c9f2ea484fc0e330558a1d8e120b063f7463363adc854",
+    "https://bcr.bazel.build/modules/bazel_skylib/1.0.3/MODULE.bazel": "bcb0fd896384802d1ad283b4e4eb4d718eebd8cb820b0a2c3a347fb971afd9d8",
+    "https://bcr.bazel.build/modules/bazel_skylib/1.1.1/MODULE.bazel": "1add3e7d93ff2e6998f9e118022c84d163917d912f5afafb3058e3d2f1545b5e",
+    "https://bcr.bazel.build/modules/bazel_skylib/1.2.0/MODULE.bazel": "44fe84260e454ed94ad326352a698422dbe372b21a1ac9f3eab76eb531223686",
+    "https://bcr.bazel.build/modules/bazel_skylib/1.2.1/MODULE.bazel": "f35baf9da0efe45fa3da1696ae906eea3d615ad41e2e3def4aeb4e8bc0ef9a7a",
+    "https://bcr.bazel.build/modules/bazel_skylib/1.3.0/MODULE.bazel": "20228b92868bf5cfc41bda7afc8a8ba2a543201851de39d990ec957b513579c5",
+    "https://bcr.bazel.build/modules/bazel_skylib/1.4.0/MODULE.bazel": "2ab127ef8d56a739a99bb2ce00ec4c7d1ecc7977d4370c0ca6efd0d8f03d6d99",
+    "https://bcr.bazel.build/modules/bazel_skylib/1.4.1/MODULE.bazel": "a0dcb779424be33100dcae821e9e27e4f2901d9dfd5333efe5ac6a8d7ab75e1d",
+    "https://bcr.bazel.build/modules/bazel_skylib/1.4.2/MODULE.bazel": "3bd40978e7a1fac911d5989e6b09d8f64921865a45822d8b09e815eaa726a651",
+    "https://bcr.bazel.build/modules/bazel_skylib/1.5.0/MODULE.bazel": "32880f5e2945ce6a03d1fbd588e9198c0a959bb42297b2cfaf1685b7bc32e138",
+    "https://bcr.bazel.build/modules/bazel_skylib/1.6.1/MODULE.bazel": "8fdee2dbaace6c252131c00e1de4b165dc65af02ea278476187765e1a617b917",
+    "https://bcr.bazel.build/modules/bazel_skylib/1.7.0/MODULE.bazel": "0db596f4563de7938de764cc8deeabec291f55e8ec15299718b93c4423e9796d",
+    "https://bcr.bazel.build/modules/bazel_skylib/1.7.1/MODULE.bazel": "3120d80c5861aa616222ec015332e5f8d3171e062e3e804a2a0253e1be26e59b",
+    "https://bcr.bazel.build/modules/bazel_skylib/1.8.0/MODULE.bazel": "2fb3fb53675f6adfc1ca5bfbd5cfb655ae350fba4706d924a8ec7e3ba945671c",
+    "https://bcr.bazel.build/modules/bazel_skylib/1.8.1/MODULE.bazel": "88ade7293becda963e0e3ea33e7d54d3425127e0a326e0d17da085a5f1f03ff6",
+    "https://bcr.bazel.build/modules/bazel_skylib/1.8.2/MODULE.bazel": "69ad6927098316848b34a9142bcc975e018ba27f08c4ff403f50c1b6e646ca67",
+    "https://bcr.bazel.build/modules/bazel_skylib/1.9.0/MODULE.bazel": "72997b29dfd95c3fa0d0c48322d05590418edef451f8db8db5509c57875fb4b7",
+    "https://bcr.bazel.build/modules/bazel_skylib/1.9.2/MODULE.bazel": "8c51259b0f4481475586dbfede7591e57b75702e637f840f6138eec80c34b270",
+    "https://bcr.bazel.build/modules/bazel_skylib/1.9.2/source.json": "41cbde7546542dee2f26e3f10bf1c4ac57909943194b7ac48cc5238a01893aa8",
+    "https://bcr.bazel.build/modules/bazel_worker_api/0.0.11/MODULE.bazel": "fe09a8d3fb25c95414249f72cb0936201bf7e3c3f0e302175b2fc81e68bc6069",
+    "https://bcr.bazel.build/modules/bazel_worker_api/0.0.11/source.json": "7867c70965fccd202c57796de69fcbdf0555da34e3b09a14b06d74afb0f2f26d",
+    "https://bcr.bazel.build/modules/bazel_worker_java/0.0.11/MODULE.bazel": "1ee9e4c28ce455dbacdff8e007e133ea209e6f673a9e97cf20e99b161bc17548",
+    "https://bcr.bazel.build/modules/bazel_worker_java/0.0.11/source.json": "48b9b9c55f69cc360a54a712f47b889dd3d367ce2d45c3ccec242e9af86fe9cd",
+    "https://bcr.bazel.build/modules/boost.align/1.92.0/MODULE.bazel": "0db37fff0167156d9e39ed5b664983f392ec4de49e87f11d457026cb5382e2a8",
+    "https://bcr.bazel.build/modules/boost.align/1.92.0/source.json": "36fa90ef2867fcc261175f3bda39d9147d4843e7b95eb8b99b5c61af89966db3",
+    "https://bcr.bazel.build/modules/boost.array/1.92.0/MODULE.bazel": "c43e8464e0cce86de814eac554ee0b07c118eaa9af20fe17ffab063483e2bc68",
+    "https://bcr.bazel.build/modules/boost.array/1.92.0/source.json": "383cb297831ce12532aa0a58460d258ea4b1c1bc439fa64774f873d6f957aa83",
+    "https://bcr.bazel.build/modules/boost.assert/1.92.0/MODULE.bazel": "6a64e84494aad77f96107864dcfaa446e2f3c9565de9a17f3c30d8ea062d6a2c",
+    "https://bcr.bazel.build/modules/boost.assert/1.92.0/source.json": "10eec3294136596b8b17d1365f3a275de1ab27edb7aaeaad6ec2a826983915e3",
+    "https://bcr.bazel.build/modules/boost.atomic/1.92.0/MODULE.bazel": "e3402e29b4769960cbf31ad606223c0df94172ff629024a349b0f7689842c66c",
+    "https://bcr.bazel.build/modules/boost.atomic/1.92.0/source.json": "e35bf960d6de68a0ff5fed91b11e4e7675c2ae752e04474604b6531c6aca0ebd",
+    "https://bcr.bazel.build/modules/boost.bind/1.92.0/MODULE.bazel": "51445185737b1cf65f133f24b7f675ccfc933b4c61008317eb602fd6e46f0ea1",
+    "https://bcr.bazel.build/modules/boost.bind/1.92.0/source.json": "727ea87724938647314f59a883a5f93c6458f9aeb57225eb160e801b19c91b75",
+    "https://bcr.bazel.build/modules/boost.compat/1.92.0/MODULE.bazel": "8929d659e6be890d3c136fcfe66c6dab3bbf767496641b7bc618702f284564c5",
+    "https://bcr.bazel.build/modules/boost.compat/1.92.0/source.json": "69530cc32b9bf8a53a79f97546c5282b97052acd6d40afb6640e748fee2b494e",
+    "https://bcr.bazel.build/modules/boost.concept_check/1.92.0/MODULE.bazel": "0faf266ebdf07bf80aafcbea5a7dc10840ca12b9551a9164ab8dd62cbb349c3e",
+    "https://bcr.bazel.build/modules/boost.concept_check/1.92.0/source.json": "95ef5e971b272b012dd6b25b3f18a1350412b517aa17b28d7214e56c7c6c4215",
+    "https://bcr.bazel.build/modules/boost.config/1.92.0/MODULE.bazel": "b5ec2a7eabe56a91c15070237f3c6d9b1bb1c33457a656f2be864816bcd1ac1b",
+    "https://bcr.bazel.build/modules/boost.config/1.92.0/source.json": "65dc69d1798ab2d84dbb73037c73c8c39e44f88e5bce04a3e9e4c5175b51b450",
+    "https://bcr.bazel.build/modules/boost.container/1.92.0/MODULE.bazel": "22fe55bb376b2848074b80b173fd9d8f305b5be75b7152366cef9983c0949cef",
+    "https://bcr.bazel.build/modules/boost.container/1.92.0/source.json": "f4802240670a7767eef68bae77bc2e2c2f66b68ea94f6ab316024bee23626be8",
+    "https://bcr.bazel.build/modules/boost.container_hash/1.92.0/MODULE.bazel": "85b5e15fb834ae568b337cd5fa6dd152b19bee9d7e53b1ef35e40511b3400f50",
+    "https://bcr.bazel.build/modules/boost.container_hash/1.92.0/source.json": "e1d871f4ee0620d536a1caf25a3316d55bfa38c9eb2dd806800b50907810bbd1",
+    "https://bcr.bazel.build/modules/boost.conversion/1.92.0/MODULE.bazel": "3fad91da0c21a6f340825aee3207b695dc3e23dc96c9f3fec16bc13f318131fd",
+    "https://bcr.bazel.build/modules/boost.conversion/1.92.0/source.json": "b71a506d4672dad98ecb3b91a699098a8344871bf0f9c469a70b4bd264a80227",
+    "https://bcr.bazel.build/modules/boost.core/1.92.0/MODULE.bazel": "fbdd77515a7843ba775a1f76d8489552292cb3b3796044c7241458753b32af77",
+    "https://bcr.bazel.build/modules/boost.core/1.92.0/source.json": "d3a3fd17c61a3f3a3ab3c18ac2fe596513e4cc7ff06ca9df5f45baef1df32500",
+    "https://bcr.bazel.build/modules/boost.describe/1.92.0/MODULE.bazel": "d967fc22fd2826af654b6b805f173cd1a32beb78634fd7a5d02ef5709f7c5da3",
+    "https://bcr.bazel.build/modules/boost.describe/1.92.0/source.json": "829eb7b18e59cecd8ee8ae9f7eb890a93d08c95eb417e80bfa55bc88540e91fb",
+    "https://bcr.bazel.build/modules/boost.detail/1.92.0/MODULE.bazel": "dbdd937fd2052e8ef652bc1d2fcadd1049ecc51490788fd391972025a73f4e1f",
+    "https://bcr.bazel.build/modules/boost.detail/1.92.0/source.json": "36bd298372d587aaab0d907712c5623084f38a88095f179f2e9740cc85336911",
+    "https://bcr.bazel.build/modules/boost.dynamic_bitset/1.92.0/MODULE.bazel": "443d1707c8416450fc67467fd40efc37213c50be260e7ee3748724cfb6687664",
+    "https://bcr.bazel.build/modules/boost.dynamic_bitset/1.92.0/source.json": "ff1f62de5c76e42eedf2ad9b24439e0c1affadaf5fa7d1d02f1d75062db29400",
+    "https://bcr.bazel.build/modules/boost.filesystem/1.92.0/MODULE.bazel": "47d6560b4292fd80c155f533c0ee7b5ea1f0993d183a0f3472c4027ca8946d98",
+    "https://bcr.bazel.build/modules/boost.filesystem/1.92.0/source.json": "7663b1bb2e7c46f0ce9128301880f2a60d57881f1dcb52ccc6f9d40f46fff1d4",
+    "https://bcr.bazel.build/modules/boost.function/1.92.0/MODULE.bazel": "213a4aaebbb9426754363399c1abfe75ba68d0926dabb4c9e79e06ffa1a5942f",
+    "https://bcr.bazel.build/modules/boost.function/1.92.0/source.json": "ecec7a389853723e09d9c16c15e10c7c3b215ffa4b8b1562e5d8d86765e0ad84",
+    "https://bcr.bazel.build/modules/boost.function_types/1.92.0/MODULE.bazel": "dc2487270468bdf98eaf2a2d055af5419e902133f1aa18dcd91a37003ee187e6",
+    "https://bcr.bazel.build/modules/boost.function_types/1.92.0/source.json": "4d1778695c89963bc2fce3af3c1ac28c223fbd81a73945ac22c6dfac9ac0ae4b",
+    "https://bcr.bazel.build/modules/boost.functional/1.92.0/MODULE.bazel": "05dc4823b7847c1f9e5d4fb26f2217849c0174473dec4fa8b08c50e9b955cf37",
+    "https://bcr.bazel.build/modules/boost.functional/1.92.0/source.json": "8434a2f8e4bef6d49a43334c54e55f41a71fc1bd4ccdd5f1bc5ccf227416d259",
+    "https://bcr.bazel.build/modules/boost.fusion/1.92.0/MODULE.bazel": "970102974f43dfc1e0893c3949fb9a1b00ad0868dfe7c4d4b60d7ffe843c67ac",
+    "https://bcr.bazel.build/modules/boost.fusion/1.92.0/source.json": "507fff52b5d0e3de9858857d3736deb1f952835f7dfb99f8b4cd9ebf6c3bfa1b",
+    "https://bcr.bazel.build/modules/boost.integer/1.92.0/MODULE.bazel": "b36020625dafd0815f79356bac1cac530145e91bde9a3e025f952d67431be3c5",
+    "https://bcr.bazel.build/modules/boost.integer/1.92.0/source.json": "e2965378eabdd3c6551d43cb30547ac9c7a11702351f0f83f770c0c91ed633e6",
+    "https://bcr.bazel.build/modules/boost.intrusive/1.92.0/MODULE.bazel": "848b7d2f14073526d1f8f5fa9275453fbf94d31b13142de6c23d7f97f905b15e",
+    "https://bcr.bazel.build/modules/boost.intrusive/1.92.0/source.json": "dceb33b54d82e581178c6b12095b88989cd93c5b92525370ef7ba8f808feb4a2",
+    "https://bcr.bazel.build/modules/boost.io/1.92.0/MODULE.bazel": "8351787df62894e9b96a2305112e5838d348f88a176883f939bea0ccffe66ac2",
+    "https://bcr.bazel.build/modules/boost.io/1.92.0/source.json": "f98fab780482618eb781a771084c22be3a17465cc965e2e3e5badc773d8927e3",
+    "https://bcr.bazel.build/modules/boost.iostreams/1.92.0/MODULE.bazel": "2eda2a2c32c3356363b7bcbd363c1a1b1eec5505b8b71eec4ecb37cddb045a15",
+    "https://bcr.bazel.build/modules/boost.iostreams/1.92.0/source.json": "c33807fe9930b4765583f51bb94db65a9d0d55486202be416b2af68af05ba81c",
+    "https://bcr.bazel.build/modules/boost.iterator/1.92.0/MODULE.bazel": "2215d739a44271a7cf03f6c6c50637f1057f4ef1ca187976851738de022b6334",
+    "https://bcr.bazel.build/modules/boost.iterator/1.92.0/source.json": "b6e42bfd34ab48d0d473911ea7477b22f23883212b723daa25b090b38c8a80f3",
+    "https://bcr.bazel.build/modules/boost.move/1.92.0/MODULE.bazel": "50488cf0bff473d28caa6ebdc23f92bd4b9f79c3f2e47cbbfeae317b6531727c",
+    "https://bcr.bazel.build/modules/boost.move/1.92.0/source.json": "f8af2f5e205dc0c88c9a593b1325311e1716f064490b7031cb5085a440bf6638",
+    "https://bcr.bazel.build/modules/boost.mp11/1.92.0/MODULE.bazel": "732ce219f140e83ed7fa976ba95e590d25ab56a7ce720a6ea9f91b54da76ca64",
+    "https://bcr.bazel.build/modules/boost.mp11/1.92.0/source.json": "0cecef7e41770e7258b83256dcc4b1c4642b62719337782b9fad7461ddd214fe",
+    "https://bcr.bazel.build/modules/boost.mpl/1.92.0/MODULE.bazel": "a4ea723c32111c2d2e24cc324a85e6482a747b75abe114ac5fdd027458c4cc8e",
+    "https://bcr.bazel.build/modules/boost.mpl/1.92.0/source.json": "6331a9b775dcd3fac17d9971dc04d2f508873fb1c3d6d6ce32d39ea03f876988",
+    "https://bcr.bazel.build/modules/boost.numeric_conversion/1.92.0/MODULE.bazel": "51cc0a31423e0d3279e89c3a334023860d0421e97de267bb64f1c6ba5a3ae822",
+    "https://bcr.bazel.build/modules/boost.numeric_conversion/1.92.0/source.json": "7ff3ff18a4944fd9e7037c5ac1322df465d6857ca8b62627ad9e5a2592c84e4a",
+    "https://bcr.bazel.build/modules/boost.optional/1.92.0/MODULE.bazel": "3693c1b10ab59b2addbc7a92cebf2911c64a3ccacaf1aaa0e148f7103aee4a3b",
+    "https://bcr.bazel.build/modules/boost.optional/1.92.0/source.json": "56b6e485f91b789fe675233651c4fc4be25e9d47696751e205ba204ad8eaed4e",
+    "https://bcr.bazel.build/modules/boost.pfr/1.92.0/MODULE.bazel": "00123c930d70f369f51440f95c5cc28f49993aba3d6064696c4939a0311ebd3d",
+    "https://bcr.bazel.build/modules/boost.pfr/1.92.0/source.json": "8d63091f560295794d97fc65cadf45427c324beed3dd36e510f308b09020171f",
+    "https://bcr.bazel.build/modules/boost.predef/1.92.0/MODULE.bazel": "9f9426e701fecc5ac4f5bc3098b0ae27c9a90dbef5e5a2d16a763bc2217145b0",
+    "https://bcr.bazel.build/modules/boost.predef/1.92.0/source.json": "4a2f5313c4492de184e67a0c01a1b1c7ebdf3c40226dc284b3457b2500ea3b19",
+    "https://bcr.bazel.build/modules/boost.preprocessor/1.92.0/MODULE.bazel": "0bc10f1a42eab640cd4149e00c0ec16bb80ac09ad8dc7a62e06a3f5a63e292bb",
+    "https://bcr.bazel.build/modules/boost.preprocessor/1.92.0/source.json": "7e094d85c1dc129687a04d6471ed384ad974a7f125e3c12093f5535ee4dc36dc",
+    "https://bcr.bazel.build/modules/boost.random/1.92.0/MODULE.bazel": "b032ca20c508a016ca97e19d5f2a51fc8af35a793f9427c4ea4363d3eb294c65",
+    "https://bcr.bazel.build/modules/boost.random/1.92.0/source.json": "9e328618922e28c70d6a20c6e9b1e87dd0da4a1c3495559008aab5c95606a330",
+    "https://bcr.bazel.build/modules/boost.range/1.92.0/MODULE.bazel": "ee14fed9f99b12c68b75c0efabe5cb7b6728b8570514e740585db72c6d83eaa2",
+    "https://bcr.bazel.build/modules/boost.range/1.92.0/source.json": "4bd74fbdd9b731b8998f15d97a21f4065a780305ca13bb878bc89f5f78dc20d6",
+    "https://bcr.bazel.build/modules/boost.regex/1.92.0/MODULE.bazel": "f2fe818cbdcc02c07b267c9155420c662c8d3cf93b909610406dc1d1556585c6",
+    "https://bcr.bazel.build/modules/boost.regex/1.92.0/source.json": "46a636cde8000a2a7b8fe5aaf531bcc557e7d7a33139f49a4a83183d941c5be0",
+    "https://bcr.bazel.build/modules/boost.scope/1.92.0/MODULE.bazel": "86075aed3c6c053ff682fffe92f0a0a92a9aa01cb90cf8a36e959935e8a06b11",
+    "https://bcr.bazel.build/modules/boost.scope/1.92.0/source.json": "c49498c4c1f9a76a89d6747cda31127f91bde12d33ca63e4828a9852ff2e4de0",
+    "https://bcr.bazel.build/modules/boost.smart_ptr/1.92.0/MODULE.bazel": "8e89eae80db765c898d44a2b9b10d019aa5b14d8a06d904c90d086e93adf584e",
+    "https://bcr.bazel.build/modules/boost.smart_ptr/1.92.0/source.json": "3f12c879ebd1e5be9a41312cf8c74f4ab7f3398f90d14b1f06b9b0acb57b7950",
+    "https://bcr.bazel.build/modules/boost.static_assert/1.92.0/MODULE.bazel": "c944767a693239d0676ec81d3acef313de965df1e101f9dbc34689de77c86000",
+    "https://bcr.bazel.build/modules/boost.static_assert/1.92.0/source.json": "704c2e80fed940c8841d6415edbb36731081ab74c033675ca3819c0b37aeb4ce",
+    "https://bcr.bazel.build/modules/boost.system/1.92.0/MODULE.bazel": "cfb720a92561709388146e7a3463e1cd31b73bd1f5720508af326dd1e2964490",
+    "https://bcr.bazel.build/modules/boost.system/1.92.0/source.json": "950506e1551cd40c28d317576e8087b37f392e7e6f8ffda1da0cece77717bff4",
+    "https://bcr.bazel.build/modules/boost.throw_exception/1.92.0/MODULE.bazel": "3ecfdce776700c30d1b9069a4160f6582ace7cc6a16b0e5b2f44055501deefdb",
+    "https://bcr.bazel.build/modules/boost.throw_exception/1.92.0/source.json": "7182ae0e3433f398e38c0477978204b0d131300994564c0ed66a8aac5d153eaf",
+    "https://bcr.bazel.build/modules/boost.tuple/1.92.0/MODULE.bazel": "8d6cdf800eea6cfa083a2a27e314cce3f4159103a745a626655a82d8adff177a",
+    "https://bcr.bazel.build/modules/boost.tuple/1.92.0/source.json": "fd1ebb3de1f69974f2c78ae23d8597116277a430347fcc4dd814fca081bf1c85",
+    "https://bcr.bazel.build/modules/boost.type_traits/1.92.0/MODULE.bazel": "ee04128f4961af52ad87d7664ba5ac7a45a222b883d523ff427a5aeb0df7741b",
+    "https://bcr.bazel.build/modules/boost.type_traits/1.92.0/source.json": "3bc170d699ec6fe0cdaf9234d1656b186f7d8401a9d87b45069307c6f5b2c9a5",
+    "https://bcr.bazel.build/modules/boost.typeof/1.92.0/MODULE.bazel": "ddced21c58ddfcb15eb1805dd44ac639ef4b0ed7c0cb5b50994c11086a8dcb44",
+    "https://bcr.bazel.build/modules/boost.typeof/1.92.0/source.json": "6cc17b1b101115736de61479e0209e2c0fdd304605f1e3c0eea8e3aafcd710b5",
+    "https://bcr.bazel.build/modules/boost.url/1.92.0/MODULE.bazel": "189d86ff15071a95997a2a3c7e0012173544f0a3f448b6c50c8685fa3848f5a4",
+    "https://bcr.bazel.build/modules/boost.url/1.92.0/source.json": "061279d6deaf0ff08e8ac8aa446a7f101c96705a7f1b2f417e28630b9a648837",
+    "https://bcr.bazel.build/modules/boost.utility/1.92.0/MODULE.bazel": "bb08cbf1307c74f2063b822c5eb2513b08c0c29abe6e6a2d8d80407d2fa9e82b",
+    "https://bcr.bazel.build/modules/boost.utility/1.92.0/source.json": "1713e9b5f3ed1ce2b07d8db842552188f30dbc2d89a623d82b65a8e4984ea9aa",
+    "https://bcr.bazel.build/modules/boost.variant2/1.92.0/MODULE.bazel": "d7ccdd2dbd65f7435a7ee3eefae6e14a77da865b360e1980edead510780af266",
+    "https://bcr.bazel.build/modules/boost.variant2/1.92.0/source.json": "c8e5ed979adbe5005d36575cac692560b3a6e2ebfa7fdf3d5e9fe33270727b2a",
+    "https://bcr.bazel.build/modules/boost.winapi/1.92.0/MODULE.bazel": "29eaf90b49433892928152409b7fd232fc2870bc127b8f1f2ed43fa5c231563f",
+    "https://bcr.bazel.build/modules/boost.winapi/1.92.0/source.json": "80e3fe178a8d4e08d2c65456f9468662367888d04dd9a1308234a7975cf541ad",
+    "https://bcr.bazel.build/modules/boost/1.92.0/MODULE.bazel": "c5d0327e9fe0570ab6604213a834d0846f9101db6c83aaa01172f6d73cca4b0f",
+    "https://bcr.bazel.build/modules/boost/1.92.0/source.json": "0058fc77bfbc8ce7f05bc30f9db137e19adf6b6066dc6ce6de7a7ec5c8dd1bc6",
+    "https://bcr.bazel.build/modules/boringssl/0.20260616.0/MODULE.bazel": "ce7110330099b915f8ee2645df8fe456cd5a07948865a85cbd6cc49c97205dcf",
+    "https://bcr.bazel.build/modules/boringssl/0.20260616.0/source.json": "ac651101c24fe33ded00d5a2a94975db77ff53eda09e7b6b6befc83e4881eaea",
+    "https://bcr.bazel.build/modules/brotli/1.2.1/MODULE.bazel": "ce3c97b27b82537e9f2c6b59856f802ac188321c0f8129c0716ef3c5e3e64af4",
+    "https://bcr.bazel.build/modules/brotli/1.2.1/source.json": "9c44fb6bad9b2fe5dc1b89b79c23470ff7a327768b372b1169d3ed2861828a36",
+    "https://bcr.bazel.build/modules/buildozer/8.5.1/MODULE.bazel": "a35d9561b3fc5b18797c330793e99e3b834a473d5fbd3d7d7634aafc9bdb6f8f",
+    "https://bcr.bazel.build/modules/buildozer/8.5.1/source.json": "e3386e6ff4529f2442800dee47ad28d3e6487f36a1f75ae39ae56c70f0cd2fbd",
+    "https://bcr.bazel.build/modules/bzip2/1.0.8.bcr.3/MODULE.bazel": "29ecf4babfd3c762be00d7573c288c083672ab60e79c833ff7f49ee662e54471",
+    "https://bcr.bazel.build/modules/bzip2/1.0.8.bcr.4/MODULE.bazel": "80a6a6a7493885b113dec2760403636d97009356b33df1720e79a65d126149cf",
+    "https://bcr.bazel.build/modules/bzip2/1.0.8.bcr.4/source.json": "a769883197aebe54f78671f1a2c7e0fae5cd8f045bae1230f04f4902856e3bca",
+    "https://bcr.bazel.build/modules/cli11/2.7.2/MODULE.bazel": "f1aebfbae35625a7801ac1e7057a965bec38f68234d69849bb82bd5f45e98d5c",
+    "https://bcr.bazel.build/modules/cli11/2.7.2/source.json": "71df5f71ad0ec46ac9b18326e82353883e595494fa404c143f723803e6a2a7b4",
+    "https://bcr.bazel.build/modules/curl/8.23.0/MODULE.bazel": "8f7b29267405f602408aa5f7d8d5ad30735acee17b46ea15193e60c59923f041",
+    "https://bcr.bazel.build/modules/curl/8.23.0/source.json": "ccc330e7aa2491b2b8c6fe44a7cab94a35081de232129fa7ee1471a06df1e366",
+    "https://bcr.bazel.build/modules/eigen/3.4.1.bcr.2/MODULE.bazel": "397c093bd77ecf3735bc5bb56f90ed3f24f88cf49564c191a530e4140430b4da",
+    "https://bcr.bazel.build/modules/eigen/3.4.1.bcr.2/source.json": "199cc6e51f4adf3f33bb2fc99caae00102547675b0b21ecfeb9bc0d2094967f6",
+    "https://bcr.bazel.build/modules/fastgltf/1.0.2/MODULE.bazel": "a60531497ea40e23328dc22d5a9914e7785466f825161eff3f480b033f90a315",
+    "https://bcr.bazel.build/modules/fastgltf/1.0.2/source.json": "0ad82caa7d7f0f14d232287ac4a4ee4f3d7241b476ef74e3dc26de62ed901bd1",
+    "https://bcr.bazel.build/modules/fmt/12.1.0/MODULE.bazel": "c6b460c936f408b371bf12ccee5ecbd5aed8f6abfb6e8b63fad0c622715fd458",
+    "https://bcr.bazel.build/modules/fmt/12.1.0/source.json": "d7b35221043d8d7c69e2a64d6a0783c97aa49c5ce198ee0a5ccd18c99f070b1a",
+    "https://bcr.bazel.build/modules/freetype/2.14.1.bcr.1/MODULE.bazel": "504e1b3d5207b8ae4ae50b95bdea20ae097b277229aaa8069bfe2538a66a4315",
+    "https://bcr.bazel.build/modules/freetype/2.15.0/MODULE.bazel": "f8a3b1c412a5ba18980412b533f83f0d49c2ff565896ec67074438df14c98cae",
+    "https://bcr.bazel.build/modules/freetype/2.15.0/source.json": "5dfc5f66ffa9b373d9b4f331791f2fbd9bbf545bee94d87b42c498fd89232520",
+    "https://bcr.bazel.build/modules/gawk/5.3.2.bcr.3/MODULE.bazel": "f1b7bb2dd53e8f2ef984b39485ec8a44e9076dda5c4b8efd2fb4c6a6e856a31d",
+    "https://bcr.bazel.build/modules/gawk/5.3.2.bcr.3/source.json": "ebe931bfe362e4b41e59ee00a528db6074157ff2ced92eb9e970acab2e1089c9",
+    "https://bcr.bazel.build/modules/gazelle/0.32.0/MODULE.bazel": "b499f58a5d0d3537f3cf5b76d8ada18242f64ec474d8391247438bf04f58c7b8",
+    "https://bcr.bazel.build/modules/gazelle/0.33.0/MODULE.bazel": "a13a0f279b462b784fb8dd52a4074526c4a2afe70e114c7d09066097a46b3350",
+    "https://bcr.bazel.build/modules/gazelle/0.34.0/MODULE.bazel": "abdd8ce4d70978933209db92e436deb3a8b737859e9354fb5fd11fb5c2004c8a",
+    "https://bcr.bazel.build/modules/gazelle/0.36.0/MODULE.bazel": "e375d5d6e9a6ca59b0cb38b0540bc9a05b6aa926d322f2de268ad267a2ee74c0",
+    "https://bcr.bazel.build/modules/gazelle/0.47.0/MODULE.bazel": "b61bb007c4efad134aa30ee7f4a8e2a39b22aa5685f005edaa022fbd1de43ebc",
+    "https://bcr.bazel.build/modules/gazelle/0.47.0/source.json": "aeb2e5df14b7fb298625d75d08b9c65bdb0b56014c5eb89da9e5dd0572280ae6",
+    "https://bcr.bazel.build/modules/glib/2.82.2.bcr.10/MODULE.bazel": "f297c8dd16de17067a2905cd962d68ef0dce4e31764c427a8dd0293e17963716",
+    "https://bcr.bazel.build/modules/glib/2.82.2.bcr.10/source.json": "84fbfbb4b460bab2c5fc214ce17ce07edcb98f0685b598ae90efdee382ea49f8",
+    "https://bcr.bazel.build/modules/glm/1.0.3.bcr.1/MODULE.bazel": "2dc13c151a350286e1831451b55e928f0fa918615d5057a72e01ec2dfc5966d3",
+    "https://bcr.bazel.build/modules/glm/1.0.3.bcr.1/source.json": "b3dcf9ee37e47862a7e48a3682613446b7b4ea654001102e1b2442dd181efe06",
+    "https://bcr.bazel.build/modules/google_benchmark/1.8.2/MODULE.bazel": "a70cf1bba851000ba93b58ae2f6d76490a9feb74192e57ab8e8ff13c34ec50cb",
+    "https://bcr.bazel.build/modules/google_benchmark/1.9.5/MODULE.bazel": "8a85cfd90b1e45e6e68f1aa2aa9efce3c04add57df732571d7fd54c07e7c5143",
+    "https://bcr.bazel.build/modules/google_benchmark/1.9.5/source.json": "0bd357fd9db30ee31d5eb4c78b1086ce3d79b4423ce76de19e8a2fa7b2fa2e10",
+    "https://bcr.bazel.build/modules/googletest/1.11.0/MODULE.bazel": "3a83f095183f66345ca86aa13c58b59f9f94a2f81999c093d4eeaa2d262d12f4",
+    "https://bcr.bazel.build/modules/googletest/1.14.0.bcr.1/MODULE.bazel": "22c31a561553727960057361aa33bf20fb2e98584bc4fec007906e27053f80c6",
+    "https://bcr.bazel.build/modules/googletest/1.14.0/MODULE.bazel": "cfbcbf3e6eac06ef9d85900f64424708cc08687d1b527f0ef65aa7517af8118f",
+    "https://bcr.bazel.build/modules/googletest/1.15.2/MODULE.bazel": "6de1edc1d26cafb0ea1a6ab3f4d4192d91a312fd2d360b63adaa213cd00b2108",
+    "https://bcr.bazel.build/modules/googletest/1.17.0.bcr.2/MODULE.bazel": "827f54f492a3ce549c940106d73de332c2b30cebd0c20c0bc5d786aba7f116cb",
+    "https://bcr.bazel.build/modules/googletest/1.17.0.bcr.2/source.json": "3664514073a819992320ffbce5825e4238459df344d8b01748af2208f8d2e1eb",
+    "https://bcr.bazel.build/modules/googletest/1.17.0/MODULE.bazel": "dbec758171594a705933a29fcf69293d2468c49ec1f2ebca65c36f504d72df46",
+    "https://bcr.bazel.build/modules/harfbuzz/14.2.1/MODULE.bazel": "c763bd9d956b6eb2c765a6be824563e72843fdda8a0cd6e471e1a2388a988fbe",
+    "https://bcr.bazel.build/modules/harfbuzz/14.2.1/source.json": "977ca9511cbf2ea2e2c1d6854cdc72d87e356c34c8e1a7b3ed9950e98b3d9eab",
+    "https://bcr.bazel.build/modules/icu/78.2.bcr.2/MODULE.bazel": "4517d874eb0125e075b28aed61e22b434e2c47602a5356a5e2045038d66ef460",
+    "https://bcr.bazel.build/modules/icu/78.2.bcr.2/source.json": "fad8fbd03bbfe02245d6b4183b9ce23e76f9c1670ffa6e3878dd089b4bccd9c9",
+    "https://bcr.bazel.build/modules/jsoncpp/1.9.5/MODULE.bazel": "31271aedc59e815656f5736f282bb7509a97c7ecb43e927ac1a37966e0578075",
+    "https://bcr.bazel.build/modules/jsoncpp/1.9.6/MODULE.bazel": "2f8d20d3b7d54143213c4dfc3d98225c42de7d666011528dc8fe91591e2e17b0",
+    "https://bcr.bazel.build/modules/jsoncpp/1.9.6/source.json": "a04756d367a2126c3541682864ecec52f92cdee80a35735a3cb249ce015ca000",
+    "https://bcr.bazel.build/modules/libffi/3.4.7.bcr.5/MODULE.bazel": "3098e1f8b6894ef7f24119d210a0d587efcc50775c18c227ade478016029a8b7",
+    "https://bcr.bazel.build/modules/libffi/3.4.7.bcr.5/source.json": "59495e412c473c0f8944ddd4890b713606be9bf877624dfd6c8a5b060e1567cf",
+    "https://bcr.bazel.build/modules/libpfm/4.11.0.bcr.1/MODULE.bazel": "e5362dadc90aab6724c83a2cc1e67cbed9c89a05d97fb1f90053c8deb1e445c8",
+    "https://bcr.bazel.build/modules/libpfm/4.11.0.bcr.1/source.json": "0646414d9037f8aad148781dd760bec90b0b25ac12fda5e03f8aadbd6b9c61e6",
+    "https://bcr.bazel.build/modules/libpfm/4.11.0/MODULE.bazel": "45061ff025b301940f1e30d2c16bea596c25b176c8b6b3087e92615adbd52902",
+    "https://bcr.bazel.build/modules/libpng/1.6.44/MODULE.bazel": "ea0721f9bd469e54e5475a98b52b98878aec6c61c55580fc976ec35d4972b872",
+    "https://bcr.bazel.build/modules/libpng/1.6.59.bcr.1/MODULE.bazel": "48c2626114c7b069fd9cc31264bef03704b7cfe7889a6bd5cfc5e565a2cec064",
+    "https://bcr.bazel.build/modules/libpng/1.6.59.bcr.1/source.json": "3dc86c34817456ac0d958147e01a3c54f17fefffef7ec42e176e1dd1bf3c5e36",
+    "https://bcr.bazel.build/modules/libxml2/2.15.3/MODULE.bazel": "a6bffafd8aa8b0c13eaa4bf25d55be188ec8548549395f03e98c39bab264adaa",
+    "https://bcr.bazel.build/modules/libxml2/2.15.3/source.json": "fd7c420cb14981416c9fadd0db555bd1e249355e0e5b63b2ce15b92996b5fbfb",
+    "https://bcr.bazel.build/modules/m4/1.4.21.bcr.8/MODULE.bazel": "7cd23493c2a00a245d2fdf60cba14cec51633f01ddae74656da00b7f2651b9f8",
+    "https://bcr.bazel.build/modules/m4/1.4.21.bcr.8/source.json": "80f1e2066017fe93b10995c25c1c6f1316bdd405b3e3b4656b65db71f4c4fc9a",
+    "https://bcr.bazel.build/modules/make/4.4.1.bcr.3/MODULE.bazel": "6a2e2cb66bee2cff121c3d69438c2e8743092bd1940f4a78e6076bb6b74b9eda",
+    "https://bcr.bazel.build/modules/make/4.4.1.bcr.3/source.json": "918edfa80bc267813319f1961077ed9bddb03553de230f592a2663571847a5b2",
+    "https://bcr.bazel.build/modules/mbedtls/3.6.7/MODULE.bazel": "93022414b1cbf149efc1c904a16d6b18b03a73ee0e01518404cceeb780d22a41",
+    "https://bcr.bazel.build/modules/mbedtls/3.6.7/source.json": "6f805859f925f191394ee7a773a7e76c16bf53ebf011f1bbff5e03834dc3e5af",
+    "https://bcr.bazel.build/modules/mboworks_bzl/0.8.0/MODULE.bazel": "4d4bf94f5765d0380228fcde92513ca042ec1a1d369f59fc5dd0c68279cf78ff",
+    "https://bcr.bazel.build/modules/mboworks_bzl/0.8.0/source.json": "82da3ae5eccccbfc12e6d3d3c0b5ad7efeee13941b3051defed4808d5bcaa318",
+    "https://bcr.bazel.build/modules/meson/1.12.1/MODULE.bazel": "3b2b858d747880b549dff0b8f09eb030f4c9c2b01c99b2114fb919f8ca178409",
+    "https://bcr.bazel.build/modules/meson/1.12.1/source.json": "c31736369f1b88723329b28548629ee550e4d6aa57b5581afdc9a35502f434a0",
+    "https://bcr.bazel.build/modules/nghttp2/1.65.0.bcr.1/MODULE.bazel": "aab6e3f47326cd049cbef4a8defbe2f2a5c6e49ab59405bb70fb995927293ff5",
+    "https://bcr.bazel.build/modules/nghttp2/1.65.0.bcr.1/source.json": "ba8ec6555e45e52f8a7025325d486c31497c3f1e1059ddc0efb9fb42ecba5128",
+    "https://bcr.bazel.build/modules/ninja/1.13.2/MODULE.bazel": "5f28c618cff63811e0d1c4d264afc4eb86b9a660bf1baca38ea385c0dbfe3d26",
+    "https://bcr.bazel.build/modules/ninja/1.13.2/source.json": "e6d388520a5881ab4f274c5c47a854f5ad401e9aa931da7550992ce15fd4c465",
+    "https://bcr.bazel.build/modules/nlohmann_json/3.12.0.bcr.1/MODULE.bazel": "a1c8bb07b5b91d971727c635f449d05623ac9608f6fe4f5f04254ea12f08e349",
+    "https://bcr.bazel.build/modules/nlohmann_json/3.12.0.bcr.3/MODULE.bazel": "00a3b9eedef9b27a520892a18e78f74218aabf79dbf6203bf0a35796235a31ae",
+    "https://bcr.bazel.build/modules/nlohmann_json/3.12.0.bcr.3/source.json": "b74cd2bfa55fbaea3ca6ac1ec5006c2ee70f9df9f1a38f797a019ecab90e0827",
+    "https://bcr.bazel.build/modules/nlohmann_json/3.6.1/MODULE.bazel": "6f7b417dcc794d9add9e556673ad25cb3ba835224290f4f848f8e2db1e1fca74",
+    "https://bcr.bazel.build/modules/openssl/4.0.3.bcr.1/MODULE.bazel": "18c4b331cf7e23e299481d2f8a37b88778f43c654c0301b729afe22d8dab75af",
+    "https://bcr.bazel.build/modules/openssl/4.1.1.bcr.1/MODULE.bazel": "6f842957948f7cacb59a1e17e6d5e253b85ed78288e6ae0a26e66752feddf78b",
+    "https://bcr.bazel.build/modules/openssl/4.1.1.bcr.1/source.json": "8d8f635e007972a151812fe4fae1cb54a4bbe70b0ff084f7288f898f0849ed93",
+    "https://bcr.bazel.build/modules/package_metadata/0.0.13/MODULE.bazel": "a9cc7e81640c1e7eaca5a465cdf4b63c88d416ca998fcded3680181b1602eee2",
+    "https://bcr.bazel.build/modules/package_metadata/0.0.15/MODULE.bazel": "d9c06292392870150584c2f4f84fad636b7012ac7255b2801b424826bad48749",
+    "https://bcr.bazel.build/modules/package_metadata/0.0.15/source.json": "5a9945ed1fa35e1887d6b4c3921758bfd9fa4d78b4be0b9549cab9d6db2d8ea1",
+    "https://bcr.bazel.build/modules/package_metadata/0.0.3/MODULE.bazel": "77890552ecea9e284b5424c9de827a58099348763a4359e975c359a83d4faa83",
+    "https://bcr.bazel.build/modules/package_metadata/0.0.5/MODULE.bazel": "ef4f9439e3270fdd6b9fd4dbc3d2f29d13888e44c529a1b243f7a31dfbc2e8e4",
+    "https://bcr.bazel.build/modules/package_metadata/0.0.7/MODULE.bazel": "7adb03933fc8401f495800cf4eafcff0edc6da0ff55c7db223ef69d19f689486",
+    "https://bcr.bazel.build/modules/pcre2/10.46-DEV/MODULE.bazel": "c3c40175cd5e383f02bcfb2d484560461c5ef11e5d52bfc09c7398486c2cbaa6",
+    "https://bcr.bazel.build/modules/pcre2/10.46-DEV/source.json": "7d4a1e758cbef4b68046813147f3b031ed06d226a6925d64079b8d8ecdb20008",
+    "https://bcr.bazel.build/modules/pkgconf/3.0.10/MODULE.bazel": "ddf39e6e5fb2cc326b302395d9dd31f4b35eb866046a2459a8a55571b4dec142",
+    "https://bcr.bazel.build/modules/pkgconf/3.0.10/source.json": "359cc61856008624fed51d5142da7f739def46f4a43e1a0e9f27b5144f75dc86",
+    "https://bcr.bazel.build/modules/platforms/0.0.10/MODULE.bazel": "8cb8efaf200bdeb2150d93e162c40f388529a25852b332cec879373771e48ed5",
+    "https://bcr.bazel.build/modules/platforms/0.0.11/MODULE.bazel": "0daefc49732e227caa8bfa834d65dc52e8cc18a2faf80df25e8caea151a9413f",
+    "https://bcr.bazel.build/modules/platforms/0.0.4/MODULE.bazel": "9b328e31ee156f53f3c416a64f8491f7eb731742655a47c9eec4703a71644aee",
+    "https://bcr.bazel.build/modules/platforms/0.0.5/MODULE.bazel": "5733b54ea419d5eaf7997054bb55f6a1d0b5ff8aedf0176fef9eea44f3acda37",
+    "https://bcr.bazel.build/modules/platforms/0.0.6/MODULE.bazel": "ad6eeef431dc52aefd2d77ed20a4b353f8ebf0f4ecdd26a807d2da5aa8cd0615",
+    "https://bcr.bazel.build/modules/platforms/0.0.7/MODULE.bazel": "72fd4a0ede9ee5c021f6a8dd92b503e089f46c227ba2813ff183b71616034814",
+    "https://bcr.bazel.build/modules/platforms/0.0.8/MODULE.bazel": "9f142c03e348f6d263719f5074b21ef3adf0b139ee4c5133e2aa35664da9eb2d",
+    "https://bcr.bazel.build/modules/platforms/0.0.9/MODULE.bazel": "4a87a60c927b56ddd67db50c89acaa62f4ce2a1d2149ccb63ffd871d5ce29ebc",
+    "https://bcr.bazel.build/modules/platforms/1.0.0/MODULE.bazel": "f05feb42b48f1b3c225e4ccf351f367be0371411a803198ec34a389fb22aa580",
+    "https://bcr.bazel.build/modules/platforms/1.1.0/MODULE.bazel": "1c0c09f5bdcf4b3f924720d2478a3711cb39f4977019ca5988685e5b7e18b3d2",
+    "https://bcr.bazel.build/modules/platforms/1.1.0/source.json": "fcf351c47596c939140ab0d333dfdd08ed1ea6ce33c2fe70c12493a301cf1344",
+    "https://bcr.bazel.build/modules/protobuf/21.7/MODULE.bazel": "a5a29bb89544f9b97edce05642fac225a808b5b7be74038ea3640fae2f8e66a7",
+    "https://bcr.bazel.build/modules/protobuf/23.1/MODULE.bazel": "88b393b3eb4101d18129e5db51847cd40a5517a53e81216144a8c32dfeeca52a",
+    "https://bcr.bazel.build/modules/protobuf/24.4/MODULE.bazel": "7bc7ce5f2abf36b3b7b7c8218d3acdebb9426aeb35c2257c96445756f970eb12",
+    "https://bcr.bazel.build/modules/protobuf/27.0/MODULE.bazel": "7873b60be88844a0a1d8f80b9d5d20cfbd8495a689b8763e76c6372998d3f64c",
+    "https://bcr.bazel.build/modules/protobuf/27.1/MODULE.bazel": "703a7b614728bb06647f965264967a8ef1c39e09e8f167b3ca0bb1fd80449c0d",
+    "https://bcr.bazel.build/modules/protobuf/27.2/MODULE.bazel": "32450b50673882e4c8c3d10a83f3bc82161b213ed2f80d17e38bece8f165c295",
+    "https://bcr.bazel.build/modules/protobuf/29.0-rc2.bcr.1/MODULE.bazel": "52f4126f63a2f0bbf36b99c2a87648f08467a4eaf92ba726bc7d6a500bbf770c",
+    "https://bcr.bazel.build/modules/protobuf/29.0-rc2/MODULE.bazel": "6241d35983510143049943fc0d57937937122baf1b287862f9dc8590fc4c37df",
+    "https://bcr.bazel.build/modules/protobuf/29.0-rc3/MODULE.bazel": "33c2dfa286578573afc55a7acaea3cada4122b9631007c594bf0729f41c8de92",
+    "https://bcr.bazel.build/modules/protobuf/29.1/MODULE.bazel": "557c3457560ff49e122ed76c0bc3397a64af9574691cb8201b4e46d4ab2ecb95",
+    "https://bcr.bazel.build/modules/protobuf/3.19.0/MODULE.bazel": "6b5fbb433f760a99a22b18b6850ed5784ef0e9928a72668b66e4d7ccd47db9b0",
+    "https://bcr.bazel.build/modules/protobuf/3.19.2/MODULE.bazel": "532ffe5f2186b69fdde039efe6df13ba726ff338c6bc82275ad433013fa10573",
+    "https://bcr.bazel.build/modules/protobuf/3.19.6/MODULE.bazel": "9233edc5e1f2ee276a60de3eaa47ac4132302ef9643238f23128fea53ea12858",
+    "https://bcr.bazel.build/modules/protobuf/32.1/MODULE.bazel": "89cd2866a9cb07fee9ff74c41ceace11554f32e0d849de4e23ac55515cfada4d",
+    "https://bcr.bazel.build/modules/protobuf/33.1/MODULE.bazel": "982c8a0cceab4d790076f72b7677faf836b0dfadc2b66a34aab7232116c4ae39",
+    "https://bcr.bazel.build/modules/protobuf/33.4/MODULE.bazel": "114775b816b38b6d0ca620450d6b02550c60ceedfdc8d9a229833b34a223dc42",
+    "https://bcr.bazel.build/modules/protobuf/33.4/source.json": "555f8686b4c7d6b5ba731fbea13bf656b4bfd9a7ff629c1d9d3f6e1d6155de79",
+    "https://bcr.bazel.build/modules/pybind11_bazel/2.11.1/MODULE.bazel": "88af1c246226d87e65be78ed49ecd1e6f5e98648558c14ce99176da041dc378e",
+    "https://bcr.bazel.build/modules/pybind11_bazel/2.12.0/MODULE.bazel": "e6f4c20442eaa7c90d7190d8dc539d0ab422f95c65a57cc59562170c58ae3d34",
+    "https://bcr.bazel.build/modules/pybind11_bazel/2.13.6/MODULE.bazel": "2d746fda559464b253b2b2e6073cb51643a2ac79009ca02100ebbc44b4548656",
+    "https://bcr.bazel.build/modules/pybind11_bazel/3.0.0/MODULE.bazel": "a2bfa6020ed603a00d944161c63173c7f109774e99bee0c2cd8dbf24159f8134",
+    "https://bcr.bazel.build/modules/pybind11_bazel/3.0.0/source.json": "d8f5104d4c21d272bf327ebe44366fb0b4c036cdaa1f5cceb21a408ca4ef2ef8",
+    "https://bcr.bazel.build/modules/re2/2023-09-01/MODULE.bazel": "cb3d511531b16cfc78a225a9e2136007a48cf8a677e4264baeab57fe78a80206",
+    "https://bcr.bazel.build/modules/re2/2024-07-02.bcr.1/MODULE.bazel": "b4963dda9b31080be1905ef085ecd7dd6cd47c05c79b9cdf83ade83ab2ab271a",
+    "https://bcr.bazel.build/modules/re2/2024-07-02/MODULE.bazel": "0eadc4395959969297cbcf31a249ff457f2f1d456228c67719480205aa306daa",
+    "https://bcr.bazel.build/modules/re2/2025-08-12.bcr.1/MODULE.bazel": "e09b434b122bfb786a69179f9b325e35cb1856c3f56a7a81dd61609260ed46e1",
+    "https://bcr.bazel.build/modules/re2/2025-11-05.bcr.1/MODULE.bazel": "3d9d4995833fc0334fc5c88b56a05288dd25d651544cd7b2233bbd6357bbeba0",
+    "https://bcr.bazel.build/modules/re2/2025-11-05.bcr.1/source.json": "7df1394aabda1c9bc188a302f5d54b1c657924edd04ebc57d2be29dbd7efd141",
+    "https://bcr.bazel.build/modules/rules_android/0.1.1/MODULE.bazel": "48809ab0091b07ad0182defb787c4c5328bd3a278938415c00a7b69b50c4d3a8",
+    "https://bcr.bazel.build/modules/rules_android/0.8.2/MODULE.bazel": "56806209c0995aebc213fcf9e312bbf43188f1540b92b362d2e9d923ec0405c7",
+    "https://bcr.bazel.build/modules/rules_android/0.8.2/source.json": "afa0dc505b35603b052db2215b5ad23ec89f6c85cc0cea14b8930645f9717aee",
+    "https://bcr.bazel.build/modules/rules_android_ndk/0.1.5/MODULE.bazel": "ab43d418846060de6396e3f1b515a692e945bcd92a9d4541fddcddc8589004ce",
+    "https://bcr.bazel.build/modules/rules_android_ndk/0.1.5/source.json": "2950fc77b8e1f1e3874c4e073776f2258ce46926b43c236620c93517fd2e5865",
+    "https://bcr.bazel.build/modules/rules_apple/3.16.0/MODULE.bazel": "0d1caf0b8375942ce98ea944be754a18874041e4e0459401d925577624d3a54a",
+    "https://bcr.bazel.build/modules/rules_apple/4.1.0/MODULE.bazel": "76e10fd4a48038d3fc7c5dc6e63b7063bbf5304a2e3bd42edda6ec660eebea68",
+    "https://bcr.bazel.build/modules/rules_apple/4.1.0/source.json": "8ee81e1708756f81b343a5eb2b2f0b953f1d25c4ab3d4a68dc02754872e80715",
+    "https://bcr.bazel.build/modules/rules_cc/0.0.1/MODULE.bazel": "cb2aa0747f84c6c3a78dad4e2049c154f08ab9d166b1273835a8174940365647",
+    "https://bcr.bazel.build/modules/rules_cc/0.0.10/MODULE.bazel": "ec1705118f7eaedd6e118508d3d26deba2a4e76476ada7e0e3965211be012002",
+    "https://bcr.bazel.build/modules/rules_cc/0.0.13/MODULE.bazel": "0e8529ed7b323dad0775ff924d2ae5af7640b23553dfcd4d34344c7e7a867191",
+    "https://bcr.bazel.build/modules/rules_cc/0.0.15/MODULE.bazel": "6704c35f7b4a72502ee81f61bf88706b54f06b3cbe5558ac17e2e14666cd5dcc",
+    "https://bcr.bazel.build/modules/rules_cc/0.0.16/MODULE.bazel": "7661303b8fc1b4d7f532e54e9d6565771fea666fbdf839e0a86affcd02defe87",
+    "https://bcr.bazel.build/modules/rules_cc/0.0.17/MODULE.bazel": "2ae1d8f4238ec67d7185d8861cb0a2cdf4bc608697c331b95bf990e69b62e64a",
+    "https://bcr.bazel.build/modules/rules_cc/0.0.2/MODULE.bazel": "6915987c90970493ab97393024c156ea8fb9f3bea953b2f3ec05c34f19b5695c",
+    "https://bcr.bazel.build/modules/rules_cc/0.0.6/MODULE.bazel": "abf360251023dfe3efcef65ab9d56beefa8394d4176dd29529750e1c57eaa33f",
+    "https://bcr.bazel.build/modules/rules_cc/0.0.8/MODULE.bazel": "964c85c82cfeb6f3855e6a07054fdb159aced38e99a5eecf7bce9d53990afa3e",
+    "https://bcr.bazel.build/modules/rules_cc/0.0.9/MODULE.bazel": "836e76439f354b89afe6a911a7adf59a6b2518fafb174483ad78a2a2fde7b1c5",
+    "https://bcr.bazel.build/modules/rules_cc/0.1.1/MODULE.bazel": "2f0222a6f229f0bf44cd711dc13c858dad98c62d52bd51d8fc3a764a83125513",
+    "https://bcr.bazel.build/modules/rules_cc/0.1.2/MODULE.bazel": "557ddc3a96858ec0d465a87c0a931054d7dcfd6583af2c7ed3baf494407fd8d0",
+    "https://bcr.bazel.build/modules/rules_cc/0.1.4/MODULE.bazel": "bb03a452a7527ac25a7518fb86a946ef63df860b9657d8323a0c50f8504fb0b9",
+    "https://bcr.bazel.build/modules/rules_cc/0.1.5/MODULE.bazel": "88dfc9361e8b5ae1008ac38f7cdfd45ad738e4fa676a3ad67d19204f045a1fd8",
+    "https://bcr.bazel.build/modules/rules_cc/0.2.0/MODULE.bazel": "b5c17f90458caae90d2ccd114c81970062946f49f355610ed89bebf954f5783c",
+    "https://bcr.bazel.build/modules/rules_cc/0.2.13/MODULE.bazel": "eecdd666eda6be16a8d9dc15e44b5c75133405e820f620a234acc4b1fdc5aa37",
+    "https://bcr.bazel.build/modules/rules_cc/0.2.14/MODULE.bazel": "353c99ed148887ee89c54a17d4100ae7e7e436593d104b668476019023b58df8",
+    "https://bcr.bazel.build/modules/rules_cc/0.2.15/MODULE.bazel": "6a0a4a75a57aa6dc888300d848053a58c6b12a29f89d4304e1c41448514ec6e8",
+    "https://bcr.bazel.build/modules/rules_cc/0.2.16/MODULE.bazel": "9242fa89f950c6ef7702801ab53922e99c69b02310c39fb6e62b2bd30df2a1d4",
+    "https://bcr.bazel.build/modules/rules_cc/0.2.17/MODULE.bazel": "1849602c86cb60da8613d2de887f9566a6d354a6df6d7009f9d04a14402f9a84",
+    "https://bcr.bazel.build/modules/rules_cc/0.2.18/MODULE.bazel": "4460ec36adc8f722a6a2a4ac9374cb91f2acebadaa93fc37966129afb3dece87",
+    "https://bcr.bazel.build/modules/rules_cc/0.2.19/MODULE.bazel": "d5e0f05b63273281a16654eb6b1a8742a75ec153ac8b4f0419949d6e401e46f0",
+    "https://bcr.bazel.build/modules/rules_cc/0.2.20/MODULE.bazel": "f5c07bce5ddcb99be21a0812ff5aadb439e688b7449c6542152363b2fd859c1a",
+    "https://bcr.bazel.build/modules/rules_cc/0.2.22/MODULE.bazel": "94df4328edef9e44d38de5e73b037cd348e75e7ae55f4e21bf07878c41a31ebb",
+    "https://bcr.bazel.build/modules/rules_cc/0.2.25/MODULE.bazel": "4a3d4f3606d3b3190be495dbc497acca552807d1d5540661ef0d1658472882e3",
+    "https://bcr.bazel.build/modules/rules_cc/0.2.28/MODULE.bazel": "4b8e2e7400997a38717b943cb5aadc0137c2986cc079502a269d2e600ff0e557",
+    "https://bcr.bazel.build/modules/rules_cc/0.2.30/MODULE.bazel": "ae4068052d387c7893530b371315a0a07eb21adb222d3b19e5369e04ad98027e",
+    "https://bcr.bazel.build/modules/rules_cc/0.2.30/source.json": "ab2e1eab5dc38cec9fdd2418094540280fbab0c12b8b74ebd65fc3a8d5c1a9bb",
+    "https://bcr.bazel.build/modules/rules_cc/0.2.4/MODULE.bazel": "1ff1223dfd24f3ecf8f028446d4a27608aa43c3f41e346d22838a4223980b8cc",
+    "https://bcr.bazel.build/modules/rules_cc/0.2.8/MODULE.bazel": "f1df20f0bf22c28192a794f29b501ee2018fa37a3862a1a2132ae2940a23a642",
+    "https://bcr.bazel.build/modules/rules_cc/0.2.9/MODULE.bazel": "34263f1dca62ea664265438cef714d7db124c03e1ed55ebb4f1dc860164308d1",
+    "https://bcr.bazel.build/modules/rules_cc_autoconf/0.26.0/MODULE.bazel": "bbde86042066b179c51ff1e2bfb4e3de0690cd17dba8642c705a07a283dd0e28",
+    "https://bcr.bazel.build/modules/rules_cc_autoconf/0.32.0/MODULE.bazel": "c1dc853a311d7bce7479c00041dd888c0e83f4435123ffec076bae7fd399e342",
+    "https://bcr.bazel.build/modules/rules_cc_autoconf/0.32.0/source.json": "f19f5c42f952aba8fcacd8518f5305689f122740549454a5239f9fa998aa143b",
+    "https://bcr.bazel.build/modules/rules_foreign_cc/0.17.0/MODULE.bazel": "9aac24f07a642f38ccc15131f580a62e2972a649f206d6ce333eef89878558dd",
+    "https://bcr.bazel.build/modules/rules_foreign_cc/0.17.0/source.json": "045d9c347ceb45d10b023d3dac39e41214f1a111cf2920de35d6971c3e77cabc",
+    "https://bcr.bazel.build/modules/rules_foreign_cc/0.9.0/MODULE.bazel": "c9e8c682bf75b0e7c704166d79b599f93b72cfca5ad7477df596947891feeef6",
+    "https://bcr.bazel.build/modules/rules_fuzzing/0.5.2/MODULE.bazel": "40c97d1144356f52905566c55811f13b299453a14ac7769dfba2ac38192337a8",
+    "https://bcr.bazel.build/modules/rules_go/0.41.0/MODULE.bazel": "55861d8e8bb0e62cbd2896f60ff303f62ffcb0eddb74ecb0e5c0cbe36fc292c8",
+    "https://bcr.bazel.build/modules/rules_go/0.42.0/MODULE.bazel": "8cfa875b9aa8c6fce2b2e5925e73c1388173ea3c32a0db4d2b4804b453c14270",
+    "https://bcr.bazel.build/modules/rules_go/0.46.0/MODULE.bazel": "3477df8bdcc49e698b9d25f734c4f3a9f5931ff34ee48a2c662be168f5f2d3fd",
+    "https://bcr.bazel.build/modules/rules_go/0.53.0/MODULE.bazel": "a4ed760d3ac0dbc0d7b967631a9a3fd9100d28f7d9fcf214b4df87d4bfff5f9a",
+    "https://bcr.bazel.build/modules/rules_go/0.59.0/MODULE.bazel": "b7e43e7414a3139a7547d1b4909b29085fbe5182b6c58cbe1ed4c6272815aeae",
+    "https://bcr.bazel.build/modules/rules_go/0.59.0/source.json": "1df17bb7865cfc029492c30163cee891d0dd8658ea0d5bfdf252c4b6db5c1ef6",
+    "https://bcr.bazel.build/modules/rules_java/10.0.0/MODULE.bazel": "5a1ab3426ce41c6538037ba577e857686be97b6df08b79dce4af90ff2a988277",
+    "https://bcr.bazel.build/modules/rules_java/10.0.0/source.json": "b972aa15ba93bfa1ffbbf653e4500a6701979f059d40c0f3b38da76f9064bff1",
+    "https://bcr.bazel.build/modules/rules_java/4.0.0/MODULE.bazel": "5a78a7ae82cd1a33cef56dc578c7d2a46ed0dca12643ee45edbb8417899e6f74",
+    "https://bcr.bazel.build/modules/rules_java/5.3.5/MODULE.bazel": "a4ec4f2db570171e3e5eb753276ee4b389bae16b96207e9d3230895c99644b86",
+    "https://bcr.bazel.build/modules/rules_java/6.3.0/MODULE.bazel": "a97c7678c19f236a956ad260d59c86e10a463badb7eb2eda787490f4c969b963",
+    "https://bcr.bazel.build/modules/rules_java/6.5.2/MODULE.bazel": "1d440d262d0e08453fa0c4d8f699ba81609ed0e9a9a0f02cd10b3e7942e61e31",
+    "https://bcr.bazel.build/modules/rules_java/7.1.0/MODULE.bazel": "30d9135a2b6561c761bd67bd4990da591e6bdc128790ce3e7afd6a3558b2fb64",
+    "https://bcr.bazel.build/modules/rules_java/7.10.0/MODULE.bazel": "530c3beb3067e870561739f1144329a21c851ff771cd752a49e06e3dc9c2e71a",
+    "https://bcr.bazel.build/modules/rules_java/7.12.2/MODULE.bazel": "579c505165ee757a4280ef83cda0150eea193eed3bef50b1004ba88b99da6de6",
+    "https://bcr.bazel.build/modules/rules_java/7.2.0/MODULE.bazel": "06c0334c9be61e6cef2c8c84a7800cef502063269a5af25ceb100b192453d4ab",
+    "https://bcr.bazel.build/modules/rules_java/7.4.0/MODULE.bazel": "a592852f8a3dd539e82ee6542013bf2cadfc4c6946be8941e189d224500a8934",
+    "https://bcr.bazel.build/modules/rules_java/7.6.1/MODULE.bazel": "2f14b7e8a1aa2f67ae92bc69d1ec0fa8d9f827c4e17ff5e5f02e91caa3b2d0fe",
+    "https://bcr.bazel.build/modules/rules_java/8.3.2/MODULE.bazel": "7336d5511ad5af0b8615fdc7477535a2e4e723a357b6713af439fe8cf0195017",
+    "https://bcr.bazel.build/modules/rules_java/8.5.1/MODULE.bazel": "d8a9e38cc5228881f7055a6079f6f7821a073df3744d441978e7a43e20226939",
+    "https://bcr.bazel.build/modules/rules_java/8.6.0/MODULE.bazel": "9c064c434606d75a086f15ade5edb514308cccd1544c2b2a89bbac4310e41c71",
+    "https://bcr.bazel.build/modules/rules_java/8.6.1/MODULE.bazel": "f4808e2ab5b0197f094cabce9f4b006a27766beb6a9975931da07099560ca9c2",
+    "https://bcr.bazel.build/modules/rules_java/9.1.0/MODULE.bazel": "ee63f27e36a3fada80342869361182f120a9819c74320e8e65b1e04ba0cd7a9d",
+    "https://bcr.bazel.build/modules/rules_java/9.3.0/MODULE.bazel": "f657c72d65ac449caae9abf2e68e66c0d36f9416848c4c4903d0b3234229e7f2",
+    "https://bcr.bazel.build/modules/rules_jvm_external/4.4.2/MODULE.bazel": "a56b85e418c83eb1839819f0b515c431010160383306d13ec21959ac412d2fe7",
+    "https://bcr.bazel.build/modules/rules_jvm_external/5.1/MODULE.bazel": "33f6f999e03183f7d088c9be518a63467dfd0be94a11d0055fe2d210f89aa909",
+    "https://bcr.bazel.build/modules/rules_jvm_external/5.2/MODULE.bazel": "d9351ba35217ad0de03816ef3ed63f89d411349353077348a45348b096615036",
+    "https://bcr.bazel.build/modules/rules_jvm_external/6.2/MODULE.bazel": "36a6e52487a855f33cb960724eb56547fa87e2c98a0474c3acad94339d7f8e99",
+    "https://bcr.bazel.build/modules/rules_jvm_external/6.3/MODULE.bazel": "c998e060b85f71e00de5ec552019347c8bca255062c990ac02d051bb80a38df0",
+    "https://bcr.bazel.build/modules/rules_jvm_external/6.7/MODULE.bazel": "e717beabc4d091ecb2c803c2d341b88590e9116b8bf7947915eeb33aab4f96dd",
+    "https://bcr.bazel.build/modules/rules_jvm_external/6.9/MODULE.bazel": "07c5db05527db7744a54fcffd653e1550d40e0540207a7f7e6d0a4de5bef8274",
+    "https://bcr.bazel.build/modules/rules_jvm_external/6.9/source.json": "b12970214f3cc144b26610caeb101fa622d910f1ab3d98f0bae1058edbd00bd4",
+    "https://bcr.bazel.build/modules/rules_kotlin/1.9.5/MODULE.bazel": "043a16a572f610558ec2030db3ff0c9938574e7dd9f58bded1bb07c0192ef025",
+    "https://bcr.bazel.build/modules/rules_kotlin/1.9.6/MODULE.bazel": "d269a01a18ee74d0335450b10f62c9ed81f2321d7958a2934e44272fe82dcef3",
+    "https://bcr.bazel.build/modules/rules_kotlin/1.9.6/source.json": "2faa4794364282db7c06600b7e5e34867a564ae91bda7cae7c29c64e9466b7d5",
+    "https://bcr.bazel.build/modules/rules_license/0.0.3/MODULE.bazel": "627e9ab0247f7d1e05736b59dbb1b6871373de5ad31c3011880b4133cafd4bd0",
+    "https://bcr.bazel.build/modules/rules_license/0.0.7/MODULE.bazel": "088fbeb0b6a419005b89cf93fe62d9517c0a2b8bb56af3244af65ecfe37e7d5d",
+    "https://bcr.bazel.build/modules/rules_license/1.0.0/MODULE.bazel": "a7fda60eefdf3d8c827262ba499957e4df06f659330bbe6cdbdb975b768bb65c",
+    "https://bcr.bazel.build/modules/rules_license/1.0.0/source.json": "a52c89e54cc311196e478f8382df91c15f7a2bfdf4c6cd0e2675cc2ff0b56efb",
+    "https://bcr.bazel.build/modules/rules_perl/2.0.0/MODULE.bazel": "e1273ee3f1cab7b808359374f558adc145e8bc62adb070acde35180ccc14360d",
+    "https://bcr.bazel.build/modules/rules_perl/2.0.0/source.json": "514f3d4ee20da62f911795756dc7327948b4907383cd3079c8a634fea11779d0",
+    "https://bcr.bazel.build/modules/rules_pkg/0.7.0/MODULE.bazel": "df99f03fc7934a4737122518bb87e667e62d780b610910f0447665a7e2be62dc",
+    "https://bcr.bazel.build/modules/rules_pkg/1.0.1/MODULE.bazel": "5b1df97dbc29623bccdf2b0dcd0f5cb08e2f2c9050aab1092fd39a41e82686ff",
+    "https://bcr.bazel.build/modules/rules_pkg/1.0.1/source.json": "bd82e5d7b9ce2d31e380dd9f50c111d678c3bdaca190cb76b0e1c71b05e1ba8a",
+    "https://bcr.bazel.build/modules/rules_proto/4.0.0/MODULE.bazel": "a7a7b6ce9bee418c1a760b3d84f83a299ad6952f9903c67f19e4edd964894e06",
+    "https://bcr.bazel.build/modules/rules_proto/5.3.0-21.7/MODULE.bazel": "e8dff86b0971688790ae75528fe1813f71809b5afd57facb44dad9e8eca631b7",
+    "https://bcr.bazel.build/modules/rules_proto/6.0.0-rc1/MODULE.bazel": "1e5b502e2e1a9e825eef74476a5a1ee524a92297085015a052510b09a1a09483",
+    "https://bcr.bazel.build/modules/rules_proto/6.0.0/MODULE.bazel": "b531d7f09f58dce456cd61b4579ce8c86b38544da75184eadaf0a7cb7966453f",
+    "https://bcr.bazel.build/modules/rules_proto/6.0.2/MODULE.bazel": "ce916b775a62b90b61888052a416ccdda405212b6aaeb39522f7dc53431a5e73",
+    "https://bcr.bazel.build/modules/rules_proto/7.0.2/MODULE.bazel": "bf81793bd6d2ad89a37a40693e56c61b0ee30f7a7fdbaf3eabbf5f39de47dea2",
+    "https://bcr.bazel.build/modules/rules_proto/7.1.0/MODULE.bazel": "002d62d9108f75bb807cd56245d45648f38275cb3a99dcd45dfb864c5d74cb96",
+    "https://bcr.bazel.build/modules/rules_proto/7.1.0/source.json": "39f89066c12c24097854e8f57ab8558929f9c8d474d34b2c00ac04630ad8940e",
+    "https://bcr.bazel.build/modules/rules_python/0.10.2/MODULE.bazel": "cc82bc96f2997baa545ab3ce73f196d040ffb8756fd2d66125a530031cd90e5f",
+    "https://bcr.bazel.build/modules/rules_python/0.23.1/MODULE.bazel": "49ffccf0511cb8414de28321f5fcf2a31312b47c40cc21577144b7447f2bf300",
+    "https://bcr.bazel.build/modules/rules_python/0.25.0/MODULE.bazel": "72f1506841c920a1afec76975b35312410eea3aa7b63267436bfb1dd91d2d382",
+    "https://bcr.bazel.build/modules/rules_python/0.28.0/MODULE.bazel": "cba2573d870babc976664a912539b320cbaa7114cd3e8f053c720171cde331ed",
+    "https://bcr.bazel.build/modules/rules_python/0.31.0/MODULE.bazel": "93a43dc47ee570e6ec9f5779b2e64c1476a6ce921c48cc9a1678a91dd5f8fd58",
+    "https://bcr.bazel.build/modules/rules_python/0.33.2/MODULE.bazel": "3e036c4ad8d804a4dad897d333d8dce200d943df4827cb849840055be8d2e937",
+    "https://bcr.bazel.build/modules/rules_python/0.34.0/MODULE.bazel": "1d623d026e075b78c9fde483a889cda7996f5da4f36dffb24c246ab30f06513a",
+    "https://bcr.bazel.build/modules/rules_python/0.35.0/MODULE.bazel": "c3657951764cdcdb5a7370d5e885fad5e8c1583320aad18d46f9f110d2c22755",
+    "https://bcr.bazel.build/modules/rules_python/0.37.2/MODULE.bazel": "b5ffde91410745750b6c13be1c5dc4555ef5bc50562af4a89fd77807fdde626a",
+    "https://bcr.bazel.build/modules/rules_python/0.4.0/MODULE.bazel": "9208ee05fd48bf09ac60ed269791cf17fb343db56c8226a720fbb1cdf467166c",
+    "https://bcr.bazel.build/modules/rules_python/1.3.0/MODULE.bazel": "8361d57eafb67c09b75bf4bbe6be360e1b8f4f18118ab48037f2bd50aa2ccb13",
+    "https://bcr.bazel.build/modules/rules_python/1.4.1/MODULE.bazel": "8991ad45bdc25018301d6b7e1d3626afc3c8af8aaf4bc04f23d0b99c938b73a6",
+    "https://bcr.bazel.build/modules/rules_python/1.5.1/MODULE.bazel": "acfe65880942d44a69129d4c5c3122d57baaf3edf58ae5a6bd4edea114906bf5",
+    "https://bcr.bazel.build/modules/rules_python/1.6.0/MODULE.bazel": "7e04ad8f8d5bea40451cf80b1bd8262552aa73f841415d20db96b7241bd027d8",
+    "https://bcr.bazel.build/modules/rules_python/1.6.3/MODULE.bazel": "a7b80c42cb3de5ee2a5fa1abc119684593704fcd2fec83165ebe615dec76574f",
+    "https://bcr.bazel.build/modules/rules_python/1.7.0/MODULE.bazel": "d01f995ecd137abf30238ad9ce97f8fc3ac57289c8b24bd0bf53324d937a14f8",
+    "https://bcr.bazel.build/modules/rules_python/1.9.0/MODULE.bazel": "afc3a05f29f09f2d3ee95ad99a145250dab41a2b2d8d6f82cc91936b3213282c",
+    "https://bcr.bazel.build/modules/rules_python/2.5.2/MODULE.bazel": "d43ec206b31b69ddeef80ae2f89d17290bef80025400b925f2ea49df462e8119",
+    "https://bcr.bazel.build/modules/rules_python/2.5.2/source.json": "1ceb1b6f9dcbce772a0574267351f9c97f0a39703ecad31efd9673f22b383be3",
+    "https://bcr.bazel.build/modules/rules_robolectric/4.14.1.2/MODULE.bazel": "d44fec647d0aeb67b9f3b980cf68ba634976f3ae7ccd6c07d790b59b87a4f251",
+    "https://bcr.bazel.build/modules/rules_robolectric/4.14.1.2/source.json": "37c10335f2361c337c5c1f34ed36d2da70534c23088062b33a8bdaab68aa9dea",
+    "https://bcr.bazel.build/modules/rules_rust/0.76.0/MODULE.bazel": "6b3f0b75d502b5ff83541dc597badcd4e79d2717b465e6d788f74799a53413ea",
+    "https://bcr.bazel.build/modules/rules_rust/0.76.0/source.json": "fae612e02ce600e0bb5a353666c44dfad3075093c731573d55f95df6b825df21",
+    "https://bcr.bazel.build/modules/rules_shell/0.10.0/MODULE.bazel": "1cc312fe587a4ad879f67d6bf042d9b6ddce2c4498cff26e5016cb845ebd76dc",
+    "https://bcr.bazel.build/modules/rules_shell/0.10.0/source.json": "d596343e614072e72488cb3e4fda224a1569025bed3bcba7bd283e889a16fa0c",
+    "https://bcr.bazel.build/modules/rules_shell/0.2.0/MODULE.bazel": "fda8a652ab3c7d8fee214de05e7a9916d8b28082234e8d2c0094505c5268ed3c",
+    "https://bcr.bazel.build/modules/rules_shell/0.3.0/MODULE.bazel": "de4402cd12f4cc8fda2354fce179fdb068c0b9ca1ec2d2b17b3e21b24c1a937b",
+    "https://bcr.bazel.build/modules/rules_shell/0.4.1/MODULE.bazel": "00e501db01bbf4e3e1dd1595959092c2fadf2087b2852d3f553b5370f5633592",
+    "https://bcr.bazel.build/modules/rules_shell/0.6.1/MODULE.bazel": "72e76b0eea4e81611ef5452aa82b3da34caca0c8b7b5c0c9584338aa93bae26b",
+    "https://bcr.bazel.build/modules/rules_shell/0.8.0/MODULE.bazel": "f6a89f1d6a669a26f28fe814503857055d76306b79cfc11d12399af08d0b80ae",
+    "https://bcr.bazel.build/modules/rules_swift/1.16.0/MODULE.bazel": "4a09f199545a60d09895e8281362b1ff3bb08bbde69c6fc87aff5b92fcc916ca",
+    "https://bcr.bazel.build/modules/rules_swift/2.1.1/MODULE.bazel": "494900a80f944fc7aa61500c2073d9729dff0b764f0e89b824eb746959bc1046",
+    "https://bcr.bazel.build/modules/rules_swift/2.4.0/MODULE.bazel": "1639617eb1ede28d774d967a738b4a68b0accb40650beadb57c21846beab5efd",
+    "https://bcr.bazel.build/modules/rules_swift/3.1.2/MODULE.bazel": "72c8f5cf9d26427cee6c76c8e3853eb46ce6b0412a081b2b6db6e8ad56267400",
+    "https://bcr.bazel.build/modules/rules_swift/3.1.2/source.json": "e85761f3098a6faf40b8187695e3de6d97944e98abd0d8ce579cb2daf6319a66",
+    "https://bcr.bazel.build/modules/simdjson/5.4.0/MODULE.bazel": "77d56201702e5fde52150d9d72ed74b49289b8482c4bf0b657d174dfeb1218f0",
+    "https://bcr.bazel.build/modules/simdjson/5.4.0/source.json": "3491083f9ce968e7239e344d387561ec4747798d8d308f31ec8abffa4a1eb2c3",
+    "https://bcr.bazel.build/modules/simdutf/9.4.0/MODULE.bazel": "ebdc1fb543f6103a15cfb750663272f67b74adadb1dbd676a26381f61db20dcc",
+    "https://bcr.bazel.build/modules/simdutf/9.4.0/source.json": "4468632c29dfb0a37db3e422de88e3e4129103021aaa55edaeb34268289f5b89",
+    "https://bcr.bazel.build/modules/spdlog/1.17.0/MODULE.bazel": "5d03b65eb8549f48dc888495c397b4053c8be095ea2e9c776d3c7aaaff3cd0d5",
+    "https://bcr.bazel.build/modules/spdlog/1.17.0/source.json": "62ba6fc81ead9d2bd05578c92643fa9abfa230c4ac238dbf10e75e3e1aaea4ee",
+    "https://bcr.bazel.build/modules/stardoc/0.5.1/MODULE.bazel": "1a05d92974d0c122f5ccf09291442580317cdd859f07a8655f1db9a60374f9f8",
+    "https://bcr.bazel.build/modules/stardoc/0.5.3/MODULE.bazel": "c7f6948dae6999bf0db32c1858ae345f112cacf98f174c7a8bb707e41b974f1c",
+    "https://bcr.bazel.build/modules/stardoc/0.6.2/MODULE.bazel": "7060193196395f5dd668eda046ccbeacebfd98efc77fed418dbe2b82ffaa39fd",
+    "https://bcr.bazel.build/modules/stardoc/0.7.0/MODULE.bazel": "05e3d6d30c099b6770e97da986c53bd31844d7f13d41412480ea265ac9e8079c",
+    "https://bcr.bazel.build/modules/stardoc/0.7.2/MODULE.bazel": "fc152419aa2ea0f51c29583fab1e8c99ddefd5b3778421845606ee628629e0e5",
+    "https://bcr.bazel.build/modules/swift_argument_parser/1.3.1.1/MODULE.bazel": "5e463fbfba7b1701d957555ed45097d7f984211330106ccd1352c6e0af0dcf91",
+    "https://bcr.bazel.build/modules/swift_argument_parser/1.3.1.2/MODULE.bazel": "75aab2373a4bbe2a1260b9bf2a1ebbdbf872d3bd36f80bff058dccd82e89422f",
+    "https://bcr.bazel.build/modules/swift_argument_parser/1.3.1.2/source.json": "5fba48bbe0ba48761f9e9f75f92876cafb5d07c0ce059cc7a8027416de94a05b",
+    "https://bcr.bazel.build/modules/tar.bzl/0.10.9/MODULE.bazel": "4636f5f6a7c34d3d0653634ed95a34560426d548c5301c6c5924c885ef737b46",
+    "https://bcr.bazel.build/modules/tar.bzl/0.10.9/source.json": "30a5cf0a8281adce53ab1c5a4291e88b2c161e2df1feb6cba4ee50556f1748d7",
+    "https://bcr.bazel.build/modules/toml.bzl/0.4.1/MODULE.bazel": "6bc0b938f03ade8d58c2fca0ad5c3fa12b4764e1e1927ad50b0c860286db2167",
+    "https://bcr.bazel.build/modules/toml.bzl/0.4.1/source.json": "86a90afd8b43c9b69ad31f5c03998c3adcf4b08175e621addb93e3a38eec538b",
+    "https://bcr.bazel.build/modules/toolchains_llvm/1.14.0/MODULE.bazel": "113142f0a2a8365fe57dc1814fe16cbc144e1dce0c48cca572f29cb9d357edc9",
+    "https://bcr.bazel.build/modules/toolchains_llvm/1.14.0/source.json": "32e92eaa7c97b08126dd6e5b9ac967d00d4f1997c2ed1d70385ade3c11e05aa2",
+    "https://bcr.bazel.build/modules/upb/0.0.0-20220923-a547704/MODULE.bazel": "7298990c00040a0e2f121f6c32544bab27d4452f80d9ce51349b1a28f3005c43",
+    "https://bcr.bazel.build/modules/upb/0.0.0-20230516-61a97ef/MODULE.bazel": "c0df5e35ad55e264160417fd0875932ee3c9dda63d9fccace35ac62f45e1b6f9",
+    "https://bcr.bazel.build/modules/xz/5.4.5.bcr.9/MODULE.bazel": "ff7cf8a5334a96b7b9ffcbe73418d45929ce125efebac39c1ee7d14bd2ae7a9b",
+    "https://bcr.bazel.build/modules/xz/5.4.5.bcr.9/source.json": "abf61f3c1630eab7b81722f710060b6f31e7c160511bcbfaad74bb4385883051",
+    "https://bcr.bazel.build/modules/zlib-ng/2.3.3.bcr.2/MODULE.bazel": "86130924115bf8dfc4aba286fb49a2ec8d32430a21771db9ccf5381acf0d10cc",
+    "https://bcr.bazel.build/modules/zlib-ng/2.3.3.bcr.2/source.json": "7aa4112eb2fbb99757e97cf0b7a4e2bdb3464b2b3cfb351bc807ffcb34bd349f",
+    "https://bcr.bazel.build/modules/zlib/1.2.11/MODULE.bazel": "07b389abc85fdbca459b69e2ec656ae5622873af3f845e1c9d80fe179f3effa0",
+    "https://bcr.bazel.build/modules/zlib/1.2.12/MODULE.bazel": "3b1a8834ada2a883674be8cbd36ede1b6ec481477ada359cd2d3ddc562340b27",
+    "https://bcr.bazel.build/modules/zlib/1.3.1.bcr.4/MODULE.bazel": "fc880fa3bd9c5299be64b712fbc60a1978ea9ce0a9f74f6bbd0b61c12db1aee6",
+    "https://bcr.bazel.build/modules/zlib/1.3.1.bcr.5/MODULE.bazel": "eec517b5bbe5492629466e11dae908d043364302283de25581e3eb944326c4ca",
+    "https://bcr.bazel.build/modules/zlib/1.3.1.bcr.7/MODULE.bazel": "26a6764cda2bfa720e5ea6bea9e6aa4282b69f96d3b9cfcfbce1ef596ce30e43",
+    "https://bcr.bazel.build/modules/zlib/1.3.1/MODULE.bazel": "751c9940dcfe869f5f7274e1295422a34623555916eb98c174c1e945594bf198",
+    "https://bcr.bazel.build/modules/zlib/1.3/MODULE.bazel": "6a9c02f19a24dcedb05572b2381446e27c272cd383aed11d41d99da9e3167a72",
+    "https://bcr.bazel.build/modules/zlib/1.4/MODULE.bazel": "152ba9e81406c540dd691c5987c11cb0e2bdbf73bf1e0b02d1c0ab051fce609c",
+    "https://bcr.bazel.build/modules/zlib/1.4/source.json": "3a869205fbe8067cc5f9cea1b5510d8c3576cf741ea3434af6cf03b5e1d7142e",
+    "https://bcr.bazel.build/modules/zstd/1.5.7/MODULE.bazel": "f5780cdbd6f4c5bb985a20f839844316fe48fb5e463056f372dbc37cfabdf450",
+    "https://bcr.bazel.build/modules/zstd/1.5.7/source.json": "f72c48184b6528ffc908a5a2bcbf3070c6684f3db03da2182c8ca999ae5f5cfd"
+  },
+  "selectedYankedVersions": {},
+  "moduleExtensions": {
+    "@@rules_android_ndk+//:extension.bzl%android_ndk_repository_extension": {
+      "general": {
+        "bzlTransitiveDigest": "eLtloHiKayKWX4wUDBDVUvm+Kd8GsquDTNwPk+0+KyY=",
+        "usagesDigest": "cLRRRh8cKXDdqqYKwmrHUHsPG2/s4IRHI9peurwVt18=",
+        "recordedInputs": [],
+        "generatedRepoSpecs": {
+          "androidndk": {
+            "repoRuleId": "@@rules_android_ndk+//:rules.bzl%android_ndk_repository",
+            "attributes": {
+              "api_level": 29,
+              "path": "$WORKSPACE_ROOT/third_party/android-sdk/ndk/29.0.14206865"
+            }
+          }
+        }
+      }
+    },
+    "@@rules_kotlin+//src/main/starlark/core/repositories:bzlmod_setup.bzl%rules_kotlin_extensions": {
+      "general": {
+        "bzlTransitiveDigest": "WDuVCwqV73DvcHB5Of+02lhUZgPxr9MqtpvMRyUi0eQ=",
+        "usagesDigest": "QI2z8ZUR+mqtbwsf2fLqYdJAkPOHdOV+tF2yVAUgRzw=",
+        "recordedInputs": [
+          "REPO_MAPPING:rules_kotlin+,bazel_tools bazel_tools"
+        ],
+        "generatedRepoSpecs": {
+          "com_github_jetbrains_kotlin_git": {
+            "repoRuleId": "@@rules_kotlin+//src/main/starlark/core/repositories:compiler.bzl%kotlin_compiler_git_repository",
+            "attributes": {
+              "urls": [
+                "https://github.com/JetBrains/kotlin/releases/download/v1.9.23/kotlin-compiler-1.9.23.zip"
+              ],
+              "sha256": "93137d3aab9afa9b27cb06a824c2324195c6b6f6179d8a8653f440f5bd58be88"
+            }
+          },
+          "com_github_jetbrains_kotlin": {
+            "repoRuleId": "@@rules_kotlin+//src/main/starlark/core/repositories:compiler.bzl%kotlin_capabilities_repository",
+            "attributes": {
+              "git_repository_name": "com_github_jetbrains_kotlin_git",
+              "compiler_version": "1.9.23"
+            }
+          },
+          "com_github_google_ksp": {
+            "repoRuleId": "@@rules_kotlin+//src/main/starlark/core/repositories:ksp.bzl%ksp_compiler_plugin_repository",
+            "attributes": {
+              "urls": [
+                "https://github.com/google/ksp/releases/download/1.9.23-1.0.20/artifacts.zip"
+              ],
+              "sha256": "ee0618755913ef7fd6511288a232e8fad24838b9af6ea73972a76e81053c8c2d",
+              "strip_version": "1.9.23-1.0.20"
+            }
+          },
+          "com_github_pinterest_ktlint": {
+            "repoRuleId": "@@bazel_tools//tools/build_defs/repo:http.bzl%http_file",
+            "attributes": {
+              "sha256": "01b2e0ef893383a50dbeb13970fe7fa3be36ca3e83259e01649945b09d736985",
+              "urls": [
+                "https://github.com/pinterest/ktlint/releases/download/1.3.0/ktlint"
+              ],
+              "executable": true
+            }
+          },
+          "rules_android": {
+            "repoRuleId": "@@bazel_tools//tools/build_defs/repo:http.bzl%http_archive",
+            "attributes": {
+              "sha256": "cd06d15dd8bb59926e4d65f9003bfc20f9da4b2519985c27e190cddc8b7a7806",
+              "strip_prefix": "rules_android-0.1.1",
+              "urls": [
+                "https://github.com/bazelbuild/rules_android/archive/v0.1.1.zip"
+              ]
+            }
+          }
+        }
+      }
+    },
+    "@@rules_python+//python/uv:uv.bzl%uv": {
+      "general": {
+        "bzlTransitiveDigest": "TQ5cO+kiLTnfLGozK8X9jYOQc1KfhD6X7MxYkZ/yi/A=",
+        "usagesDigest": "nASz1w8Tchzw8nNmHMQiXr4oI9Dce3s03RFJjYq8qWw=",
+        "recordedInputs": [
+          "REPO_MAPPING:rules_python+,bazel_tools bazel_tools",
+          "REPO_MAPPING:rules_python+,platforms platforms"
+        ],
+        "generatedRepoSpecs": {
+          "uv": {
+            "repoRuleId": "@@rules_python+//python/uv/private:uv_toolchains_repo.bzl%uv_toolchains_repo",
+            "attributes": {
+              "toolchain_type": "'@@rules_python+//python/uv:uv_toolchain_type'",
+              "toolchain_names": [
+                "none"
+              ],
+              "toolchain_implementations": {
+                "none": "'@@rules_python+//python:none'"
+              },
+              "toolchain_compatible_with": {
+                "none": [
+                  "@platforms//:incompatible"
+                ]
+              },
+              "toolchain_target_settings": {}
+            }
+          }
+        }
+      }
+    },
+    "@@toolchains_llvm+//toolchain/extensions:distributions.bzl%llvm_distributions": {
+      "general": {
+        "bzlTransitiveDigest": "RfYsFLwRh0rVY8ReiYgbOEyr84zuBs7mbcHq3dPY3jI=",
+        "usagesDigest": "XDiUTwzJAnh5DkD4An37phwxT47KMDo75xPfVt/czKY=",
+        "recordedInputs": [],
+        "generatedRepoSpecs": {
+          "llvm_distributions_data": {
+            "repoRuleId": "@@toolchains_llvm+//toolchain/internal:distributions_repo.bzl%llvm_distributions_repo",
+            "attributes": {
+              "srcs": [
+                "@@toolchains_llvm+//toolchain/distributions:pre_github.jsonc",
+                "@@toolchains_llvm+//toolchain/distributions:github_legacy.jsonc",
+                "@@toolchains_llvm+//toolchain/distributions:github.jsonc",
+                "@@toolchains_llvm+//toolchain/distributions:extra.jsonc"
+              ]
+            }
+          }
+        }
+      }
+    }
+  },
+  "facts": {
+    "@@rules_go+//go:extensions.bzl%go_sdk": {
+      "1.22.4": {
+        "aix_ppc64": [
+          "go1.22.4.aix-ppc64.tar.gz",
+          "b9647fa9fc83a0cc5d4f092a19eaeaecf45f063a5aa7d4962fde65aeb7ae6ce1"
+        ],
+        "darwin_amd64": [
+          "go1.22.4.darwin-amd64.tar.gz",
+          "c95967f50aa4ace34af0c236cbdb49a9a3e80ee2ad09d85775cb4462a5c19ed3"
+        ],
+        "darwin_arm64": [
+          "go1.22.4.darwin-arm64.tar.gz",
+          "242b78dc4c8f3d5435d28a0d2cec9b4c1aa999b601fb8aa59fb4e5a1364bf827"
+        ],
+        "dragonfly_amd64": [
+          "go1.22.4.dragonfly-amd64.tar.gz",
+          "f2fbb51af4719d3616efb482d6ed2b96579b474156f85a7ddc6f126764feec4b"
+        ],
+        "freebsd_386": [
+          "go1.22.4.freebsd-386.tar.gz",
+          "7c54884bb9f274884651d41e61d1bc12738863ad1497e97ea19ad0e9aa6bf7b5"
+        ],
+        "freebsd_amd64": [
+          "go1.22.4.freebsd-amd64.tar.gz",
+          "88d44500e1701dd35797619774d6dd51bf60f45a8338b0a82ddc018e4e63fb78"
+        ],
+        "freebsd_arm64": [
+          "go1.22.4.freebsd-arm64.tar.gz",
+          "726dc093cf020277be45debf03c3b02b43c2efb3e2a5d4fba8f52579d65327dc"
+        ],
+        "freebsd_armv6l": [
+          "go1.22.4.freebsd-arm.tar.gz",
+          "3d9efe47db142a22679aba46b1772e3900b0d87ae13bd2b3bc80dbf2ac0b2cd6"
+        ],
+        "freebsd_riscv64": [
+          "go1.22.4.freebsd-riscv64.tar.gz",
+          "5f6b67e5e32f1d6ccb2d4dcb44934a5e2e870a877ba7443d86ec43cfc28afa71"
+        ],
+        "illumos_amd64": [
+          "go1.22.4.illumos-amd64.tar.gz",
+          "d56ecc2f85b6418a21ef83879594d0c42ab4f65391a676bb12254870e6690d63"
+        ],
+        "linux_386": [
+          "go1.22.4.linux-386.tar.gz",
+          "47a2a8d249a91eb8605c33bceec63aedda0441a43eac47b4721e3975ff916cec"
+        ],
+        "linux_amd64": [
+          "go1.22.4.linux-amd64.tar.gz",
+          "ba79d4526102575196273416239cca418a651e049c2b099f3159db85e7bade7d"
+        ],
+        "linux_arm64": [
+          "go1.22.4.linux-arm64.tar.gz",
+          "a8e177c354d2e4a1b61020aca3562e27ea3e8f8247eca3170e3fa1e0c2f9e771"
+        ],
+        "linux_armv6l": [
+          "go1.22.4.linux-armv6l.tar.gz",
+          "e2b143fbacbc9cbd448e9ef41ac3981f0488ce849af1cf37e2341d09670661de"
+        ],
+        "linux_loong64": [
+          "go1.22.4.linux-loong64.tar.gz",
+          "e2ff9436e4b34bf6926b06d97916e26d67a909a2effec17967245900f0816f1d"
+        ],
+        "linux_mips": [
+          "go1.22.4.linux-mips.tar.gz",
+          "73f0dcc60458c4770593b05a7bc01cc0d31fc98f948c0c2334812c7a1f2fc3f1"
+        ],
+        "linux_mips64": [
+          "go1.22.4.linux-mips64.tar.gz",
+          "417af97fc2630a647052375768be4c38adcc5af946352ea5b28613ea81ca5d45"
+        ],
+        "linux_mips64le": [
+          "go1.22.4.linux-mips64le.tar.gz",
+          "7486e2d7dd8c98eb44df815ace35a7fe7f30b7c02326e3741bd934077508139b"
+        ],
+        "linux_mipsle": [
+          "go1.22.4.linux-mipsle.tar.gz",
+          "69479c8aad301e459a8365b40cad1074a0dbba5defb9291669f94809c4c4be6e"
+        ],
+        "linux_ppc64": [
+          "go1.22.4.linux-ppc64.tar.gz",
+          "dd238847e65bc3e2745caca475a5db6522a2fcf85cf6c38fc36a06642b19efd7"
+        ],
+        "linux_ppc64le": [
+          "go1.22.4.linux-ppc64le.tar.gz",
+          "a3e5834657ef92523f570f798fed42f1f87bc18222a16815ec76b84169649ec4"
+        ],
+        "linux_riscv64": [
+          "go1.22.4.linux-riscv64.tar.gz",
+          "56a827ff7dc6245bcd7a1e9288dffaa1d8b0fd7468562264c1523daf3b4f1b4a"
+        ],
+        "linux_s390x": [
+          "go1.22.4.linux-s390x.tar.gz",
+          "7590c3e278e2dc6040aae0a39da3ca1eb2e3921673a7304cc34d588c45889eec"
+        ],
+        "netbsd_386": [
+          "go1.22.4.netbsd-386.tar.gz",
+          "ddd2eebe34471a2502de6c5dad04ab27c9fc80cbde7a9ad5b3c66ecec4504e1d"
+        ],
+        "netbsd_amd64": [
+          "go1.22.4.netbsd-amd64.tar.gz",
+          "33af79f6f935f6fbacc5d23876450b3567b79348fc065beef8e64081127dd234"
+        ],
+        "netbsd_arm64": [
+          "go1.22.4.netbsd-arm64.tar.gz",
+          "c9a2971dec9f6d320c6f2b049b2353c6d0a2d35e87b8a4b2d78a2f0d62545f8e"
+        ],
+        "netbsd_armv6l": [
+          "go1.22.4.netbsd-arm.tar.gz",
+          "fa3550ebd5375a70b3bcd342b5a71f4bd271dcbbfaf4eabefa2144ab5d8924b6"
+        ],
+        "openbsd_386": [
+          "go1.22.4.openbsd-386.tar.gz",
+          "d21af022331bfdc2b5b161d616c3a1a4573d33cf7a30416ee509a8f3641deb47"
+        ],
+        "openbsd_amd64": [
+          "go1.22.4.openbsd-amd64.tar.gz",
+          "72c0094c43f7e5722ec49c2a3e9dfa7a1123ac43a5f3a63eecf3e3795d3ff0ae"
+        ],
+        "openbsd_arm64": [
+          "go1.22.4.openbsd-arm64.tar.gz",
+          "a7ab8d4e0b02bf06ed144ba42c61c0e93ee00f2b433415dfd4ad4b6e79f31650"
+        ],
+        "openbsd_armv6l": [
+          "go1.22.4.openbsd-arm.tar.gz",
+          "1096831ea3c5ea3ca57d14251d9eda3786889531eb40d7d6775dcaa324d4b065"
+        ],
+        "openbsd_ppc64": [
+          "go1.22.4.openbsd-ppc64.tar.gz",
+          "9716327c8a628358798898dc5148c49dbbeb5196bf2cbf088e550721a6e4f60b"
+        ],
+        "plan9_386": [
+          "go1.22.4.plan9-386.tar.gz",
+          "a8dd4503c95c32a502a616ab78870a19889c9325fe9bd31eb16dd69346e4bfa8"
+        ],
+        "plan9_amd64": [
+          "go1.22.4.plan9-amd64.tar.gz",
+          "5423a25808d76fe5aca8607a2e5ac5673abf45446b168cb5e9d8519ee9fe39a1"
+        ],
+        "plan9_armv6l": [
+          "go1.22.4.plan9-arm.tar.gz",
+          "6af939ad583f5c85c09c53728ab7d38c3cc2b39167562d6c18a07c5c6608b370"
+        ],
+        "solaris_amd64": [
+          "go1.22.4.solaris-amd64.tar.gz",
+          "e8cabe69c03085725afdb32a6f9998191a3e55a747b270d835fd05000d56abba"
+        ],
+        "windows_386": [
+          "go1.22.4.windows-386.zip",
+          "aca4e2c37278a10f1c70dd0df142f7d66b50334fcee48978d409202d308d6d25"
+        ],
+        "windows_amd64": [
+          "go1.22.4.windows-amd64.zip",
+          "26321c4d945a0035d8a5bc4a1965b0df401ff8ceac66ce2daadabf9030419a98"
+        ],
+        "windows_arm64": [
+          "go1.22.4.windows-arm64.zip",
+          "8a2daa9ea28cbdafddc6171aefed384f4e5b6e714fb52116fe9ed25a132f37ed"
+        ],
+        "windows_armv6l": [
+          "go1.22.4.windows-arm.zip",
+          "5fcd0671a49cecf39b41021621ee1b6e7aa1370f37122b72e80d4fd4185833b6"
+        ]
+      },
+      "1.25.0": {
+        "aix_ppc64": [
+          "go1.25.0.aix-ppc64.tar.gz",
+          "e5234a7dac67bc86c528fe9752fc9d63557918627707a733ab4cac1a6faed2d4"
+        ],
+        "darwin_amd64": [
+          "go1.25.0.darwin-amd64.tar.gz",
+          "5bd60e823037062c2307c71e8111809865116714d6f6b410597cf5075dfd80ef"
+        ],
+        "darwin_arm64": [
+          "go1.25.0.darwin-arm64.tar.gz",
+          "544932844156d8172f7a28f77f2ac9c15a23046698b6243f633b0a0b00c0749c"
+        ],
+        "dragonfly_amd64": [
+          "go1.25.0.dragonfly-amd64.tar.gz",
+          "5ed3cf9a810a1483822538674f1336c06b51aa1b94d6d545a1a0319a48177120"
+        ],
+        "freebsd_386": [
+          "go1.25.0.freebsd-386.tar.gz",
+          "abea5d5c6697e6b5c224731f2158fe87c602996a2a233ac0c4730cd57bf8374e"
+        ],
+        "freebsd_amd64": [
+          "go1.25.0.freebsd-amd64.tar.gz",
+          "86e6fe0a29698d7601c4442052dac48bd58d532c51cccb8f1917df648138730b"
+        ],
+        "freebsd_arm": [
+          "go1.25.0.freebsd-arm.tar.gz",
+          "d90b78e41921f72f30e8bbc81d9dec2cff7ff384a33d8d8debb24053e4336bfe"
+        ],
+        "freebsd_arm64": [
+          "go1.25.0.freebsd-arm64.tar.gz",
+          "451d0da1affd886bfb291b7c63a6018527b269505db21ce6e14724f22ab0662e"
+        ],
+        "freebsd_riscv64": [
+          "go1.25.0.freebsd-riscv64.tar.gz",
+          "7b565f76bd8bda46549eeaaefe0e53b251e644c230577290c0f66b1ecdb3cdbe"
+        ],
+        "illumos_amd64": [
+          "go1.25.0.illumos-amd64.tar.gz",
+          "b1e1fdaab1ad25aa1c08d7a36c97d45d74b98b89c3f78c6d2145f77face54a2c"
+        ],
+        "linux_386": [
+          "go1.25.0.linux-386.tar.gz",
+          "8c602dd9d99bc9453b3995d20ce4baf382cc50855900a0ece5de9929df4a993a"
+        ],
+        "linux_amd64": [
+          "go1.25.0.linux-amd64.tar.gz",
+          "2852af0cb20a13139b3448992e69b868e50ed0f8a1e5940ee1de9e19a123b613"
+        ],
+        "linux_arm64": [
+          "go1.25.0.linux-arm64.tar.gz",
+          "05de75d6994a2783699815ee553bd5a9327d8b79991de36e38b66862782f54ae"
+        ],
+        "linux_armv6l": [
+          "go1.25.0.linux-armv6l.tar.gz",
+          "a5a8f8198fcf00e1e485b8ecef9ee020778bf32a408a4e8873371bfce458cd09"
+        ],
+        "linux_loong64": [
+          "go1.25.0.linux-loong64.tar.gz",
+          "cab86b1cf761b1cb3bac86a8877cfc92e7b036fc0d3084123d77013d61432afc"
+        ],
+        "linux_mips": [
+          "go1.25.0.linux-mips.tar.gz",
+          "d66b6fb74c3d91b9829dc95ec10ca1f047ef5e89332152f92e136cf0e2da5be1"
+        ],
+        "linux_mips64": [
+          "go1.25.0.linux-mips64.tar.gz",
+          "4082e4381a8661bc2a839ff94ba3daf4f6cde20f8fb771b5b3d4762dc84198a2"
+        ],
+        "linux_mips64le": [
+          "go1.25.0.linux-mips64le.tar.gz",
+          "70002c299ec7f7175ac2ef673b1b347eecfa54ae11f34416a6053c17f855afcc"
+        ],
+        "linux_mipsle": [
+          "go1.25.0.linux-mipsle.tar.gz",
+          "b00a3a39eff099f6df9f1c7355bf28e4589d0586f42d7d4a394efb763d145a73"
+        ],
+        "linux_ppc64": [
+          "go1.25.0.linux-ppc64.tar.gz",
+          "df166f33bd98160662560a72ff0b4ba731f969a80f088922bddcf566a88c1ec1"
+        ],
+        "linux_ppc64le": [
+          "go1.25.0.linux-ppc64le.tar.gz",
+          "0f18a89e7576cf2c5fa0b487a1635d9bcbf843df5f110e9982c64df52a983ad0"
+        ],
+        "linux_riscv64": [
+          "go1.25.0.linux-riscv64.tar.gz",
+          "c018ff74a2c48d55c8ca9b07c8e24163558ffec8bea08b326d6336905d956b67"
+        ],
+        "linux_s390x": [
+          "go1.25.0.linux-s390x.tar.gz",
+          "34e5a2e19f2292fbaf8783e3a241e6e49689276aef6510a8060ea5ef54eee408"
+        ],
+        "netbsd_386": [
+          "go1.25.0.netbsd-386.tar.gz",
+          "f8586cdb7aa855657609a5c5f6dbf523efa00c2bbd7c76d3936bec80aa6c0aba"
+        ],
+        "netbsd_amd64": [
+          "go1.25.0.netbsd-amd64.tar.gz",
+          "ae8dc1469385b86a157a423bb56304ba45730de8a897615874f57dd096db2c2a"
+        ],
+        "netbsd_arm": [
+          "go1.25.0.netbsd-arm.tar.gz",
+          "1ff7e4cc764425fc9dd6825eaee79d02b3c7cafffbb3691687c8d672ade76cb7"
+        ],
+        "netbsd_arm64": [
+          "go1.25.0.netbsd-arm64.tar.gz",
+          "e1b310739f26724216aa6d7d7208c4031f9ff54c9b5b9a796ddc8bebcb4a5f16"
+        ],
+        "openbsd_386": [
+          "go1.25.0.openbsd-386.tar.gz",
+          "4802a9b20e533da91adb84aab42e94aa56cfe3e5475d0550bed3385b182e69d8"
+        ],
+        "openbsd_amd64": [
+          "go1.25.0.openbsd-amd64.tar.gz",
+          "c016cd984bebe317b19a4f297c4f50def120dc9788490540c89f28e42f1dabe1"
+        ],
+        "openbsd_arm": [
+          "go1.25.0.openbsd-arm.tar.gz",
+          "a1e31d0bf22172ddde42edf5ec811ef81be43433df0948ece52fecb247ccfd8d"
+        ],
+        "openbsd_arm64": [
+          "go1.25.0.openbsd-arm64.tar.gz",
+          "343ea8edd8c218196e15a859c6072d0dd3246fbbb168481ab665eb4c4140458d"
+        ],
+        "openbsd_ppc64": [
+          "go1.25.0.openbsd-ppc64.tar.gz",
+          "694c14da1bcaeb5e3332d49bdc2b6d155067648f8fe1540c5de8f3cf8e157154"
+        ],
+        "openbsd_riscv64": [
+          "go1.25.0.openbsd-riscv64.tar.gz",
+          "aa510ad25cf54c06cd9c70b6d80ded69cb20188ac6e1735655eef29ff7e7885f"
+        ],
+        "plan9_386": [
+          "go1.25.0.plan9-386.tar.gz",
+          "46f8cef02086cf04bf186c5912776b56535178d4cb319cd19c9fdbdd29231986"
+        ],
+        "plan9_amd64": [
+          "go1.25.0.plan9-amd64.tar.gz",
+          "29b34391d84095e44608a228f63f2f88113a37b74a79781353ec043dfbcb427b"
+        ],
+        "plan9_arm": [
+          "go1.25.0.plan9-arm.tar.gz",
+          "0a047107d13ebe7943aaa6d54b1d7bbd2e45e68ce449b52915a818da715799c2"
+        ],
+        "solaris_amd64": [
+          "go1.25.0.solaris-amd64.tar.gz",
+          "9977f9e4351984364a3b2b78f8b88bfd1d339812356d5237678514594b7d3611"
+        ],
+        "windows_386": [
+          "go1.25.0.windows-386.zip",
+          "df9f39db82a803af0db639e3613a36681ab7a42866b1384b3f3a1045663961a7"
+        ],
+        "windows_amd64": [
+          "go1.25.0.windows-amd64.zip",
+          "89efb4f9b30812eee083cc1770fdd2913c14d301064f6454851428f9707d190b"
+        ],
+        "windows_arm64": [
+          "go1.25.0.windows-arm64.zip",
+          "27bab004c72b3d7bd05a69b6ec0fc54a309b4b78cc569dd963d8b3ec28bfdb8c"
+        ]
+      }
+    },
+    "@@rules_rust+//crate_universe:extensions.bzl%crate": {
+      "dcvr_icons_crates": "{\"checksum\":\"11fafdd48b4e1342820b539c930b96e0d83c064724ee86ae7341911bfc5f605b\",\"crates\":{\"adler2 2.0.1\":{\"common_attrs\":{\"edition\":\"2021\"},\"license\":\"0BSD OR MIT OR Apache-2.0\",\"repository\":{\"Http\":{\"sha256\":\"320119579fcad9c21884f5c4861d16174d0e06250625266f50fe6898340abefa\",\"url\":\"https://static.crates.io/crates/adler2/2.0.1/download\"}},\"targets\":[{\"Library\":{\"crate_name\":\"adler2\",\"crate_root\":\"src/lib.rs\"}}]},\"bitflags 2.13.2\":{\"common_attrs\":{\"edition\":\"2021\"},\"license\":\"MIT OR Apache-2.0\",\"repository\":{\"Http\":{\"sha256\":\"3ded4057c258ba199e2d26386d3af3780957ecaee6c4ef4041c6b4b8b97c0b06\",\"url\":\"https://static.crates.io/crates/bitflags/2.13.2/download\"}},\"targets\":[{\"Library\":{\"crate_name\":\"bitflags\",\"crate_root\":\"src/lib.rs\"}}]},\"bumpalo 3.20.4\":{\"common_attrs\":{\"crate_features\":[\"default\"],\"edition\":\"2021\"},\"license\":\"MIT OR Apache-2.0\",\"repository\":{\"Http\":{\"sha256\":\"87a0cf66fd1eb2fb7b822cb78370d82303750809bc6ba855f3f58e517d3238db\",\"url\":\"https://static.crates.io/crates/bumpalo/3.20.4/download\"}},\"targets\":[{\"Library\":{\"crate_name\":\"bumpalo\",\"crate_root\":\"src/lib.rs\"}}]},\"cfg-if 1.0.5\":{\"common_attrs\":{\"edition\":\"2018\"},\"license\":\"MIT OR Apache-2.0\",\"repository\":{\"Http\":{\"sha256\":\"4e7648175b45a9a48536d676f68d918270699102aa8dab5496df06904c914600\",\"url\":\"https://static.crates.io/crates/cfg-if/1.0.5/download\"}},\"targets\":[{\"Library\":{\"crate_name\":\"cfg_if\",\"crate_root\":\"src/lib.rs\"}}]},\"cfg_aliases 0.2.2\":{\"common_attrs\":{\"edition\":\"2018\"},\"license\":\"MIT\",\"repository\":{\"Http\":{\"sha256\":\"f079e83a288787bcd14a6aea84cee5c87a67c5a3e660c30f557a3d24761b3527\",\"url\":\"https://static.crates.io/crates/cfg_aliases/0.2.2/download\"}},\"targets\":[{\"Library\":{\"crate_name\":\"cfg_aliases\",\"crate_root\":\"src/lib.rs\"}}]},\"constant_time_eq 0.6.2\":{\"build_script_attrs\":{\"proc_macro_deps\":[{\"id\":\"rustversion 1.0.23\",\"target\":\"rustversion\"}]},\"common_attrs\":{\"crate_features\":[\"default\",\"std\"],\"edition\":\"2021\",\"extra_deps\":[\":build_script_build\"]},\"license\":\"CC0-1.0 OR MIT-0 OR Apache-2.0\",\"repository\":{\"Http\":{\"sha256\":\"144e7f1de087984240b7816d47f698b414979faa6f40839c5b86d6bd47db57b7\",\"url\":\"https://static.crates.io/crates/constant_time_eq/0.6.2/download\"}},\"targets\":[{\"Library\":{\"crate_name\":\"constant_time_eq\",\"crate_root\":\"src/lib.rs\"}},{\"BuildScript\":{\"crate_name\":\"build_script_build\",\"crate_root\":\"build.rs\"}}]},\"crc32fast 1.5.6\":{\"build_script_attrs\":{},\"common_attrs\":{\"crate_features\":[\"default\",\"std\"],\"deps\":[{\"id\":\"cfg-if 1.0.5\",\"target\":\"cfg_if\"}],\"edition\":\"2021\",\"extra_deps\":[\":build_script_build\"]},\"license\":\"MIT OR Apache-2.0\",\"repository\":{\"Http\":{\"sha256\":\"fd9ae8fcb3ea71b0b26338b4ffb13006bb175de8fd07921089a906ce7e5e6945\",\"url\":\"https://static.crates.io/crates/crc32fast/1.5.6/download\"}},\"targets\":[{\"Library\":{\"crate_name\":\"crc32fast\",\"crate_root\":\"src/lib.rs\"}},{\"BuildScript\":{\"crate_name\":\"build_script_build\",\"crate_root\":\"build.rs\"}}]},\"dcvr-icons 0.1.0\":{\"common_attrs\":{\"deps\":[{\"id\":\"png 0.18.1\",\"target\":\"png\"},{\"id\":\"zip 9.10.0\",\"target\":\"zip\"}],\"edition\":\"2021\"},\"repository\":null,\"targets\":[]},\"equivalent 1.0.3\":{\"common_attrs\":{\"edition\":\"2015\"},\"license\":\"Apache-2.0 OR MIT\",\"repository\":{\"Http\":{\"sha256\":\"00d174d5400e5e8fd687ad1049e2f578285fa914201b1af7e8b112a4546bd826\",\"url\":\"https://static.crates.io/crates/equivalent/1.0.3/download\"}},\"targets\":[{\"Library\":{\"crate_name\":\"equivalent\",\"crate_root\":\"src/lib.rs\"}}]},\"fdeflate 0.3.7\":{\"common_attrs\":{\"deps\":[{\"id\":\"simd-adler32 0.3.10\",\"target\":\"simd_adler32\"}],\"edition\":\"2021\"},\"license\":\"MIT OR Apache-2.0\",\"repository\":{\"Http\":{\"sha256\":\"1e6853b52649d4ac5c0bd02320cddc5ba956bdb407c4b75a2c6b75bf51500f8c\",\"url\":\"https://static.crates.io/crates/fdeflate/0.3.7/download\"}},\"targets\":[{\"Library\":{\"crate_name\":\"fdeflate\",\"crate_root\":\"src/lib.rs\"}}]},\"flate2 1.1.11\":{\"common_attrs\":{\"crate_features\":[\"any_impl\",\"any_zlib\",\"default\",\"miniz_oxide\",\"runtime_detection\",\"rust_backend\",\"zlib-rs\"],\"deps\":[{\"id\":\"crc32fast 1.5.6\",\"target\":\"crc32fast\"},{\"id\":\"miniz_oxide 0.9.1\",\"target\":\"miniz_oxide\"},{\"id\":\"zlib-rs 0.6.10\",\"target\":\"zlib_rs\"}],\"edition\":\"2018\"},\"license\":\"MIT OR Apache-2.0\",\"repository\":{\"Http\":{\"sha256\":\"626d4928326b646e70f65ed36fc7cf9f206bdb68a0019ee7c6b4709da4e084c4\",\"url\":\"https://static.crates.io/crates/flate2/1.1.11/download\"}},\"targets\":[{\"Library\":{\"crate_name\":\"flate2\",\"crate_root\":\"src/lib.rs\"}}]},\"getrandom 0.4.4\":{\"build_script_attrs\":{},\"common_attrs\":{\"crate_features\":{\"common\":[],\"selects\":{\"wasm32-unknown-emscripten\":[\"wasm_js\"],\"wasm32-unknown-unknown\":[\"wasm_js\"],\"wasm32-wasip1\":[\"wasm_js\"],\"wasm32-wasip1-threads\":[\"wasm_js\"],\"wasm32-wasip2\":[\"wasm_js\"]}},\"deps\":{\"common\":[{\"id\":\"cfg-if 1.0.5\",\"target\":\"cfg_if\"}],\"selects\":{\"cfg(all(any(target_os = \\\"linux\\\", target_os = \\\"android\\\"), not(any(all(target_os = \\\"linux\\\", target_env = \\\"\\\"), getrandom_backend = \\\"custom\\\", getrandom_backend = \\\"linux_raw\\\", getrandom_backend = \\\"rdrand\\\", getrandom_backend = \\\"rndr\\\"))))\":[{\"id\":\"libc 0.2.191\",\"target\":\"libc\"}],\"cfg(all(target_os = \\\"uefi\\\", getrandom_backend = \\\"efi_rng\\\"))\":[{\"id\":\"r-efi 7.2.0\",\"target\":\"r_efi\"}],\"cfg(any(target_os = \\\"dragonfly\\\", target_os = \\\"freebsd\\\", target_os = \\\"hurd\\\", target_os = \\\"illumos\\\", target_os = \\\"cygwin\\\", target_os = \\\"nuttx\\\", all(target_os = \\\"horizon\\\", target_arch = \\\"arm\\\")))\":[{\"id\":\"libc 0.2.191\",\"target\":\"libc\"}],\"cfg(any(target_os = \\\"haiku\\\", target_os = \\\"nto\\\", target_os = \\\"aix\\\", target_os = \\\"qnx\\\"))\":[{\"id\":\"libc 0.2.191\",\"target\":\"libc\"}],\"cfg(any(target_os = \\\"macos\\\", target_os = \\\"ios\\\", target_os = \\\"visionos\\\", target_os = \\\"watchos\\\", target_os = \\\"tvos\\\"))\":[{\"id\":\"libc 0.2.191\",\"target\":\"libc\"}],\"cfg(any(target_os = \\\"openbsd\\\", target_os = \\\"vita\\\", target_os = \\\"emscripten\\\"))\":[{\"id\":\"libc 0.2.191\",\"target\":\"libc\"}],\"cfg(target_os = \\\"netbsd\\\")\":[{\"id\":\"libc 0.2.191\",\"target\":\"libc\"}],\"cfg(target_os = \\\"redox\\\")\":[{\"id\":\"libc 0.2.191\",\"target\":\"libc\"}],\"cfg(target_os = \\\"solaris\\\")\":[{\"id\":\"libc 0.2.191\",\"target\":\"libc\"}],\"cfg(target_os = \\\"vxworks\\\")\":[{\"id\":\"libc 0.2.191\",\"target\":\"libc\"}],\"wasm32-unknown-unknown\":[{\"id\":\"wasm-bindgen 0.2.130\",\"target\":\"wasm_bindgen\"}]}},\"edition\":\"2024\",\"extra_deps\":[\":build_script_build\"]},\"license\":\"MIT OR Apache-2.0\",\"repository\":{\"Http\":{\"sha256\":\"5f75376cdd048a779756122d303fbc591883b726d51683b0d6f681990d188f3f\",\"url\":\"https://static.crates.io/crates/getrandom/0.4.4/download\"}},\"targets\":[{\"Library\":{\"crate_name\":\"getrandom\",\"crate_root\":\"src/lib.rs\"}},{\"BuildScript\":{\"crate_name\":\"build_script_build\",\"crate_root\":\"build.rs\"}}]},\"hashbrown 0.17.2\":{\"common_attrs\":{\"edition\":\"2024\"},\"license\":\"MIT OR Apache-2.0\",\"repository\":{\"Http\":{\"sha256\":\"735eaa21a6a5ffb2e84362faaeb90c05ba8e19797ca30428478cb6ea3a4921bc\",\"url\":\"https://static.crates.io/crates/hashbrown/0.17.2/download\"}},\"targets\":[{\"Library\":{\"crate_name\":\"hashbrown\",\"crate_root\":\"src/lib.rs\"}}]},\"indexmap 2.15.0\":{\"common_attrs\":{\"crate_features\":[\"default\",\"std\"],\"deps\":[{\"id\":\"equivalent 1.0.3\",\"target\":\"equivalent\"},{\"id\":\"hashbrown 0.17.2\",\"target\":\"hashbrown\"}],\"edition\":\"2024\"},\"license\":\"Apache-2.0 OR MIT\",\"repository\":{\"Http\":{\"sha256\":\"79f7d9f3c5adb32b20c91a75e49ba642d67cf8a0c3df7432e685f2bfefa14b78\",\"url\":\"https://static.crates.io/crates/indexmap/2.15.0/download\"}},\"targets\":[{\"Library\":{\"crate_name\":\"indexmap\",\"crate_root\":\"src/lib.rs\"}}]},\"js-sys 0.3.107\":{\"common_attrs\":{\"deps\":[{\"id\":\"cfg-if 1.0.5\",\"target\":\"cfg_if\"},{\"id\":\"wasm-bindgen 0.2.130\",\"target\":\"wasm_bindgen\"}],\"edition\":\"2021\"},\"license\":\"MIT OR Apache-2.0\",\"repository\":{\"Http\":{\"sha256\":\"8dc09d2154098bbf4ef54eab6b117a3c24cbbffe94046b16ee6d6d4510584d3a\",\"url\":\"https://static.crates.io/crates/js-sys/0.3.107/download\"}},\"targets\":[{\"Library\":{\"crate_name\":\"js_sys\",\"crate_root\":\"src/lib.rs\"}}]},\"libc 0.2.191\":{\"build_script_attrs\":{},\"common_attrs\":{\"crate_features\":{\"common\":[\"default\",\"std\"],\"selects\":{\"aarch64-apple-darwin\":[\"extra_traits\"],\"i686-apple-darwin\":[\"extra_traits\"],\"i686-unknown-freebsd\":[\"extra_traits\"],\"sparc64-unknown-netbsd\":[\"extra_traits\"],\"sparc64-unknown-openbsd\":[\"extra_traits\"],\"x86_64-apple-darwin\":[\"extra_traits\"],\"x86_64-unknown-freebsd\":[\"extra_traits\"]}},\"edition\":\"2021\",\"extra_deps\":[\":build_script_build\"]},\"license\":\"MIT OR Apache-2.0\",\"repository\":{\"Http\":{\"sha256\":\"65cd87c9a6d60536580b316ad985726104730a5151c99845f2490428ef91240a\",\"url\":\"https://static.crates.io/crates/libc/0.2.191/download\"}},\"targets\":[{\"Library\":{\"crate_name\":\"libc\",\"crate_root\":\"src/lib.rs\"}},{\"BuildScript\":{\"crate_name\":\"build_script_build\",\"crate_root\":\"build.rs\"}}]},\"log 0.4.35\":{\"common_attrs\":{\"edition\":\"2021\"},\"license\":\"MIT OR Apache-2.0\",\"repository\":{\"Http\":{\"sha256\":\"5d15f86d12da44cd8d4ec3c73984537eb7f4cadcb9776a575a0a8a05ca11005c\",\"url\":\"https://static.crates.io/crates/log/0.4.35/download\"}},\"targets\":[{\"Library\":{\"crate_name\":\"log\",\"crate_root\":\"src/lib.rs\"}}]},\"memchr 2.8.4\":{\"common_attrs\":{\"crate_features\":[\"alloc\",\"default\",\"std\"],\"edition\":\"2021\"},\"license\":\"Unlicense OR MIT\",\"repository\":{\"Http\":{\"sha256\":\"4566d79b1fa17cb1520b5ec00f8d8865b2121b8e2e27a6ebbac504f45d86eb36\",\"url\":\"https://static.crates.io/crates/memchr/2.8.4/download\"}},\"targets\":[{\"Library\":{\"crate_name\":\"memchr\",\"crate_root\":\"src/lib.rs\"}}]},\"miniz_oxide 0.8.9\":{\"common_attrs\":{\"crate_features\":[\"default\",\"simd\",\"simd-adler32\",\"with-alloc\"],\"deps\":[{\"id\":\"adler2 2.0.1\",\"target\":\"adler2\"},{\"id\":\"simd-adler32 0.3.10\",\"target\":\"simd_adler32\"}],\"edition\":\"2021\"},\"license\":\"MIT OR Zlib OR Apache-2.0\",\"repository\":{\"Http\":{\"sha256\":\"1fa76a2c86f704bdb222d66965fb3d63269ce38518b83cb0575fca855ebb6316\",\"url\":\"https://static.crates.io/crates/miniz_oxide/0.8.9/download\"}},\"targets\":[{\"Library\":{\"crate_name\":\"miniz_oxide\",\"crate_root\":\"src/lib.rs\"}}]},\"miniz_oxide 0.9.1\":{\"common_attrs\":{\"crate_features\":[\"default\",\"simd\",\"simd-adler32\",\"with-alloc\"],\"deps\":[{\"id\":\"adler2 2.0.1\",\"target\":\"adler2\"},{\"id\":\"simd-adler32 0.3.10\",\"target\":\"simd_adler32\"}],\"edition\":\"2021\"},\"license\":\"MIT OR Zlib OR Apache-2.0\",\"repository\":{\"Http\":{\"sha256\":\"b63fbc4a50860e98e7b2aa7804ded1db5cbc3aff9193adaff57a6931bf7c4b4c\",\"url\":\"https://static.crates.io/crates/miniz_oxide/0.9.1/download\"}},\"targets\":[{\"Library\":{\"crate_name\":\"miniz_oxide\",\"crate_root\":\"src/lib.rs\"}}]},\"nix 0.32.0\":{\"build_script_attrs\":{\"deps\":[{\"id\":\"cfg_aliases 0.2.2\",\"target\":\"cfg_aliases\"}]},\"common_attrs\":{\"crate_features\":[\"fs\"],\"deps\":[{\"id\":\"bitflags 2.13.2\",\"target\":\"bitflags\"},{\"id\":\"cfg-if 1.0.5\",\"target\":\"cfg_if\"},{\"id\":\"libc 0.2.191\",\"target\":\"libc\"}],\"edition\":\"2021\",\"extra_deps\":[\":build_script_build\"]},\"license\":\"MIT\",\"repository\":{\"Http\":{\"sha256\":\"77730ed34f01f4990cb2ea67fec715ecebc6fab9a6396cf83c5529b13f581bdc\",\"url\":\"https://static.crates.io/crates/nix/0.32.0/download\"}},\"targets\":[{\"Library\":{\"crate_name\":\"nix\",\"crate_root\":\"src/lib.rs\"}},{\"BuildScript\":{\"crate_name\":\"build_script_build\",\"crate_root\":\"build.rs\"}}]},\"png 0.18.1\":{\"common_attrs\":{\"deps\":[{\"id\":\"bitflags 2.13.2\",\"target\":\"bitflags\"},{\"id\":\"crc32fast 1.5.6\",\"target\":\"crc32fast\"},{\"id\":\"fdeflate 0.3.7\",\"target\":\"fdeflate\"},{\"id\":\"flate2 1.1.11\",\"target\":\"flate2\"},{\"id\":\"miniz_oxide 0.8.9\",\"target\":\"miniz_oxide\"}],\"edition\":\"2021\"},\"license\":\"MIT OR Apache-2.0\",\"repository\":{\"Http\":{\"sha256\":\"60769b8b31b2a9f263dae2776c37b1b28ae246943cf719eb6946a1db05128a61\",\"url\":\"https://static.crates.io/crates/png/0.18.1/download\"}},\"targets\":[{\"Library\":{\"crate_name\":\"png\",\"crate_root\":\"src/lib.rs\"}}]},\"proc-macro2 1.0.107\":{\"build_script_attrs\":{},\"common_attrs\":{\"crate_features\":[\"default\",\"proc-macro\"],\"deps\":[{\"id\":\"unicode-ident 1.0.27\",\"target\":\"unicode_ident\"}],\"edition\":\"2021\",\"extra_deps\":[\":build_script_build\"]},\"license\":\"MIT OR Apache-2.0\",\"repository\":{\"Http\":{\"sha256\":\"985e7ec9bb745e6ce6535b544d84d6cd6f7ad8bd711c398938ae983b91a766d9\",\"url\":\"https://static.crates.io/crates/proc-macro2/1.0.107/download\"}},\"targets\":[{\"Library\":{\"crate_name\":\"proc_macro2\",\"crate_root\":\"src/lib.rs\"}},{\"BuildScript\":{\"crate_name\":\"build_script_build\",\"crate_root\":\"build.rs\"}}]},\"quote 1.0.47\":{\"build_script_attrs\":{},\"common_attrs\":{\"crate_features\":[\"default\",\"proc-macro\"],\"deps\":[{\"id\":\"proc-macro2 1.0.107\",\"target\":\"proc_macro2\"}],\"edition\":\"2021\",\"extra_deps\":[\":build_script_build\"]},\"license\":\"MIT OR Apache-2.0\",\"repository\":{\"Http\":{\"sha256\":\"1fbf4db142a473a8d80c26bbf18454ed458bf8d26c8219c331daecfdbd079001\",\"url\":\"https://static.crates.io/crates/quote/1.0.47/download\"}},\"targets\":[{\"Library\":{\"crate_name\":\"quote\",\"crate_root\":\"src/lib.rs\"}},{\"BuildScript\":{\"crate_name\":\"build_script_build\",\"crate_root\":\"build.rs\"}}]},\"r-efi 7.2.0\":{\"common_attrs\":{\"edition\":\"2018\"},\"license\":\"MIT OR Apache-2.0 OR LGPL-2.1-or-later\",\"repository\":{\"Http\":{\"sha256\":\"985ede7b27e96936c369ba18787c9178af0ef38d130792fc88e936242a7071c4\",\"url\":\"https://static.crates.io/crates/r-efi/7.2.0/download\"}},\"targets\":[{\"Library\":{\"crate_name\":\"r_efi\",\"crate_root\":\"src/lib.rs\"}}]},\"rustversion 1.0.23\":{\"build_script_attrs\":{},\"common_attrs\":{\"edition\":\"2018\",\"extra_deps\":[\":build_script_build\"]},\"license\":\"MIT OR Apache-2.0\",\"repository\":{\"Http\":{\"sha256\":\"cf54715a573b99ac80df0bc206da022bcd442c974952c7b9720069370852e21f\",\"url\":\"https://static.crates.io/crates/rustversion/1.0.23/download\"}},\"targets\":[{\"ProcMacro\":{\"crate_name\":\"rustversion\",\"crate_root\":\"src/lib.rs\"}},{\"BuildScript\":{\"crate_name\":\"build_script_build\",\"crate_root\":\"build/build.rs\"}}]},\"simd-adler32 0.3.10\":{\"common_attrs\":{\"crate_features\":[\"const-generics\",\"default\",\"std\"],\"edition\":\"2018\"},\"license\":\"MIT\",\"repository\":{\"Http\":{\"sha256\":\"3a219298ac11a56ea9a6d2120044824d6f01aeb034955e7af7bc16858527deea\",\"url\":\"https://static.crates.io/crates/simd-adler32/0.3.10/download\"}},\"targets\":[{\"Library\":{\"crate_name\":\"simd_adler32\",\"crate_root\":\"src/lib.rs\"}}]},\"syn 2.0.119\":{\"common_attrs\":{\"crate_features\":[\"clone-impls\",\"default\",\"derive\",\"extra-traits\",\"full\",\"parsing\",\"printing\",\"proc-macro\",\"visit\"],\"deps\":[{\"id\":\"proc-macro2 1.0.107\",\"target\":\"proc_macro2\"},{\"id\":\"quote 1.0.47\",\"target\":\"quote\"},{\"id\":\"unicode-ident 1.0.27\",\"target\":\"unicode_ident\"}],\"edition\":\"2021\"},\"license\":\"MIT OR Apache-2.0\",\"repository\":{\"Http\":{\"sha256\":\"872831b642d1a07999a962a351ed35b955ea2cfc8f3862091e2a240a84f17297\",\"url\":\"https://static.crates.io/crates/syn/2.0.119/download\"}},\"targets\":[{\"Library\":{\"crate_name\":\"syn\",\"crate_root\":\"src/lib.rs\"}}]},\"syn 3.0.10\":{\"common_attrs\":{\"crate_features\":[\"clone-impls\",\"default\",\"derive\",\"extra-traits\",\"full\",\"parsing\",\"printing\",\"proc-macro\",\"visit\",\"visit-mut\"],\"deps\":[{\"id\":\"proc-macro2 1.0.107\",\"target\":\"proc_macro2\"},{\"id\":\"quote 1.0.47\",\"target\":\"quote\"},{\"id\":\"unicode-ident 1.0.27\",\"target\":\"unicode_ident\"}],\"edition\":\"2021\"},\"license\":\"MIT OR Apache-2.0\",\"repository\":{\"Http\":{\"sha256\":\"4ae9ccbea3a7b0b09443036490c8f34a8b1b760fd345e5c0dae0aac718faea79\",\"url\":\"https://static.crates.io/crates/syn/3.0.10/download\"}},\"targets\":[{\"Library\":{\"crate_name\":\"syn\",\"crate_root\":\"src/lib.rs\"}}]},\"typed-path 0.13.0\":{\"common_attrs\":{\"edition\":\"2021\"},\"license\":\"MIT OR Apache-2.0\",\"repository\":{\"Http\":{\"sha256\":\"9ce898823d8cd0f028662d2f349694b1af0a5cc9be83f1d213a00d3147445e1e\",\"url\":\"https://static.crates.io/crates/typed-path/0.13.0/download\"}},\"targets\":[{\"Library\":{\"crate_name\":\"typed_path\",\"crate_root\":\"src/lib.rs\"}}]},\"unicode-ident 1.0.27\":{\"common_attrs\":{\"edition\":\"2021\"},\"license\":\"(MIT OR Apache-2.0) AND Unicode-3.0\",\"repository\":{\"Http\":{\"sha256\":\"a2c754d6c33795a1c324727428e5a7dedb5b06195f9890bdbcba760d3e246563\",\"url\":\"https://static.crates.io/crates/unicode-ident/1.0.27/download\"}},\"targets\":[{\"Library\":{\"crate_name\":\"unicode_ident\",\"crate_root\":\"src/lib.rs\"}}]},\"wasm-bindgen 0.2.130\":{\"build_script_attrs\":{\"link_deps\":[{\"id\":\"wasm-bindgen-shared 0.2.130\",\"target\":\"wasm_bindgen_shared\"}],\"proc_macro_deps\":[{\"alias\":\"rustversion_compat\",\"id\":\"rustversion 1.0.23\",\"target\":\"rustversion\"}]},\"common_attrs\":{\"deps\":[{\"id\":\"cfg-if 1.0.5\",\"target\":\"cfg_if\"},{\"id\":\"wasm-bindgen-shared 0.2.130\",\"target\":\"wasm_bindgen_shared\"}],\"edition\":\"2021\",\"extra_deps\":[\":build_script_build\"],\"proc_macro_deps\":[{\"id\":\"wasm-bindgen-macro 0.2.130\",\"target\":\"wasm_bindgen_macro\"}]},\"license\":\"MIT OR Apache-2.0\",\"repository\":{\"Http\":{\"sha256\":\"a0181c14ddd6c7b8b0b0132a5f1ea2f32be0d893cd3ea97b6e3b28886b8a3d1c\",\"url\":\"https://static.crates.io/crates/wasm-bindgen/0.2.130/download\"}},\"targets\":[{\"Library\":{\"crate_name\":\"wasm_bindgen\",\"crate_root\":\"src/lib.rs\"}},{\"BuildScript\":{\"crate_name\":\"build_script_build\",\"crate_root\":\"build.rs\"}}]},\"wasm-bindgen-macro 0.2.130\":{\"common_attrs\":{\"deps\":[{\"id\":\"quote 1.0.47\",\"target\":\"quote\"},{\"id\":\"wasm-bindgen-macro-support 0.2.130\",\"target\":\"wasm_bindgen_macro_support\"}],\"edition\":\"2021\"},\"license\":\"MIT OR Apache-2.0\",\"repository\":{\"Http\":{\"sha256\":\"6e931a02a39abdbf66966fc35902b5ed58344750a70885bed4ebb3d8eaf28ed9\",\"url\":\"https://static.crates.io/crates/wasm-bindgen-macro/0.2.130/download\"}},\"targets\":[{\"ProcMacro\":{\"crate_name\":\"wasm_bindgen_macro\",\"crate_root\":\"src/lib.rs\"}}]},\"wasm-bindgen-macro-support 0.2.130\":{\"common_attrs\":{\"deps\":[{\"id\":\"bumpalo 3.20.4\",\"target\":\"bumpalo\"},{\"id\":\"proc-macro2 1.0.107\",\"target\":\"proc_macro2\"},{\"id\":\"quote 1.0.47\",\"target\":\"quote\"},{\"id\":\"syn 3.0.10\",\"target\":\"syn\"},{\"id\":\"wasm-bindgen-shared 0.2.130\",\"target\":\"wasm_bindgen_shared\"}],\"edition\":\"2021\"},\"license\":\"MIT OR Apache-2.0\",\"repository\":{\"Http\":{\"sha256\":\"2ca4b54280e455bd831e33a6b8e734baf432fe63fbc35c42ac14ce67a043a53a\",\"url\":\"https://static.crates.io/crates/wasm-bindgen-macro-support/0.2.130/download\"}},\"targets\":[{\"Library\":{\"crate_name\":\"wasm_bindgen_macro_support\",\"crate_root\":\"src/lib.rs\"}}]},\"wasm-bindgen-shared 0.2.130\":{\"build_script_attrs\":{\"links\":\"wasm_bindgen\"},\"common_attrs\":{\"deps\":[{\"id\":\"unicode-ident 1.0.27\",\"target\":\"unicode_ident\"}],\"edition\":\"2021\",\"extra_deps\":[\":build_script_build\"]},\"license\":\"MIT OR Apache-2.0\",\"repository\":{\"Http\":{\"sha256\":\"3b1f9c3798725016c6ee5f2f57869ec0831e8bbc0ab0310a86e787e97f41389e\",\"url\":\"https://static.crates.io/crates/wasm-bindgen-shared/0.2.130/download\"}},\"targets\":[{\"Library\":{\"crate_name\":\"wasm_bindgen_shared\",\"crate_root\":\"src/lib.rs\"}},{\"BuildScript\":{\"crate_name\":\"build_script_build\",\"crate_root\":\"build.rs\"}}]},\"windows-link 0.101.0\":{\"common_attrs\":{\"edition\":\"2024\"},\"license\":\"MIT OR Apache-2.0\",\"repository\":{\"Http\":{\"sha256\":\"f4e57b2aae53a240c62b65069a63eaf8d5fa747f5d0d8e670c5210a98847bce4\",\"url\":\"https://static.crates.io/crates/windows-link/0.101.0/download\"}},\"targets\":[{\"Library\":{\"crate_name\":\"windows_link\",\"crate_root\":\"src/lib.rs\"}}]},\"windows-sys 0.101.0\":{\"common_attrs\":{\"crate_features\":[\"Win32\",\"Win32_Foundation\",\"Win32_Security\",\"Win32_Security_Authorization\",\"Win32_Storage\",\"Win32_Storage_FileSystem\",\"default\"],\"deps\":[{\"id\":\"windows-link 0.101.0\",\"target\":\"windows_link\"}],\"edition\":\"2024\"},\"license\":\"MIT OR Apache-2.0\",\"repository\":{\"Http\":{\"sha256\":\"eed2df9f5f458664c87437f6758f0d93085b06433bf66b2b84c23c19f3d2012c\",\"url\":\"https://static.crates.io/crates/windows-sys/0.101.0/download\"}},\"targets\":[{\"Library\":{\"crate_name\":\"windows_sys\",\"crate_root\":\"src/lib.rs\"}}]},\"zeroize 1.9.2\":{\"common_attrs\":{\"crate_features\":[\"alloc\",\"default\",\"derive\",\"zeroize_derive\"],\"edition\":\"2024\",\"proc_macro_deps\":[{\"id\":\"zeroize_derive 1.5.0\",\"target\":\"zeroize_derive\"}]},\"license\":\"Apache-2.0 OR MIT\",\"repository\":{\"Http\":{\"sha256\":\"85ccff8a4805aba1eaa4cd4afcd49f7557dd2cf5fd79ffc37f8959466effc5aa\",\"url\":\"https://static.crates.io/crates/zeroize/1.9.2/download\"}},\"targets\":[{\"Library\":{\"crate_name\":\"zeroize\",\"crate_root\":\"src/lib.rs\"}}]},\"zeroize_derive 1.5.0\":{\"common_attrs\":{\"deps\":[{\"id\":\"proc-macro2 1.0.107\",\"target\":\"proc_macro2\"},{\"id\":\"quote 1.0.47\",\"target\":\"quote\"},{\"id\":\"syn 2.0.119\",\"target\":\"syn\"}],\"edition\":\"2024\"},\"license\":\"Apache-2.0 OR MIT\",\"repository\":{\"Http\":{\"sha256\":\"3c50655cbb0fe3fc43170059e702f1ce5e19b84cec58dc87b037a09935c2f328\",\"url\":\"https://static.crates.io/crates/zeroize_derive/1.5.0/download\"}},\"targets\":[{\"ProcMacro\":{\"crate_name\":\"zeroize_derive\",\"crate_root\":\"src/lib.rs\"}}]},\"zip 9.10.0\":{\"common_attrs\":{\"crate_features\":[\"_deflate-any\",\"deflate\",\"deflate-flate2\",\"deflate-flate2-zlib-rs\",\"deflate-zopfli\"],\"deps\":{\"common\":[{\"id\":\"constant_time_eq 0.6.2\",\"target\":\"constant_time_eq\"},{\"id\":\"crc32fast 1.5.6\",\"target\":\"crc32fast\"},{\"id\":\"flate2 1.1.11\",\"target\":\"flate2\"},{\"id\":\"indexmap 2.15.0\",\"target\":\"indexmap\"},{\"id\":\"memchr 2.8.4\",\"target\":\"memchr\"},{\"id\":\"typed-path 0.13.0\",\"target\":\"typed_path\"},{\"id\":\"zeroize 1.9.2\",\"target\":\"zeroize\"},{\"id\":\"zopfli 0.8.4\",\"target\":\"zopfli\"}],\"selects\":{\"cfg(any(target_os = \\\"macos\\\", target_os = \\\"freebsd\\\", target_os = \\\"openbsd\\\", target_os = \\\"netbsd\\\", target_os = \\\"dragonfly\\\"))\":[{\"id\":\"nix 0.32.0\",\"target\":\"nix\"}],\"cfg(not(target_arch = \\\"wasm32\\\"))\":[{\"id\":\"getrandom 0.4.4\",\"target\":\"getrandom\"}],\"cfg(target_arch = \\\"wasm32\\\")\":[{\"id\":\"getrandom 0.4.4\",\"target\":\"getrandom\"}],\"cfg(unix)\":[{\"id\":\"libc 0.2.191\",\"target\":\"libc\"}],\"cfg(windows)\":[{\"id\":\"windows-sys 0.101.0\",\"target\":\"windows_sys\"}]}},\"edition\":\"2024\"},\"license\":\"MIT\",\"repository\":{\"Http\":{\"sha256\":\"9fffaf455379727f22cc7e9c3cbb53957829e61d7d92d8462d626e7f9114d304\",\"url\":\"https://static.crates.io/crates/zip/9.10.0/download\"}},\"targets\":[{\"Library\":{\"crate_name\":\"zip\",\"crate_root\":\"src/lib.rs\"}}]},\"zlib-rs 0.6.10\":{\"common_attrs\":{\"crate_features\":[\"rust-allocator\",\"std\"],\"edition\":\"2021\"},\"license\":\"Zlib\",\"repository\":{\"Http\":{\"sha256\":\"7e4ed0bf7436019eef56a2c8f4a7a7b420b63852ef94040b93a82877682feb14\",\"url\":\"https://static.crates.io/crates/zlib-rs/0.6.10/download\"}},\"targets\":[{\"Library\":{\"crate_name\":\"zlib_rs\",\"crate_root\":\"src/lib.rs\"}}]},\"zopfli 0.8.4\":{\"common_attrs\":{\"crate_features\":[\"default\",\"gzip\",\"std\",\"zlib\"],\"deps\":[{\"id\":\"bumpalo 3.20.4\",\"target\":\"bumpalo\"},{\"id\":\"crc32fast 1.5.6\",\"target\":\"crc32fast\"},{\"id\":\"log 0.4.35\",\"target\":\"log\"},{\"id\":\"simd-adler32 0.3.10\",\"target\":\"simd_adler32\"}],\"edition\":\"2021\"},\"license\":\"Apache-2.0\",\"repository\":{\"Http\":{\"sha256\":\"aaf7fc5d30c28483d93805c4a5e12b05bbb52407fa67c5f8bd552374cd01fb11\",\"url\":\"https://static.crates.io/crates/zopfli/0.8.4/download\"}},\"targets\":[{\"Library\":{\"crate_name\":\"zopfli\",\"crate_root\":\"src/lib.rs\"}},{\"Binary\":{\"crate_name\":\"zopfli\",\"crate_root\":\"src/main.rs\"}}]}},\"direct_deps\":[\"png 0.18.1\",\"zip 9.10.0\"],\"direct_dev_deps\":[],\"inputs\":{\"cargo_bazel_version\":\"0.18.0\",\"cargo_config\":\"sha256:74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b\",\"cargo_lock\":\"sha256:e57079b68c4e08eb5551478a1502dd2b36698b42a37fc6333825b59b406b987d\",\"direct_packages\":\"sha256:44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a\",\"manifests\":\"sha256:1f4fd20998913cd98981bde0e36d33c7db56031a612016b74f6f8ab46d0f64bc\",\"resolution\":\"sha256:8d49389a987ab5872aca9bd5ad9085c318fd44bb8ee7acbbe979ca34c08c8910\",\"resolver_version\":\"2\",\"rustc_cfgs\":\"sha256:956e1dcbff0ede81a69d0ef23db2edbfb34a6cba8cdc0413ba232f34bc1a64f3\",\"rustc_release\":\"1.100.1\",\"supported_platform_triples\":\"sha256:048da302d3a7d2a6340881ed5b0a446b1e9074fc6ce66f8df427e7463262a047\"},\"workspace_members\":{\"dcvr-icons 0.1.0\":\"third_party/dcvr_icons\"}}",
+      "dcvr_mdns_crates": "{\"checksum\":\"7da0c11fecd1021c4e0582d0e0af55b952f2949d3b27b165b1252af64ab7cbc1\",\"crates\":{\"dcvr-mdns 0.1.0\":{\"common_attrs\":{\"deps\":[{\"id\":\"mdns-sd 0.23.1\",\"target\":\"mdns_sd\"}],\"edition\":\"2021\"},\"repository\":null,\"targets\":[]},\"fastrand 2.5.0\":{\"common_attrs\":{\"crate_features\":[\"alloc\",\"default\",\"std\"],\"edition\":\"2018\"},\"license\":\"Apache-2.0 OR MIT\",\"repository\":{\"Http\":{\"sha256\":\"da7c62ceae207dd37ea5b845da6a0696c799f85e97da1ab5b7910be3c1c80223\",\"url\":\"https://static.crates.io/crates/fastrand/2.5.0/download\"}},\"targets\":[{\"Library\":{\"crate_name\":\"fastrand\",\"crate_root\":\"src/lib.rs\"}}]},\"flume 0.12.0\":{\"common_attrs\":{\"crate_features\":[\"async\",\"futures-core\",\"futures-sink\"],\"deps\":[{\"id\":\"futures-core 0.3.34\",\"target\":\"futures_core\"},{\"id\":\"futures-sink 0.3.34\",\"target\":\"futures_sink\"},{\"alias\":\"spin1\",\"id\":\"spin 0.9.9\",\"target\":\"spin\"}],\"edition\":\"2018\"},\"license\":\"Apache-2.0/MIT\",\"repository\":{\"Http\":{\"sha256\":\"5e139bc46ca777eb5efaf62df0ab8cc5fd400866427e56c68b22e414e53bd3be\",\"url\":\"https://static.crates.io/crates/flume/0.12.0/download\"}},\"targets\":[{\"Library\":{\"crate_name\":\"flume\",\"crate_root\":\"src/lib.rs\"}}]},\"futures-core 0.3.34\":{\"common_attrs\":{\"edition\":\"2018\"},\"license\":\"MIT OR Apache-2.0\",\"repository\":{\"Http\":{\"sha256\":\"92d699e522242e69e3003b94ecc1f960f3a5e015aa7c5d7486e65ad01dd94f5e\",\"url\":\"https://static.crates.io/crates/futures-core/0.3.34/download\"}},\"targets\":[{\"Library\":{\"crate_name\":\"futures_core\",\"crate_root\":\"src/lib.rs\"}}]},\"futures-sink 0.3.34\":{\"common_attrs\":{\"edition\":\"2018\"},\"license\":\"MIT OR Apache-2.0\",\"repository\":{\"Http\":{\"sha256\":\"1944426bf7d03f1d14f708785e4b33efd750b36d48a157b836b3efc15ede8e1d\",\"url\":\"https://static.crates.io/crates/futures-sink/0.3.34/download\"}},\"targets\":[{\"Library\":{\"crate_name\":\"futures_sink\",\"crate_root\":\"src/lib.rs\"}}]},\"if-addrs 0.15.0\":{\"common_attrs\":{\"crate_features\":[\"link-local\"],\"deps\":{\"common\":[],\"selects\":{\"cfg(not(target_os = \\\"windows\\\"))\":[{\"id\":\"libc 0.2.191\",\"target\":\"libc\"}],\"cfg(target_os = \\\"windows\\\")\":[{\"id\":\"windows-sys 0.61.2\",\"target\":\"windows_sys\"}]}},\"edition\":\"2021\"},\"license\":\"MIT OR BSD-3-Clause\",\"repository\":{\"Http\":{\"sha256\":\"c0a05c691e1fae256cf7013d99dad472dc52d5543322761f83ec8d47eab40d2b\",\"url\":\"https://static.crates.io/crates/if-addrs/0.15.0/download\"}},\"targets\":[{\"Library\":{\"crate_name\":\"if_addrs\",\"crate_root\":\"src/lib.rs\"}}]},\"libc 0.2.191\":{\"build_script_attrs\":{},\"common_attrs\":{\"crate_features\":[\"default\",\"std\"],\"edition\":\"2021\",\"extra_deps\":[\":build_script_build\"]},\"license\":\"MIT OR Apache-2.0\",\"repository\":{\"Http\":{\"sha256\":\"65cd87c9a6d60536580b316ad985726104730a5151c99845f2490428ef91240a\",\"url\":\"https://static.crates.io/crates/libc/0.2.191/download\"}},\"targets\":[{\"Library\":{\"crate_name\":\"libc\",\"crate_root\":\"src/lib.rs\"}},{\"BuildScript\":{\"crate_name\":\"build_script_build\",\"crate_root\":\"build.rs\"}}]},\"lock_api 0.4.14\":{\"common_attrs\":{\"crate_features\":[\"atomic_usize\",\"default\"],\"deps\":[{\"id\":\"scopeguard 1.2.0\",\"target\":\"scopeguard\"}],\"edition\":\"2021\"},\"license\":\"MIT OR Apache-2.0\",\"repository\":{\"Http\":{\"sha256\":\"224399e74b87b5f3557511d98dff8b14089b3dadafcab6bb93eab67d3aace965\",\"url\":\"https://static.crates.io/crates/lock_api/0.4.14/download\"}},\"targets\":[{\"Library\":{\"crate_name\":\"lock_api\",\"crate_root\":\"src/lib.rs\"}}]},\"log 0.4.35\":{\"common_attrs\":{\"edition\":\"2021\"},\"license\":\"MIT OR Apache-2.0\",\"repository\":{\"Http\":{\"sha256\":\"5d15f86d12da44cd8d4ec3c73984537eb7f4cadcb9776a575a0a8a05ca11005c\",\"url\":\"https://static.crates.io/crates/log/0.4.35/download\"}},\"targets\":[{\"Library\":{\"crate_name\":\"log\",\"crate_root\":\"src/lib.rs\"}}]},\"mdns-sd 0.23.1\":{\"common_attrs\":{\"crate_features\":[\"async\",\"default\",\"log\",\"logging\"],\"deps\":[{\"id\":\"fastrand 2.5.0\",\"target\":\"fastrand\"},{\"id\":\"flume 0.12.0\",\"target\":\"flume\"},{\"id\":\"if-addrs 0.15.0\",\"target\":\"if_addrs\"},{\"id\":\"log 0.4.35\",\"target\":\"log\"},{\"id\":\"mio 1.2.6\",\"target\":\"mio\"},{\"id\":\"socket-pktinfo 0.4.3\",\"target\":\"socket_pktinfo\"},{\"id\":\"socket2 0.6.7\",\"target\":\"socket2\"}],\"edition\":\"2018\"},\"license\":\"Apache-2.0 OR MIT\",\"repository\":{\"Http\":{\"sha256\":\"8f8b7c8adf0f20ef79dcd97e3d53ef9b733ed47496611a9abbccd2f8fd4eeaef\",\"url\":\"https://static.crates.io/crates/mdns-sd/0.23.1/download\"}},\"targets\":[{\"Library\":{\"crate_name\":\"mdns_sd\",\"crate_root\":\"src/lib.rs\"}}]},\"mio 1.2.6\":{\"common_attrs\":{\"crate_features\":[\"default\",\"log\",\"net\",\"os-poll\"],\"deps\":{\"common\":[{\"id\":\"log 0.4.35\",\"target\":\"log\"}],\"selects\":{\"cfg(any(unix, target_os = \\\"hermit\\\", target_os = \\\"wasi\\\"))\":[{\"id\":\"libc 0.2.191\",\"target\":\"libc\"}],\"cfg(target_os = \\\"wasi\\\")\":[{\"id\":\"wasi 0.11.1+wasi-snapshot-preview1\",\"target\":\"wasi\"}],\"cfg(windows)\":[{\"id\":\"windows-sys 0.61.2\",\"target\":\"windows_sys\"}]}},\"edition\":\"2021\"},\"license\":\"MIT\",\"repository\":{\"Http\":{\"sha256\":\"2cdc282e00476816b4c0672d24e3cbf09caf9fef4916d8910fd9ffcefaebdc0b\",\"url\":\"https://static.crates.io/crates/mio/1.2.6/download\"}},\"targets\":[{\"Library\":{\"crate_name\":\"mio\",\"crate_root\":\"src/lib.rs\"}}]},\"scopeguard 1.2.0\":{\"common_attrs\":{\"edition\":\"2015\"},\"license\":\"MIT OR Apache-2.0\",\"repository\":{\"Http\":{\"sha256\":\"94143f37725109f92c262ed2cf5e59bce7498c01bcc1502d7b9afe439a4e9f49\",\"url\":\"https://static.crates.io/crates/scopeguard/1.2.0/download\"}},\"targets\":[{\"Library\":{\"crate_name\":\"scopeguard\",\"crate_root\":\"src/lib.rs\"}}]},\"socket-pktinfo 0.4.3\":{\"common_attrs\":{\"deps\":{\"common\":[{\"id\":\"socket2 0.6.7\",\"target\":\"socket2\"}],\"selects\":{\"cfg(not(windows))\":[{\"id\":\"libc 0.2.191\",\"target\":\"libc\"}],\"cfg(windows)\":[{\"id\":\"windows-sys 0.61.2\",\"target\":\"windows_sys\"}]}},\"edition\":\"2018\"},\"license\":\"MIT\",\"repository\":{\"Http\":{\"sha256\":\"ebed71a43801aa9e62b6d9a28c5b22802537920532af04b57138973e82961d26\",\"url\":\"https://static.crates.io/crates/socket-pktinfo/0.4.3/download\"}},\"targets\":[{\"Library\":{\"crate_name\":\"socket_pktinfo\",\"crate_root\":\"src/lib.rs\"}}]},\"socket2 0.6.7\":{\"common_attrs\":{\"crate_features\":[\"all\"],\"deps\":{\"common\":[],\"selects\":{\"cfg(any(unix, target_os = \\\"wasi\\\"))\":[{\"id\":\"libc 0.2.191\",\"target\":\"libc\"}],\"cfg(windows)\":[{\"id\":\"windows-sys 0.61.2\",\"target\":\"windows_sys\"}]}},\"edition\":\"2021\"},\"license\":\"MIT OR Apache-2.0\",\"repository\":{\"Http\":{\"sha256\":\"6c82ecb6d3ec0fdcb95f7888314ae961077031c05fb6977ed0f27dab5433f17b\",\"url\":\"https://static.crates.io/crates/socket2/0.6.7/download\"}},\"targets\":[{\"Library\":{\"crate_name\":\"socket2\",\"crate_root\":\"src/lib.rs\"}}]},\"spin 0.9.9\":{\"common_attrs\":{\"crate_features\":[\"barrier\",\"default\",\"lazy\",\"lock_api\",\"lock_api_crate\",\"mutex\",\"once\",\"rwlock\",\"spin_mutex\"],\"deps\":[{\"alias\":\"lock_api_crate\",\"id\":\"lock_api 0.4.14\",\"target\":\"lock_api\"}],\"edition\":\"2015\"},\"license\":\"MIT\",\"repository\":{\"Http\":{\"sha256\":\"3763264f6b73151db08c50ff20d7d8a0b8796e021cdea7ceedad07b80155fa0e\",\"url\":\"https://static.crates.io/crates/spin/0.9.9/download\"}},\"targets\":[{\"Library\":{\"crate_name\":\"spin\",\"crate_root\":\"src/lib.rs\"}}]},\"wasi 0.11.1+wasi-snapshot-preview1\":{\"common_attrs\":{\"crate_features\":[\"default\",\"std\"],\"edition\":\"2018\"},\"license\":\"Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT\",\"repository\":{\"Http\":{\"sha256\":\"ccf3ec651a847eb01de73ccad15eb7d99f80485de043efb2f370cd654f4ea44b\",\"url\":\"https://static.crates.io/crates/wasi/0.11.1+wasi-snapshot-preview1/download\"}},\"targets\":[{\"Library\":{\"crate_name\":\"wasi\",\"crate_root\":\"src/lib.rs\"}}]},\"windows-link 0.2.1\":{\"common_attrs\":{\"edition\":\"2021\"},\"license\":\"MIT OR Apache-2.0\",\"repository\":{\"Http\":{\"sha256\":\"f0805222e57f7521d6a62e36fa9163bc891acd422f971defe97d64e70d0a4fe5\",\"url\":\"https://static.crates.io/crates/windows-link/0.2.1/download\"}},\"targets\":[{\"Library\":{\"crate_name\":\"windows_link\",\"crate_root\":\"src/lib.rs\"}}]},\"windows-sys 0.61.2\":{\"common_attrs\":{\"crate_features\":[\"Wdk\",\"Wdk_Foundation\",\"Wdk_Storage\",\"Wdk_Storage_FileSystem\",\"Wdk_System\",\"Wdk_System_IO\",\"Win32\",\"Win32_Foundation\",\"Win32_NetworkManagement\",\"Win32_NetworkManagement_IpHelper\",\"Win32_NetworkManagement_Ndis\",\"Win32_Networking\",\"Win32_Networking_WinSock\",\"Win32_Security\",\"Win32_Storage\",\"Win32_Storage_FileSystem\",\"Win32_System\",\"Win32_System_IO\",\"Win32_System_Memory\",\"Win32_System_Threading\",\"Win32_System_WindowsProgramming\",\"default\"],\"deps\":[{\"id\":\"windows-link 0.2.1\",\"target\":\"windows_link\"}],\"edition\":\"2021\"},\"license\":\"MIT OR Apache-2.0\",\"repository\":{\"Http\":{\"sha256\":\"ae137229bcbd6cdf0f7b80a31df61766145077ddf49416a728b02cb3921ff3fc\",\"url\":\"https://static.crates.io/crates/windows-sys/0.61.2/download\"}},\"targets\":[{\"Library\":{\"crate_name\":\"windows_sys\",\"crate_root\":\"src/lib.rs\"}}]}},\"direct_deps\":[\"mdns-sd 0.23.1\"],\"direct_dev_deps\":[],\"inputs\":{\"cargo_bazel_version\":\"0.18.0\",\"cargo_config\":\"sha256:74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b\",\"cargo_lock\":\"sha256:cc687606909939864f206deeb63dd0eb802317ebf6894f2fc66ce499aaa0f769\",\"direct_packages\":\"sha256:44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a\",\"manifests\":\"sha256:5039c082171beb8da68433c4473d5ed2d7c4d10e416d2c52c18110512c58ac66\",\"resolution\":\"sha256:c40ecfd9cb1e34432a4d0878a6f84133df6d8f023e32e6aa18031c11ba557794\",\"resolver_version\":\"2\",\"rustc_cfgs\":\"sha256:956e1dcbff0ede81a69d0ef23db2edbfb34a6cba8cdc0413ba232f34bc1a64f3\",\"rustc_release\":\"1.100.1\",\"supported_platform_triples\":\"sha256:048da302d3a7d2a6340881ed5b0a446b1e9074fc6ce66f8df427e7463262a047\"},\"workspace_members\":{\"dcvr-mdns 0.1.0\":\"third_party/dcvr_mdns\"}}",
+      "resvg_crates": "{\"checksum\":\"f5af2ee8b97b4595bf99d68686f3fb2cfe2d04ef125367f0c9a801921be68377\",\"crates\":{\"adler2 2.0.1\":{\"common_attrs\":{\"edition\":\"2021\"},\"license\":\"0BSD OR MIT OR Apache-2.0\",\"repository\":{\"Http\":{\"sha256\":\"320119579fcad9c21884f5c4861d16174d0e06250625266f50fe6898340abefa\",\"url\":\"https://static.crates.io/crates/adler2/2.0.1/download\"}},\"targets\":[{\"Library\":{\"crate_name\":\"adler2\",\"crate_root\":\"src/lib.rs\"}}]},\"arrayref 0.3.9\":{\"common_attrs\":{\"edition\":\"2015\"},\"license\":\"BSD-2-Clause\",\"repository\":{\"Http\":{\"sha256\":\"76a2e8124351fda1ef8aaaa3bbd7ebbcb486bbcd4225aca0aa0d84bb2db8fecb\",\"url\":\"https://static.crates.io/crates/arrayref/0.3.9/download\"}},\"targets\":[{\"Library\":{\"crate_name\":\"arrayref\",\"crate_root\":\"src/lib.rs\"}}]},\"arrayvec 0.7.8\":{\"common_attrs\":{\"edition\":\"2018\"},\"license\":\"MIT OR Apache-2.0\",\"repository\":{\"Http\":{\"sha256\":\"d3fb67a6e08acf24fdeccbac2cb6ac4305825bd1f117462e0e6f2f193345ad56\",\"url\":\"https://static.crates.io/crates/arrayvec/0.7.8/download\"}},\"targets\":[{\"Library\":{\"crate_name\":\"arrayvec\",\"crate_root\":\"src/lib.rs\"}}]},\"autocfg 0.1.8\":{\"common_attrs\":{\"deps\":[{\"id\":\"autocfg 1.5.1\",\"target\":\"autocfg\"}],\"edition\":\"2015\"},\"license\":\"Apache-2.0 OR MIT\",\"repository\":{\"Http\":{\"sha256\":\"0dde43e75fd43e8a1bf86103336bc699aa8d17ad1be60c76c0bdfd4828e19b78\",\"url\":\"https://static.crates.io/crates/autocfg/0.1.8/download\"}},\"targets\":[{\"Library\":{\"crate_name\":\"autocfg\",\"crate_root\":\"src/lib.rs\"}}]},\"autocfg 1.5.1\":{\"common_attrs\":{\"edition\":\"2015\"},\"license\":\"Apache-2.0 OR MIT\",\"repository\":{\"Http\":{\"sha256\":\"f2032f911046de80f0a198e0901378627c33f59ea0ac00e363d481118bd70a53\",\"url\":\"https://static.crates.io/crates/autocfg/1.5.1/download\"}},\"targets\":[{\"Library\":{\"crate_name\":\"autocfg\",\"crate_root\":\"src/lib.rs\"}}]},\"base64 0.23.0\":{\"common_attrs\":{\"crate_features\":[\"alloc\",\"default\",\"simd-unsafe\",\"std\"],\"edition\":\"2021\"},\"license\":\"MIT OR Apache-2.0\",\"repository\":{\"Http\":{\"sha256\":\"b25655df2c3cdd83c5e5b293b88acd880332b2ddadd7c30ac43144fdc0033da9\",\"url\":\"https://static.crates.io/crates/base64/0.23.0/download\"}},\"targets\":[{\"Library\":{\"crate_name\":\"base64\",\"crate_root\":\"src/lib.rs\"}}]},\"bitflags 1.3.2\":{\"common_attrs\":{\"edition\":\"2018\"},\"license\":\"MIT/Apache-2.0\",\"repository\":{\"Http\":{\"sha256\":\"bef38d45163c2f1dde094a7dfd33ccf595c92905c8f8f4fdc18d06fb1037718a\",\"url\":\"https://static.crates.io/crates/bitflags/1.3.2/download\"}},\"targets\":[{\"Library\":{\"crate_name\":\"bitflags\",\"crate_root\":\"src/lib.rs\"}}]},\"bitflags 2.13.1\":{\"common_attrs\":{\"edition\":\"2021\"},\"license\":\"MIT OR Apache-2.0\",\"repository\":{\"Http\":{\"sha256\":\"b588b76d00fde79687d7646a9b5bdf3cc0f655e0bbd080335a95d7e96f3587da\",\"url\":\"https://static.crates.io/crates/bitflags/2.13.1/download\"}},\"targets\":[{\"Library\":{\"crate_name\":\"bitflags\",\"crate_root\":\"src/lib.rs\"}}]},\"bytemuck 1.25.2\":{\"common_attrs\":{\"crate_features\":[\"aarch64_simd\",\"bytemuck_derive\",\"derive\",\"extern_crate_alloc\",\"min_const_generics\"],\"edition\":\"2018\",\"proc_macro_deps\":[{\"id\":\"bytemuck_derive 1.12.1\",\"target\":\"bytemuck_derive\"}]},\"license\":\"Zlib OR Apache-2.0 OR MIT\",\"repository\":{\"Http\":{\"sha256\":\"95832e849adfb21180ccb6826a99da14e5d266ae5c2e668e1602cf234f153797\",\"url\":\"https://static.crates.io/crates/bytemuck/1.25.2/download\"}},\"targets\":[{\"Library\":{\"crate_name\":\"bytemuck\",\"crate_root\":\"src/lib.rs\"}}]},\"bytemuck_derive 1.12.1\":{\"common_attrs\":{\"deps\":[{\"id\":\"proc-macro2 1.0.107\",\"target\":\"proc_macro2\"},{\"id\":\"quote 1.0.47\",\"target\":\"quote\"},{\"id\":\"syn 3.0.6\",\"target\":\"syn\"}],\"edition\":\"2018\"},\"license\":\"Zlib OR Apache-2.0 OR MIT\",\"repository\":{\"Http\":{\"sha256\":\"6a1f896587b6f2c069c73d2f0913e2d590c3990285cd2f0b6aa02b786b4c679c\",\"url\":\"https://static.crates.io/crates/bytemuck_derive/1.12.1/download\"}},\"targets\":[{\"ProcMacro\":{\"crate_name\":\"bytemuck_derive\",\"crate_root\":\"src/lib.rs\"}}]},\"byteorder-lite 0.1.0\":{\"common_attrs\":{\"crate_features\":[\"default\",\"std\"],\"edition\":\"2021\"},\"license\":\"Unlicense OR MIT\",\"repository\":{\"Http\":{\"sha256\":\"8f1fe948ff07f4bd06c30984e69f5b4899c516a3ef74f34df92a2df2ab535495\",\"url\":\"https://static.crates.io/crates/byteorder-lite/0.1.0/download\"}},\"targets\":[{\"Library\":{\"crate_name\":\"byteorder_lite\",\"crate_root\":\"src/lib.rs\"}}]},\"cfg-if 1.0.4\":{\"common_attrs\":{\"edition\":\"2018\"},\"license\":\"MIT OR Apache-2.0\",\"repository\":{\"Http\":{\"sha256\":\"9330f8b2ff13f34540b44e946ef35111825727b38d33286ef986142615121801\",\"url\":\"https://static.crates.io/crates/cfg-if/1.0.4/download\"}},\"targets\":[{\"Library\":{\"crate_name\":\"cfg_if\",\"crate_root\":\"src/lib.rs\"}}]},\"cloudabi 0.0.3\":{\"common_attrs\":{\"edition\":\"2015\"},\"license\":\"BSD-2-Clause\",\"repository\":{\"Http\":{\"sha256\":\"ddfc5b9aa5d4507acaf872de71051dfd0e309860e88966e1051e462a077aac4f\",\"url\":\"https://static.crates.io/crates/cloudabi/0.0.3/download\"}},\"targets\":[{\"Library\":{\"crate_name\":\"cloudabi\",\"crate_root\":\"cloudabi.rs\"}}]},\"codegen 0.1.0\":{\"common_attrs\":{\"deps\":[{\"id\":\"itertools 0.14.0\",\"target\":\"itertools\"},{\"id\":\"phf_codegen 0.7.24\",\"target\":\"phf_codegen\"}],\"edition\":\"2021\"},\"license\":\"Apache-2.0 OR MIT\",\"repository\":null,\"targets\":[{\"Binary\":{\"crate_name\":\"codegen\",\"crate_root\":\"main.rs\"}}]},\"color_quant 1.1.0\":{\"common_attrs\":{\"edition\":\"2015\"},\"license\":\"MIT\",\"repository\":{\"Http\":{\"sha256\":\"3d7b894f5411737b7867f4827955924d7c254fc9f4d91a6aad6b097804b1018b\",\"url\":\"https://static.crates.io/crates/color_quant/1.1.0/download\"}},\"targets\":[{\"Library\":{\"crate_name\":\"color_quant\",\"crate_root\":\"src/lib.rs\"}}]},\"crc32fast 1.5.0\":{\"build_script_attrs\":{},\"common_attrs\":{\"crate_features\":[\"default\",\"std\"],\"deps\":[{\"id\":\"cfg-if 1.0.4\",\"target\":\"cfg_if\"}],\"edition\":\"2021\",\"extra_deps\":[\":build_script_build\"]},\"license\":\"MIT OR Apache-2.0\",\"repository\":{\"Http\":{\"sha256\":\"9481c1c90cbf2ac953f07c8d4a58aa3945c425b7185c9154d67a65e4230da511\",\"url\":\"https://static.crates.io/crates/crc32fast/1.5.0/download\"}},\"targets\":[{\"Library\":{\"crate_name\":\"crc32fast\",\"crate_root\":\"src/lib.rs\"}},{\"BuildScript\":{\"crate_name\":\"build_script_build\",\"crate_root\":\"build.rs\"}}]},\"data-url 0.3.2\":{\"common_attrs\":{\"crate_features\":[\"alloc\",\"default\",\"std\"],\"edition\":\"2018\"},\"license\":\"MIT OR Apache-2.0\",\"repository\":{\"Http\":{\"sha256\":\"be1e0bca6c3637f992fc1cc7cbc52a78c1ef6db076dbf1059c4323d6a2048376\",\"url\":\"https://static.crates.io/crates/data-url/0.3.2/download\"}},\"targets\":[{\"Library\":{\"crate_name\":\"data_url\",\"crate_root\":\"src/lib.rs\"}}]},\"either 1.17.0\":{\"common_attrs\":{\"crate_features\":[\"std\",\"use_std\"],\"edition\":\"2021\"},\"license\":\"MIT OR Apache-2.0\",\"repository\":{\"Http\":{\"sha256\":\"9e5e8f6c15a24b9a3ee5efec809ccd006d3b30e8b3bb63c39af737c7f87daa1d\",\"url\":\"https://static.crates.io/crates/either/1.17.0/download\"}},\"targets\":[{\"Library\":{\"crate_name\":\"either\",\"crate_root\":\"src/lib.rs\"}}]},\"euclid 0.22.14\":{\"common_attrs\":{\"deps\":[{\"id\":\"num-traits 0.2.19\",\"target\":\"num_traits\"}],\"edition\":\"2021\"},\"license\":\"MIT OR Apache-2.0\",\"repository\":{\"Http\":{\"sha256\":\"f1a05365e3b1c6d1650318537c7460c6923f1abdd272ad6842baa2b509957a06\",\"url\":\"https://static.crates.io/crates/euclid/0.22.14/download\"}},\"targets\":[{\"Library\":{\"crate_name\":\"euclid\",\"crate_root\":\"src/lib.rs\"}}]},\"fdeflate 0.3.7\":{\"common_attrs\":{\"deps\":[{\"id\":\"simd-adler32 0.3.10\",\"target\":\"simd_adler32\"}],\"edition\":\"2021\"},\"license\":\"MIT OR Apache-2.0\",\"repository\":{\"Http\":{\"sha256\":\"1e6853b52649d4ac5c0bd02320cddc5ba956bdb407c4b75a2c6b75bf51500f8c\",\"url\":\"https://static.crates.io/crates/fdeflate/0.3.7/download\"}},\"targets\":[{\"Library\":{\"crate_name\":\"fdeflate\",\"crate_root\":\"src/lib.rs\"}}]},\"fearless_simd 1.3.0\":{\"common_attrs\":{\"crate_features\":[\"std\"],\"edition\":\"2024\"},\"license\":\"Apache-2.0 OR MIT\",\"repository\":{\"Http\":{\"sha256\":\"6a7107516a8be9a4ffe92495f3dbfe04348be0ad18f17c67a1d846511f99e599\",\"url\":\"https://static.crates.io/crates/fearless_simd/1.3.0/download\"}},\"targets\":[{\"Library\":{\"crate_name\":\"fearless_simd\",\"crate_root\":\"src/lib.rs\"}}]},\"filtra 0.1.0\":{\"common_attrs\":{\"crate_features\":[\"all\",\"blend\",\"color-matrix\",\"component-transfer\",\"composite\",\"convolve-matrix\",\"default\",\"diffuse-lighting\",\"displacement-map\",\"drop-shadow\",\"flood\",\"gaussian-blur\",\"merge\",\"morphology\",\"offset\",\"specular-lighting\",\"tile\",\"turbulence\"],\"deps\":[{\"id\":\"filtra_core 0.1.0\",\"target\":\"filtra_core\"},{\"id\":\"filtra_kernels 0.1.0\",\"target\":\"filtra_kernels\"},{\"id\":\"filtra_types 0.1.0\",\"target\":\"filtra_types\"}],\"edition\":\"2024\"},\"license\":\"Apache-2.0 OR MIT\",\"repository\":{\"Http\":{\"sha256\":\"0a216025bc7086817e6b913df3cde4306056dce12c20915d704209900a658d95\",\"url\":\"https://static.crates.io/crates/filtra/0.1.0/download\"}},\"targets\":[{\"Library\":{\"crate_name\":\"filtra\",\"crate_root\":\"src/lib.rs\"}}]},\"filtra_core 0.1.0\":{\"common_attrs\":{\"crate_features\":[\"convolve-matrix\",\"gaussian-blur\",\"lighting\",\"turbulence\"],\"deps\":[{\"id\":\"filtra_types 0.1.0\",\"target\":\"filtra_types\"}],\"edition\":\"2024\"},\"license\":\"Apache-2.0 OR MIT\",\"repository\":{\"Http\":{\"sha256\":\"458c494d2dc1ad1f3aafa447ccd47d603e52eab73d686237b12e8afb89469733\",\"url\":\"https://static.crates.io/crates/filtra_core/0.1.0/download\"}},\"targets\":[{\"Library\":{\"crate_name\":\"filtra_core\",\"crate_root\":\"src/lib.rs\"}}]},\"filtra_kernels 0.1.0\":{\"common_attrs\":{\"crate_features\":[\"blend\",\"color-matrix\",\"component-transfer\",\"composite\",\"convolve-matrix\",\"diffuse-lighting\",\"displacement-map\",\"gaussian-blur\",\"merge\",\"morphology\",\"specular-lighting\",\"tile\",\"turbulence\"],\"deps\":[{\"id\":\"fearless_simd 1.3.0\",\"target\":\"fearless_simd\"},{\"id\":\"filtra_core 0.1.0\",\"target\":\"filtra_core\"},{\"id\":\"filtra_types 0.1.0\",\"target\":\"filtra_types\"}],\"edition\":\"2024\"},\"license\":\"Apache-2.0 OR MIT\",\"repository\":{\"Http\":{\"sha256\":\"207d8b1e6d5fb7dc9c49a331c5162957205cdf3e80fbf83c1d602a59f3a0aede\",\"url\":\"https://static.crates.io/crates/filtra_kernels/0.1.0/download\"}},\"targets\":[{\"Library\":{\"crate_name\":\"filtra_kernels\",\"crate_root\":\"src/lib.rs\"}}]},\"filtra_types 0.1.0\":{\"common_attrs\":{\"edition\":\"2024\"},\"license\":\"Apache-2.0 OR MIT\",\"repository\":{\"Http\":{\"sha256\":\"737a4db0adb76b7be609d183b6200b4941b4136fde3c12cab2252a9d6af18b9e\",\"url\":\"https://static.crates.io/crates/filtra_types/0.1.0/download\"}},\"targets\":[{\"Library\":{\"crate_name\":\"filtra_types\",\"crate_root\":\"src/lib.rs\"}}]},\"flate2 1.1.9\":{\"common_attrs\":{\"crate_features\":[\"any_impl\",\"default\",\"miniz_oxide\",\"rust_backend\"],\"deps\":[{\"id\":\"crc32fast 1.5.0\",\"target\":\"crc32fast\"},{\"id\":\"miniz_oxide 0.8.9\",\"target\":\"miniz_oxide\"}],\"edition\":\"2018\"},\"license\":\"MIT OR Apache-2.0\",\"repository\":{\"Http\":{\"sha256\":\"843fba2746e448b37e26a819579957415c8cef339bf08564fe8b7ddbd959573c\",\"url\":\"https://static.crates.io/crates/flate2/1.1.9/download\"}},\"targets\":[{\"Library\":{\"crate_name\":\"flate2\",\"crate_root\":\"src/lib.rs\"}}]},\"float-cmp 0.9.0\":{\"common_attrs\":{\"crate_features\":[\"std\"],\"edition\":\"2018\"},\"license\":\"MIT\",\"repository\":{\"Http\":{\"sha256\":\"98de4bbd547a563b716d8dfa9aad1cb19bfab00f4fa09a6a4ed21dbcf44ce9c4\",\"url\":\"https://static.crates.io/crates/float-cmp/0.9.0/download\"}},\"targets\":[{\"Library\":{\"crate_name\":\"float_cmp\",\"crate_root\":\"src/lib.rs\"}}]},\"foldhash 0.2.0\":{\"common_attrs\":{\"edition\":\"2021\"},\"license\":\"Zlib\",\"repository\":{\"Http\":{\"sha256\":\"77ce24cb58228fbb8aa041425bb1050850ac19177686ea6e0f41a70416f56fdb\",\"url\":\"https://static.crates.io/crates/foldhash/0.2.0/download\"}},\"targets\":[{\"Library\":{\"crate_name\":\"foldhash\",\"crate_root\":\"src/lib.rs\"}}]},\"font-types 0.12.7\":{\"common_attrs\":{\"crate_features\":[\"bytemuck\",\"std\"],\"deps\":[{\"id\":\"bytemuck 1.25.2\",\"target\":\"bytemuck\"}],\"edition\":\"2021\"},\"license\":\"MIT OR Apache-2.0\",\"repository\":{\"Http\":{\"sha256\":\"835ae9d781464a79026cde387f9cbc650c9a4909d7cf7e658b127e3c35d2f35d\",\"url\":\"https://static.crates.io/crates/font-types/0.12.7/download\"}},\"targets\":[{\"Library\":{\"crate_name\":\"font_types\",\"crate_root\":\"src/lib.rs\"}}]},\"fontconfig-parser 0.5.8\":{\"common_attrs\":{\"deps\":[{\"id\":\"roxmltree 0.20.0\",\"target\":\"roxmltree\"}],\"edition\":\"2018\"},\"license\":\"MIT\",\"repository\":{\"Http\":{\"sha256\":\"bbc773e24e02d4ddd8395fd30dc147524273a83e54e0f312d986ea30de5f5646\",\"url\":\"https://static.crates.io/crates/fontconfig-parser/0.5.8/download\"}},\"targets\":[{\"Library\":{\"crate_name\":\"fontconfig_parser\",\"crate_root\":\"src/lib.rs\"}}]},\"fontdb 0.24.0\":{\"common_attrs\":{\"crate_features\":[\"fontconfig\",\"fontconfig-parser\",\"fs\",\"memmap\",\"memmap2\",\"std\"],\"deps\":{\"common\":[{\"id\":\"log 0.4.33\",\"target\":\"log\"},{\"id\":\"memmap2 0.9.11\",\"target\":\"memmap2\"},{\"id\":\"slotmap 1.1.1\",\"target\":\"slotmap\"},{\"id\":\"tinyvec 1.12.0\",\"target\":\"tinyvec\"}],\"selects\":{\"aarch64-apple-ios\":[{\"id\":\"fontconfig-parser 0.5.8\",\"target\":\"fontconfig_parser\"}],\"aarch64-apple-ios-macabi\":[{\"id\":\"fontconfig-parser 0.5.8\",\"target\":\"fontconfig_parser\"}],\"aarch64-apple-ios-sim\":[{\"id\":\"fontconfig-parser 0.5.8\",\"target\":\"fontconfig_parser\"}],\"aarch64-unknown-fuchsia\":[{\"id\":\"fontconfig-parser 0.5.8\",\"target\":\"fontconfig_parser\"}],\"aarch64-unknown-linux-gnu\":[{\"id\":\"fontconfig-parser 0.5.8\",\"target\":\"fontconfig_parser\"}],\"aarch64-unknown-nixos-gnu\":[{\"id\":\"fontconfig-parser 0.5.8\",\"target\":\"fontconfig_parser\"}],\"aarch64-unknown-nto-qnx710\":[{\"id\":\"fontconfig-parser 0.5.8\",\"target\":\"fontconfig_parser\"}],\"arm-unknown-linux-gnueabi\":[{\"id\":\"fontconfig-parser 0.5.8\",\"target\":\"fontconfig_parser\"}],\"arm-unknown-linux-musleabi\":[{\"id\":\"fontconfig-parser 0.5.8\",\"target\":\"fontconfig_parser\"}],\"armv7-unknown-linux-gnueabi\":[{\"id\":\"fontconfig-parser 0.5.8\",\"target\":\"fontconfig_parser\"}],\"i686-unknown-freebsd\":[{\"id\":\"fontconfig-parser 0.5.8\",\"target\":\"fontconfig_parser\"}],\"i686-unknown-linux-gnu\":[{\"id\":\"fontconfig-parser 0.5.8\",\"target\":\"fontconfig_parser\"}],\"loongarch64-unknown-linux-gnu\":[{\"id\":\"fontconfig-parser 0.5.8\",\"target\":\"fontconfig_parser\"}],\"mips-unknown-linux-gnu\":[{\"id\":\"fontconfig-parser 0.5.8\",\"target\":\"fontconfig_parser\"}],\"powerpc-unknown-linux-gnu\":[{\"id\":\"fontconfig-parser 0.5.8\",\"target\":\"fontconfig_parser\"}],\"riscv64gc-unknown-fuchsia\":[{\"id\":\"fontconfig-parser 0.5.8\",\"target\":\"fontconfig_parser\"}],\"riscv64gc-unknown-linux-gnu\":[{\"id\":\"fontconfig-parser 0.5.8\",\"target\":\"fontconfig_parser\"}],\"s390x-unknown-linux-gnu\":[{\"id\":\"fontconfig-parser 0.5.8\",\"target\":\"fontconfig_parser\"}],\"sparc64-unknown-linux-gnu\":[{\"id\":\"fontconfig-parser 0.5.8\",\"target\":\"fontconfig_parser\"}],\"sparc64-unknown-netbsd\":[{\"id\":\"fontconfig-parser 0.5.8\",\"target\":\"fontconfig_parser\"}],\"sparc64-unknown-openbsd\":[{\"id\":\"fontconfig-parser 0.5.8\",\"target\":\"fontconfig_parser\"}],\"wasm32-unknown-emscripten\":[{\"id\":\"fontconfig-parser 0.5.8\",\"target\":\"fontconfig_parser\"}],\"x86_64-apple-ios\":[{\"id\":\"fontconfig-parser 0.5.8\",\"target\":\"fontconfig_parser\"}],\"x86_64-apple-ios-macabi\":[{\"id\":\"fontconfig-parser 0.5.8\",\"target\":\"fontconfig_parser\"}],\"x86_64-unknown-freebsd\":[{\"id\":\"fontconfig-parser 0.5.8\",\"target\":\"fontconfig_parser\"}],\"x86_64-unknown-fuchsia\":[{\"id\":\"fontconfig-parser 0.5.8\",\"target\":\"fontconfig_parser\"}],\"x86_64-unknown-linux-gnu\":[{\"id\":\"fontconfig-parser 0.5.8\",\"target\":\"fontconfig_parser\"}],\"x86_64-unknown-nixos-gnu\":[{\"id\":\"fontconfig-parser 0.5.8\",\"target\":\"fontconfig_parser\"}]}},\"edition\":\"2018\"},\"license\":\"MIT\",\"repository\":{\"Http\":{\"sha256\":\"2660c5e9157bf76d2db1294e4a9feba604ef610819a3b591088d0d8392a3290f\",\"url\":\"https://static.crates.io/crates/fontdb/0.24.0/download\"}},\"targets\":[{\"Library\":{\"crate_name\":\"fontdb\",\"crate_root\":\"src/lib.rs\"}}]},\"fuchsia-cprng 0.1.1\":{\"common_attrs\":{\"edition\":\"2018\"},\"repository\":{\"Http\":{\"sha256\":\"a06f77d526c1a601b7c4cdd98f54b5eaabffc14d5f2f0296febdc7f357c6d3ba\",\"url\":\"https://static.crates.io/crates/fuchsia-cprng/0.1.1/download\"}},\"targets\":[{\"Library\":{\"crate_name\":\"fuchsia_cprng\",\"crate_root\":\"src/lib.rs\"}}]},\"gif 0.14.2\":{\"common_attrs\":{\"crate_features\":[\"color_quant\",\"default\",\"raii_no_panic\",\"std\"],\"deps\":[{\"id\":\"color_quant 1.1.0\",\"target\":\"color_quant\"},{\"id\":\"weezl 0.1.12\",\"target\":\"weezl\"}],\"edition\":\"2021\"},\"license\":\"MIT OR Apache-2.0\",\"repository\":{\"Http\":{\"sha256\":\"ee8cfcc411d9adbbaba82fb72661cc1bcca13e8bba98b364e62b2dba8f960159\",\"url\":\"https://static.crates.io/crates/gif/0.14.2/download\"}},\"targets\":[{\"Library\":{\"crate_name\":\"gif\",\"crate_root\":\"src/lib.rs\"}}]},\"harfrust 0.16.1\":{\"common_attrs\":{\"crate_features\":[\"default\",\"std\"],\"deps\":[{\"id\":\"bitflags 2.13.1\",\"target\":\"bitflags\"},{\"id\":\"bytemuck 1.25.2\",\"target\":\"bytemuck\"},{\"id\":\"read-fonts 0.47.0\",\"target\":\"read_fonts\"},{\"id\":\"smallvec 1.15.2\",\"target\":\"smallvec\"},{\"id\":\"yoke 0.8.3\",\"target\":\"yoke\"}],\"edition\":\"2021\"},\"license\":\"MIT\",\"repository\":{\"Http\":{\"sha256\":\"0690f8c81dfeca8987d8518cf1c861d7b58d43ad0cedae9184d41af236effb9c\",\"url\":\"https://static.crates.io/crates/harfrust/0.16.1/download\"}},\"targets\":[{\"Library\":{\"crate_name\":\"harfrust\",\"crate_root\":\"src/lib.rs\"}}]},\"image-webp 0.2.4\":{\"common_attrs\":{\"deps\":[{\"id\":\"byteorder-lite 0.1.0\",\"target\":\"byteorder_lite\"},{\"id\":\"quick-error 2.0.1\",\"target\":\"quick_error\"}],\"edition\":\"2021\"},\"license\":\"MIT OR Apache-2.0\",\"repository\":{\"Http\":{\"sha256\":\"525e9ff3e1a4be2fbea1fdf0e98686a6d98b4d8f937e1bf7402245af1909e8c3\",\"url\":\"https://static.crates.io/crates/image-webp/0.2.4/download\"}},\"targets\":[{\"Library\":{\"crate_name\":\"image_webp\",\"crate_root\":\"src/lib.rs\"}}]},\"imagesize 0.15.0\":{\"common_attrs\":{\"crate_features\":[\"aesprite\",\"astc\",\"atc\",\"bmp\",\"dds\",\"default\",\"eac\",\"etc2\",\"exr\",\"farbfeld\",\"gif\",\"hdr\",\"heif\",\"ico\",\"ilbm\",\"jpeg\",\"jxl\",\"ktx2\",\"mod\",\"png\",\"pnm\",\"psd\",\"pvrtc\",\"qoi\",\"tga\",\"tiff\",\"vtf\",\"webp\"],\"edition\":\"2021\"},\"license\":\"MIT\",\"repository\":{\"Http\":{\"sha256\":\"65b27460c2c92b037f3f94c538ed9a3342f3fdf923606781629ccb35f82d042a\",\"url\":\"https://static.crates.io/crates/imagesize/0.15.0/download\"}},\"targets\":[{\"Library\":{\"crate_name\":\"imagesize\",\"crate_root\":\"src/lib.rs\"}}]},\"itertools 0.14.0\":{\"common_attrs\":{\"crate_features\":[\"default\",\"use_alloc\",\"use_std\"],\"deps\":[{\"id\":\"either 1.17.0\",\"target\":\"either\"}],\"edition\":\"2018\"},\"license\":\"MIT OR Apache-2.0\",\"repository\":{\"Http\":{\"sha256\":\"2b192c782037fadd9cfa75548310488aabdbf3d2da73885b31bd0abd03351285\",\"url\":\"https://static.crates.io/crates/itertools/0.14.0/download\"}},\"targets\":[{\"Library\":{\"crate_name\":\"itertools\",\"crate_root\":\"src/lib.rs\"}}]},\"kurbo 0.13.1\":{\"common_attrs\":{\"crate_features\":[\"default\",\"std\"],\"deps\":[{\"id\":\"arrayvec 0.7.8\",\"target\":\"arrayvec\"},{\"id\":\"polycool 0.4.0\",\"target\":\"polycool\"},{\"id\":\"smallvec 1.15.2\",\"target\":\"smallvec\"}],\"edition\":\"2024\"},\"license\":\"Apache-2.0 OR MIT\",\"repository\":{\"Http\":{\"sha256\":\"4b60dfc32f652b926df6192e55525b16d186c69d47876c3ead4da5cc9f8450e2\",\"url\":\"https://static.crates.io/crates/kurbo/0.13.1/download\"}},\"targets\":[{\"Library\":{\"crate_name\":\"kurbo\",\"crate_root\":\"src/lib.rs\"}}]},\"libc 0.2.189\":{\"build_script_attrs\":{},\"common_attrs\":{\"crate_features\":[\"default\",\"std\"],\"edition\":\"2021\",\"extra_deps\":[\":build_script_build\"]},\"license\":\"MIT OR Apache-2.0\",\"repository\":{\"Http\":{\"sha256\":\"3eaf3ede3fee6db1a4c2ee091bf8a8b4dccdc6d17f656fb07896ee72867612f2\",\"url\":\"https://static.crates.io/crates/libc/0.2.189/download\"}},\"targets\":[{\"Library\":{\"crate_name\":\"libc\",\"crate_root\":\"src/lib.rs\"}},{\"BuildScript\":{\"crate_name\":\"build_script_build\",\"crate_root\":\"build.rs\"}}]},\"log 0.4.33\":{\"common_attrs\":{\"crate_features\":[\"std\"],\"edition\":\"2021\"},\"license\":\"MIT OR Apache-2.0\",\"repository\":{\"Http\":{\"sha256\":\"0ceec5bc11778974d1bcb055b18002eba7f4b3518b6a0081b3af5f21666da9ad\",\"url\":\"https://static.crates.io/crates/log/0.4.33/download\"}},\"targets\":[{\"Library\":{\"crate_name\":\"log\",\"crate_root\":\"src/lib.rs\"}}]},\"memchr 2.8.3\":{\"common_attrs\":{\"crate_features\":[\"alloc\",\"std\"],\"edition\":\"2021\"},\"license\":\"Unlicense OR MIT\",\"repository\":{\"Http\":{\"sha256\":\"cf8baf1c55e62ffcace7a9f06f4bd9cd3f0c4beb022d3b367256b91b87513d98\",\"url\":\"https://static.crates.io/crates/memchr/2.8.3/download\"}},\"targets\":[{\"Library\":{\"crate_name\":\"memchr\",\"crate_root\":\"src/lib.rs\"}}]},\"memmap2 0.9.11\":{\"common_attrs\":{\"deps\":{\"common\":[],\"selects\":{\"cfg(unix)\":[{\"id\":\"libc 0.2.189\",\"target\":\"libc\"}]}},\"edition\":\"2021\"},\"license\":\"MIT OR Apache-2.0\",\"repository\":{\"Http\":{\"sha256\":\"d1219ed1b7f229ee7104d281dd01d6802fe28bb6e95d292942c4daacdeb798c0\",\"url\":\"https://static.crates.io/crates/memmap2/0.9.11/download\"}},\"targets\":[{\"Library\":{\"crate_name\":\"memmap2\",\"crate_root\":\"src/lib.rs\"}}]},\"miniz_oxide 0.8.9\":{\"common_attrs\":{\"crate_features\":[\"default\",\"simd\",\"simd-adler32\",\"with-alloc\"],\"deps\":[{\"id\":\"adler2 2.0.1\",\"target\":\"adler2\"},{\"id\":\"simd-adler32 0.3.10\",\"target\":\"simd_adler32\"}],\"edition\":\"2021\"},\"license\":\"MIT OR Zlib OR Apache-2.0\",\"repository\":{\"Http\":{\"sha256\":\"1fa76a2c86f704bdb222d66965fb3d63269ce38518b83cb0575fca855ebb6316\",\"url\":\"https://static.crates.io/crates/miniz_oxide/0.8.9/download\"}},\"targets\":[{\"Library\":{\"crate_name\":\"miniz_oxide\",\"crate_root\":\"src/lib.rs\"}}]},\"num-traits 0.2.19\":{\"build_script_attrs\":{\"deps\":[{\"id\":\"autocfg 1.5.1\",\"target\":\"autocfg\"}]},\"common_attrs\":{\"edition\":\"2021\",\"extra_deps\":[\":build_script_build\"]},\"license\":\"MIT OR Apache-2.0\",\"repository\":{\"Http\":{\"sha256\":\"071dfc062690e90b734c0b2273ce72ad0ffa95f0c74596bc250dcfd960262841\",\"url\":\"https://static.crates.io/crates/num-traits/0.2.19/download\"}},\"targets\":[{\"Library\":{\"crate_name\":\"num_traits\",\"crate_root\":\"src/lib.rs\"}},{\"BuildScript\":{\"crate_name\":\"build_script_build\",\"crate_root\":\"build.rs\"}}]},\"once_cell 1.21.4\":{\"common_attrs\":{\"crate_features\":[\"alloc\",\"default\",\"race\",\"std\"],\"edition\":\"2021\"},\"license\":\"MIT OR Apache-2.0\",\"repository\":{\"Http\":{\"sha256\":\"9f7c3e4beb33f85d45ae3e3a1792185706c8e16d043238c593331cc7cd313b50\",\"url\":\"https://static.crates.io/crates/once_cell/1.21.4/download\"}},\"targets\":[{\"Library\":{\"crate_name\":\"once_cell\",\"crate_root\":\"src/lib.rs\"}}]},\"phf_codegen 0.7.24\":{\"common_attrs\":{\"deps\":[{\"id\":\"phf_generator 0.7.24\",\"target\":\"phf_generator\"},{\"id\":\"phf_shared 0.7.24\",\"target\":\"phf_shared\"}],\"edition\":\"2015\"},\"license\":\"MIT\",\"repository\":{\"Http\":{\"sha256\":\"b03e85129e324ad4166b06b2c7491ae27fe3ec353af72e72cd1654c7225d517e\",\"url\":\"https://static.crates.io/crates/phf_codegen/0.7.24/download\"}},\"targets\":[{\"Library\":{\"crate_name\":\"phf_codegen\",\"crate_root\":\"src/lib.rs\"}}]},\"phf_generator 0.7.24\":{\"common_attrs\":{\"deps\":[{\"id\":\"phf_shared 0.7.24\",\"target\":\"phf_shared\"},{\"id\":\"rand 0.6.5\",\"target\":\"rand\"}],\"edition\":\"2015\"},\"license\":\"MIT\",\"repository\":{\"Http\":{\"sha256\":\"09364cc93c159b8b06b1f4dd8a4398984503483891b0c26b867cf431fb132662\",\"url\":\"https://static.crates.io/crates/phf_generator/0.7.24/download\"}},\"targets\":[{\"Library\":{\"crate_name\":\"phf_generator\",\"crate_root\":\"src/lib.rs\"}}]},\"phf_shared 0.7.24\":{\"common_attrs\":{\"deps\":[{\"id\":\"siphasher 0.2.3\",\"target\":\"siphasher\"}],\"edition\":\"2015\"},\"license\":\"MIT\",\"repository\":{\"Http\":{\"sha256\":\"234f71a15de2288bcb7e3b6515828d22af7ec8598ee6d24c3b526fa0a80b67a0\",\"url\":\"https://static.crates.io/crates/phf_shared/0.7.24/download\"}},\"targets\":[{\"Library\":{\"crate_name\":\"phf_shared\",\"crate_root\":\"src/lib.rs\"}}]},\"pico-args 0.5.0\":{\"common_attrs\":{\"crate_features\":[\"default\",\"eq-separator\"],\"edition\":\"2018\"},\"license\":\"MIT\",\"repository\":{\"Http\":{\"sha256\":\"5be167a7af36ee22fe3115051bc51f6e6c7054c9348e28deb4f49bd6f705a315\",\"url\":\"https://static.crates.io/crates/pico-args/0.5.0/download\"}},\"targets\":[{\"Library\":{\"crate_name\":\"pico_args\",\"crate_root\":\"src/lib.rs\"}}]},\"png 0.18.1\":{\"common_attrs\":{\"deps\":[{\"id\":\"bitflags 2.13.1\",\"target\":\"bitflags\"},{\"id\":\"crc32fast 1.5.0\",\"target\":\"crc32fast\"},{\"id\":\"fdeflate 0.3.7\",\"target\":\"fdeflate\"},{\"id\":\"flate2 1.1.9\",\"target\":\"flate2\"},{\"id\":\"miniz_oxide 0.8.9\",\"target\":\"miniz_oxide\"}],\"edition\":\"2021\"},\"license\":\"MIT OR Apache-2.0\",\"repository\":{\"Http\":{\"sha256\":\"60769b8b31b2a9f263dae2776c37b1b28ae246943cf719eb6946a1db05128a61\",\"url\":\"https://static.crates.io/crates/png/0.18.1/download\"}},\"targets\":[{\"Library\":{\"crate_name\":\"png\",\"crate_root\":\"src/lib.rs\"}}]},\"polycool 0.4.0\":{\"common_attrs\":{\"crate_features\":[\"std\"],\"deps\":[{\"id\":\"arrayvec 0.7.8\",\"target\":\"arrayvec\"}],\"edition\":\"2024\"},\"license\":\"MIT OR Apache-2.0\",\"repository\":{\"Http\":{\"sha256\":\"50596ddc09eb5ad5f75cacd40209568e66df71baf86e1499a0e99c4cff12a5a6\",\"url\":\"https://static.crates.io/crates/polycool/0.4.0/download\"}},\"targets\":[{\"Library\":{\"crate_name\":\"polycool\",\"crate_root\":\"src/lib.rs\"}}]},\"proc-macro2 1.0.107\":{\"build_script_attrs\":{},\"common_attrs\":{\"crate_features\":[\"default\",\"proc-macro\"],\"deps\":[{\"id\":\"unicode-ident 1.0.24\",\"target\":\"unicode_ident\"}],\"edition\":\"2021\",\"extra_deps\":[\":build_script_build\"]},\"license\":\"MIT OR Apache-2.0\",\"repository\":{\"Http\":{\"sha256\":\"985e7ec9bb745e6ce6535b544d84d6cd6f7ad8bd711c398938ae983b91a766d9\",\"url\":\"https://static.crates.io/crates/proc-macro2/1.0.107/download\"}},\"targets\":[{\"Library\":{\"crate_name\":\"proc_macro2\",\"crate_root\":\"src/lib.rs\"}},{\"BuildScript\":{\"crate_name\":\"build_script_build\",\"crate_root\":\"build.rs\"}}]},\"quick-error 2.0.1\":{\"common_attrs\":{\"edition\":\"2018\"},\"license\":\"MIT/Apache-2.0\",\"repository\":{\"Http\":{\"sha256\":\"a993555f31e5a609f617c12db6250dedcac1b0a85076912c436e6fc9b2c8e6a3\",\"url\":\"https://static.crates.io/crates/quick-error/2.0.1/download\"}},\"targets\":[{\"Library\":{\"crate_name\":\"quick_error\",\"crate_root\":\"src/lib.rs\"}}]},\"quote 1.0.47\":{\"build_script_attrs\":{},\"common_attrs\":{\"crate_features\":[\"default\",\"proc-macro\"],\"deps\":[{\"id\":\"proc-macro2 1.0.107\",\"target\":\"proc_macro2\"}],\"edition\":\"2021\",\"extra_deps\":[\":build_script_build\"]},\"license\":\"MIT OR Apache-2.0\",\"repository\":{\"Http\":{\"sha256\":\"1fbf4db142a473a8d80c26bbf18454ed458bf8d26c8219c331daecfdbd079001\",\"url\":\"https://static.crates.io/crates/quote/1.0.47/download\"}},\"targets\":[{\"Library\":{\"crate_name\":\"quote\",\"crate_root\":\"src/lib.rs\"}},{\"BuildScript\":{\"crate_name\":\"build_script_build\",\"crate_root\":\"build.rs\"}}]},\"rand 0.6.5\":{\"build_script_attrs\":{\"deps\":[{\"id\":\"autocfg 0.1.8\",\"target\":\"autocfg\"}]},\"common_attrs\":{\"crate_features\":[\"alloc\",\"default\",\"rand_os\",\"std\"],\"deps\":{\"common\":[{\"id\":\"rand_chacha 0.1.1\",\"target\":\"rand_chacha\"},{\"id\":\"rand_core 0.4.2\",\"target\":\"rand_core\"},{\"id\":\"rand_hc 0.1.0\",\"target\":\"rand_hc\"},{\"id\":\"rand_isaac 0.1.1\",\"target\":\"rand_isaac\"},{\"id\":\"rand_jitter 0.1.4\",\"target\":\"rand_jitter\"},{\"id\":\"rand_os 0.1.3\",\"target\":\"rand_os\"},{\"id\":\"rand_pcg 0.1.2\",\"target\":\"rand_pcg\"},{\"id\":\"rand_xorshift 0.1.1\",\"target\":\"rand_xorshift\"}],\"selects\":{\"cfg(unix)\":[{\"id\":\"libc 0.2.189\",\"target\":\"libc\"}],\"cfg(windows)\":[{\"id\":\"winapi 0.3.9\",\"target\":\"winapi\"}]}},\"edition\":\"2015\",\"extra_deps\":[\":build_script_build\"]},\"license\":\"MIT/Apache-2.0\",\"repository\":{\"Http\":{\"sha256\":\"6d71dacdc3c88c1fde3885a3be3fbab9f35724e6ce99467f7d9c5026132184ca\",\"url\":\"https://static.crates.io/crates/rand/0.6.5/download\"}},\"targets\":[{\"Library\":{\"crate_name\":\"rand\",\"crate_root\":\"src/lib.rs\"}},{\"BuildScript\":{\"crate_name\":\"build_script_build\",\"crate_root\":\"build.rs\"}}]},\"rand_chacha 0.1.1\":{\"build_script_attrs\":{\"deps\":[{\"id\":\"autocfg 0.1.8\",\"target\":\"autocfg\"}]},\"common_attrs\":{\"deps\":[{\"id\":\"rand_core 0.3.1\",\"target\":\"rand_core\"}],\"edition\":\"2015\",\"extra_deps\":[\":build_script_build\"]},\"license\":\"MIT/Apache-2.0\",\"repository\":{\"Http\":{\"sha256\":\"556d3a1ca6600bfcbab7c7c91ccb085ac7fbbcd70e008a98742e7847f4f7bcef\",\"url\":\"https://static.crates.io/crates/rand_chacha/0.1.1/download\"}},\"targets\":[{\"Library\":{\"crate_name\":\"rand_chacha\",\"crate_root\":\"src/lib.rs\"}},{\"BuildScript\":{\"crate_name\":\"build_script_build\",\"crate_root\":\"build.rs\"}}]},\"rand_core 0.3.1\":{\"common_attrs\":{\"deps\":[{\"id\":\"rand_core 0.4.2\",\"target\":\"rand_core\"}],\"edition\":\"2015\"},\"license\":\"MIT/Apache-2.0\",\"repository\":{\"Http\":{\"sha256\":\"7a6fdeb83b075e8266dcc8762c22776f6877a63111121f5f8c7411e5be7eed4b\",\"url\":\"https://static.crates.io/crates/rand_core/0.3.1/download\"}},\"targets\":[{\"Library\":{\"crate_name\":\"rand_core\",\"crate_root\":\"src/lib.rs\"}}]},\"rand_core 0.4.2\":{\"common_attrs\":{\"crate_features\":[\"alloc\",\"std\"],\"edition\":\"2015\"},\"license\":\"MIT/Apache-2.0\",\"repository\":{\"Http\":{\"sha256\":\"9c33a3c44ca05fa6f1807d8e6743f3824e8509beca625669633be0acbdf509dc\",\"url\":\"https://static.crates.io/crates/rand_core/0.4.2/download\"}},\"targets\":[{\"Library\":{\"crate_name\":\"rand_core\",\"crate_root\":\"src/lib.rs\"}}]},\"rand_hc 0.1.0\":{\"common_attrs\":{\"deps\":[{\"id\":\"rand_core 0.3.1\",\"target\":\"rand_core\"}],\"edition\":\"2015\"},\"license\":\"MIT/Apache-2.0\",\"repository\":{\"Http\":{\"sha256\":\"7b40677c7be09ae76218dc623efbf7b18e34bced3f38883af07bb75630a21bc4\",\"url\":\"https://static.crates.io/crates/rand_hc/0.1.0/download\"}},\"targets\":[{\"Library\":{\"crate_name\":\"rand_hc\",\"crate_root\":\"src/lib.rs\"}}]},\"rand_isaac 0.1.1\":{\"common_attrs\":{\"deps\":[{\"id\":\"rand_core 0.3.1\",\"target\":\"rand_core\"}],\"edition\":\"2015\"},\"license\":\"MIT/Apache-2.0\",\"repository\":{\"Http\":{\"sha256\":\"ded997c9d5f13925be2a6fd7e66bf1872597f759fd9dd93513dd7e92e5a5ee08\",\"url\":\"https://static.crates.io/crates/rand_isaac/0.1.1/download\"}},\"targets\":[{\"Library\":{\"crate_name\":\"rand_isaac\",\"crate_root\":\"src/lib.rs\"}}]},\"rand_jitter 0.1.4\":{\"common_attrs\":{\"crate_features\":[\"std\"],\"deps\":{\"common\":[{\"id\":\"rand_core 0.4.2\",\"target\":\"rand_core\"}],\"selects\":{\"cfg(any(target_os = \\\"macos\\\", target_os = \\\"ios\\\"))\":[{\"id\":\"libc 0.2.189\",\"target\":\"libc\"}],\"cfg(target_os = \\\"windows\\\")\":[{\"id\":\"winapi 0.3.9\",\"target\":\"winapi\"}]}},\"edition\":\"2015\"},\"license\":\"MIT OR Apache-2.0\",\"repository\":{\"Http\":{\"sha256\":\"1166d5c91dc97b88d1decc3285bb0a99ed84b05cfd0bc2341bdf2d43fc41e39b\",\"url\":\"https://static.crates.io/crates/rand_jitter/0.1.4/download\"}},\"targets\":[{\"Library\":{\"crate_name\":\"rand_jitter\",\"crate_root\":\"src/lib.rs\"}}]},\"rand_os 0.1.3\":{\"common_attrs\":{\"deps\":{\"common\":[{\"id\":\"rand_core 0.4.2\",\"target\":\"rand_core\"}],\"selects\":{\"cfg(target_env = \\\"sgx\\\")\":[{\"id\":\"rdrand 0.4.0\",\"target\":\"rdrand\"}],\"cfg(target_os = \\\"cloudabi\\\")\":[{\"id\":\"cloudabi 0.0.3\",\"target\":\"cloudabi\"}],\"cfg(target_os = \\\"fuchsia\\\")\":[{\"id\":\"fuchsia-cprng 0.1.1\",\"target\":\"fuchsia_cprng\"}],\"cfg(unix)\":[{\"id\":\"libc 0.2.189\",\"target\":\"libc\"}],\"cfg(windows)\":[{\"id\":\"winapi 0.3.9\",\"target\":\"winapi\"}]}},\"edition\":\"2015\"},\"license\":\"MIT/Apache-2.0\",\"repository\":{\"Http\":{\"sha256\":\"7b75f676a1e053fc562eafbb47838d67c84801e38fc1ba459e8f180deabd5071\",\"url\":\"https://static.crates.io/crates/rand_os/0.1.3/download\"}},\"targets\":[{\"Library\":{\"crate_name\":\"rand_os\",\"crate_root\":\"src/lib.rs\"}}]},\"rand_pcg 0.1.2\":{\"build_script_attrs\":{\"deps\":[{\"id\":\"autocfg 0.1.8\",\"target\":\"autocfg\"}]},\"common_attrs\":{\"deps\":[{\"id\":\"rand_core 0.4.2\",\"target\":\"rand_core\"}],\"edition\":\"2015\",\"extra_deps\":[\":build_script_build\"]},\"license\":\"MIT/Apache-2.0\",\"repository\":{\"Http\":{\"sha256\":\"abf9b09b01790cfe0364f52bf32995ea3c39f4d2dd011eac241d2914146d0b44\",\"url\":\"https://static.crates.io/crates/rand_pcg/0.1.2/download\"}},\"targets\":[{\"Library\":{\"crate_name\":\"rand_pcg\",\"crate_root\":\"src/lib.rs\"}},{\"BuildScript\":{\"crate_name\":\"build_script_build\",\"crate_root\":\"build.rs\"}}]},\"rand_xorshift 0.1.1\":{\"common_attrs\":{\"deps\":[{\"id\":\"rand_core 0.3.1\",\"target\":\"rand_core\"}],\"edition\":\"2015\"},\"license\":\"MIT/Apache-2.0\",\"repository\":{\"Http\":{\"sha256\":\"cbf7e9e623549b0e21f6e97cf8ecf247c1a8fd2e8a992ae265314300b2455d5c\",\"url\":\"https://static.crates.io/crates/rand_xorshift/0.1.1/download\"}},\"targets\":[{\"Library\":{\"crate_name\":\"rand_xorshift\",\"crate_root\":\"src/lib.rs\"}}]},\"rdrand 0.4.0\":{\"common_attrs\":{\"deps\":[{\"id\":\"rand_core 0.3.1\",\"target\":\"rand_core\"}],\"edition\":\"2015\"},\"license\":\"ISC\",\"repository\":{\"Http\":{\"sha256\":\"678054eb77286b51581ba43620cc911abf02758c91f93f479767aed0f90458b2\",\"url\":\"https://static.crates.io/crates/rdrand/0.4.0/download\"}},\"targets\":[{\"Library\":{\"crate_name\":\"rdrand\",\"crate_root\":\"src/lib.rs\"}}]},\"read-fonts 0.47.0\":{\"common_attrs\":{\"crate_features\":[\"std\"],\"deps\":[{\"id\":\"bytemuck 1.25.2\",\"target\":\"bytemuck\"},{\"id\":\"foldhash 0.2.0\",\"target\":\"foldhash\"},{\"id\":\"font-types 0.12.7\",\"target\":\"font_types\"},{\"id\":\"once_cell 1.21.4\",\"target\":\"once_cell\"},{\"id\":\"smallvec 1.15.2\",\"target\":\"smallvec\"},{\"id\":\"yoke 0.8.3\",\"target\":\"yoke\"}],\"edition\":\"2021\"},\"license\":\"MIT OR Apache-2.0\",\"repository\":{\"Http\":{\"sha256\":\"a39d2f8f681030a7bcbbcf3e8568775ac2393afd51401a2e2133ee89e3953897\",\"url\":\"https://static.crates.io/crates/read-fonts/0.47.0/download\"}},\"targets\":[{\"Library\":{\"crate_name\":\"read_fonts\",\"crate_root\":\"src/lib.rs\"}}]},\"resvg 0.51.0\":{\"common_attrs\":{\"crate_features\":[\"default\",\"fontdb\",\"gif\",\"image-webp\",\"memmap-fonts\",\"raster-images\",\"svgz\",\"system-fonts\",\"text\"],\"deps\":[{\"id\":\"filtra 0.1.0\",\"target\":\"filtra\"},{\"id\":\"gif 0.14.2\",\"target\":\"gif\"},{\"id\":\"image-webp 0.2.4\",\"target\":\"image_webp\"},{\"id\":\"log 0.4.33\",\"target\":\"log\"},{\"id\":\"pico-args 0.5.0\",\"target\":\"pico_args\"},{\"id\":\"rgb 0.8.53\",\"target\":\"rgb\"},{\"id\":\"tiny-skia 0.12.0\",\"target\":\"tiny_skia\"},{\"id\":\"zune-jpeg 0.5.15\",\"target\":\"zune_jpeg\"}],\"deps_dev\":[{\"id\":\"once_cell 1.21.4\",\"target\":\"once_cell\"},{\"id\":\"png 0.18.1\",\"target\":\"png\"}],\"edition\":\"2024\"},\"license\":\"Apache-2.0 OR MIT\",\"package_url\":\"https://github.com/linebender/resvg\",\"repository\":null,\"targets\":[{\"Library\":{\"crate_name\":\"resvg\",\"crate_root\":\"src/lib.rs\"}},{\"Binary\":{\"crate_name\":\"resvg\",\"crate_root\":\"src/main.rs\"}}]},\"resvg-capi 0.51.0\":{\"common_attrs\":{\"crate_features\":[\"default\",\"memmap-fonts\",\"raster-images\",\"svgz\",\"system-fonts\",\"text\"],\"deps\":[{\"id\":\"log 0.4.33\",\"target\":\"log\"}],\"edition\":\"2024\"},\"license\":\"Apache-2.0 OR MIT\",\"repository\":null,\"targets\":[]},\"rgb 0.8.53\":{\"common_attrs\":{\"crate_features\":[\"argb\",\"as-bytes\",\"bytemuck\",\"default\",\"grb\"],\"deps\":[{\"id\":\"bytemuck 1.25.2\",\"target\":\"bytemuck\"}],\"edition\":\"2021\"},\"license\":\"MIT\",\"repository\":{\"Http\":{\"sha256\":\"47b34b781b31e5d73e9fbc8689c70551fd1ade9a19e3e28cfec8580a79290cc4\",\"url\":\"https://static.crates.io/crates/rgb/0.8.53/download\"}},\"targets\":[{\"Library\":{\"crate_name\":\"rgb\",\"crate_root\":\"src/lib.rs\"}}]},\"roxmltree 0.20.0\":{\"common_attrs\":{\"crate_features\":[\"default\",\"positions\",\"std\"],\"edition\":\"2021\"},\"license\":\"MIT OR Apache-2.0\",\"repository\":{\"Http\":{\"sha256\":\"6c20b6793b5c2fa6553b250154b78d6d0db37e72700ae35fad9387a46f487c97\",\"url\":\"https://static.crates.io/crates/roxmltree/0.20.0/download\"}},\"targets\":[{\"Library\":{\"crate_name\":\"roxmltree\",\"crate_root\":\"src/lib.rs\"}}]},\"roxmltree 0.21.1\":{\"common_attrs\":{\"crate_features\":[\"default\",\"positions\",\"std\"],\"deps\":[{\"id\":\"memchr 2.8.3\",\"target\":\"memchr\"}],\"edition\":\"2021\"},\"license\":\"MIT OR Apache-2.0\",\"repository\":{\"Http\":{\"sha256\":\"f1964b10c76125c36f8afe190065a4bf9a87bf324842c05701330bba9f1cacbb\",\"url\":\"https://static.crates.io/crates/roxmltree/0.21.1/download\"}},\"targets\":[{\"Library\":{\"crate_name\":\"roxmltree\",\"crate_root\":\"src/lib.rs\"}}]},\"simd-adler32 0.3.10\":{\"common_attrs\":{\"crate_features\":[\"const-generics\",\"default\",\"std\"],\"edition\":\"2018\"},\"license\":\"MIT\",\"repository\":{\"Http\":{\"sha256\":\"3a219298ac11a56ea9a6d2120044824d6f01aeb034955e7af7bc16858527deea\",\"url\":\"https://static.crates.io/crates/simd-adler32/0.3.10/download\"}},\"targets\":[{\"Library\":{\"crate_name\":\"simd_adler32\",\"crate_root\":\"src/lib.rs\"}}]},\"simplecss 0.2.2\":{\"common_attrs\":{\"crate_features\":[\"default\",\"std\"],\"deps\":[{\"id\":\"log 0.4.33\",\"target\":\"log\"}],\"edition\":\"2021\"},\"license\":\"Apache-2.0 OR MIT\",\"repository\":{\"Http\":{\"sha256\":\"7a9c6883ca9c3c7c90e888de77b7a5c849c779d25d74a1269b0218b14e8b136c\",\"url\":\"https://static.crates.io/crates/simplecss/0.2.2/download\"}},\"targets\":[{\"Library\":{\"crate_name\":\"simplecss\",\"crate_root\":\"src/lib.rs\"}}]},\"siphasher 0.2.3\":{\"common_attrs\":{\"edition\":\"2015\"},\"license\":\"MIT/Apache-2.0\",\"repository\":{\"Http\":{\"sha256\":\"0b8de496cf83d4ed58b6be86c3a275b8602f6ffe98d3024a869e124147a9a3ac\",\"url\":\"https://static.crates.io/crates/siphasher/0.2.3/download\"}},\"targets\":[{\"Library\":{\"crate_name\":\"siphasher\",\"crate_root\":\"src/lib.rs\"}}]},\"siphasher 1.0.3\":{\"common_attrs\":{\"crate_features\":[\"default\",\"std\"],\"edition\":\"2018\"},\"license\":\"MIT/Apache-2.0\",\"repository\":{\"Http\":{\"sha256\":\"8ee5873ec9cce0195efcb7a4e9507a04cd49aec9c83d0389df45b1ef7ba2e649\",\"url\":\"https://static.crates.io/crates/siphasher/1.0.3/download\"}},\"targets\":[{\"Library\":{\"crate_name\":\"siphasher\",\"crate_root\":\"src/lib.rs\"}}]},\"skrifa 0.50.0\":{\"common_attrs\":{\"crate_features\":[\"std\"],\"deps\":[{\"id\":\"bytemuck 1.25.2\",\"target\":\"bytemuck\"},{\"id\":\"once_cell 1.21.4\",\"target\":\"once_cell\"},{\"id\":\"read-fonts 0.47.0\",\"target\":\"read_fonts\"},{\"id\":\"smallvec 1.15.2\",\"target\":\"smallvec\"},{\"id\":\"yoke 0.8.3\",\"target\":\"yoke\"}],\"edition\":\"2021\"},\"license\":\"MIT OR Apache-2.0\",\"repository\":{\"Http\":{\"sha256\":\"e85ba678a6023a063d0a78c8770f1c166674ef46af13523d05eff67430f79dfe\",\"url\":\"https://static.crates.io/crates/skrifa/0.50.0/download\"}},\"targets\":[{\"Library\":{\"crate_name\":\"skrifa\",\"crate_root\":\"src/lib.rs\"}}]},\"slotmap 1.1.1\":{\"build_script_attrs\":{\"deps\":[{\"id\":\"version_check 0.9.5\",\"target\":\"version_check\"}]},\"common_attrs\":{\"edition\":\"2018\",\"extra_deps\":[\":build_script_build\"]},\"license\":\"Zlib\",\"repository\":{\"Http\":{\"sha256\":\"bdd58c3c93c3d278ca835519292445cb4b0d4dc59ccfdf7ceadaab3f8aeb4038\",\"url\":\"https://static.crates.io/crates/slotmap/1.1.1/download\"}},\"targets\":[{\"Library\":{\"crate_name\":\"slotmap\",\"crate_root\":\"src/lib.rs\"}},{\"BuildScript\":{\"crate_name\":\"build_script_build\",\"crate_root\":\"build.rs\"}}]},\"smallvec 1.15.2\":{\"common_attrs\":{\"crate_features\":[\"const_generics\",\"const_new\",\"union\"],\"edition\":\"2018\"},\"license\":\"MIT OR Apache-2.0\",\"repository\":{\"Http\":{\"sha256\":\"8ed6a63f02c8539c91a8685a86f4099661ba3da017932f6ebbea6de3f0fa7c90\",\"url\":\"https://static.crates.io/crates/smallvec/1.15.2/download\"}},\"targets\":[{\"Library\":{\"crate_name\":\"smallvec\",\"crate_root\":\"src/lib.rs\"}}]},\"stable_deref_trait 1.2.1\":{\"common_attrs\":{\"crate_features\":[\"alloc\"],\"edition\":\"2015\"},\"license\":\"MIT OR Apache-2.0\",\"repository\":{\"Http\":{\"sha256\":\"6ce2be8dc25455e1f91df71bfa12ad37d7af1092ae736f3a6cd0e37bc7810596\",\"url\":\"https://static.crates.io/crates/stable_deref_trait/1.2.1/download\"}},\"targets\":[{\"Library\":{\"crate_name\":\"stable_deref_trait\",\"crate_root\":\"src/lib.rs\"}}]},\"strict-num 0.1.1\":{\"common_attrs\":{\"crate_features\":[\"approx-eq\",\"default\",\"float-cmp\"],\"deps\":[{\"id\":\"float-cmp 0.9.0\",\"target\":\"float_cmp\"}],\"edition\":\"2018\"},\"license\":\"MIT\",\"repository\":{\"Http\":{\"sha256\":\"6637bab7722d379c8b41ba849228d680cc12d0a45ba1fa2b48f2a30577a06731\",\"url\":\"https://static.crates.io/crates/strict-num/0.1.1/download\"}},\"targets\":[{\"Library\":{\"crate_name\":\"strict_num\",\"crate_root\":\"src/lib.rs\"}}]},\"svgtypes 0.16.2\":{\"common_attrs\":{\"crate_features\":[\"default\",\"std\"],\"deps\":[{\"id\":\"kurbo 0.13.1\",\"target\":\"kurbo\"},{\"id\":\"siphasher 1.0.3\",\"target\":\"siphasher\"}],\"edition\":\"2024\"},\"license\":\"Apache-2.0 OR MIT\",\"package_url\":\"https://github.com/linebender/resvg\",\"repository\":null,\"targets\":[{\"Library\":{\"crate_name\":\"svgtypes\",\"crate_root\":\"src/lib.rs\"}}]},\"syn 3.0.6\":{\"common_attrs\":{\"crate_features\":[\"clone-impls\",\"default\",\"derive\",\"extra-traits\",\"fold\",\"parsing\",\"printing\",\"proc-macro\",\"visit\"],\"deps\":[{\"id\":\"proc-macro2 1.0.107\",\"target\":\"proc_macro2\"},{\"id\":\"quote 1.0.47\",\"target\":\"quote\"},{\"id\":\"unicode-ident 1.0.24\",\"target\":\"unicode_ident\"}],\"edition\":\"2021\"},\"license\":\"MIT OR Apache-2.0\",\"repository\":{\"Http\":{\"sha256\":\"8593e8e72159ed2257d083c7a454a85cbf854f37a0966d8d483aff8c8a3ebcee\",\"url\":\"https://static.crates.io/crates/syn/3.0.6/download\"}},\"targets\":[{\"Library\":{\"crate_name\":\"syn\",\"crate_root\":\"src/lib.rs\"}}]},\"synstructure 0.14.0\":{\"common_attrs\":{\"crate_features\":[\"default\",\"proc-macro\"],\"deps\":[{\"id\":\"proc-macro2 1.0.107\",\"target\":\"proc_macro2\"},{\"id\":\"quote 1.0.47\",\"target\":\"quote\"},{\"id\":\"syn 3.0.6\",\"target\":\"syn\"}],\"edition\":\"2018\"},\"license\":\"MIT\",\"repository\":{\"Http\":{\"sha256\":\"901704edd0dfe137f1987838ee4f259e4e063c31371bdb423f7ae38ec6f77f02\",\"url\":\"https://static.crates.io/crates/synstructure/0.14.0/download\"}},\"targets\":[{\"Library\":{\"crate_name\":\"synstructure\",\"crate_root\":\"src/lib.rs\"}}]},\"tiny-skia 0.12.0\":{\"common_attrs\":{\"crate_features\":[\"default\",\"png-format\",\"simd\",\"std\"],\"deps\":[{\"id\":\"arrayref 0.3.9\",\"target\":\"arrayref\"},{\"id\":\"arrayvec 0.7.8\",\"target\":\"arrayvec\"},{\"id\":\"bytemuck 1.25.2\",\"target\":\"bytemuck\"},{\"id\":\"cfg-if 1.0.4\",\"target\":\"cfg_if\"},{\"id\":\"log 0.4.33\",\"target\":\"log\"},{\"id\":\"png 0.18.1\",\"target\":\"png\"},{\"id\":\"tiny-skia-path 0.12.0\",\"target\":\"tiny_skia_path\"}],\"edition\":\"2021\"},\"license\":\"BSD-3-Clause\",\"repository\":{\"Http\":{\"sha256\":\"47ffee5eaaf5527f630fb0e356b90ebdec84d5d18d937c5e440350f88c5a91ea\",\"url\":\"https://static.crates.io/crates/tiny-skia/0.12.0/download\"}},\"targets\":[{\"Library\":{\"crate_name\":\"tiny_skia\",\"crate_root\":\"src/lib.rs\"}}]},\"tiny-skia-path 0.12.0\":{\"common_attrs\":{\"crate_features\":[\"default\",\"std\"],\"deps\":[{\"id\":\"arrayref 0.3.9\",\"target\":\"arrayref\"},{\"id\":\"bytemuck 1.25.2\",\"target\":\"bytemuck\"},{\"id\":\"strict-num 0.1.1\",\"target\":\"strict_num\"}],\"edition\":\"2021\"},\"license\":\"BSD-3-Clause\",\"repository\":{\"Http\":{\"sha256\":\"edca365c3faccca67d06593c5980fa6c57687de727a03131735bb85f01fdeeb9\",\"url\":\"https://static.crates.io/crates/tiny-skia-path/0.12.0/download\"}},\"targets\":[{\"Library\":{\"crate_name\":\"tiny_skia_path\",\"crate_root\":\"src/lib.rs\"}}]},\"tinyvec 1.12.0\":{\"common_attrs\":{\"crate_features\":[\"alloc\",\"default\",\"tinyvec_macros\"],\"deps\":[{\"id\":\"tinyvec_macros 0.1.1\",\"target\":\"tinyvec_macros\"}],\"edition\":\"2018\"},\"license\":\"Zlib OR Apache-2.0 OR MIT\",\"repository\":{\"Http\":{\"sha256\":\"bb4ebadaa0af04fab11ae01eb5f9fdb5f9c5b875506e210e71c07873528baa7f\",\"url\":\"https://static.crates.io/crates/tinyvec/1.12.0/download\"}},\"targets\":[{\"Library\":{\"crate_name\":\"tinyvec\",\"crate_root\":\"src/lib.rs\"}}]},\"tinyvec_macros 0.1.1\":{\"common_attrs\":{\"edition\":\"2018\"},\"license\":\"MIT OR Apache-2.0 OR Zlib\",\"repository\":{\"Http\":{\"sha256\":\"1f3ccbac311fea05f86f61904b462b55fb3df8837a366dfc601a0161d0532f20\",\"url\":\"https://static.crates.io/crates/tinyvec_macros/0.1.1/download\"}},\"targets\":[{\"Library\":{\"crate_name\":\"tinyvec_macros\",\"crate_root\":\"src/lib.rs\"}}]},\"unicode-bidi 0.3.18\":{\"common_attrs\":{\"crate_features\":[\"default\",\"hardcoded-data\",\"std\"],\"edition\":\"2018\"},\"license\":\"MIT OR Apache-2.0\",\"repository\":{\"Http\":{\"sha256\":\"5c1cb5db39152898a79168971543b1cb5020dff7fe43c8dc468b0885f5e29df5\",\"url\":\"https://static.crates.io/crates/unicode-bidi/0.3.18/download\"}},\"targets\":[{\"Library\":{\"crate_name\":\"unicode_bidi\",\"crate_root\":\"src/lib.rs\"}}]},\"unicode-ident 1.0.24\":{\"common_attrs\":{\"edition\":\"2021\"},\"license\":\"(MIT OR Apache-2.0) AND Unicode-3.0\",\"repository\":{\"Http\":{\"sha256\":\"e6e4313cd5fcd3dad5cafa179702e2b244f760991f45397d14d4ebf38247da75\",\"url\":\"https://static.crates.io/crates/unicode-ident/1.0.24/download\"}},\"targets\":[{\"Library\":{\"crate_name\":\"unicode_ident\",\"crate_root\":\"src/lib.rs\"}}]},\"unicode-script 0.5.8\":{\"common_attrs\":{\"edition\":\"2018\"},\"license\":\"MIT OR Apache-2.0\",\"repository\":{\"Http\":{\"sha256\":\"383ad40bb927465ec0ce7720e033cb4ca06912855fc35db31b5755d0de75b1ee\",\"url\":\"https://static.crates.io/crates/unicode-script/0.5.8/download\"}},\"targets\":[{\"Library\":{\"crate_name\":\"unicode_script\",\"crate_root\":\"src/lib.rs\"}}]},\"unicode-vo 0.1.0\":{\"common_attrs\":{\"edition\":\"2015\"},\"license\":\"MIT/Apache-2.0\",\"repository\":{\"Http\":{\"sha256\":\"b1d386ff53b415b7fe27b50bb44679e2cc4660272694b7b6f3326d8480823a94\",\"url\":\"https://static.crates.io/crates/unicode-vo/0.1.0/download\"}},\"targets\":[{\"Library\":{\"crate_name\":\"unicode_vo\",\"crate_root\":\"src/lib.rs\"}}]},\"usvg 0.51.0\":{\"common_attrs\":{\"crate_features\":[\"base64\",\"default\",\"flate2\",\"fontdb\",\"harfrust\",\"memmap-fonts\",\"skrifa\",\"svgz\",\"system-fonts\",\"text\",\"unicode-bidi\",\"unicode-script\",\"unicode-vo\",\"writer\",\"xmlwriter\"],\"deps\":[{\"id\":\"base64 0.23.0\",\"target\":\"base64\"},{\"id\":\"data-url 0.3.2\",\"target\":\"data_url\"},{\"id\":\"filtra_types 0.1.0\",\"target\":\"filtra_types\"},{\"id\":\"flate2 1.1.9\",\"target\":\"flate2\"},{\"id\":\"fontdb 0.24.0\",\"target\":\"fontdb\"},{\"id\":\"harfrust 0.16.1\",\"target\":\"harfrust\"},{\"id\":\"imagesize 0.15.0\",\"target\":\"imagesize\"},{\"id\":\"kurbo 0.13.1\",\"target\":\"kurbo\"},{\"id\":\"log 0.4.33\",\"target\":\"log\"},{\"id\":\"pico-args 0.5.0\",\"target\":\"pico_args\"},{\"id\":\"roxmltree 0.21.1\",\"target\":\"roxmltree\"},{\"id\":\"simplecss 0.2.2\",\"target\":\"simplecss\"},{\"id\":\"siphasher 1.0.3\",\"target\":\"siphasher\"},{\"id\":\"skrifa 0.50.0\",\"target\":\"skrifa\"},{\"id\":\"strict-num 0.1.1\",\"target\":\"strict_num\"},{\"id\":\"tiny-skia-path 0.12.0\",\"target\":\"tiny_skia_path\"},{\"id\":\"unicode-bidi 0.3.18\",\"target\":\"unicode_bidi\"},{\"id\":\"unicode-script 0.5.8\",\"target\":\"unicode_script\"},{\"id\":\"unicode-vo 0.1.0\",\"target\":\"unicode_vo\"},{\"id\":\"xmlwriter 0.1.0\",\"target\":\"xmlwriter\"}],\"deps_dev\":[{\"id\":\"once_cell 1.21.4\",\"target\":\"once_cell\"}],\"edition\":\"2024\"},\"license\":\"Apache-2.0 OR MIT\",\"package_url\":\"https://github.com/linebender/resvg\",\"repository\":null,\"targets\":[{\"Library\":{\"crate_name\":\"usvg\",\"crate_root\":\"src/lib.rs\"}},{\"Binary\":{\"crate_name\":\"usvg\",\"crate_root\":\"src/main.rs\"}}]},\"version_check 0.9.5\":{\"common_attrs\":{\"edition\":\"2015\"},\"license\":\"MIT/Apache-2.0\",\"repository\":{\"Http\":{\"sha256\":\"0b928f33d975fc6ad9f86c8f283853ad26bdd5b10b7f1542aa2fa15e2289105a\",\"url\":\"https://static.crates.io/crates/version_check/0.9.5/download\"}},\"targets\":[{\"Library\":{\"crate_name\":\"version_check\",\"crate_root\":\"src/lib.rs\"}}]},\"weezl 0.1.12\":{\"common_attrs\":{\"crate_features\":[\"alloc\",\"default\",\"std\"],\"edition\":\"2018\"},\"license\":\"MIT OR Apache-2.0\",\"repository\":{\"Http\":{\"sha256\":\"a28ac98ddc8b9274cb41bb4d9d4d5c425b6020c50c46f25559911905610b4a88\",\"url\":\"https://static.crates.io/crates/weezl/0.1.12/download\"}},\"targets\":[{\"Library\":{\"crate_name\":\"weezl\",\"crate_root\":\"src/lib.rs\"}},{\"Binary\":{\"crate_name\":\"lzw\",\"crate_root\":\"bin/lzw.rs\"}}]},\"winapi 0.3.9\":{\"build_script_attrs\":{},\"common_attrs\":{\"crate_features\":[\"minwindef\",\"ntsecapi\",\"profileapi\",\"winnt\"],\"deps\":{\"common\":[],\"selects\":{\"i686-pc-windows-gnu\":[{\"id\":\"winapi-i686-pc-windows-gnu 0.4.0\",\"target\":\"winapi_i686_pc_windows_gnu\"}],\"x86_64-pc-windows-gnu\":[{\"id\":\"winapi-x86_64-pc-windows-gnu 0.4.0\",\"target\":\"winapi_x86_64_pc_windows_gnu\"}]}},\"edition\":\"2015\",\"extra_deps\":[\":build_script_build\"]},\"license\":\"MIT/Apache-2.0\",\"repository\":{\"Http\":{\"sha256\":\"5c839a674fcd7a98952e593242ea400abe93992746761e38641405d28b00f419\",\"url\":\"https://static.crates.io/crates/winapi/0.3.9/download\"}},\"targets\":[{\"Library\":{\"crate_name\":\"winapi\",\"crate_root\":\"src/lib.rs\"}},{\"BuildScript\":{\"crate_name\":\"build_script_build\",\"crate_root\":\"build.rs\"}}]},\"winapi-i686-pc-windows-gnu 0.4.0\":{\"build_script_attrs\":{},\"common_attrs\":{\"edition\":\"2015\",\"extra_deps\":[\":build_script_build\"]},\"license\":\"MIT/Apache-2.0\",\"repository\":{\"Http\":{\"sha256\":\"ac3b87c63620426dd9b991e5ce0329eff545bccbbb34f3be09ff6fb6ab51b7b6\",\"url\":\"https://static.crates.io/crates/winapi-i686-pc-windows-gnu/0.4.0/download\"}},\"targets\":[{\"Library\":{\"crate_name\":\"winapi_i686_pc_windows_gnu\",\"crate_root\":\"src/lib.rs\"}},{\"BuildScript\":{\"crate_name\":\"build_script_build\",\"crate_root\":\"build.rs\"}}]},\"winapi-x86_64-pc-windows-gnu 0.4.0\":{\"build_script_attrs\":{},\"common_attrs\":{\"edition\":\"2015\",\"extra_deps\":[\":build_script_build\"]},\"license\":\"MIT/Apache-2.0\",\"repository\":{\"Http\":{\"sha256\":\"712e227841d057c1ee1cd2fb22fa7e5a5461ae8e48fa2ca79ec42cfc1931183f\",\"url\":\"https://static.crates.io/crates/winapi-x86_64-pc-windows-gnu/0.4.0/download\"}},\"targets\":[{\"Library\":{\"crate_name\":\"winapi_x86_64_pc_windows_gnu\",\"crate_root\":\"src/lib.rs\"}},{\"BuildScript\":{\"crate_name\":\"build_script_build\",\"crate_root\":\"build.rs\"}}]},\"xmlwriter 0.1.0\":{\"common_attrs\":{\"edition\":\"2018\"},\"license\":\"MIT\",\"repository\":{\"Http\":{\"sha256\":\"ec7a2a501ed189703dba8b08142f057e887dfc4b2cc4db2d343ac6376ba3e0b9\",\"url\":\"https://static.crates.io/crates/xmlwriter/0.1.0/download\"}},\"targets\":[{\"Library\":{\"crate_name\":\"xmlwriter\",\"crate_root\":\"src/lib.rs\"}}]},\"yoke 0.8.3\":{\"common_attrs\":{\"crate_features\":[\"alloc\",\"default\",\"derive\",\"zerofrom\"],\"deps\":[{\"id\":\"stable_deref_trait 1.2.1\",\"target\":\"stable_deref_trait\"},{\"id\":\"zerofrom 0.1.8\",\"target\":\"zerofrom\"}],\"edition\":\"2021\",\"proc_macro_deps\":[{\"id\":\"yoke-derive 0.8.4\",\"target\":\"yoke_derive\"}]},\"license\":\"Unicode-3.0\",\"repository\":{\"Http\":{\"sha256\":\"709fe23a0424b6a435d82152b1bd3fdfb0833487d5fa90d05d42762a9891fef5\",\"url\":\"https://static.crates.io/crates/yoke/0.8.3/download\"}},\"targets\":[{\"Library\":{\"crate_name\":\"yoke\",\"crate_root\":\"src/lib.rs\"}}]},\"yoke-derive 0.8.4\":{\"common_attrs\":{\"deps\":[{\"id\":\"proc-macro2 1.0.107\",\"target\":\"proc_macro2\"},{\"id\":\"quote 1.0.47\",\"target\":\"quote\"},{\"id\":\"syn 3.0.6\",\"target\":\"syn\"},{\"id\":\"synstructure 0.14.0\",\"target\":\"synstructure\"}],\"edition\":\"2021\"},\"license\":\"Unicode-3.0\",\"repository\":{\"Http\":{\"sha256\":\"ec8ebde2db3681e8c9980cc27822030e68752690ddfa9473e739aeb4dbde6d71\",\"url\":\"https://static.crates.io/crates/yoke-derive/0.8.4/download\"}},\"targets\":[{\"ProcMacro\":{\"crate_name\":\"yoke_derive\",\"crate_root\":\"src/lib.rs\"}}]},\"zerofrom 0.1.8\":{\"common_attrs\":{\"crate_features\":[\"alloc\",\"derive\"],\"edition\":\"2021\",\"proc_macro_deps\":[{\"id\":\"zerofrom-derive 0.1.8\",\"target\":\"zerofrom_derive\"}]},\"license\":\"Unicode-3.0\",\"repository\":{\"Http\":{\"sha256\":\"0ec05a11813ea801ff6d75110ad09cd0824ddba17dfe17128ea0d5f68e6c5272\",\"url\":\"https://static.crates.io/crates/zerofrom/0.1.8/download\"}},\"targets\":[{\"Library\":{\"crate_name\":\"zerofrom\",\"crate_root\":\"src/lib.rs\"}}]},\"zerofrom-derive 0.1.8\":{\"common_attrs\":{\"deps\":[{\"id\":\"proc-macro2 1.0.107\",\"target\":\"proc_macro2\"},{\"id\":\"quote 1.0.47\",\"target\":\"quote\"},{\"id\":\"syn 3.0.6\",\"target\":\"syn\"},{\"id\":\"synstructure 0.14.0\",\"target\":\"synstructure\"}],\"edition\":\"2021\"},\"license\":\"Unicode-3.0\",\"repository\":{\"Http\":{\"sha256\":\"f75b4683f6c7f45248d4d64056a24298c6281e0993356d7d1b4a1a962ef10d4a\",\"url\":\"https://static.crates.io/crates/zerofrom-derive/0.1.8/download\"}},\"targets\":[{\"ProcMacro\":{\"crate_name\":\"zerofrom_derive\",\"crate_root\":\"src/lib.rs\"}}]},\"zune-core 0.5.1\":{\"common_attrs\":{\"crate_features\":[\"std\"],\"edition\":\"2021\"},\"license\":\"MIT OR Apache-2.0 OR Zlib\",\"repository\":{\"Http\":{\"sha256\":\"cb8a0807f7c01457d0379ba880ba6322660448ddebc890ce29bb64da71fb40f9\",\"url\":\"https://static.crates.io/crates/zune-core/0.5.1/download\"}},\"targets\":[{\"Library\":{\"crate_name\":\"zune_core\",\"crate_root\":\"src/lib.rs\"}}]},\"zune-jpeg 0.5.15\":{\"common_attrs\":{\"crate_features\":[\"default\",\"neon\",\"std\",\"x86\"],\"deps\":[{\"id\":\"zune-core 0.5.1\",\"target\":\"zune_core\"}],\"edition\":\"2021\"},\"license\":\"MIT OR Apache-2.0 OR Zlib\",\"repository\":{\"Http\":{\"sha256\":\"27bc9d5b815bc103f142aa054f561d9187d191692ec7c2d1e2b4737f8dbd7296\",\"url\":\"https://static.crates.io/crates/zune-jpeg/0.5.15/download\"}},\"targets\":[{\"Library\":{\"crate_name\":\"zune_jpeg\",\"crate_root\":\"src/lib.rs\"}}]}},\"direct_deps\":[\"base64 0.23.0\",\"data-url 0.3.2\",\"filtra 0.1.0\",\"filtra_types 0.1.0\",\"flate2 1.1.9\",\"fontdb 0.24.0\",\"gif 0.14.2\",\"harfrust 0.16.1\",\"image-webp 0.2.4\",\"imagesize 0.15.0\",\"itertools 0.14.0\",\"kurbo 0.13.1\",\"log 0.4.33\",\"phf_codegen 0.7.24\",\"pico-args 0.5.0\",\"rgb 0.8.53\",\"roxmltree 0.21.1\",\"simplecss 0.2.2\",\"siphasher 1.0.3\",\"skrifa 0.50.0\",\"strict-num 0.1.1\",\"tiny-skia 0.12.0\",\"tiny-skia-path 0.12.0\",\"unicode-bidi 0.3.18\",\"unicode-script 0.5.8\",\"unicode-vo 0.1.0\",\"xmlwriter 0.1.0\",\"zune-jpeg 0.5.15\"],\"direct_dev_deps\":[\"once_cell 1.21.4\",\"png 0.18.1\"],\"inputs\":{\"cargo_bazel_version\":\"0.18.0\",\"cargo_config\":\"sha256:74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b\",\"cargo_lock\":\"sha256:14f02b950e7db13d58a548fd8c02696b5b6ee2f83c6098a1e5daaff8e782fa58\",\"direct_packages\":\"sha256:44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a\",\"manifests\":\"sha256:12f1eccb85ef047427af633db0f40f1dbb94d5a3d5d0fc478c00f6f642a23711\",\"resolution\":\"sha256:df02610a17094f31706e3b41de017d2c06f4da30f448e66bbffacaa0b833337b\",\"resolver_version\":\"2\",\"rustc_cfgs\":\"sha256:956e1dcbff0ede81a69d0ef23db2edbfb34a6cba8cdc0413ba232f34bc1a64f3\",\"rustc_release\":\"1.100.1\",\"supported_platform_triples\":\"sha256:048da302d3a7d2a6340881ed5b0a446b1e9074fc6ce66f8df427e7463262a047\"},\"workspace_members\":{\"codegen 0.1.0\":\"crates/usvg/codegen\",\"resvg 0.51.0\":\"crates/resvg\",\"resvg-capi 0.51.0\":\"crates/c-api\",\"svgtypes 0.16.2\":\"crates/svgtypes\",\"usvg 0.51.0\":\"crates/usvg\"}}"
+    },
+    "@@rules_rust+//rust:extensions.bzl%rust": {
+      "channel_manifests": {}
+    }
+  },
+  "factsVersions": {}
+}

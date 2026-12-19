@@ -1,24 +1,24 @@
 #pragma once
 
-#include "scene.h"
 #include <android_native_app_glue.h>
-#include <cstdint>
 #include <linux/input-event-codes.h>
+
+#include <cstdint>
 #include <mutex>
 #include <vector>
 
-namespace android_hid
-{
+#include "scene.h"
 
-void request_pointer_capture(ANativeActivity * activity);
-void release_pointer_capture(ANativeActivity * activity);
+namespace android_hid {
 
-class input_handler
-{
-	uint32_t buttons_before = 0;
+void request_pointer_capture(ANativeActivity* activity);
+void release_pointer_capture(ANativeActivity* activity);
 
-public:
-	bool handle_input(scene * current_scene, AInputEvent * event);
+class input_handler {
+  uint32_t buttons_before = 0;
+
+ public:
+  bool handle_input(scene* current_scene, AInputEvent* event);
 };
 
-} // namespace android_hid
+}  // namespace android_hid

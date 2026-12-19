@@ -1,0 +1,10 @@
+package(default_visibility = ["//visibility:public"])
+
+# Declares the source files for cross-package references (//client/assets addresses them directly; the filegroup is the declaration mechanism, not just a convenience).
+filegroup(
+    name = "assets_source",
+    srcs = glob(
+        ["*"],
+        exclude = ["BUILD.bazel"],
+    ),
+)

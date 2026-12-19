@@ -1,114 +1,98 @@
 # Building
 
-# Server (PC)
+## Server (PC)
 
-## Compile
+### Compile
 
 From your checkout directory
+
 ```bash
-cmake -B build-server . -GNinja -DWIVRN_BUILD_CLIENT=OFF -DCMAKE_BUILD_TYPE=RelWithDebInfo
+cmake -B build-server . -GNinja -DDCVR_BUILD_CLIENT=OFF -DCMAKE_BUILD_TYPE=RelWithDebInfo
 cmake --build build-server
 ```
 
 By default, all encoders are enabled. It is possible to disable them at build time with the following options:
-```
--DWIVRN_USE_NVENC=OFF
--DWIVRN_USE_VAAPI=OFF
--DWIVRN_USE_VULKAN_ENCODE=OFF
--DWIVRN_USE_X264=OFF
+
+```text
+-DDCVR_USE_NVENC=OFF
+-DDCVR_USE_VAAPI=OFF
+-DDCVR_USE_VULKAN_ENCODE=OFF
+-DDCVR_USE_X264=OFF
 ```
 
-wivrnctl is an optional tool enabled by default and the only part that requires libsystemd/libelogind.
+dcvrctl is an optional tool enabled by default and the only part that requires libsystemd/libelogind.
 It can be disabled with
-```
--DWIVRN_USE_WIVRNCTL=OFF
+
+```text
+-DDCVR_USE_DCVRCTL=OFF
 ```
 
 Lighthouse driver support for use with lighthouse-tracked devices
-```
--DWIVRN_FEATURE_STEAMVR_LIGHTHOUSE=ON
-```
 
-For a few dependencies it is possible to select system or embedded versions, check `WIVRN_USE_SYSTEM_xxx` in case you are missing dependencies.
-
-For more advanced options, check [CMakeLists.txt](../CMakeLists.txt).
-
-## Profiling / tracing build
-
-To build the server with Perfetto tracing for local profiling, use the `server-tracing` preset (it is the `server` preset plus `WIVRN_USE_PERFETTO=ON`):
-
-```bash
-cmake --preset server-tracing
-cmake --build build-server-tracing
+```text
+-DDCVR_FEATURE_STEAMVR_LIGHTHOUSE=ON
 ```
 
-This requires the Perfetto amalgamated SDK installed where CMake looks for it (`/usr/share/perfetto/sdk/perfetto.{h,cc}`, override with `-DPERFETTO_SDK_DIR=<dir>`). Tracing is gated at runtime by the `WIVRN_TRACING` env var, so a tracing-enabled build has no cost until you set it.
+For a few dependencies it is possible to select system or embedded versions, check `DCVR_USE_SYSTEM_xxx` in case you are missing dependencies.
 
-To also instrument Monado under the same switch, use the `server-tracing-monado` preset (adds `WIVRN_TRACE_MONADO=ON`); this requires [percetto](https://github.com/olvaffe/percetto/) to be discoverable at configure time.
+## Dashboard
 
-See [profiling](profiling.md) for how to run the server with tracing and capture/analyse traces.
+The DCVR dashboard requires Qt6, Kirigami, and the DCVR server.
 
-# Dashboard
-
-The WiVRn dashboard requires Qt6, Kirigami, and the WiVRn server.
-
-## Compile
+### Compile Dashboard
 
 From your checkout directory, compile both the server and the dashboard:
+
 ```bash
-cmake -B build-dashboard . -GNinja -DWIVRN_BUILD_CLIENT=OFF -DWIVRN_BUILD_SERVER=ON -DWIVRN_BUILD_DASHBOARD=ON -DCMAKE_BUILD_TYPE=RelWithDebInfo
+cmake -B build-dashboard . -GNinja -DDCVR_BUILD_CLIENT=OFF -DDCVR_BUILD_SERVER=ON -DDCVR_BUILD_DASHBOARD=ON -DCMAKE_BUILD_TYPE=RelWithDebInfo
 cmake --build build-dashboard
 ```
 
 See [Server](#server-pc) for the server compile options.
 
-# Flatpak
+## Client (Headset)
 
-To build the `tech.dynacon.vr` Flatpak locally and install the resulting bundle:
+### Build Dependencies
 
-```bash
-tools/gen_flatpak_manifest.py --dir --out flatpak
-flatpak-builder --ccache --force-clean --jobs=12 --repo=repo build-dir flatpak/tech.dynacon.vr.yml
-flatpak build-bundle repo dynaconvr-server.flatpak tech.dynacon.vr
-flatpak install --user --reinstall dynaconvr-server.flatpak
-```
+As Arch package names: git pkgconf cmake jdk17-openjdk cli11 ktx-software-bin ([AUR](https://aur.archlinux.org/packages/ktx-software-bin)) — glslang/spirv-opt and the resvg SVG rasterizer are NOT installed from the host: all are hermetic Bazel builds (`bazel run //third_party/glslang:glslang_validator`, `bazel run //third_party/spirv_tools:spirv_opt`; resvg builds as `//third_party/resvg:resvg`)
 
-The bundle filename is `dynaconvr-server.flatpak` (same name as produced by CI).
+OpenSSL build dependencies are also needed, as described in the [OpenSSL build prerequisites](https://github.com/openssl/openssl/blob/master/INSTALL.md#prerequisites), in particular perl 5.
 
-# Client (headset)
+#### Android Environment
 
-#### Build dependencies
-As Arch package names: git pkgconf glslang cmake jdk17-openjdk librsvg cli11 ktx-software-bin ([AUR](https://aur.archlinux.org/packages/ktx-software-bin))
-
-OpenSSL build dependencies are also needed, as described [here](https://github.com/openssl/openssl/blob/master/INSTALL.md#prerequisites), in particular perl 5.
-
-#### Android environment
 Download [sdkmanager](https://developer.android.com/tools/sdkmanager) commandline tool and extract it to any directory.
 Create your `ANDROID_HOME` directory, for instance `~/Android`.
 
 Review and accept the licenses with
+
 ```bash
 sdkmanager --sdk_root="${HOME}/Android" --licenses
 ```
 
 Install the correct cmake version with
+
 ```bash
 sdkmanager --install "cmake;3.31.5"
 ```
 
-#### Apk signing
+##### Apk Signing
+
 Your device may refuse to install an unsigned apk, so you must create signing keys before building the client
-```
+
+```text
 # Create key, then enter the password and other information that the tool asks for
 keytool -genkey -v -keystore ks.keystore -alias default_key -keyalg RSA -keysize 2048 -validity 10000
 
 # Substitute your password that you entered in the command above instead of YOUR_PASSWORD
 echo signingKeyPassword="YOUR_PASSWORD" > gradle.properties
 ```
+
 Once you have generated the keys, the apk will be automatically signed at build time
 
-#### Client build
+##### Client Build
+
 From the main directory.
+
 ```bash
 export ANDROID_HOME=~/Android
 export JAVA_HOME=/usr/lib/jvm/java-17-openjdk/
@@ -116,17 +100,19 @@ export JAVA_HOME=/usr/lib/jvm/java-17-openjdk/
 ./gradlew assembleRelease
 ```
 
-Outputs will be in `build/outputs/apk/release/WiVRn-release.apk`
+Outputs will be in `build/outputs/apk/release/DCVR-release.apk`
 
-#### Install apk with adb
+##### Install Apk with Adb
+
 Before using adb you must enable usb debugging on your device:
- * Pico - https://developer.picoxr.com/document/unity-openxr/set-up-the-development-environment/ (see first step)
- * Quest - https://developer.oculus.com/documentation/unity/unity-env-device-setup/#headset-setup (see "Set Up Meta Headset" and "Test an App on Headset" until step 4)
 
-Also add your device in udev rules: https://wiki.archlinux.org/title/Android_Debug_Bridge#Adding_udev_rules
+* Quest - <https://developer.oculus.com/documentation/unity/unity-env-device-setup/#headset-setup> (see "Set Up Meta Headset" and "Test an App on Headset" until step 4)
+
+Also add your device in udev rules: <https://wiki.archlinux.org/title/Android_Debug_Bridge#Adding_udev_rules>
 
 Then connect the device via usb to your computer and execute the following commands
-```
+
+```text
 # Start adb server
 adb start-server
 
@@ -134,7 +120,7 @@ adb start-server
 adb devices
 
 # Install apk
-adb install build/outputs/apk/release/WiVRn-release.apk
+adb install build/outputs/apk/release/DCVR-release.apk
 
 # When you're done, you can stop the adb server
 adb kill-server

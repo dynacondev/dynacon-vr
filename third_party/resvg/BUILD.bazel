@@ -1,0 +1,149 @@
+load("@resvg_crates//:defs.bzl", "all_crate_deps")
+load("@rules_cc//cc:defs.bzl", "cc_library")
+load("@rules_rust//cargo:defs.bzl", "cargo_toml_env_vars")
+load("@rules_rust//rust:defs.bzl", "rust_binary", "rust_library", "rust_static_library")
+
+package(default_visibility = ["//visibility:public"])
+
+# Hermetic resvg v0.51.0, built entirely by Bazel from the pinned upstream tree
+# (@resvg_src) with crate_universe-resolved dependencies (@resvg_crates,
+# generated in MODULE.bazel from upstream's own Cargo.lock).
+#
+#   :resvg — the resvg CLI. A host tool: genrules rasterize SVG icons with it
+#            via $(execpath //third_party/resvg:resvg) (see //android/apk,
+#            //android/assets), so it always builds for the exec platform.
+#   :c_api — the C ABI (resvg.h + a static library bundling the whole Rust
+#            closure) for cc consumers; //server links this.
+#
+# The workspace-member crates (svgtypes, usvg, resvg, c-api) are not covered by
+# @resvg_crates — crate_universe generates targets only for registry deps — so
+# they are defined here bottom-up. all_crate_deps(package_name = "<cargo
+# package path>") mirrors each member's dependency set exactly like the
+# generated crates' own BUILD files, and --cap-lints=allow matches their
+# treatment of vendored code: upstream lints must never break our build.
+# Feature lists mirror the expansion of upstream's default features (e.g.
+# text implies writer in usvg, system-fonts implies fontdb in resvg).
+
+rust_library(
+    name = "svgtypes",
+    srcs = ["@resvg_src//:svgtypes_srcs"],
+    crate_features = ["std"],
+    crate_name = "svgtypes",
+    crate_root = "@resvg_src//:crates/svgtypes/src/lib.rs",
+    edition = "2024",
+    rustc_flags = ["--cap-lints=allow"],
+    deps = all_crate_deps(package_name = "crates/svgtypes"),
+)
+
+rust_library(
+    name = "usvg",
+    srcs = ["@resvg_src//:usvg_srcs"],
+    crate_features = [
+        "fontdb",
+        "memmap-fonts",
+        "svgz",
+        "system-fonts",
+        "text",
+        "writer",
+    ],
+    crate_name = "usvg",
+    crate_root = "@resvg_src//:crates/usvg/src/lib.rs",
+    edition = "2024",
+    rustc_flags = ["--cap-lints=allow"],
+    deps = all_crate_deps(package_name = "crates/usvg") + [":svgtypes"],
+)
+
+rust_library(
+    name = "resvg_lib",
+    srcs = ["@resvg_src//:resvg_lib_srcs"],
+    crate_features = [
+        "fontdb",
+        "memmap-fonts",
+        "raster-images",
+        "svgz",
+        "system-fonts",
+        "text",
+    ],
+    crate_name = "resvg",
+    crate_root = "@resvg_src//:crates/resvg/src/lib.rs",
+    edition = "2024",
+    rustc_flags = ["--cap-lints=allow"],
+    deps = all_crate_deps(package_name = "crates/resvg") + [
+        ":svgtypes",
+        ":usvg",
+    ],
+)
+
+# CARGO_PKG_VERSION for the CLI's --version output (upstream's main.rs uses
+# env!()); derived from the pinned Cargo.toml instead of being hardcoded.
+cargo_toml_env_vars(
+    name = "resvg_pkg_env",
+    src = "@resvg_src//:crates/resvg/Cargo.toml",
+)
+
+# The resvg CLI. Cargo compiles a package's bin against that package's full
+# dependency set, so mirror it: the same all_crate_deps list as the library
+# plus the member crates. The feature list matches upstream's [[bin]]
+# required-features (svgz/text/system-fonts/memmap-fonts) expanded.
+rust_binary(
+    name = "resvg",
+    srcs = ["@resvg_src//:resvg_cli_srcs"],
+    crate_features = [
+        "fontdb",
+        "memmap-fonts",
+        "raster-images",
+        "svgz",
+        "system-fonts",
+        "text",
+    ],
+    crate_root = "@resvg_src//:crates/resvg/src/main.rs",
+    edition = "2024",
+    rustc_env_files = [":resvg_pkg_env"],
+    rustc_flags = ["--cap-lints=allow"],
+    deps = all_crate_deps(package_name = "crates/resvg") + [
+        ":resvg_lib",
+        ":svgtypes",
+        ":usvg",
+    ],
+)
+
+# --- C ABI ---
+# rustc --crate-type staticlib: one .a bundling the c-api crate plus its whole
+# transitive Rust closure (Rust std included). rules_rust attaches the std's
+# remaining system link flags via CcInfo, so depending on this from
+# cc_library/cc_binary just links.
+
+rust_static_library(
+    name = "resvg_capi",
+    srcs = ["@resvg_src//:c_api_srcs"],
+    crate_features = [
+        "memmap-fonts",
+        "raster-images",
+        "svgz",
+        "system-fonts",
+        "text",
+    ],
+    crate_name = "resvg",
+    crate_root = "@resvg_src//:crates/c-api/lib.rs",
+    edition = "2024",
+    rustc_flags = ["--cap-lints=allow"],
+    deps = all_crate_deps(package_name = "crates/c-api") + [":resvg_lib"],
+)
+
+# Copy the upstream header into this package for a stable #include "resvg.h"
+# path (the source header lives under @resvg_src, and cc include search paths
+# cannot reach into another repository).
+genrule(
+    name = "resvg_h",
+    srcs = ["@resvg_src//:c_api_header"],
+    outs = ["resvg.h"],
+    cmd = "cp $(SRCS) $@",
+)
+
+# C ABI library for cc consumers: header + static lib.
+cc_library(
+    name = "c_api",
+    hdrs = [":resvg_h"],
+    includes = ["."],
+    deps = [":resvg_capi"],
+)

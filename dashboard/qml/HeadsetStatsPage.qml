@@ -5,14 +5,14 @@ import QtQuick.Layouts
 import QtQuick.Controls as Controls
 import org.kde.kirigami as Kirigami
 
-import io.github.wivrn.wivrn
+import io.github.dcvr.dcvr
 
 Kirigami.ScrollablePage {
     id: headsets
-    title: i18n("Headset statistics")
+    title: "Headset statistics"
 
     Connections {
-        target: WivrnServer
+        target: DCVRServer
         function onHeadsetConnectedChanged(value) {
             if (!value)
                 applicationWindow().pageStack.pop();
@@ -25,7 +25,7 @@ Kirigami.ScrollablePage {
 	   //  anchors.fill: parent
 	   //  horizontalAlignment: Qt.AlignHCenter
 	   //  verticalAlignment: Qt.AlignVCenter
-	   //  text: i18n("Connected headset")
+	   //  text: "Connected headset"
     // }
 
     footer: Controls.DialogButtonBox {
@@ -33,7 +33,7 @@ Kirigami.ScrollablePage {
         onAccepted: applicationWindow().pageStack.pop()
 
         Controls.Button {
-            text: i18nc("go back to the home page", "Back")
+            text: "Back"
             icon.name: "go-previous"
             Controls.DialogButtonBox.buttonRole: Controls.DialogButtonBox.AcceptRole
         }
