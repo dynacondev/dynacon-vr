@@ -44,9 +44,9 @@ cc_library(
 cc_library(
     name = "ffmpeg",
     srcs = [
-        "usr/lib/x86_64-linux-gnu/libavcodec.so.60",
-        "usr/lib/x86_64-linux-gnu/libavutil.so.58",
-        "usr/lib/x86_64-linux-gnu/libswscale.so.7",
+        "usr/lib/x86_64-linux-gnu/libavcodec.so.62",
+        "usr/lib/x86_64-linux-gnu/libavutil.so.60",
+        "usr/lib/x86_64-linux-gnu/libswscale.so.9",
     ],
     hdrs = glob([
         "usr/include/x86_64-linux-gnu/libavcodec/**/*.h",
@@ -72,7 +72,7 @@ cc_library(
 
 cc_library(
     name = "x264",
-    srcs = ["usr/lib/x86_64-linux-gnu/libx264.so.164"],
+    srcs = ["usr/lib/x86_64-linux-gnu/libx264.so.165"],
     hdrs = [
         "usr/include/x264.h",
         "usr/include/x264_config.h",
@@ -103,6 +103,16 @@ cc_library(
         "usr/include/libpng16/**/*.h",
     ]),
     includes = ["usr/include"],
+    target_compatible_with = ["@platforms//os:linux"],
+)
+
+cc_library(
+    name = "libxml2",
+    srcs = ["usr/lib/x86_64-linux-gnu/libxml2.so.16"],
+    hdrs = glob(["usr/include/libxml2/**/*.h"]),
+    includes = [
+        "usr/include/libxml2",
+    ],
     target_compatible_with = ["@platforms//os:linux"],
 )
 
@@ -139,19 +149,13 @@ cc_library(
     ],
     includes = ["usr/include"],
     target_compatible_with = ["@platforms//os:linux"],
+    deps = [":libxml2"],
 )
 
-filegroup(
-    name = "gdbus_codegen_bin",
-    srcs = ["usr/bin/gdbus-codegen"],
-    target_compatible_with = ["@platforms//os:linux"],
-)
-
-filegroup(
-    name = "gdbus_codegen_codegen",
-    srcs = glob(
-        ["usr/share/glib-2.0/codegen/**"],
-        allow_empty = True,
-    ),
+cc_library(
+    name = "libnotify",
+    srcs = ["usr/lib/x86_64-linux-gnu/libnotify.so.4"],
+    hdrs = glob(["usr/include/libnotify/*.h"]),
+    includes = ["usr/include"],
     target_compatible_with = ["@platforms//os:linux"],
 )

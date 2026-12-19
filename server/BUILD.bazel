@@ -41,8 +41,8 @@ dynacon_vr_shaders(
 # copts so generated C warnings never trip -Werror, matching old CMake's
 # separate wivrn-server-dbus static lib.
 _GDBUS_TOOLS = [
-    "@native_deps//:gdbus_codegen_bin",
-    "@native_deps//:gdbus_codegen_codegen",
+    "//third_party/host-tools:gdbus_codegen_bin",
+    "//third_party/host-tools:gdbus_codegen_codegen",
 ]
 
 genrule(
@@ -52,7 +52,7 @@ genrule(
         "wivrn_server_dbus.c",
         "wivrn_server_dbus.h",
     ],
-    cmd = "PYTHONDONTWRITEBYTECODE=1 python3 $(execpath @native_deps//:gdbus_codegen_bin) --interface-prefix io.github.wivrn --generate-c-code $(@D)/wivrn_server_dbus --c-namespace Wivrn $(execpath //dbus:io.github.wivrn.Server.xml)",
+    cmd = "PYTHONDONTWRITEBYTECODE=1 $(execpath //third_party/host-tools:gdbus_codegen_bin) --interface-prefix io.github.wivrn --generate-c-code $(@D)/wivrn_server_dbus --c-namespace Wivrn $(execpath //dbus:io.github.wivrn.Server.xml)",
     target_compatible_with = _LINUX_ONLY,
     tools = _GDBUS_TOOLS,
 )
@@ -64,7 +64,7 @@ genrule(
         "systemd_manager.c",
         "systemd_manager.h",
     ],
-    cmd = "PYTHONDONTWRITEBYTECODE=1 python3 $(execpath @native_deps//:gdbus_codegen_bin) --interface-prefix org.freedesktop.systemd1 --generate-c-code $(@D)/systemd_manager --c-namespace systemd $(execpath //dbus:org.freedesktop.systemd1.Manager.xml)",
+    cmd = "PYTHONDONTWRITEBYTECODE=1 $(execpath //third_party/host-tools:gdbus_codegen_bin) --interface-prefix org.freedesktop.systemd1 --generate-c-code $(@D)/systemd_manager --c-namespace systemd $(execpath //dbus:org.freedesktop.systemd1.Manager.xml)",
     target_compatible_with = _LINUX_ONLY,
     tools = _GDBUS_TOOLS,
 )
@@ -76,7 +76,7 @@ genrule(
         "systemd_unit.c",
         "systemd_unit.h",
     ],
-    cmd = "PYTHONDONTWRITEBYTECODE=1 python3 $(execpath @native_deps//:gdbus_codegen_bin) --interface-prefix org.freedesktop.systemd1 --generate-c-code $(@D)/systemd_unit --c-namespace unit $(execpath //dbus:org.freedesktop.systemd1.Unit.xml)",
+    cmd = "PYTHONDONTWRITEBYTECODE=1 $(execpath //third_party/host-tools:gdbus_codegen_bin) --interface-prefix org.freedesktop.systemd1 --generate-c-code $(@D)/systemd_unit --c-namespace unit $(execpath //dbus:org.freedesktop.systemd1.Unit.xml)",
     target_compatible_with = _LINUX_ONLY,
     tools = _GDBUS_TOOLS,
 )
