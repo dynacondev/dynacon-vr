@@ -6,12 +6,9 @@
  * @brief  Main file for DCVR Monado service.
  */
 
-#include <avahi-glib/glib-watch.h>
 #include <gio/gio.h>
 #include <glib-unix.h>
 #include <glib.h>
-#include <libnotify/notification.h>
-#include <libnotify/notify.h>
 #include <poll.h>
 #include <shared/ipc_protocol.h>
 #include <sys/signalfd.h>
@@ -33,7 +30,7 @@
 
 #include "active_runtime.h"
 #include "application.h"
-#include "avahi_publisher.h"
+#include "mdns_publisher.h"
 #include "driver/configuration.h"
 #include "driver/headset_cache.h"
 #include "driver/connection.h"
@@ -148,7 +145,6 @@ namespace {
 int control_pipe_fds[2];
 
 GMainLoop* main_loop;
-const AvahiPoll* poll_api;
 
 guint server_watch;
 guint server_kill_watch;
@@ -170,7 +166,11 @@ guint listener_watch;
 dcvr_connection::encryption_state enc_state = dcvr_connection::encryption_state::enabled;
 guint pairing_timeout;
 std::string pin;
-NotifyNotification* pin_notification;
+
+// org.freedesktop.Notifications id of the current PIN notification (0 = none).
+// Replaces the libnotify NotifyNotification*: the desktop notification spec is
+// one dbus method call on the server's own session bus connection.
+guint32 pin_notification_id = 0;
 
 // True while an early-started session (from cached spec, no headset yet)
 // is running. The parent holds no TCP listener in this state: the child
@@ -185,11 +185,12 @@ const std::chrono::milliseconds default_delay_next_try = 10ms;
 std::chrono::milliseconds delay_next_try = default_delay_next_try;
 
 DCVRServer* dbus_server;
+GDBusConnection* dbus_connection;
 
 /* TODO: Document FSM
  */
 std::optional<active_runtime> runtime_setter;
-std::optional<avahi_publisher> publisher;
+std::optional<mdns_publisher> publisher;
 std::optional<sleep_inhibitor> inhibitor;
 
 gboolean headset_connected(gint fd, GIOCondition condition, gpointer user_data);
@@ -312,7 +313,7 @@ void start_publishing() {
     case dcvr::service_publication::none:
       return;
 
-    case dcvr::service_publication::avahi: {
+    case dcvr::service_publication::mdns: {
       if (publisher)
         return;
 
@@ -324,7 +325,7 @@ void start_publishing() {
           {"cookie", server_cookie()},
       };
       auto configuration = dcvr::configuration();
-      publisher.emplace(poll_api, configuration.hostname, "_dcvr._tcp", configuration.port, TXT);
+      publisher.emplace(configuration.hostname, "_dcvr._tcp", configuration.port, TXT);
     }
   }
 }
@@ -537,13 +538,77 @@ gboolean control_received(gint fd, GIOCondition condition, gpointer user_data) {
   return G_SOURCE_CONTINUE;
 }
 
+// Minimal org.freedesktop.Notifications client over the server's own session
+// bus connection (replaces the libnotify deb dependency): showing a
+// notification is one Notify call, closing it one CloseNotification call, and
+// passing the previous id as replaces_id updates the toast in place.
+constexpr int32_t NOTIFY_EXPIRES_NEVER = -1;
+
+void show_pin_notification(const std::string& new_pin) {
+  if (!dbus_connection)
+    return;
+
+  GVariantBuilder actions;
+  g_variant_builder_init(&actions, G_VARIANT_TYPE("as"));
+
+  GVariantBuilder hints;
+  g_variant_builder_init(&hints, G_VARIANT_TYPE("a{sv}"));
+
+  GError* error{};
+  auto result = g_dbus_connection_call_sync(
+      dbus_connection,
+      "org.freedesktop.Notifications",
+      "/org/freedesktop/Notifications",
+      "org.freedesktop.Notifications",
+      "Notify",
+      g_variant_new("(susssasa{sv}i)",
+                    "DCVR",
+                    pin_notification_id,
+                    "dialog-password",
+                    "PIN",
+                    new_pin.c_str(),
+                    &actions,
+                    &hints,
+                    NOTIFY_EXPIRES_NEVER),
+      G_VARIANT_TYPE("(u)"),
+      G_DBUS_CALL_FLAGS_NONE,
+      -1 /* default timeout */,
+      nullptr,
+      &error);
+
+  if (!result) {
+    std::cerr << "Could not show PIN notification: " << (error ? error->message : "unknown error") << std::endl;
+    if (error)
+      g_error_free(error);
+    return;
+  }
+
+  g_variant_get(result, "(u)", &pin_notification_id);
+  g_variant_unref(result);
+}
+
+void close_pin_notification() {
+  if (!pin_notification_id or !dbus_connection)
+    return;
+
+  g_dbus_connection_call_sync(
+      dbus_connection,
+      "org.freedesktop.Notifications",
+      "/org/freedesktop/Notifications",
+      "org.freedesktop.Notifications",
+      "CloseNotification",
+      g_variant_new("(u)", pin_notification_id),
+      nullptr,
+      G_DBUS_CALL_FLAGS_NONE,
+      -1 /* default timeout */,
+      nullptr,
+      nullptr);
+  pin_notification_id = 0;
+}
+
 void set_encryption_state(dcvr_connection::encryption_state new_enc_state) {
   // TODO translate the notifications
-  if (pin_notification) {
-    notify_notification_close(pin_notification, nullptr);
-    g_object_unref(G_OBJECT(pin_notification));
-    pin_notification = nullptr;
-  }
+  close_pin_notification();
 
   switch (new_enc_state) {
     case dcvr_connection::encryption_state::disabled:
@@ -575,10 +640,7 @@ void set_encryption_state(dcvr_connection::encryption_state new_enc_state) {
       dcvr_server_set_encryption_enabled(dbus_server, true);
 
       // Desktop notification
-      pin_notification = notify_notification_new("PIN", pin.c_str(), "dialog-password");
-      notify_notification_set_timeout(pin_notification, NOTIFY_EXPIRES_NEVER);
-      // TODO: notify_notification_set_image_from_pixbuf
-      notify_notification_show(pin_notification, nullptr);
+      show_pin_notification(pin);
 
       break;
   }
@@ -907,11 +969,6 @@ int inner_main(int argc, char* argv[], bool show_instructions) {
 
   // Initialize main loop
   main_loop = g_main_loop_new(nullptr, false);
-  auto main_context = g_main_loop_get_context(main_loop);
-
-  // avahi glib integration
-  AvahiGLibPoll* glib_poll = avahi_glib_poll_new(main_context, G_PRIORITY_DEFAULT);
-  poll_api = avahi_glib_poll_get(glib_poll);
 
   // Create a socket to report monado status to the main loop
   if (socketpair(AF_UNIX, SOCK_DGRAM, 0, control_pipe_fds) < 0) {
@@ -928,7 +985,7 @@ int inner_main(int argc, char* argv[], bool show_instructions) {
   g_source_attach(control_listener, nullptr);
   g_source_unref(control_listener);
 
-  // Initialize avahi publisher
+  // Initialize mDNS publisher
   start_publishing();
 
   // Initialize listener
@@ -945,6 +1002,7 @@ int inner_main(int argc, char* argv[], bool show_instructions) {
 
   // Add dbus server
   auto connection = create_dbus_connection();
+  dbus_connection = connection;
   g_bus_own_name_on_connection(connection,
                                "io.github.dcvr.Server",
                                G_BUS_NAME_OWNER_FLAGS_NONE,
@@ -953,18 +1011,13 @@ int inner_main(int argc, char* argv[], bool show_instructions) {
                                nullptr,
                                nullptr);
 
-  // Initialize libnotify
-  notify_init("DCVR");
-
   // Main loop
   g_main_loop_run(main_loop);
 
   // Cleanup
-  notify_uninit();
   runtime_setter.reset();
   stop_publishing();
   stop_listening();
-  avahi_glib_poll_free(glib_poll);
   g_main_loop_unref(main_loop);
 
   std::error_code ec;
@@ -987,7 +1040,7 @@ int main(int argc, char* argv[]) {
   auto early_active_runtime = app.add_flag("--early-active-runtime")->description("forcibly manages the active runtime even if no headset present");
   auto no_instructions = app.add_flag("--no-instructions")->group("");
   auto no_fork = app.add_flag("--no-fork")->description("disable fork to serve connection")->group("Debug");
-  auto no_publish = app.add_flag("--no-publish-service")->description("disable publishing the service through avahi");
+  auto no_publish = app.add_flag("--no-publish-service")->description("disable publishing the service over mDNS");
   auto no_encrypt = app.add_flag("--no-encrypt")->description("disable encryption")->group("Debug");
 #if DCVR_FEATURE_DEBUG_GUI
   auto debug_gui = app.add_flag("--debug-gui")->description("show the debug GUI")->group("Debug");
@@ -1026,8 +1079,7 @@ int main(int argc, char* argv[]) {
     return inner_main(argc, argv, not *no_instructions);
   } catch (std::system_error& e) {
     std::cerr << e.what() << std::endl;
-    if (e.code().category() == avahi_error_category())
-      return dcvr_exit_code::cannot_connect_to_avahi;
+    return dcvr_exit_code::unknown_error;
   } catch (std::exception& e) {
     std::cerr << e.what() << std::endl;
     return dcvr_exit_code::unknown_error;

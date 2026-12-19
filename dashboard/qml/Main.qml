@@ -164,18 +164,6 @@ Kirigami.ApplicationWindow {
         }
     }
 
-    Connections {
-        target: Avahi
-        function onRunningChanged(value) {
-            if (value) {
-                if (DCVRServer.serverStatus != DCVRServer.Started) {
-                    DCVRServer.start_server();
-                    message_failed_to_start.visible = false;
-                }
-            }
-        }
-    }
-
     Component.onCompleted: {
         parseConfigFiles();
         if (DCVRServer.serverStatus == DCVRServer.Stopped)
@@ -196,29 +184,6 @@ Kirigami.ApplicationWindow {
             Repeater{
                 model: ObjectModel {
                     id: messages
-
-                    Kirigami.InlineMessage {
-                        Layout.fillWidth: true
-                        text: "Avahi daemon is not installed"
-                        type: Kirigami.MessageType.Warning
-                        showCloseButton: true
-                        visible: DashboardSettings.show_system_checks && !Avahi.installed && !Avahi.running
-                    }
-
-                    Kirigami.InlineMessage {
-                        Layout.fillWidth: true
-                        text: "Avahi daemon is not started"
-                        type: Kirigami.MessageType.Warning
-                        showCloseButton: true
-                        visible: DashboardSettings.show_system_checks && Avahi.installed && !Avahi.running
-                        actions: [
-                            Kirigami.Action {
-                                visible: Avahi.canStart
-                                text: "Fix it"
-                                onTriggered: Avahi.start()
-                            }
-                        ]
-                    }
 
                     Kirigami.InlineMessage {
                         Layout.fillWidth: true

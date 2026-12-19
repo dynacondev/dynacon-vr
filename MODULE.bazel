@@ -5,6 +5,66 @@ module(
 )
 
 bazel_dep(name = "rules_cc", version = "0.2.30")
+bazel_dep(name = "rules_rust", version = "0.76.0")
+
+# resvg (hermetic SVG rasterization: build-time CLI tool + C API static lib).
+# One pinned upstream tree is the single source of truth for everything — the
+# CLI, the Rust library stack and the C API with its header. crate_universe
+# resolves and fetches every registry dependency from upstream's own
+# Cargo.toml/Cargo.lock (cargo is used for resolution only; Bazel builds all
+# of it), and //third_party/resvg compiles the workspace-member crates.
+http_archive = use_repo_rule("@bazel_tools//tools/build_defs/repo:http.bzl", "http_archive")
+
+http_archive(
+    name = "resvg_src",
+    build_file = "//third_party:resvg_src.BUILD",
+    sha256 = "ea1217acbbc07a5260ebf824503cb75d4080493485235cbe67f97e7921b076ba",
+    strip_prefix = "resvg-0.51.0",
+    urls = ["https://github.com/linebender/resvg/archive/refs/tags/v0.51.0.tar.gz"],
+)
+
+crate = use_extension("@rules_rust//crate_universe:extensions.bzl", "crate")
+
+# Workspace members (svgtypes, usvg, resvg, c-api) are deliberately excluded
+# from the generated repo — crate_universe only generates targets for registry
+# dependencies. The members are defined in //third_party/resvg, which uses
+# @resvg_crates//:defs.bzl's all_crate_deps(package_name = "<cargo path>") to
+# mirror each member's dependency set.
+crate.from_cargo(
+    name = "resvg_crates",
+    cargo_lockfile = "@resvg_src//:Cargo.lock",
+    manifests = [
+        "@resvg_src//:Cargo.toml",
+        "@resvg_src//:crates/c-api/Cargo.toml",
+        "@resvg_src//:crates/resvg/Cargo.toml",
+        "@resvg_src//:crates/svgtypes/Cargo.toml",
+        "@resvg_src//:crates/usvg/Cargo.toml",
+    ],
+)
+use_repo(crate, "resvg_crates")
+
+# First-party Rust crates: registry deps are resolved from each crate's own
+# in-tree Cargo.toml/Cargo.lock (the crate itself stays a hand-written target
+# in its BUILD file, like the resvg workspace members).
+crate.from_cargo(
+    name = "dcvr_mdns_crates",
+    cargo_lockfile = "//third_party/dcvr_mdns:Cargo.lock",
+    manifests = ["//third_party/dcvr_mdns:Cargo.toml"],
+)
+use_repo(crate, "dcvr_mdns_crates")
+
+# Rust toolchain: resvg 0.51.0's MSRV is 1.89 and rules_rust's default pin is
+# older, so pin the newest stable release with a checksum in rules_rust's
+# known_shas (1.100.1). The generated repo names stay version-independent, so
+# rules_rust's own MODULE.bazel use_repo/register_toolchains keep working and
+# this module needs no use_repo of its own. The edition matches rules_rust's
+# default tag (a fallback only; every resvg target sets its own edition).
+rust = use_extension("@rules_rust//rust:extensions.bzl", "rust")
+rust.toolchain(
+    edition = "2021",
+    versions = ["1.100.1"],
+)
+
 bazel_dep(name = "rules_foreign_cc", version = "0.17.0")
 bazel_dep(name = "rules_shell", version = "0.10.0")
 bazel_dep(name = "toolchains_llvm", version = "1.14.0")
@@ -293,31 +353,11 @@ _tiny_solver(
     urls = ["https://raw.githubusercontent.com/ceres-solver/ceres-solver/5ca5edf2a0b5/include/ceres/tiny_solver.h"],
 )
 
-
-# Debian bookworm .debs (data.tar.xz: extractable with stock `tar`
-_deb = use_repo_rule("//third_party:deb_repository.bzl", "deb_repository")
-
-_deb(
-    name = "libnotify",
-    build_file = "//third_party:libnotify.BUILD",
-    # Both amd64 and arm64 packages are extracted into one tree so host links
-    # work on either Linux architecture (third_party/libnotify.BUILD selects
-    # the matching usr/lib/<triple> path by target CPU).
-    sha256 = [
-        "00faff691fcfc7df906fea00733493ef85197a0a478412dd355af269bc6e4b5e",
-        "efa71fadaf02f91f68b0c1b70bc631e8c92de327d40a97db30a6ac8ba5f81217",
-        "34b24ee99bb073df4b9824b0b598446dbd6fc2ad1de3207cc92b5153d8dc4344",
-        "ede7b37dde8cb9bedac275b8db9d27bb5a011942a6e133f70b88d1b763fad577",
-    ],
-    urls = [
-        "https://ftp.debian.org/debian/pool/main/libn/libnotify/libnotify4_0.8.1-1_amd64.deb",
-        "https://ftp.debian.org/debian/pool/main/libn/libnotify/libnotify-dev_0.8.1-1_amd64.deb",
-        "https://ftp.debian.org/debian/pool/main/libn/libnotify/libnotify4_0.8.1-1_arm64.deb",
-        "https://ftp.debian.org/debian/pool/main/libn/libnotify/libnotify-dev_0.8.1-1_arm64.deb",
-    ],
-)
-
+# Ubuntu .debs (data.tar.xz: extractable with stock `tar`) for the A/V encode
+# stack and glib/dbus — everything else is source-built (BCR, http_archive or
+# crate_universe/Rust).
 native_deps = use_repo_rule("//third_party:deb_repository.bzl", "deb_repository")
+
 native_deps(
     name = "native_deps",
     build_file = "//third_party:native_deps.BUILD",
@@ -325,12 +365,6 @@ native_deps(
         "6238834dab8cccc5f7bfc4b7f534a44b54e50b1edd96ef28a30529d9f8689c35",
         "7868fd4b24fd4b6e644a63685b6d0c282c6b636deac842d1455d71ff5c9ecd07",
         "989ae4b1ab4a7dff4e1750a34fedee76fb0c9ed8332ae66dbd6054b5520d9b68",
-        "766c447b225ad3ea4e96ed99157957960a90cdf70689cdcf7ebaaa8e6f6cf885",
-        "1fa1147d591478f10dad499623b749cb78853139a19bd2a195916181ec7b831e",
-        "9d1b6c6ff3f134219ddc55068d018c1c30e5bd65fff4e9dd4d66573ec9f2d0fd",
-        "b8f74378e74148609c31117c49beb48de67e346f33dc3f9e1d464096bf056678",
-        "2b3f710ee8138f6c12e0fb981282ad4ef3ebe81442c3208138b64fed6c4d3d5a",
-        "6bb7843543870227b84aa12f139f90a35bd190d0662bb4034c58434dd62468f3",
         "c6ac870c49f245b51d4a54e230f485970fbdbed154bf3375bae44078ebf4cef8",
         "3afab9dafae3b26b7c4cffcee92395c28c10ea026dece5ea1aaee2e72297ee9b",
         "2f5614eea98a5b842131ddbe3c21acbbe7ec2820600a351f676b149d12911486",
@@ -344,18 +378,10 @@ native_deps(
         "6063120f443d30738e5cb85c6885096b50672a9a638f231e7ca2c060d87f1c98",
         "d07cc658cf1238e22523513428b86968e6c87b76519fce399f1abf0755b655e2",
         "78998f561591656f0d394eac50c52aabbb9f9e895725d7fda11a16c90d5eb4a6",
-        "c2020ff7daee9e6a04e99bea16a2ef497c5a34f5c804af38219c4dfcb424891d",
-        "49a535a1d8903eca4c0fdb651ee1461a6bc732a9774b2f6bae0f171f02abb779",
-        "6640ca09cf01f893c02b525044843423ff91a3f43fd7f835ad930f73990108a8",
-        "525ab7b5ad6529ea35aa09308ddd1fd2325c85ad70e7483ba66b526d8ee9f7a7",
-        "01daf029ba48bc9f4722b505a19918fafd0a70516b516b836a991ae5e37aec9a",
-        "ccd902384546225842384de0c46dad4670ccdda17b697bed4518610ed2e08e89",
         "7186da2c1b77a683c3ef42660b9a66f6ed17bb9ef5bb75c191b26e91a5a39a3c",
         "f24a7f7c0428d74e33ea934696987b7336ec0962f212535185f0493792e7536e",
         "905780261c147773705caf0ff5995701b253f95e35c60f4b4ac2cc491dbffa38",
         "666c458ea8fe386300a442f74e8d5644b152c76e2312a0625450d79cafe746d6",
-        "398847ef73ca847da0940d0eb473de0ba85f063023ceb8898053169e97520be8",
-        "9bfebcb17db3153100d8a0f748d9da1409ba2157e095f640ef618c0fa89b89bc",
         "6c2fbe6cab6baf35cb734d5fb60347a4221be3acf54adce58244f965097fd441",
         "e82ce35fd61483c1febf83232e76e54a296a6a78391983a24a904ff640b75c09",
         "61064485b5aca20235061ba40ad96479b157d01dd665eae5ada1d6ea633082b5",
@@ -366,12 +392,6 @@ native_deps(
         "http://archive.ubuntu.com/ubuntu/pool/main/g/glib2.0/libglib2.0-dev_2.88.0-1ubuntu0.1_amd64.deb",
         "http://archive.ubuntu.com/ubuntu/pool/main/g/glib2.0/libglib2.0-0t64_2.88.0-1ubuntu0.1_amd64.deb",
         "http://archive.ubuntu.com/ubuntu/pool/main/g/glib2.0/libglib2.0-dev-bin_2.88.0-1ubuntu0.1_amd64.deb",
-        "http://archive.ubuntu.com/ubuntu/pool/main/a/avahi/libavahi-client-dev_0.8-18ubuntu1.1.26.04.1_amd64.deb",
-        "http://archive.ubuntu.com/ubuntu/pool/main/a/avahi/libavahi-client3_0.8-18ubuntu1.1.26.04.1_amd64.deb",
-        "http://archive.ubuntu.com/ubuntu/pool/main/a/avahi/libavahi-glib-dev_0.8-18ubuntu1.1.26.04.1_amd64.deb",
-        "http://archive.ubuntu.com/ubuntu/pool/main/a/avahi/libavahi-glib1_0.8-18ubuntu1.1.26.04.1_amd64.deb",
-        "http://archive.ubuntu.com/ubuntu/pool/main/a/avahi/libavahi-common-dev_0.8-18ubuntu1.1.26.04.1_amd64.deb",
-        "http://archive.ubuntu.com/ubuntu/pool/main/a/avahi/libavahi-common3_0.8-18ubuntu1.1.26.04.1_amd64.deb",
         "http://archive.ubuntu.com/ubuntu/pool/universe/f/ffmpeg/libavcodec-dev_8.0.1-3ubuntu2_amd64.deb",
         "http://archive.ubuntu.com/ubuntu/pool/universe/f/ffmpeg/libavcodec62_8.0.1-3ubuntu2_amd64.deb",
         "http://archive.ubuntu.com/ubuntu/pool/universe/f/ffmpeg/libavutil-dev_8.0.1-3ubuntu2_amd64.deb",
@@ -385,18 +405,10 @@ native_deps(
         "http://archive.ubuntu.com/ubuntu/pool/main/p/pipewire/libpipewire-0.3-dev_1.6.2-1ubuntu1.3_amd64.deb",
         "http://archive.ubuntu.com/ubuntu/pool/main/p/pipewire/libpipewire-0.3-0t64_1.6.2-1ubuntu1.3_amd64.deb",
         "http://archive.ubuntu.com/ubuntu/pool/main/p/pipewire/libspa-0.2-dev_1.6.2-1ubuntu1.3_amd64.deb",
-        "http://archive.ubuntu.com/ubuntu/pool/main/libr/librsvg/librsvg2-dev_2.61.3+dfsg-3ubuntu0.1_amd64.deb",
-        "http://archive.ubuntu.com/ubuntu/pool/main/libr/librsvg/librsvg2-2_2.61.3+dfsg-3ubuntu0.1_amd64.deb",
-        "http://archive.ubuntu.com/ubuntu/pool/main/c/cairo/libcairo2-dev_1.18.4-3_amd64.deb",
-        "http://archive.ubuntu.com/ubuntu/pool/main/c/cairo/libcairo2_1.18.4-3_amd64.deb",
-        "http://archive.ubuntu.com/ubuntu/pool/main/g/gdk-pixbuf/libgdk-pixbuf-2.0-dev_2.44.5+dfsg-4ubuntu1_amd64.deb",
-        "http://archive.ubuntu.com/ubuntu/pool/main/g/gdk-pixbuf/libgdk-pixbuf-2.0-0_2.44.5+dfsg-4ubuntu1_amd64.deb",
         "http://archive.ubuntu.com/ubuntu/pool/main/libp/libpng1.6/libpng-dev_1.6.57-1ubuntu0.1_amd64.deb",
         "http://archive.ubuntu.com/ubuntu/pool/main/libp/libpng1.6/libpng16-16t64_1.6.57-1ubuntu0.1_amd64.deb",
         "http://archive.ubuntu.com/ubuntu/pool/main/liba/libarchive/libarchive-dev_3.8.5-1ubuntu2.4_amd64.deb",
         "http://archive.ubuntu.com/ubuntu/pool/main/liba/libarchive/libarchive13t64_3.8.5-1ubuntu2.4_amd64.deb",
-        "http://archive.ubuntu.com/ubuntu/pool/main/libn/libnotify/libnotify-dev_0.8.8-1_amd64.deb",
-        "http://archive.ubuntu.com/ubuntu/pool/main/libn/libnotify/libnotify4_0.8.8-1_amd64.deb",
         "http://archive.ubuntu.com/ubuntu/pool/main/libx/libxml2/libxml2-dev_2.15.2+dfsg-0.1ubuntu0.3_amd64.deb",
         "http://archive.ubuntu.com/ubuntu/pool/main/libx/libxml2/libxml2-16_2.15.2+dfsg-0.1ubuntu0.3_amd64.deb",
         "http://archive.ubuntu.com/ubuntu/pool/main/g/glib2.0/libgio-2.0-dev_2.88.0-1ubuntu0.1_amd64.deb",

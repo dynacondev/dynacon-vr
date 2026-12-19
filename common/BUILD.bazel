@@ -43,11 +43,11 @@ cc_library(
     hdrs = [":common_hdrs"],
     copts = DYNACON_VR_COPTS + DYNACON_VR_RELEASE_COPTS + DYNACON_VR_ASAN_COPTS,
     includes = ["."],
-# Old CMake builds STATIC libs; also avoids host .so links, which the hermetic LLVM toolchain can't do on macOS (emits ELF-only -soname to ld64.lld). Static PIC archives link into the final .so just fine.
+    # Old CMake builds STATIC libs; also avoids host .so links, which the hermetic LLVM toolchain can't do on macOS (emits ELF-only -soname to ld64.lld). Static PIC archives link into the final .so just fine.
     linkstatic = True,
 )
 
-# dynacon-vr-common-server (was dcvr-common-server): application discovery, .desktop/icon loading, INI/VDF/Steam metadata helpers. Only the server links it for now (dashboard later); librsvg/cairo/png/libarchive come from the mise-provisioned conda wrappers, nlohmann_json/Boost.iostreams from BCR.
+# dynacon-vr-common-server (was dcvr-common-server): application discovery, .desktop/icon loading, INI/VDF/Steam metadata helpers. Only the server links it for now (dashboard later). SVG rasterization is the hermetic resvg C ABI (//third_party/resvg:c_api); png/libarchive come from the pinned deb tree in @native_deps, nlohmann_json/Boost.iostreams from BCR.
 cc_library(
     name = "dynacon-vr-common-server",
     srcs = [
@@ -61,15 +61,15 @@ cc_library(
     hdrs = [":common_hdrs"],
     copts = DYNACON_VR_COPTS + DYNACON_VR_RELEASE_COPTS + DYNACON_VR_ASAN_COPTS,
     includes = ["."],
-# Static like old CMake; the conda link libs are Linux-only anyway.
+    # Static like old CMake; the conda link libs are Linux-only anyway.
     linkstatic = True,
     target_compatible_with = ["@platforms//os:linux"],
     deps = [
         ":dynacon-vr-common-base",
+        "//third_party/resvg:c_api",
         "@boost.iostreams//:boost.iostreams",
         "@native_deps//:libarchive",
         "@native_deps//:libpng",
-        "@native_deps//:librsvg",
         "@nlohmann_json//:json",
     ],
 )
@@ -81,11 +81,11 @@ cc_library(
         "crypto.cpp",
         "secrets.cpp",
         "smp.cpp",
+        "sockets.cpp",
         "vk/allocation.cpp",
         "vk/error_category.cpp",
         "vk/vk_allocator.cpp",
         "vk/vk_mem_alloc.cpp",
-        "sockets.cpp",
     ],
     hdrs = [":common_hdrs"],
     copts = DYNACON_VR_COPTS + DYNACON_VR_RELEASE_COPTS + DYNACON_VR_ASAN_COPTS,
@@ -94,7 +94,7 @@ cc_library(
         "//conditions:default": [],
     }),
     includes = ["."],
-# See dynacon-vr-common-base: old CMake STATIC + no host .so links.
+    # See dynacon-vr-common-base: old CMake STATIC + no host .so links.
     linkstatic = True,
     deps = [
         ":dynacon-vr-common-base",

@@ -58,10 +58,9 @@ _MIPMAPS = {
             "//assets/images:stylesheet",
         ],
         outs = ["res/mipmap-%s/ic_dynaconvr_launcher.png" % dpi],
-        cmd = "$(execpath //third_party/host-tools:rsvg-convert) $(execpath //assets/images:dynacon-vr.svg) --stylesheet=$(execpath //assets/images:stylesheet) --width %d --height %d -o $@" % (size, size),
+        cmd = "$(execpath //third_party/resvg:resvg) --stylesheet $(execpath //assets/images:stylesheet) --width %d --height %d $(execpath //assets/images:dynacon-vr.svg) $@" % (size, size),
         tools = [
-            "//third_party/host-tools:rsvg-convert",
-            "//third_party/host-tools:rsvg_convert_files",
+            "//third_party/resvg:resvg",
         ],
         target_compatible_with = _ANDROID,
     )

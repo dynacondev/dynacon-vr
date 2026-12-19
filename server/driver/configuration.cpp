@@ -78,7 +78,7 @@ NLOHMANN_JSON_SERIALIZE_ENUM(
         {service_publication(-1), ""},
         {service_publication::none, nullptr},
         {service_publication::none, "none"},
-        {service_publication::avahi, "avahi"},
+        {service_publication::mdns, "mdns"},
     })
 
 void configuration::set_config_file(const std::filesystem::path& path) {

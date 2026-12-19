@@ -17,7 +17,7 @@ namespace dcvr {
 
 enum class service_publication {
   none,
-  avahi,
+  mdns,
 };
 
 struct configuration {
@@ -197,7 +197,7 @@ struct configuration {
   bool tcp_only = false;
   int port = dcvr::default_port;
   std::string hostname = dcvr::hostname();
-  service_publication publication = service_publication::avahi;
+  service_publication publication = service_publication::mdns;
   bool early_start = true;
 
   // monostate: default value, string: user defined, nullptr: disabled

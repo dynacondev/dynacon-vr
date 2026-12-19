@@ -2,7 +2,7 @@ package(default_visibility = ["//visibility:public"])
 
 # Client asset pipeline (mirrors old-build/cmake/GenerateAssets.cmake + old-build/client/CMakeLists.txt asset section). Sources renamed in the DynaconVR rebrand: images/dcvr.svg -> images/dynacon-vr.svg; generated icon assets are dynacon-vr.png / dynacon-vr.ktx2 (the client source loads assets://dynacon-vr.ktx2; vr_splash.png keeps its Oculus splash filename). The pride/christmas icon variants have no sources and are skipped. ground.glb/plane-kiosk.glb copy plain (old COMPRESS_GLB default OFF; gltf-transform stays opt-in).
 
-# --- SVG rasterization (rsvg-convert, mise-provisioned host tool) ---
+# --- SVG rasterization (resvg, built hermetically via //third_party/resvg) ---
 
 # Main icon (stylesheet chosen by --define=dynacon_vr_css=nightly|release, default local).
 genrule(
@@ -12,10 +12,9 @@ genrule(
         "//assets/images:stylesheet",
     ],
     outs = ["dynacon-vr.png"],
-    cmd = "$(execpath //third_party/host-tools:rsvg-convert) $(execpath //assets/images:dynacon-vr.svg) --stylesheet=$(execpath //assets/images:stylesheet) --width 540 --height 540 -o $@",
+    cmd = "$(execpath //third_party/resvg:resvg) --stylesheet $(execpath //assets/images:stylesheet) --width 540 --height 540 $(execpath //assets/images:dynacon-vr.svg) $@",
     tools = [
-        "//third_party/host-tools:rsvg-convert",
-        "//third_party/host-tools:rsvg_convert_files",
+        "//third_party/resvg:resvg",
     ],
 )
 

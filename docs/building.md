@@ -54,7 +54,7 @@ See [Server](#server-pc) for the server compile options.
 
 ### Build Dependencies
 
-As Arch package names: git pkgconf cmake jdk17-openjdk librsvg cli11 ktx-software-bin ([AUR](https://aur.archlinux.org/packages/ktx-software-bin)) — glslang/spirv-opt are NOT installed from the host: both are hermetic Bazel builds (`bazel run //third_party/glslang:glslang_validator`, `bazel run //third_party/spirv_tools:spirv_opt`)
+As Arch package names: git pkgconf cmake jdk17-openjdk cli11 ktx-software-bin ([AUR](https://aur.archlinux.org/packages/ktx-software-bin)) — glslang/spirv-opt and the resvg SVG rasterizer are NOT installed from the host: all are hermetic Bazel builds (`bazel run //third_party/glslang:glslang_validator`, `bazel run //third_party/spirv_tools:spirv_opt`; resvg builds as `//third_party/resvg:resvg`)
 
 OpenSSL build dependencies are also needed, as described in the [OpenSSL build prerequisites](https://github.com/openssl/openssl/blob/master/INSTALL.md#prerequisites), in particular perl 5.
 

@@ -25,16 +25,9 @@ ANDROID_NDK_VERSION = "29.0.14206865"
 "github:kucherenko/jscpd" = "v5.4.3"               # Used for detecting code duplication
 "conda:clang-tools" = "23.1.7"                     # Used for clang-tidy for linting c++
 "conda:clang-format" = "23.1.7"                    # Used for formatting c++
-# Server/client native link libs (conda-forge, linux-only): FFmpeg (VAAPI + Linux-client decode), x264 + libva/libdrm (encoders), glib (dbus, always), avahi (server discovery, always), pipewire (audio, server + Linux client).
-"conda:ffmpeg" = { version = "9.1.0", os = ["linux"] }
-"conda:x264" = { version = "1!164.3095", os = ["linux"] }
-"conda:libva" = { version = "2.24.1", os = ["linux"] }
-"conda:libdrm" = { version = "2.4.134", os = ["linux"] }
-"conda:glib" = { version = "2.90.2", os = ["linux"] }
-"conda:avahi" = { version = "0.8", os = ["linux"] }
-"conda:pipewire" = { version = "1.6.12", os = ["linux"] }
-"conda:librsvg" = "2.62.4"                                # librsvg (provides rsvg-convert for SVG rasterization of icons)
-"conda:libarchive" = { version = "3.8.11", os = ["linux"] } # libarchive (server icon archive loading via //common)
+"conda:glib" = { version = "2.90.2", os = ["linux"] }  # gdbus-codegen host tool (not provided by @native_deps debs)
+# Native link libs (FFmpeg, x264, libdrm, pipewire, libarchive) now come
+# from the pinned Ubuntu .debs in //third_party (MODULE.bazel @native_deps).
 
 
 [hooks]
@@ -46,34 +39,6 @@ postinstall = """
 set -e
 
 ROOT="$(git rev-parse --show-toplevel 2>/dev/null || pwd)"
-
-# Stable workspace path for the rsvg-convert asset tool (mise/conda-provisioned,
-# version-pinned in [tools] above). The binary is relocatable
-# (@loader_path/../lib) and runs with no conda env active, so symlinking the
-# binary + its whole lib/ dir preserves the layout Bazel's sandbox needs.
-# Superset on purpose: the closure differs per OS (.dylib/.so); enumerating it
-# here would rot. Runs on every host (unlike the NDK parts below).
-if command -v mise >/dev/null 2>&1; then
-  RSVG_PREFIX="$(mise where conda:librsvg)"
-else
-  RSVG_SHIM="$(command -v rsvg-convert)"
-  RSVG_PREFIX="$(dirname "$(dirname "$RSVG_SHIM")")"
-fi
-# Fail loud, not silent: the binary must exist (a dangling prefix would
-# otherwise corrupt the tree quietly), and it must be the pinned version
-# from [tools] above — re-pointing would change PNG bytes everywhere.
-[ -x "$RSVG_PREFIX/bin/rsvg-convert" ] || { echo "rsvg-convert not found under $RSVG_PREFIX" >&2; exit 1; }
-case "$RSVG_PREFIX" in
-  *conda-librsvg/2.62.4) ;;
-  *) echo "rsvg-convert prefix $RSVG_PREFIX does not match the pinned conda:librsvg 2.62.4" >&2; exit 1 ;;
-esac
-mkdir -p "$ROOT/third_party/host-tools/lib"
-ln -sfn "$RSVG_PREFIX/bin/rsvg-convert" "$ROOT/third_party/host-tools/rsvg-convert"
-for f in "$RSVG_PREFIX"/lib/*; do
-  # Skip subdirs (pkgconfig, cmake, ...): only linkable libraries matter.
-  [ -f "$f" ] || continue
-  ln -sfn "$f" "$ROOT/third_party/host-tools/lib/$(basename "$f")"
-done
 
 # Stable workspace symlink trees for the mise/conda-provided native link libs
 # (third_party/conda/BUILD.bazel wraps these as Bazel cc_library targets).

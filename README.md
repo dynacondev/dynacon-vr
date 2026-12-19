@@ -60,15 +60,9 @@ It should either lead you to the [Meta Store](https://www.meta.com/experiences/7
 
 #### Prerequisites
 
-Avahi must be running:
+The server publishes itself over mDNS directly from its own process — no Avahi daemon needs to be installed or running.
 
-```bash
-systemctl enable --now avahi-daemon
-```
-
-On SteamOS, the Avahi configuration needs to be modified to allow user services such as DCVR to publish services on the network; see <https://github.com/DCVR/DCVR/issues/1001#issuecomment-4940906113> for instructions on how to do so.
-
-- If a firewall is installed, open port 5353/UDP for Avahi and ports 9757/UDP+TCP for DCVR.
+- If a firewall is installed, open port 5353/UDP for mDNS and ports 9757/UDP+TCP for DCVR.
 - For example, if using UFW run `ufw allow 5353/udp` and `ufw allow 9757`.
 
 #### Start the PC Server Process
@@ -119,7 +113,6 @@ Most settings are controlled through the headset app, while the server has confi
 If the server list is empty in the headset app:
 
 - Make sure your computer is connected on the same network as your headset
-- Check that avahi is running with `systemctl status avahi-daemon`, if it is not, enable it with `systemctl enable --now avahi-daemon`
 - If you have a firewall, check that port 5353 (UDP) is open
 
 ### My Headset Does Not Connect to My Computer
@@ -182,7 +175,7 @@ Please use the `dcvr` chat room for questions or issues specific to DCVR.
 DCVR uses the following software:
 
 - [ambientCG](https://ambientcg.com/)
-- [Avahi](https://www.avahi.org/)
+- [mdns-sd](https://github.com/keepsimple1/mdns-sd)
 - [Boost.PFR](https://github.com/boostorg/pfr)
 - [CLI11](https://github.com/CLIUtils/CLI11)
 - [Dear ImGui](https://github.com/ocornut/imgui)
@@ -191,7 +184,7 @@ DCVR uses the following software:
 - [FreeType](https://freetype.org/)
 - [glm](http://glm.g-truc.net/)
 - [HarfBuzz](https://harfbuzz.github.io/)
-- [librsvg](https://wiki.gnome.org/Projects/LibRsvg)
+- [resvg](https://github.com/linebender/resvg)
 - [Monado](https://monado.freedesktop.org/)
 - [nvenc](https://developer.nvidia.com/nvidia-video-codec-sdk) optional, for hardware encoding on NVIDIA
 - [qCoro](https://qcoro.dev/)

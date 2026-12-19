@@ -198,9 +198,9 @@ default when the driver lacks support.
 
 ## `publish-service`
 
-Default value: `avahi`
+Default value: `mdns`
 
-How to publish the service over the network, `avahi` or null.
+How to publish the service over the network, `mdns` or null.
 
 If set to null, service will not be published and address has to be entered manually on the headset.
 

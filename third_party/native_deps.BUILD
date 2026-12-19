@@ -25,29 +25,12 @@ cc_library(
 )
 
 cc_library(
-    name = "avahi",
-    srcs = [
-        "usr/lib/x86_64-linux-gnu/libavahi-client.so.3",
-        "usr/lib/x86_64-linux-gnu/libavahi-common.so.3",
-        "usr/lib/x86_64-linux-gnu/libavahi-glib.so.1",
-    ],
-    hdrs = glob([
-        "usr/include/avahi-client/*.h",
-        "usr/include/avahi-common/*.h",
-        "usr/include/avahi-glib/*.h",
-    ]),
-    includes = ["usr/include"],
-    target_compatible_with = ["@platforms//os:linux"],
-    deps = [":glib"],
-)
-
-cc_library(
     name = "ffmpeg",
     srcs = [
         "usr/lib/x86_64-linux-gnu/libavcodec.so.62",
         "usr/lib/x86_64-linux-gnu/libavutil.so.60",
-        "usr/lib/x86_64-linux-gnu/libswscale.so.9",
         "usr/lib/x86_64-linux-gnu/libswresample.so.6",
+        "usr/lib/x86_64-linux-gnu/libswscale.so.9",
     ],
     hdrs = glob([
         "usr/include/x86_64-linux-gnu/libavcodec/**/*.h",
@@ -118,30 +101,6 @@ cc_library(
 )
 
 cc_library(
-    name = "librsvg",
-    srcs = [
-        "usr/lib/x86_64-linux-gnu/libcairo.so.2",
-        "usr/lib/x86_64-linux-gnu/libgdk_pixbuf-2.0.so.0",
-        "usr/lib/x86_64-linux-gnu/librsvg-2.so.2",
-    ],
-    hdrs = glob([
-        "usr/include/librsvg-2.0/**/*.h",
-        "usr/include/cairo/**/*.h",
-        "usr/include/gdk-pixbuf-2.0/**/*.h",
-    ]),
-    includes = [
-        "usr/include/cairo",
-        "usr/include/gdk-pixbuf-2.0",
-        "usr/include/librsvg-2.0",
-    ],
-    target_compatible_with = ["@platforms//os:linux"],
-    deps = [
-        ":glib",
-        ":libpng",
-    ],
-)
-
-cc_library(
     name = "libarchive",
     srcs = ["usr/lib/x86_64-linux-gnu/libarchive.so.13"],
     hdrs = [
@@ -151,12 +110,4 @@ cc_library(
     includes = ["usr/include"],
     target_compatible_with = ["@platforms//os:linux"],
     deps = [":libxml2"],
-)
-
-cc_library(
-    name = "libnotify",
-    srcs = ["usr/lib/x86_64-linux-gnu/libnotify.so.4"],
-    hdrs = glob(["usr/include/libnotify/*.h"]),
-    includes = ["usr/include"],
-    target_compatible_with = ["@platforms//os:linux"],
 )

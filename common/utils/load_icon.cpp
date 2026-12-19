@@ -2,10 +2,10 @@
 
 #include <archive.h>
 #include <archive_entry.h>
-#include <cairo.h>
-#include <librsvg/rsvg.h>
 #include <png.h>
+#include <resvg.h>
 
+#include <algorithm>
 #include <bit>
 #include <fstream>
 #include <span>
@@ -54,67 +54,110 @@ std::span<const T> read(std::span<const std::byte>& buffer, size_t count) {
   return value;
 }
 
+const char* resvg_error_message(int32_t err) {
+  switch (err) {
+    case RESVG_ERROR_NOT_AN_UTF8_STR:
+      return "not an UTF-8 string";
+    case RESVG_ERROR_SVGZ_UNSUPPORTED:
+      return "SVGZ is unsupported";
+    case RESVG_ERROR_FILE_OPEN_FAILED:
+      return "failed to open file";
+    case RESVG_ERROR_MALFORMED_GZIP:
+      return "malformed gzip data";
+    case RESVG_ERROR_ELEMENTS_LIMIT_REACHED:
+      return "elements limit reached";
+    case RESVG_ERROR_INVALID_SIZE:
+      return "SVG has no valid size";
+    case RESVG_ERROR_PARSING_FAILED:
+      return "failed to parse SVG";
+    default:
+      return "unknown error";
+  }
+}
+
 std::vector<dcvr::icon> try_load_svg(const std::vector<std::byte>& data, int size) {
-  // TODO check if aspect ratio needs to be handled, dpi
+  // Renders via the hermetic resvg C ABI (//third_party/resvg:c_api), replacing
+  // the previous librsvg+cairo path. Payload parity is kept: the document is
+  // scaled, aspect preserved, into a size×size viewport and encoded as
+  // straight-alpha PNG bytes (cairo's PNG writer un-premultiplied for us; here
+  // it is done explicitly below).
 
   struct deleter {
-    void operator()(RsvgHandle* ptr) {
-      g_object_unref(ptr);
+    void operator()(resvg_options* ptr) {
+      resvg_options_destroy(ptr);
     }
 
-    void operator()(cairo_surface_t* ptr) {
-      cairo_surface_destroy(ptr);
-    }
-
-    void operator()(cairo_t* ptr) {
-      cairo_destroy(ptr);
+    void operator()(resvg_render_tree* ptr) {
+      resvg_tree_destroy(ptr);
     }
   };
 
-  using RsvgHandle_ptr = std::unique_ptr<RsvgHandle, deleter>;
-  using cairo_surface_t_ptr = std::unique_ptr<cairo_surface_t, deleter>;
-  using cairo_t_ptr = std::unique_ptr<cairo_t, deleter>;
+  using resvg_options_ptr = std::unique_ptr<resvg_options, deleter>;
+  using resvg_render_tree_ptr = std::unique_ptr<resvg_render_tree, deleter>;
 
-  GError* error{};
+  resvg_options_ptr opt{resvg_options_create()};
+  if (!opt)
+    throw std::runtime_error{"Could not create resvg options"};
 
-  RsvgHandle_ptr handle{rsvg_handle_new_from_data((guint8*)data.data(), data.size(), &error)};
-  if (!handle)
-    throw std::runtime_error{std::string{"Could not open: "} + error->message};
+  resvg_options_set_dpi(opt.get(), 96.0);
+  // Parity with the old path, where librsvg resolved fonts through
+  // fontconfig: icons containing <text> keep rendering with system fonts.
+  resvg_options_load_system_fonts(opt.get());
 
-  // Create a Cairo image surface and a rendering context for it
-  cairo_surface_t_ptr surface{cairo_image_surface_create(CAIRO_FORMAT_ARGB32, size, size)};
-  cairo_t_ptr cr{cairo_create(surface.get())};
+  resvg_render_tree* raw_tree{};
+  auto err = resvg_parse_tree_from_data(reinterpret_cast<const char*>(data.data()), data.size(), opt.get(), &raw_tree);
+  if (err != RESVG_OK)
+    throw std::runtime_error{std::string{"Could not parse SVG: "} + resvg_error_message(err)};
+  resvg_render_tree_ptr tree{raw_tree};
 
-  // Set the dots-per-inch
-  rsvg_handle_set_dpi(handle.get(), 96.0);
+  const auto image_size = resvg_get_image_size(tree.get());
+  if (image_size.width <= 0.0f or image_size.height <= 0.0f)
+    throw std::runtime_error{"SVG has no valid size"};
 
-  // Render the handle scaled proportionally into that whole surface
-  RsvgRectangle viewport = {
-      .x = 0.0,
-      .y = 0.0,
-      .width = (double)size,
-      .height = (double)size,
+  // Scale-to-fit the document into the size×size viewport (what librsvg's
+  // render_document did), anchored top-left.
+  const auto scale = std::min(float(size) / image_size.width, float(size) / image_size.height);
+  auto transform = resvg_transform_identity();
+  transform.a = scale;
+  transform.d = scale;
+
+  // resvg renders premultiplied RGBA8888.
+  std::vector<uint8_t> pixels(size * size * 4);
+  resvg_render(tree.get(), transform, size, size, reinterpret_cast<char*>(pixels.data()));
+
+  // Un-premultiply to straight alpha for the PNG (fully opaque and fully
+  // transparent pixels pass through unchanged).
+  for (size_t i = 0; i < pixels.size(); i += 4) {
+    const auto a = pixels[i + 3];
+    if (a == 0) {
+      pixels[i + 0] = pixels[i + 1] = pixels[i + 2] = 0;
+    } else if (a != 255) {
+      for (int c = 0; c < 3; c++)
+        pixels[i + c] = std::min<int>((pixels[i + c] * 255 + a / 2) / a, 255);
+    }
+  }
+
+  png_image png{
+      .version = PNG_IMAGE_VERSION,
+      .width = uint32_t(size),
+      .height = uint32_t(size),
+      .format = PNG_FORMAT_RGBA,
   };
 
-  if (!rsvg_handle_render_document(handle.get(), cr.get(), &viewport, &error))
-    throw std::runtime_error{std::string{"Could not render: "} + error->message};
+  std::vector<std::byte> png_data{65536};
+  png_alloc_size_t png_size = png_data.size();
+  int ok = png_image_write_to_memory(&png, png_data.data(), &png_size, false /* convert_to_8_bit*/, pixels.data(), size * 4, nullptr);
 
-  // Write a PNG file
-  std::vector<std::byte> png;
-  auto cb = [](void* closure, const unsigned char* data, unsigned int length) -> cairo_status_t {
-    std::vector<std::byte>& png = *reinterpret_cast<std::vector<std::byte>*>(closure);
+  if (png_size > png_data.size()) {
+    png_data.resize(png_size);
+    ok = png_image_write_to_memory(&png, png_data.data(), &png_size, false /* convert_to_8_bit*/, pixels.data(), size * 4, nullptr);
+  } else
+    png_data.resize(png_size);
 
-    size_t old_size = png.size();
-    png.resize(old_size + length);
-    memcpy(&png[old_size], data, length);
+  if (ok == 0)
+    throw std::runtime_error{"Could not encode PNG"};
 
-    return CAIRO_STATUS_SUCCESS;
-  };
-
-  if (auto status = cairo_surface_write_to_png_stream(surface.get(), cb, &png); status != CAIRO_STATUS_SUCCESS)
-    throw std::runtime_error{std::string{"Could not write output: "} + cairo_status_to_string(status)};
-
-  return {{size, size, 32, std::move(png)}};
+  return {{size, size, 32, std::move(png_data)}};
 }
 
 std::vector<dcvr::icon> try_load_ico(const std::vector<std::byte>& ico) {
