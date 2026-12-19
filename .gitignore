@@ -94,6 +94,7 @@ compile_commands.json
 
 gradle.properties
 ks.keystore
+dev.keystore
 .gradle
 !patches/**/*.patch
 # Machine-local Android SDK symlink (created by mise postinstall hook).

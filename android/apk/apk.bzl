@@ -147,7 +147,7 @@ def _stage_apk_assets_impl(ctx):
     out = ctx.actions.declare_directory(ctx.label.name)
     pairs = []
 
-    generated_prefix = ctx.bin_dir.path + "/client/assets/"
+    generated_prefix = ctx.bin_dir.path + "/android/assets/"
     static_prefix = "assets/"
     for f in ctx.files.assets:
         if f.path.startswith(generated_prefix):

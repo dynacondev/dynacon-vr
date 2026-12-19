@@ -86,7 +86,7 @@ _MIPMAPS = {
             "//assets/images:stylesheet",
         ],
         outs = ["res/mipmap-%s/ic_dynaconvr_launcher.png" % dpi],
-        cmd = "$(location //third_party/host-tools:rsvg-convert) $(location //assets/images:dynacon-vr.svg) --stylesheet=$(location //assets/images:stylesheet) --width %d --height %d -o $@" % (size, size),
+        cmd = "$(execpath //third_party/host-tools:rsvg-convert) $(execpath //assets/images:dynacon-vr.svg) --stylesheet=$(execpath //assets/images:stylesheet) --width %d --height %d -o $@" % (size, size),
         tools = [
             "//third_party/host-tools:rsvg-convert",
             "//third_party/host-tools:rsvg_convert_files",

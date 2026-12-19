@@ -20,7 +20,7 @@ genrule(
         "//assets/images:stylesheet",
     ],
     outs = ["dynacon-vr.png"],
-    cmd = "$(location //third_party/host-tools:rsvg-convert) $(location //assets/images:dynacon-vr.svg) --stylesheet=$(location //assets/images:stylesheet) --width 540 --height 540 -o $@",
+    cmd = "$(execpath //third_party/host-tools:rsvg-convert) $(execpath //assets/images:dynacon-vr.svg) --stylesheet=$(execpath //assets/images:stylesheet) --width 540 --height 540 -o $@",
     tools = [
         "//third_party/host-tools:rsvg-convert",
         "//third_party/host-tools:rsvg_convert_files",
@@ -29,13 +29,13 @@ genrule(
 
 # --- KTX2 encoding (hermetic //third_party/ktx:ktx_bin) ---
 
-_KTX_CREATE = "$(location //third_party/ktx:ktx_bin) create --encode uastc --uastc-quality 4 --generate-mipmap --zstd 20 --format R8G8B8A8_SRGB"
+_KTX_CREATE = "$(execpath //third_party/ktx:ktx_bin) create --encode uastc --uastc-quality 4 --generate-mipmap --zstd 20 --format R8G8B8A8_SRGB"
 
 genrule(
     name = "dynacon_vr_ktx2",
     srcs = [":dynacon_vr_png"],
     outs = ["dynacon-vr.ktx2"],
-    cmd = _KTX_CREATE + " $(location :dynacon_vr_png) $@",
+    cmd = _KTX_CREATE + " $(execpath :dynacon_vr_png) $@",
     tools = ["//third_party/ktx:ktx_bin"],
 )
 
@@ -43,7 +43,7 @@ genrule(
     name = "default_icon_ktx2",
     srcs = ["//assets/source:default_icon.png"],
     outs = ["default_icon.ktx2"],
-    cmd = _KTX_CREATE + " $(location //assets/source:default_icon.png) $@",
+    cmd = _KTX_CREATE + " $(execpath //assets/source:default_icon.png) $@",
     tools = ["//third_party/ktx:ktx_bin"],
 )
 
@@ -84,7 +84,7 @@ _WEBXR_PROFILES = {
         name = "controller_" + profile.replace("-", "_"),
         srcs = ["@webxr_input_profiles//:dist/profiles/%s/%s" % (profile, f) for f in (["profile.json"] + glbs)],
         outs = ["controllers/%s/%s" % (profile, f) for f in (["profile.json"] + glbs)],
-        cmd = "\n".join(["cp $(location @webxr_input_profiles//:dist/profiles/%s/%s) $(RULEDIR)/controllers/%s/%s" % (profile, f, profile, f) for f in (["profile.json"] + glbs)]),
+        cmd = "\n".join(["cp $(execpath @webxr_input_profiles//:dist/profiles/%s/%s) $(RULEDIR)/controllers/%s/%s" % (profile, f, profile, f) for f in (["profile.json"] + glbs)]),
     )
     for profile, glbs in _WEBXR_PROFILES.items()
 ]
