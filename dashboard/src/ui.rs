@@ -246,7 +246,10 @@ fn headset_card(d: &Dashboard) -> Element<'_, Message> {
         let mut stat_count = 0;
 
         if d.snapshot.bitrate > 0 {
-            stats = stats.push(stat_box("Bitrate", format!("{} Mbps", d.snapshot.bitrate)));
+            stats = stats.push(stat_box(
+                "Bitrate",
+                format!("{:.1} Mbps", d.snapshot.bitrate as f64 / 1_000_000.0),
+            ));
             stat_count += 1;
         }
         if d.snapshot.preferred_refresh_rate > 0.0 {

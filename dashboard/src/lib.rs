@@ -146,6 +146,8 @@ pub enum Message {
     // Housekeeping
     Tick(Instant),
     ClearLogs,
+    WindowCloseRequested,
+    AppExiting,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
@@ -853,10 +855,14 @@ impl Dashboard {
                 self.logs.clear();
                 Task::none()
             }
+            Message::WindowCloseRequested => {
+                // Stop the running server (if any) before leaving.
+                Task::perform(server::stop_server(), |_| Message::AppExiting)
+            }
+            Message::AppExiting => iced::exit(),
         }
     }
-
-    // -- view --------------------------------------------------------------
+    // -- view ----------------------------------------------------
 
     pub fn view(&self) -> Element<'_, Message> {
         ui::view(self)
@@ -896,6 +902,16 @@ impl Dashboard {
         if self.adb_available {
             subs.push(iced::time::every(ADB_POLL_INTERVAL).map(|_| Message::PollAdb));
         }
+
+        // Stop the server cleanly when the user closes the window.
+        subs.push(iced::event::listen_with(
+            |event, _status, _window| match event {
+                iced::Event::Window(iced::window::Event::CloseRequested) => {
+                    Some(Message::WindowCloseRequested)
+                }
+                _ => None,
+            },
+        ));
 
         Subscription::batch(subs)
     }

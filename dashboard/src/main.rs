@@ -10,6 +10,7 @@ fn main() -> iced::Result {
         .window(window::Settings {
             size: Size::new(960.0, 900.0),
             min_size: Some(Size::new(660.0, 560.0)),
+            exit_on_close_request: false,
             ..window::Settings::default()
         })
         .run()
