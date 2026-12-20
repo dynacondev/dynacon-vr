@@ -7,3 +7,5 @@ import "generated/generated.pkl"
 steps = generated.addSteps(generated.steps)
 
 skip_steps = List("[fix] c++", "[lint] file extensions", "[lint] copy-paste", "[lint] naming", "[lint] cppcheck", "[lint] urls")
+
+exclude = List("third_party/vendored/**", "third_party/patches/**")
