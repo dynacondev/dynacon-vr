@@ -213,30 +213,35 @@ void scenes::lobby::gui_connected(XrTime predicted_display_time) {
 
   assert(next_scene);
 
-  ImGui::Dummy({420, 0});
+  const ImVec2 content_pad = {34, 34};
+  ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, content_pad);
+  ImGui::BeginChild("connected", {0, 0}, ImGuiChildFlags_AlwaysUseWindowPadding);
 
-  ImGui::PushFont(nullptr, style.FontSizeBase * ui::metrics::font_modal_title);
-  if (server_name == "")
-    ImGui::TextUnformatted("Connected");
+  const float header_top = ImGui::GetCursorPosY();
+  const std::string subtitle = "Waiting for an application to start on the server.";
+  if (server_name.empty())
+    ui::page_header("Connected", subtitle);
   else
-    ImGui::TextUnformatted(fmt::format("Connected to {}", server_name).c_str());
-  ImGui::PopFont();
-  ImGui::Dummy({0, style.ItemSpacing.y});
-
-  ImGui::PushStyleColor(ImGuiCol_Text, t.text_muted);
-  ImGui::TextWrapped("%s", "Waiting for stream...");
-  ImGui::PopStyleColor();
-  ImGui::Dummy({0, 12});
+    ui::page_header(fmt::format("Connected to {}", server_name), subtitle);
+  const float content_y = ImGui::GetCursorPosY();
 
   const std::string close_button_label = "Disconnect";
-  const float bw = ui::button_width(close_button_label);
-  ImGui::SetCursorPosX(ImGui::GetCursorPosX() + ImGui::GetContentRegionAvail().x - bw);
-  if (ui::button(close_button_label, ui::button_style::secondary, {bw, 0})) {
+  const float disconnect_w = ui::button_width(close_button_label);
+  const float right = ImGui::GetContentRegionAvail().x + ImGui::GetCursorScreenPos().x - ImGui::GetWindowPos().x;
+  ImGui::SetCursorPos({right - disconnect_w, header_top});
+  if (ui::button(close_button_label, ui::button_style::danger, {disconnect_w, 0})) {
     if (next_scene)
       next_scene->exit();
     disarm_server_restart_retry();
     current_tab = tab::server_list;
   }
+
+  ImGui::SetCursorPos({ImGui::GetCursorStartPos().x, content_y});
+  ImGui::Spacing();
+  ImGui::TextWrapped("%s", "The stream will start automatically once an application is running.");
+
+  ImGui::EndChild();
+  ImGui::PopStyleVar();
 }
 
 void scenes::lobby::gui_disconnected() {
