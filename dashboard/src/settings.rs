@@ -17,6 +17,48 @@ pub enum Codec {
     Av1,
 }
 
+/// A choice for the OpenVR compatibility library.
+///
+/// Mirrors the options the old dashboard offered: the default
+/// (auto-detected) library, one of the known installed libraries, a
+/// custom path, or none at all.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum OpenVrOption {
+    /// Auto-detect (removes the setting).
+    Default,
+    /// A known library at the given path.
+    Library(String),
+    /// Free-form path, typed by the user.
+    Custom,
+    /// Turn OpenVR compatibility off (`-`).
+    Disabled,
+}
+
+impl std::fmt::Display for OpenVrOption {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            OpenVrOption::Default => write!(f, "Default"),
+            OpenVrOption::Library(path) => write!(f, "{}", library_name(path)),
+            OpenVrOption::Custom => write!(f, "Custom…"),
+            OpenVrOption::Disabled => write!(f, "Disabled"),
+        }
+    }
+}
+
+/// A friendly name for a library path, e.g. `/opt/xrizer` → `Xrizer`.
+pub fn library_name(path: &str) -> String {
+    let base = path
+        .trim_end_matches('/')
+        .rsplit('/')
+        .next()
+        .unwrap_or(path);
+    let mut chars = base.chars();
+    match chars.next() {
+        Some(first) => first.to_uppercase().collect::<String>() + chars.as_str(),
+        None => base.to_string(),
+    }
+}
+
 impl std::fmt::Display for Encoder {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         write!(f, "{}", self.as_str())

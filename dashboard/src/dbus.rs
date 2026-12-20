@@ -4,6 +4,23 @@ pub const SERVICE: &str = "io.github.dcvr.Server";
 pub const PATH: &str = "/io/github/dcvr/Server";
 pub const INTERFACE: &str = "io.github.dcvr.Server";
 
+/// Check whether a DynaconVR server currently owns the session-bus name.
+///
+/// Used to offer "connect" instead of "start" when a server is already
+/// running outside the dashboard.
+pub async fn service_running() -> bool {
+    let Ok(conn) = zbus::Connection::session().await else {
+        return false;
+    };
+    let Ok(proxy) = zbus::fdo::DBusProxy::new(&conn).await else {
+        return false;
+    };
+    let Ok(name) = zbus::names::BusName::try_from(SERVICE) else {
+        return false;
+    };
+    proxy.name_has_owner(name).await.unwrap_or(false)
+}
+
 #[proxy(
     interface = "io.github.dcvr.Server",
     default_service = "io.github.dcvr.Server",

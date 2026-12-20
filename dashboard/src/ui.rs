@@ -129,6 +129,9 @@ fn server_card(d: &Dashboard) -> Element<'_, Message> {
     let mut body = Column::new().spacing(CARD_GAP);
 
     let description = match d.server_status {
+        ServerStatus::Stopped if d.server_detected => {
+            "A DynaconVR server is already running on this machine.".to_string()
+        }
         ServerStatus::Stopped => "The streaming server is not running.".to_string(),
         ServerStatus::Starting => {
             "Launching the server and connecting to it over D-Bus…".to_string()
@@ -148,7 +151,8 @@ fn server_card(d: &Dashboard) -> Element<'_, Message> {
     };
     body = body.push(text(description).size(13).color(style::MUTED));
 
-    // Main control row.
+    // The main control adapts to the current state: start when idle,
+    // connect when a server is already running, stop while running.
     let (label, kind, msg): (&str, ButtonKind, Option<Message>) = match d.server_status {
         ServerStatus::Starting | ServerStatus::Stopping => (
             if d.server_status == ServerStatus::Starting {
@@ -160,6 +164,9 @@ fn server_card(d: &Dashboard) -> Element<'_, Message> {
             None,
         ),
         ServerStatus::Started => ("Stop server", ButtonKind::Danger, Some(Message::StopServer)),
+        ServerStatus::Stopped | ServerStatus::Failed if d.server_detected => {
+            ("Connect", ButtonKind::Primary, Some(Message::ConnectDbus))
+        }
         ServerStatus::Stopped | ServerStatus::Failed => (
             "Start server",
             ButtonKind::Success,
@@ -179,23 +186,10 @@ fn server_card(d: &Dashboard) -> Element<'_, Message> {
         main_btn = main_btn.on_press(msg);
     }
 
-    let mut controls = Row::new()
+    let controls = Row::new()
         .spacing(12)
         .align_y(Alignment::Center)
         .push(main_btn);
-
-    // Offer attaching to an externally started server while stopped.
-    if matches!(
-        d.server_status,
-        ServerStatus::Stopped | ServerStatus::Failed
-    ) && !d.dbus_connected
-    {
-        controls = controls.push(small_button(
-            "Connect to a running server",
-            Some(Message::ConnectDbus),
-            ButtonKind::Outline,
-        ));
-    }
     body = body.push(controls);
 
     if d.server_status == ServerStatus::Failed {
@@ -364,7 +358,10 @@ fn pairing_card(d: &Dashboard) -> Element<'_, Message> {
                 .color(style::MUTED),
         );
 
-        let enable_msg = if d.dbus_connected {
+        // The server refuses to pair while a session is active.
+        let session_active = d.snapshot.session_running;
+        let can_pair = d.dbus_connected && !session_active;
+        let enable_msg = if can_pair {
             Some(Message::EnablePairing)
         } else {
             None
@@ -377,6 +374,12 @@ fn pairing_card(d: &Dashboard) -> Element<'_, Message> {
         if !d.dbus_connected {
             body = body.push(
                 text("The server must be running to pair.")
+                    .size(12)
+                    .color(style::FAINT),
+            );
+        } else if session_active {
+            body = body.push(
+                text("Pairing is unavailable while a session is active — disconnect the headset first.")
                     .size(12)
                     .color(style::FAINT),
             );
@@ -574,14 +577,53 @@ fn settings_card(d: &Dashboard) -> Element<'_, Message> {
             .width(Length::Fill),
     ));
 
-    body = body.push(setting_row(
-        "OpenVR compat path",
-        text_input("OpenVR compatibility path", &d.settings.openvr())
+    // OpenVR compatibility library: the default (auto-detected) one, an
+    // installed library, a custom path, or none at all.
+    let mut openvr_options: Vec<settings::OpenVrOption> = vec![settings::OpenVrOption::Default];
+    openvr_options.extend(
+        d.openvr_libs
+            .iter()
+            .cloned()
+            .map(settings::OpenVrOption::Library),
+    );
+    openvr_options.push(settings::OpenVrOption::Custom);
+    openvr_options.push(settings::OpenVrOption::Disabled);
+
+    let openvr_value = d.settings.openvr();
+    let value_hint = match openvr_value.as_str() {
+        "" => "Auto-detected by the server".to_string(),
+        "-" => "OpenVR compatibility disabled".to_string(),
+        path => format!("→ {path}"),
+    };
+
+    let mut openvr_control = Column::new().spacing(6).push(
+        pick_list(
+            openvr_options,
+            Some(d.openvr_selection()),
+            Message::SetOpenvrOption,
+        )
+        .width(Length::Fixed(240.0))
+        .style(style::pick_list_style),
+    );
+    if d.openvr_custom {
+        openvr_control = openvr_control.push(
+            text_input(
+                "Library path, excluding bin/linux64/vrclient.so",
+                &openvr_value,
+            )
             .size(13)
             .on_input(Message::SetOpenvr)
             .style(style::input_style)
             .width(Length::Fill),
-    ));
+        );
+    }
+    openvr_control = openvr_control.push(
+        text(value_hint)
+            .size(11)
+            .font(style::MONO)
+            .color(style::FAINT),
+    );
+    body = body.push(setting_row("OpenVR compat path", openvr_control));
 
     body = body.push(setting_row(
         "Controller forwarding",
@@ -592,14 +634,19 @@ fn settings_card(d: &Dashboard) -> Element<'_, Message> {
             .style(style::checkbox_style),
     ));
 
-    body = body.push(setting_row(
-        "Debug GUI",
+    let debug_control = Column::new().spacing(4).push(
         checkbox(d.settings.debug_gui())
-            .label("Show the server debug window")
+            .label("Open the compositor debug window")
             .size(16.0)
             .on_toggle(Message::SetDebug)
             .style(style::checkbox_style),
-    ));
+    );
+    let debug_control = debug_control.push(
+        text("Debug-GUI builds only; applies the next time the server starts.")
+            .size(11)
+            .color(style::FAINT),
+    );
+    body = body.push(setting_row("Debug window", debug_control));
 
     body = body.push(setting_row(
         "SteamVR lighthouse",
@@ -679,12 +726,24 @@ fn system_card(d: &Dashboard) -> Element<'_, Message> {
     // Firewall.
     let (fw_label, fw_color, fix_btn) = match d.firewall {
         None => ("Checking…".to_string(), style::MUTED, None),
-        Some(false) => ("Firewall rule in place".to_string(), style::GREEN, None),
-        Some(true) => (
+        Some(crate::firewall::FirewallStatus::NoFirewall) => {
+            ("No firewall detected".to_string(), style::MUTED, None)
+        }
+        Some(crate::firewall::FirewallStatus::Inactive) => (
+            "ufw is installed but switched off".to_string(),
+            style::MUTED,
+            None,
+        ),
+        Some(crate::firewall::FirewallStatus::Allowed) => (
+            "Port allowed by the firewall".to_string(),
+            style::GREEN,
+            None,
+        ),
+        Some(crate::firewall::FirewallStatus::NeedsSetup) => (
             if d.firewall_busy {
                 "Asking for permission…".to_string()
             } else {
-                "The port is blocked by the firewall".to_string()
+                format!("Port {} is blocked by ufw", d.settings.port())
             },
             style::AMBER,
             Some(

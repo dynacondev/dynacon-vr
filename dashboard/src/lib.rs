@@ -14,10 +14,25 @@ use std::time::{Duration, Instant};
 
 use iced::{Element, Subscription, Task};
 
+use crate::firewall::FirewallStatus;
+
 /// How long the server keeps pairing mode on after it is enabled.
 const PAIRING_WINDOW: Duration = Duration::from_secs(120);
 /// How often to poll for paired/connected Android devices.
 const ADB_POLL_INTERVAL: Duration = Duration::from_secs(5);
+/// How often to look for an externally started server while idle.
+const DETECT_INTERVAL: Duration = Duration::from_secs(2);
+/// Paths searched for OpenVR compatibility libraries (mirrors the
+/// server's `OVR_COMPAT_SEARCH_PATH` build setting).
+const OVR_COMPAT_SEARCH_PATHS: &[&str] = &[
+    "/opt/xrizer",
+    "/usr/local/lib/OpenComposite",
+    "/usr/lib/OpenComposite",
+    "/opt/OpenComposite",
+    "/opt/opencomposite",
+    "/opt/VapoR",
+    "/usr/local/lib/VapoR",
+];
 /// Log lines kept in memory (and rendered).
 const LOG_LIMIT: usize = 400;
 
@@ -113,17 +128,21 @@ pub enum Message {
     SetHostname(String),
     SetApplication(String),
     SetOpenvr(String),
+    SetOpenvrOption(settings::OpenVrOption),
+    OpenVrLibs(Vec<String>),
     SetHid(bool),
     SetDebug(bool),
     SetSteamvrLh(bool),
 
     // System
     FixFirewall,
-    FirewallChecked(bool),
+    FirewallChecked(FirewallStatus),
     FirewallFixed,
     PollAdb,
     AdbChecked(bool, Vec<String>),
     AdbDevices(Vec<String>),
+    PollServerDetect,
+    ServerDetected(bool),
 
     // Housekeeping
     Tick(Instant),
@@ -159,6 +178,9 @@ pub struct Dashboard {
     pub dbus_mode: DbusMode,
     pub dbus_connected: bool,
 
+    /// True when a server (started elsewhere) owns the D-Bus name.
+    pub server_detected: bool,
+
     pub snapshot: ServerSnapshot,
     pub settings: Settings,
     /// Local (unsaved) edits to the port field.
@@ -168,14 +190,20 @@ pub struct Dashboard {
     /// True while a save is in flight.
     pub saving: bool,
 
+    /// OpenVR compatibility libraries found on this machine.
+    pub openvr_libs: Vec<String>,
+    /// True while the OpenVR "Custom…" entry is selected.
+    pub openvr_custom: bool,
+
     /// Pairing mode expiry, if we enabled it ourselves.
     pub pairing_expiry: Option<Instant>,
 
     pub adb_available: bool,
     pub adb_devices: Vec<String>,
 
-    /// `Some(needs_setup)` once the firewall check has run.
-    pub firewall: Option<bool>,
+    /// Firewall state, once checked (with `firewall_checked_port`).
+    pub firewall: Option<FirewallStatus>,
+    pub firewall_checked_port: u16,
     pub firewall_busy: bool,
     /// True between "fix requested" and the follow-up check landing.
     pub firewall_fix_pending: bool,
@@ -188,16 +216,22 @@ pub struct Dashboard {
 
 impl Dashboard {
     pub fn new() -> (Self, Task<Message>) {
+        let port = Settings::default().port().clamp(1, u16::MAX as i64) as u16;
         (
             Self {
                 port_buf: Settings::default().port().to_string(),
+                firewall_checked_port: port,
                 ..Self::default()
             },
             Task::batch([
                 Task::perform(adb::probe(), |(available, devices)| {
                     Message::AdbChecked(available, devices)
                 }),
-                Task::perform(async { firewall::need_setup() }, Message::FirewallChecked),
+                Task::perform(
+                    async move { firewall::check(port) },
+                    Message::FirewallChecked,
+                ),
+                Task::perform(discover_openvr_libs(), Message::OpenVrLibs),
             ]),
         )
     }
@@ -231,6 +265,22 @@ impl Dashboard {
             LogKind::Error
         } else {
             LogKind::Server
+        }
+    }
+
+    /// Which OpenVR option matches the current setting.
+    pub fn openvr_selection(&self) -> settings::OpenVrOption {
+        let value = self.settings.openvr();
+        if self.openvr_custom {
+            return settings::OpenVrOption::Custom;
+        }
+        match value.as_str() {
+            "" => settings::OpenVrOption::Default,
+            "-" => settings::OpenVrOption::Disabled,
+            path if self.openvr_libs.iter().any(|lib| lib == path) => {
+                settings::OpenVrOption::Library(path.to_string())
+            }
+            _ => settings::OpenVrOption::Custom,
         }
     }
 
@@ -313,20 +363,41 @@ impl Dashboard {
             }
             Message::DbusSnapshot(snap) => {
                 self.dbus_connected = true;
+                self.server_detected = true;
                 if self.server_status == ServerStatus::Starting {
                     self.server_status = ServerStatus::Started;
                 }
+                let mut tasks = Vec::new();
                 // Keep local edits while the user has unsaved changes;
                 // otherwise follow the server's configuration.
                 if !self.settings_dirty {
                     self.settings = Settings::from_str(&snap.json_configuration);
                     self.port_buf = self.settings.port().to_string();
+
+                    // Re-derive the OpenVR entry point from the new value.
+                    let value = self.settings.openvr();
+                    self.openvr_custom =
+                        !value.is_empty() && value != "-" && !self.openvr_libs.contains(&value);
+
+                    // The firewall check depends on the port.
+                    let port = self.settings.port().clamp(1, u16::MAX as i64) as u16;
+                    if port != self.firewall_checked_port {
+                        self.firewall_checked_port = port;
+                        tasks.push(Task::perform(
+                            async move { firewall::check(port) },
+                            Message::FirewallChecked,
+                        ));
+                    }
                 }
                 if !snap.pairing_enabled {
                     self.pairing_expiry = None;
                 }
                 self.snapshot = *snap;
-                Task::none()
+                if tasks.is_empty() {
+                    Task::none()
+                } else {
+                    Task::batch(tasks)
+                }
             }
             Message::DbusError(err) => {
                 self.push_log(format!("[dbus] {err}"), LogKind::Internal);
@@ -381,6 +452,16 @@ impl Dashboard {
                 )
             }
             Message::PairingEnabled(Ok(pin)) => {
+                if pin.is_empty() {
+                    // The server returns an empty pin (and does not enter
+                    // pairing mode) while a session is running.
+                    self.push_log(
+                        "The server refused to enable pairing: end the streaming session \
+                         (disconnect the headset) first.",
+                        LogKind::Error,
+                    );
+                    return Task::none();
+                }
                 // Optimistic local state; the server will confirm it.
                 self.snapshot.pairing_enabled = true;
                 self.snapshot.pin = pin;
@@ -639,6 +720,47 @@ impl Dashboard {
                 }
                 Task::none()
             }
+            Message::SetOpenvrOption(option) => {
+                match option {
+                    settings::OpenVrOption::Custom => {
+                        // Just reveal the custom entry field; the value
+                        // changes when the user types into it.
+                        self.openvr_custom = true;
+                    }
+                    settings::OpenVrOption::Default => {
+                        self.openvr_custom = false;
+                        if !self.settings.openvr().is_empty() {
+                            self.settings.set_openvr(String::new());
+                            self.settings_dirty = true;
+                        }
+                    }
+                    settings::OpenVrOption::Disabled => {
+                        self.openvr_custom = false;
+                        if self.settings.openvr() != "-" {
+                            self.settings.set_openvr("-".to_string());
+                            self.settings_dirty = true;
+                        }
+                    }
+                    settings::OpenVrOption::Library(path) => {
+                        self.openvr_custom = false;
+                        if self.settings.openvr() != path {
+                            self.settings.set_openvr(path);
+                            self.settings_dirty = true;
+                        }
+                    }
+                }
+                Task::none()
+            }
+            Message::OpenVrLibs(libs) => {
+                self.openvr_libs = libs;
+                // A value that matches none of the known options is shown
+                // through the custom entry.
+                self.openvr_custom = self.openvr_custom || {
+                    let value = self.settings.openvr();
+                    !value.is_empty() && value != "-" && !self.openvr_libs.contains(&value)
+                };
+                Task::none()
+            }
             Message::SetHid(value) => {
                 if self.settings.hid_forwarding() != value {
                     self.settings.set_hid_forwarding(value);
@@ -667,7 +789,7 @@ impl Dashboard {
                     return Task::none();
                 }
                 self.firewall_busy = true;
-                let port = self.settings.port().max(1).min(u32::MAX as i64) as u32;
+                let port = self.settings.port().clamp(1, u32::MAX as i64) as u32;
                 Task::perform(
                     async move {
                         firewall::do_setup(port).await;
@@ -675,18 +797,17 @@ impl Dashboard {
                     |_| Message::FirewallFixed,
                 )
             }
-            Message::FirewallChecked(needs_setup) => {
+            Message::FirewallChecked(status) => {
                 let was_fixing = self.firewall_fix_pending;
                 self.firewall_fix_pending = false;
-                self.firewall = Some(needs_setup);
+                self.firewall = Some(status);
                 if was_fixing {
-                    if needs_setup {
-                        self.push_log(
+                    match status {
+                        FirewallStatus::NeedsSetup => self.push_log(
                             "The firewall setup did not complete — you can try again.",
                             LogKind::Internal,
-                        );
-                    } else {
-                        self.push_log("Firewall rule installed.", LogKind::Internal);
+                        ),
+                        _ => self.push_log("Firewall rule installed.", LogKind::Internal),
                     }
                 }
                 Task::none()
@@ -694,8 +815,13 @@ impl Dashboard {
             Message::FirewallFixed => {
                 self.firewall_busy = false;
                 self.firewall_fix_pending = true;
-                // Re-check off the UI thread: it shells out to `which`.
-                Task::perform(async { firewall::need_setup() }, Message::FirewallChecked)
+                // Re-check off the UI thread: it reads firewall files.
+                let port = self.settings.port().clamp(1, u16::MAX as i64) as u16;
+                self.firewall_checked_port = port;
+                Task::perform(
+                    async move { firewall::check(port) },
+                    Message::FirewallChecked,
+                )
             }
             Message::PollAdb => Task::perform(adb::devices(), Message::AdbDevices),
             Message::AdbChecked(available, devices) => {
@@ -705,6 +831,13 @@ impl Dashboard {
             }
             Message::AdbDevices(devices) => {
                 self.adb_devices = devices;
+                Task::none()
+            }
+            Message::PollServerDetect => {
+                Task::perform(dbus::service_running(), Message::ServerDetected)
+            }
+            Message::ServerDetected(detected) => {
+                self.server_detected = detected;
                 Task::none()
             }
 
@@ -751,6 +884,17 @@ impl Dashboard {
             subs.push(Subscription::run_with(self.dbus_mode, server::dbus_events));
         }
 
+        // Watch for a server started elsewhere while we are idle, so the
+        // main button can offer connecting to it.
+        if !self.dbus_connected
+            && matches!(
+                self.server_status,
+                ServerStatus::Stopped | ServerStatus::Failed
+            )
+        {
+            subs.push(iced::time::every(DETECT_INTERVAL).map(|_| Message::PollServerDetect));
+        }
+
         // Pairing countdown.
         if self.pairing_expiry.is_some() {
             subs.push(iced::time::every(Duration::from_secs(1)).map(Message::Tick));
@@ -763,4 +907,13 @@ impl Dashboard {
 
         Subscription::batch(subs)
     }
+}
+
+/// Find the OpenVR compatibility libraries installed on this machine.
+async fn discover_openvr_libs() -> Vec<String> {
+    OVR_COMPAT_SEARCH_PATHS
+        .iter()
+        .filter(|path| std::path::Path::new(path).exists())
+        .map(|path| path.to_string())
+        .collect()
 }
