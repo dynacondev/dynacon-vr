@@ -1,0 +1,27 @@
+load("@rules_rust//rust:defs.bzl", "rust_binary", "rust_library")
+load("@dcvr_dashboard_crates//:defs.bzl", "all_crate_deps")
+
+package(default_visibility = ["//visibility:public"])
+
+rust_library(
+    name = "dcvr_dashboard_lib",
+    srcs = [
+        "src/adb.rs",
+        "src/dbus.rs",
+        "src/firewall.rs",
+        "src/lib.rs",
+        "src/server.rs",
+        "src/settings.rs",
+    ],
+    crate_name = "dcvr_dashboard",
+    edition = "2024",
+    deps = all_crate_deps(),
+)
+
+rust_binary(
+    name = "dcvr-dashboard",
+    srcs = ["src/main.rs"],
+    crate_name = "dcvr_dashboard_bin",
+    edition = "2024",
+    deps = [":dcvr_dashboard_lib"] + all_crate_deps(),
+)

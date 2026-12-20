@@ -1,9 +1,0 @@
-[Desktop Entry]
-Name=DynaconVR Server
-Comment=Play your PC VR games on a standalone headset
-GenericName=DynaconVR Dashboard
-Exec=@CMAKE_INSTALL_PREFIX@/bin/dcvr-dashboard
-Icon=tech.dynacon.vr
-Type=Application
-Categories=Network;
-Keywords=VR;Virtual reality;OpenVR;OpenXR;
