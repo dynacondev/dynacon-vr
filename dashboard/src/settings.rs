@@ -80,14 +80,20 @@ pub struct Settings {
 
 impl Default for Settings {
     fn default() -> Self {
-        Self { json: Value::Object(Default::default()) }
+        Self {
+            json: Value::Object(Default::default()),
+        }
     }
 }
 
 impl Settings {
     pub fn from_str(s: &str) -> Self {
         let json = serde_json::from_str(s).unwrap_or(Value::Object(Default::default()));
-        let json = if json.is_object() { json } else { Value::Object(Default::default()) };
+        let json = if json.is_object() {
+            json
+        } else {
+            Value::Object(Default::default())
+        };
         Self { json }
     }
 
@@ -106,11 +112,17 @@ impl Settings {
                 for item in arr {
                     let e = encoder_for_item(item);
                     if let Some(prev) = enc
-                        && prev != e { return false; }
+                        && prev != e
+                    {
+                        return false;
+                    }
                     enc = Some(e);
                     let c = codec_for_item(item);
                     if let Some(prev) = codec
-                        && prev != c { return false; }
+                        && prev != c
+                    {
+                        return false;
+                    }
                     codec = Some(c);
                 }
                 true
@@ -123,7 +135,11 @@ impl Settings {
         match self.json.get("encoder") {
             None => Encoder::Auto,
             Some(Value::String(s)) => Encoder::from_str(s),
-            Some(Value::Object(o)) => o.get("encoder").and_then(|v| v.as_str()).map(Encoder::from_str).unwrap_or(Encoder::Auto),
+            Some(Value::Object(o)) => o
+                .get("encoder")
+                .and_then(|v| v.as_str())
+                .map(Encoder::from_str)
+                .unwrap_or(Encoder::Auto),
             Some(Value::Array(arr)) => arr.first().map(encoder_for_item).unwrap_or(Encoder::Auto),
             _ => Encoder::Auto,
         }
@@ -134,7 +150,9 @@ impl Settings {
             return;
         }
         match value {
-            Encoder::Auto => { self.json.as_object_mut().map(|o| o.remove("encoder")); }
+            Encoder::Auto => {
+                self.json.as_object_mut().map(|o| o.remove("encoder"));
+            }
             _ => {
                 self.json["encoder"] = Value::String(value.as_str().to_string());
             }
@@ -155,7 +173,11 @@ impl Settings {
         match self.json.get("encoder") {
             None => Codec::Auto,
             Some(Value::String(_)) => Codec::Auto,
-            Some(Value::Object(o)) => o.get("codec").and_then(|v| v.as_str()).map(Codec::from_str).unwrap_or(Codec::Auto),
+            Some(Value::Object(o)) => o
+                .get("codec")
+                .and_then(|v| v.as_str())
+                .map(Codec::from_str)
+                .unwrap_or(Codec::Auto),
             Some(Value::Array(arr)) => arr.first().map(codec_for_item).unwrap_or(Codec::Auto),
             _ => Codec::Auto,
         }
@@ -170,7 +192,8 @@ impl Settings {
                 if value == Codec::Auto {
                     // keep string
                 } else {
-                    self.json["encoder"] = serde_json::json!({"encoder": enc, "codec": value.as_str()});
+                    self.json["encoder"] =
+                        serde_json::json!({"encoder": enc, "codec": value.as_str()});
                 }
             }
             Some(Value::Object(mut o)) => {
@@ -181,7 +204,10 @@ impl Settings {
                         self.json.as_object_mut().map(|o| o.remove("encoder"));
                     }
                 } else {
-                    o.insert("codec".to_string(), Value::String(value.as_str().to_string()));
+                    o.insert(
+                        "codec".to_string(),
+                        Value::String(value.as_str().to_string()),
+                    );
                     self.json["encoder"] = Value::Object(o);
                 }
             }
@@ -193,7 +219,9 @@ impl Settings {
                             if value == Codec::Auto {
                                 new_arr.push(Value::String(enc));
                             } else {
-                                new_arr.push(serde_json::json!({"encoder": enc, "codec": value.as_str()}));
+                                new_arr.push(
+                                    serde_json::json!({"encoder": enc, "codec": value.as_str()}),
+                                );
                             }
                         }
                         Value::Object(mut o) => {
@@ -201,7 +229,10 @@ impl Settings {
                                 o.remove("codec");
                                 new_arr.push(Value::Object(o));
                             } else {
-                                o.insert("codec".to_string(), Value::String(value.as_str().to_string()));
+                                o.insert(
+                                    "codec".to_string(),
+                                    Value::String(value.as_str().to_string()),
+                                );
                                 new_arr.push(Value::Object(o));
                             }
                         }
@@ -225,7 +256,7 @@ impl Settings {
         if self.codec() == Codec::Auto {
             self.json.as_object_mut().map(|o| o.remove("bit-depth"));
         } else {
-            self.json["bit-depth"] = Value::Number((if value {10} else {8}).into());
+            self.json["bit-depth"] = Value::Number((if value { 10 } else { 8 }).into());
         }
     }
 
@@ -236,28 +267,47 @@ impl Settings {
     pub fn allowed_codecs(&self) -> Vec<Codec> {
         match self.encoder() {
             Encoder::Auto => vec![Codec::Auto],
-            Encoder::Nvenc | Encoder::Vaapi => vec![Codec::Auto, Codec::H264, Codec::H265, Codec::Av1],
+            Encoder::Nvenc | Encoder::Vaapi => {
+                vec![Codec::Auto, Codec::H264, Codec::H265, Codec::Av1]
+            }
             Encoder::Vulkan => vec![Codec::Auto, Codec::H264, Codec::H265],
             Encoder::X264 => vec![Codec::H264],
         }
     }
 
     pub fn tcp_only(&self) -> bool {
-        self.json.get("tcp-only").and_then(|v| v.as_bool()).unwrap_or(false)
+        self.json
+            .get("tcp-only")
+            .and_then(|v| v.as_bool())
+            .unwrap_or(false)
     }
-    pub fn set_tcp_only(&mut self, v: bool) { self.json["tcp-only"] = Value::Bool(v); }
+    pub fn set_tcp_only(&mut self, v: bool) {
+        self.json["tcp-only"] = Value::Bool(v);
+    }
 
     pub fn port(&self) -> i64 {
-        self.json.get("port").and_then(|v| v.as_i64()).unwrap_or(9757)
+        self.json
+            .get("port")
+            .and_then(|v| v.as_i64())
+            .unwrap_or(9757)
     }
-    pub fn set_port(&mut self, v: i64) { self.json["port"] = Value::Number(v.into()); }
+    pub fn set_port(&mut self, v: i64) {
+        self.json["port"] = Value::Number(v.into());
+    }
 
     pub fn hostname(&self) -> String {
-        self.json.get("hostname").and_then(|v| v.as_str()).unwrap_or("").to_string()
+        self.json
+            .get("hostname")
+            .and_then(|v| v.as_str())
+            .unwrap_or("")
+            .to_string()
     }
     pub fn set_hostname(&mut self, v: String) {
-        if v.is_empty() { self.json.as_object_mut().map(|o| o.remove("hostname")); }
-        else { self.json["hostname"] = Value::String(v); }
+        if v.is_empty() {
+            self.json.as_object_mut().map(|o| o.remove("hostname"));
+        } else {
+            self.json["hostname"] = Value::String(v);
+        }
     }
 
     pub fn application(&self) -> String {
@@ -265,17 +315,22 @@ impl Settings {
             None => String::new(),
             Some(Value::String(s)) => s.clone(),
             Some(Value::Array(arr)) => {
-                let tokens: Vec<String> = arr.iter().filter_map(|v| v.as_str().map(|s| s.to_string())).collect();
+                let tokens: Vec<String> = arr
+                    .iter()
+                    .filter_map(|v| v.as_str().map(|s| s.to_string()))
+                    .collect();
                 escape_string(&tokens)
             }
             _ => String::new(),
         }
     }
     pub fn set_application(&mut self, v: String) {
-        if v.is_empty() { self.json.as_object_mut().map(|o| o.remove("application")); }
-        else {
+        if v.is_empty() {
+            self.json.as_object_mut().map(|o| o.remove("application"));
+        } else {
             let tokens = unescape_string(&v);
-            self.json["application"] = Value::Array(tokens.into_iter().map(Value::String).collect());
+            self.json["application"] =
+                Value::Array(tokens.into_iter().map(Value::String).collect());
         }
     }
 
@@ -288,66 +343,111 @@ impl Settings {
         }
     }
     pub fn set_openvr(&mut self, v: String) {
-        if v == "-" { self.json["openvr-compat-path"] = Value::Null; }
-        else if v.is_empty() { self.json.as_object_mut().map(|o| o.remove("openvr-compat-path")); }
-        else { self.json["openvr-compat-path"] = Value::String(v); }
+        if v == "-" {
+            self.json["openvr-compat-path"] = Value::Null;
+        } else if v.is_empty() {
+            self.json
+                .as_object_mut()
+                .map(|o| o.remove("openvr-compat-path"));
+        } else {
+            self.json["openvr-compat-path"] = Value::String(v);
+        }
     }
 
     pub fn hid_forwarding(&self) -> bool {
-        self.json.get("hid-forwarding").and_then(|v| v.as_bool()).unwrap_or(false)
+        self.json
+            .get("hid-forwarding")
+            .and_then(|v| v.as_bool())
+            .unwrap_or(false)
     }
-    pub fn set_hid_forwarding(&mut self, v: bool) { self.json["hid-forwarding"] = Value::Bool(v); }
+    pub fn set_hid_forwarding(&mut self, v: bool) {
+        self.json["hid-forwarding"] = Value::Bool(v);
+    }
 
     pub fn debug_gui(&self) -> bool {
-        self.json.get("debug-gui").and_then(|v| v.as_bool()).unwrap_or(false)
+        self.json
+            .get("debug-gui")
+            .and_then(|v| v.as_bool())
+            .unwrap_or(false)
     }
-    pub fn set_debug_gui(&mut self, v: bool) { self.json["debug-gui"] = Value::Bool(v); }
+    pub fn set_debug_gui(&mut self, v: bool) {
+        self.json["debug-gui"] = Value::Bool(v);
+    }
 
     pub fn steamvr_lh(&self) -> bool {
-        self.json.get("use-steamvr-lh").and_then(|v| v.as_bool()).unwrap_or(false)
+        self.json
+            .get("use-steamvr-lh")
+            .and_then(|v| v.as_bool())
+            .unwrap_or(false)
     }
-    pub fn set_steamvr_lh(&mut self, v: bool) { self.json["use-steamvr-lh"] = Value::Bool(v); }
+    pub fn set_steamvr_lh(&mut self, v: bool) {
+        self.json["use-steamvr-lh"] = Value::Bool(v);
+    }
 
     pub fn lh_max_extrapolation(&self) -> i64 {
-        self.json.get("lh-max-extrapolation").and_then(|v| v.as_i64()).unwrap_or(50)
+        self.json
+            .get("lh-max-extrapolation")
+            .and_then(|v| v.as_i64())
+            .unwrap_or(50)
     }
     pub fn set_lh_max_extrapolation(&mut self, v: i64) {
-        if v == -1 { self.json.as_object_mut().map(|o| o.remove("lh-max-extrapolation")); }
-        else { self.json["lh-max-extrapolation"] = Value::Number(v.into()); }
+        if v == -1 {
+            self.json
+                .as_object_mut()
+                .map(|o| o.remove("lh-max-extrapolation"));
+        } else {
+            self.json["lh-max-extrapolation"] = Value::Number(v.into());
+        }
     }
     pub fn lh_max_extrapolation_enabled(&self) -> bool {
-        self.json.get("lh-max-extrapolation").map(|v| v.is_number()).unwrap_or(false)
+        self.json
+            .get("lh-max-extrapolation")
+            .map(|v| v.is_number())
+            .unwrap_or(false)
     }
 
     pub fn lh_stick_deadzone(&self) -> f64 {
-        self.json.get("lh-stick-deadzone").and_then(|v| v.as_f64()).unwrap_or(0.0)
+        self.json
+            .get("lh-stick-deadzone")
+            .and_then(|v| v.as_f64())
+            .unwrap_or(0.0)
     }
-    pub fn set_lh_stick_deadzone(&mut self, v: f64) { self.json["lh-stick-deadzone"] = serde_json::json!(v); }
+    pub fn set_lh_stick_deadzone(&mut self, v: f64) {
+        self.json["lh-stick-deadzone"] = serde_json::json!(v);
+    }
 }
 
 fn encoder_for_item(item: &Value) -> Encoder {
-    if let Some(s) = item.as_str() { return Encoder::from_str(s); }
+    if let Some(s) = item.as_str() {
+        return Encoder::from_str(s);
+    }
     if let Some(o) = item.as_object()
-        && let Some(e) = o.get("encoder").and_then(|v| v.as_str()) {
-            return Encoder::from_str(e);
-        }
+        && let Some(e) = o.get("encoder").and_then(|v| v.as_str())
+    {
+        return Encoder::from_str(e);
+    }
     Encoder::Auto
 }
 
 fn codec_for_item(item: &Value) -> Codec {
     if let Some(o) = item.as_object()
-        && let Some(c) = o.get("codec").and_then(|v| v.as_str()) {
-            return Codec::from_str(c);
-        }
+        && let Some(c) = o.get("codec").and_then(|v| v.as_str())
+    {
+        return Codec::from_str(c);
+    }
     Codec::Auto
 }
 
 pub fn escape_string(tokens: &[String]) -> String {
     let mut out = String::new();
     for (i, tok) in tokens.iter().enumerate() {
-        if i > 0 { out.push(' '); }
+        if i > 0 {
+            out.push(' ');
+        }
         for c in tok.chars() {
-            if " '\"\\\\".contains(c) { out.push('\\'); }
+            if " '\"\\\\".contains(c) {
+                out.push('\\');
+            }
             out.push(c);
         }
     }
@@ -367,15 +467,23 @@ pub fn unescape_string(s: &str) -> Vec<String> {
             continue;
         }
         if in_single {
-            if c == '\\' { escaped = true; }
-            else if c == '\'' { in_single = false; }
-            else { result.last_mut().unwrap().push(c); }
+            if c == '\\' {
+                escaped = true;
+            } else if c == '\'' {
+                in_single = false;
+            } else {
+                result.last_mut().unwrap().push(c);
+            }
             continue;
         }
         if in_double {
-            if c == '\\' { escaped = true; }
-            else if c == '"' { in_double = false; }
-            else { result.last_mut().unwrap().push(c); }
+            if c == '\\' {
+                escaped = true;
+            } else if c == '"' {
+                in_double = false;
+            } else {
+                result.last_mut().unwrap().push(c);
+            }
             continue;
         }
         match c {

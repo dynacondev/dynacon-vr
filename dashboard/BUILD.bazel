@@ -1,5 +1,5 @@
-load("@rules_rust//rust:defs.bzl", "rust_binary", "rust_library")
 load("@dcvr_dashboard_crates//:defs.bzl", "all_crate_deps")
+load("@rules_rust//rust:defs.bzl", "rust_binary", "rust_library")
 
 package(default_visibility = ["//visibility:public"])
 
@@ -12,6 +12,8 @@ rust_library(
         "src/lib.rs",
         "src/server.rs",
         "src/settings.rs",
+        "src/style.rs",
+        "src/ui.rs",
     ],
     crate_name = "dcvr_dashboard",
     edition = "2024",

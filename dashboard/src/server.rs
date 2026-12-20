@@ -1,22 +1,40 @@
+//! Server process management and D-Bus event stream.
+//!
+//! The dashboard either launches the server itself (and pipes its output
+//! into the activity log) or attaches to a server started elsewhere. The
+//! D-Bus listener runs as an iced subscription so its lifetime follows
+//! the UI state instead of leaking background tasks.
+
 use crate::dbus::{self, INTERFACE, PATH, SERVICE};
-use crate::Message;
-use crate::ServerSnapshot;
+use crate::{DbusMode, Message, ServerSnapshot};
+use futures::{Stream, StreamExt};
 use iced::Task;
+use std::collections::HashMap;
+use std::ops::Deref;
+use std::pin::Pin;
 use std::process::Stdio;
 use std::sync::Mutex;
 use std::time::Duration;
 use tokio::io::{AsyncBufReadExt, BufReader};
 use tokio::process::Command;
 use tokio::sync::mpsc;
-use futures::StreamExt;
+use tokio_stream::wrappers::UnboundedReceiverStream;
 use zbus::fdo::PropertiesProxy;
-use zbus::Connection;
 use zbus::names::InterfaceName;
-use zbus::zvariant::Value;
-use std::ops::Deref;
+use zbus::wire::{OwnedVariant, Variant};
 
 static SERVER_CHILD: Mutex<Option<tokio::process::Child>> = Mutex::new(None);
 
+/// How often to retry the D-Bus connection while the server is not up.
+const RETRY_INTERVAL: Duration = Duration::from_secs(2);
+/// How long `DbusMode::Attach` keeps looking before giving up.
+const ATTACH_TRIES: u32 = 15;
+
+// ---------------------------------------------------------------------------
+// Server process
+// ---------------------------------------------------------------------------
+
+/// Spawn the server process and stream its output into the log.
 pub fn start_process() -> Task<Message> {
     let (tx, rx) = mpsc::unbounded_channel();
     tokio::spawn(async move {
@@ -42,17 +60,20 @@ pub fn start_process() -> Task<Message> {
             }
             // PATH lookup.
             for name in ["dynacon-vr-server", "dcvr-server"] {
-                if let Ok(out) = std::process::Command::new("which").arg(name).output() {
-                    if out.status.success() {
-                        let p = String::from_utf8_lossy(&out.stdout).trim().to_string();
-                        if !p.is_empty() {
-                            candidates.push(std::path::PathBuf::from(p));
-                        }
+                if let Ok(out) = std::process::Command::new("which").arg(name).output()
+                    && out.status.success()
+                {
+                    let p = String::from_utf8_lossy(&out.stdout).trim().to_string();
+                    if !p.is_empty() {
+                        candidates.push(std::path::PathBuf::from(p));
                     }
                 }
             }
             candidates.push(std::path::PathBuf::from("dynacon-vr-server"));
-            candidates.into_iter().find(|p| p.exists()).unwrap_or_else(|| std::path::PathBuf::from("dynacon-vr-server"))
+            candidates
+                .into_iter()
+                .find(|p| p.exists())
+                .unwrap_or_else(|| std::path::PathBuf::from("dynacon-vr-server"))
         };
 
         let mut child = match Command::new(&path)
@@ -63,10 +84,9 @@ pub fn start_process() -> Task<Message> {
         {
             Ok(c) => c,
             Err(e) => {
-                let _ = tx.send(Message::ServerProcessLine(format!(
-                    "failed to start server: {e}\n"
+                let _ = tx.send(Message::ServerSpawnFailed(format!(
+                    "failed to start server: {e}"
                 )));
-                let _ = tx.send(Message::ServerProcessExited(None));
                 return;
             }
         };
@@ -138,15 +158,16 @@ pub fn start_process() -> Task<Message> {
         });
     });
 
-    Task::stream(tokio_stream::wrappers::UnboundedReceiverStream::new(rx))
+    Task::stream(UnboundedReceiverStream::new(rx))
 }
 
+/// Stop the server: ask it to quit over D-Bus, then make sure it is gone.
 pub async fn stop_server() {
-    // Best-effort: connect and call Quit.
-    if let Ok(conn) = Connection::session().await
-        && let Ok(proxy) = dbus::ServerProxy::new(&conn).await {
-            let _ = proxy.quit().await;
-        }
+    if let Ok(conn) = zbus::Connection::session().await
+        && let Ok(proxy) = dbus::ServerProxy::new(&conn).await
+    {
+        let _ = proxy.quit().await;
+    }
     // Escalate to kill if still alive.
     let mut child_opt = SERVER_CHILD.lock().unwrap().take();
     if let Some(mut child) = child_opt.take() {
@@ -155,78 +176,130 @@ pub async fn stop_server() {
     }
 }
 
-pub fn connect_dbus() -> Task<Message> {
+// ---------------------------------------------------------------------------
+// D-Bus event stream (run as a subscription)
+// ---------------------------------------------------------------------------
+
+/// The D-Bus event stream for the dashboard.
+///
+/// Runs while the subscription is alive: it connects to the server,
+/// forwards snapshots on every property change and reconnects when the
+/// server goes away. In [`DbusMode::Attach`] it gives up after a while if
+/// no server shows up.
+pub fn dbus_events(mode: &DbusMode) -> Pin<Box<dyn Stream<Item = Message> + Send>> {
+    let mode = *mode;
     let (tx, rx) = mpsc::unbounded_channel();
-    tokio::spawn(async move {
-        loop {
-            match connect_once(&tx).await {
-                Ok(()) => {
-                    let _ = tx.send(Message::DbusDisconnected);
+    tokio::spawn(dbus_loop(mode, tx));
+    Box::pin(UnboundedReceiverStream::new(rx))
+}
+
+async fn dbus_loop(mode: DbusMode, tx: mpsc::UnboundedSender<Message>) {
+    let mut attempts: u32 = 0;
+
+    loop {
+        match connect_once(&tx).await {
+            Ok(()) => {
+                // The property stream ended: the server is gone.
+                if tx.send(Message::DbusDisconnected).is_err() {
+                    return;
                 }
-                Err(e) => {
-                    let _ = tx.send(Message::DbusError(e.to_string()));
+                attempts = 0;
+            }
+            Err(e) => {
+                attempts += 1;
+                if attempts == 1 {
+                    // One quiet note while we keep looking; the dashboard
+                    // will report it if this never resolves.
+                    if tx
+                        .send(Message::DbusError(format!(
+                            "waiting for the server on D-Bus ({e})"
+                        )))
+                        .is_err()
+                    {
+                        return;
+                    }
+                }
+                if mode == DbusMode::Attach && attempts >= ATTACH_TRIES {
+                    let _ = tx.send(Message::DbusAttachFailed);
+                    return;
                 }
             }
-            tokio::time::sleep(Duration::from_secs(2)).await;
         }
-    });
-    Task::stream(tokio_stream::wrappers::UnboundedReceiverStream::new(rx))
+
+        tokio::time::sleep(RETRY_INTERVAL).await;
+    }
 }
 
 async fn connect_once(tx: &mpsc::UnboundedSender<Message>) -> Result<(), zbus::Error> {
-    let conn = Connection::session().await?;
+    let conn = zbus::Connection::session().await?;
     let props = PropertiesProxy::builder(&conn)
-        .destination(SERVICE)?
-        .path(PATH)?
+        .destination(SERVICE)
+        .path(PATH)
         .build()
         .await?;
 
-    // Subscribe to ServerError signal.
-    let tx_err = tx.clone();
+    // Subscribe to the server's error signal.
     if let Ok(proxy) = dbus::ServerProxy::new(&conn).await
-        && let Ok(mut stream) = proxy.receive_server_error().await {
-            tokio::spawn(async move {
-                while let Some(signal) = stream.next().await {
-                    if let Ok(args) = signal.args() {
-                        let _ = tx_err.send(Message::ServerError(format!("{}: {}", args.where_(), args.message())));
-                    }
+        && let Ok(mut stream) = proxy.receive_server_error().await
+    {
+        let tx_err = tx.clone();
+        tokio::spawn(async move {
+            while let Some(signal) = stream.next().await {
+                if let Ok(args) = signal.args()
+                    && tx_err
+                        .send(Message::ServerError(format!(
+                            "{}: {}",
+                            args.where_(),
+                            args.message()
+                        )))
+                        .is_err()
+                {
+                    break;
                 }
-            });
-        }
-
-    let iface = InterfaceName::try_from(INTERFACE).unwrap();
-
-    // Wait until service appears by retrying GetAll.
-    let mut attempts = 0;
-    let map = loop {
-        match props.get_all(iface.clone()).await {
-            Ok(m) => break m,
-            Err(e) => {
-                attempts += 1;
-                if attempts % 10 == 0 {
-                    let _ = tx.send(Message::DbusError(format!("waiting for server: {e}")));
-                }
-                tokio::time::sleep(Duration::from_millis(500)).await;
             }
-        }
-    };
+        });
+    }
 
-    let _ = tx.send(Message::DbusSnapshot(Box::new(snapshot_from_hashmap(&map))));
+    let iface =
+        InterfaceName::try_from(INTERFACE).expect("the interface name is a valid D-Bus name");
+
+    // A proxy builds without the service present; `get_all` tells us whether
+    // the server is actually up.
+    let map = props.get_all(iface.clone()).await?;
+    if tx
+        .send(Message::DbusSnapshot(Box::new(snapshot_from_hashmap(&map))))
+        .is_err()
+    {
+        return Ok(());
+    }
 
     let mut stream = props.receive_properties_changed().await?;
     while let Some(signal) = stream.next().await {
         // Filter by interface name if available.
         if let Ok(args) = signal.args()
-            && args.interface_name() != INTERFACE {
-                continue;
-            }
-        // Refresh full property set to keep parsing simple.
+            && args.interface_name() != INTERFACE
+        {
+            continue;
+        }
+        // Refresh the full property set to keep parsing simple.
         match props.get_all(iface.clone()).await {
             Ok(m) => {
-                let _ = tx.send(Message::DbusSnapshot(Box::new(snapshot_from_hashmap(&m))));
+                if tx
+                    .send(Message::DbusSnapshot(Box::new(snapshot_from_hashmap(&m))))
+                    .is_err()
+                {
+                    return Ok(());
+                }
             }
             Err(e) => {
-                let _ = tx.send(Message::DbusError(format!("GetAll failed: {e}")));
+                if tx
+                    .send(Message::DbusError(format!(
+                        "failed to read server state: {e}"
+                    )))
+                    .is_err()
+                {
+                    return Ok(());
+                }
             }
         }
     }
@@ -234,7 +307,7 @@ async fn connect_once(tx: &mpsc::UnboundedSender<Message>) -> Result<(), zbus::E
     Ok(())
 }
 
-fn snapshot_from_hashmap(map: &std::collections::HashMap<String, zbus::zvariant::OwnedValue>) -> ServerSnapshot {
+fn snapshot_from_hashmap(map: &HashMap<String, OwnedVariant>) -> ServerSnapshot {
     let mut snap = ServerSnapshot::default();
     if let Some(v) = map.get("HeadsetConnected") {
         snap.headset_connected = v.downcast_ref::<bool>().unwrap_or(false);
@@ -243,9 +316,10 @@ fn snapshot_from_hashmap(map: &std::collections::HashMap<String, zbus::zvariant:
         snap.session_running = v.downcast_ref::<bool>().unwrap_or(false);
     }
     if let Some(v) = map.get("Pin")
-        && let Ok(s) = v.downcast_ref::<&str>() {
-            snap.pin = s.to_string();
-        }
+        && let Ok(s) = v.downcast_ref::<&str>()
+    {
+        snap.pin = s.to_string();
+    }
     if let Some(v) = map.get("PairingEnabled") {
         snap.pairing_enabled = v.downcast_ref::<bool>().unwrap_or(false);
     }
@@ -253,21 +327,25 @@ fn snapshot_from_hashmap(map: &std::collections::HashMap<String, zbus::zvariant:
         snap.encryption_enabled = v.downcast_ref::<bool>().unwrap_or(false);
     }
     if let Some(v) = map.get("JsonConfiguration")
-        && let Ok(s) = v.downcast_ref::<&str>() {
-            snap.json_configuration = s.to_string();
-        }
+        && let Ok(s) = v.downcast_ref::<&str>()
+    {
+        snap.json_configuration = s.to_string();
+    }
     if let Some(v) = map.get("ConfigFiles")
-        && let Ok(s) = v.downcast_ref::<&str>() {
-            snap.config_files = s.to_string();
-        }
+        && let Ok(s) = v.downcast_ref::<&str>()
+    {
+        snap.config_files = s.to_string();
+    }
     if let Some(v) = map.get("SteamCommand")
-        && let Ok(s) = v.downcast_ref::<&str>() {
-            snap.steam_command = s.to_string();
-        }
+        && let Ok(s) = v.downcast_ref::<&str>()
+    {
+        snap.steam_command = s.to_string();
+    }
     if let Some(v) = map.get("SystemName")
-        && let Ok(s) = v.downcast_ref::<&str>() {
-            snap.system_name = s.to_string();
-        }
+        && let Ok(s) = v.downcast_ref::<&str>()
+    {
+        snap.system_name = s.to_string();
+    }
     if let Some(v) = map.get("Bitrate") {
         snap.bitrate = v.downcast_ref::<u32>().unwrap_or(0);
     }
@@ -297,31 +375,49 @@ fn snapshot_from_hashmap(map: &std::collections::HashMap<String, zbus::zvariant:
         snap.face_tracking = v.downcast_ref::<bool>().unwrap_or(false);
     }
     if let Some(v) = map.get("AvailableRefreshRates")
-        && let Value::Array(arr) = v.deref() {
-            snap.available_refresh_rates = arr.iter().filter_map(|x| x.downcast_ref::<f64>().ok()).collect();
-        }
+        && let Variant::Array(arr) = v.deref()
+    {
+        snap.available_refresh_rates = arr
+            .iter()
+            .filter_map(|x| x.downcast_ref::<f64>().ok())
+            .collect();
+    }
     if let Some(v) = map.get("SupportedCodecs")
-        && let Value::Array(arr) = v.deref() {
-            snap.supported_codecs = arr.iter().filter_map(|x| x.downcast_ref::<&str>().ok().map(|s| s.to_string())).collect();
-        }
+        && let Variant::Array(arr) = v.deref()
+    {
+        snap.supported_codecs = arr
+            .iter()
+            .filter_map(|x| x.downcast_ref::<&str>().ok().map(|s| s.to_string()))
+            .collect();
+    }
     if let Some(v) = map.get("KnownKeys")
-        && let Value::Array(arr) = v.deref() {
-            for item in arr.iter() {
-                if let Value::Structure(s) = item {
-                    let fields = s.fields();
-                    if fields.len() >= 3 {
-                        let name = fields[0].downcast_ref::<&str>().ok().map(|x| x.to_string()).unwrap_or_default();
-                        let key = fields[1].downcast_ref::<&str>().ok().map(|x| x.to_string()).unwrap_or_default();
-                        let ts = fields[2].downcast_ref::<i64>().ok().unwrap_or(0);
-                        snap.known_keys.push((name, key, ts));
-                    }
+        && let Variant::Array(arr) = v.deref()
+    {
+        for item in arr.iter() {
+            if let Variant::Structure(s) = item {
+                let fields = s.fields();
+                if fields.len() >= 3 {
+                    let name = fields[0]
+                        .downcast_ref::<&str>()
+                        .ok()
+                        .map(|x| x.to_string())
+                        .unwrap_or_default();
+                    let key = fields[1]
+                        .downcast_ref::<&str>()
+                        .ok()
+                        .map(|x| x.to_string())
+                        .unwrap_or_default();
+                    let ts = fields[2].downcast_ref::<i64>().ok().unwrap_or(0);
+                    snap.known_keys.push((name, key, ts));
                 }
             }
         }
+    }
 
     if let Some(v) = map.get("ClientTab")
-        && let Ok(s) = v.downcast_ref::<&str>() {
-            snap.client_tab = s.to_string();
-        }
+        && let Ok(s) = v.downcast_ref::<&str>()
+    {
+        snap.client_tab = s.to_string();
+    }
     snap
 }

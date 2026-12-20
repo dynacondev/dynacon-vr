@@ -1,4 +1,4 @@
-use zbus::{proxy, Result as ZResult};
+use zbus::{Result as ZResult, proxy};
 
 pub const SERVICE: &str = "io.github.dcvr.Server";
 pub const PATH: &str = "/io/github/dcvr/Server";
