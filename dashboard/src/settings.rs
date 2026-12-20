@@ -406,16 +406,6 @@ impl Settings {
         self.json["hid-forwarding"] = Value::Bool(v);
     }
 
-    pub fn debug_gui(&self) -> bool {
-        self.json
-            .get("debug-gui")
-            .and_then(|v| v.as_bool())
-            .unwrap_or(false)
-    }
-    pub fn set_debug_gui(&mut self, v: bool) {
-        self.json["debug-gui"] = Value::Bool(v);
-    }
-
     pub fn steamvr_lh(&self) -> bool {
         self.json
             .get("use-steamvr-lh")

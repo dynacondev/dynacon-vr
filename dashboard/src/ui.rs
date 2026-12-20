@@ -634,20 +634,6 @@ fn settings_card(d: &Dashboard) -> Element<'_, Message> {
             .style(style::checkbox_style),
     ));
 
-    let debug_control = Column::new().spacing(4).push(
-        checkbox(d.settings.debug_gui())
-            .label("Open the compositor debug window")
-            .size(16.0)
-            .on_toggle(Message::SetDebug)
-            .style(style::checkbox_style),
-    );
-    let debug_control = debug_control.push(
-        text("Debug-GUI builds only; applies the next time the server starts.")
-            .size(11)
-            .color(style::FAINT),
-    );
-    body = body.push(setting_row("Debug window", debug_control));
-
     body = body.push(setting_row(
         "SteamVR lighthouse",
         checkbox(d.settings.steamvr_lh())

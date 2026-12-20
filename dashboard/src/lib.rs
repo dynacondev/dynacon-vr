@@ -131,7 +131,6 @@ pub enum Message {
     SetOpenvrOption(settings::OpenVrOption),
     OpenVrLibs(Vec<String>),
     SetHid(bool),
-    SetDebug(bool),
     SetSteamvrLh(bool),
 
     // System
@@ -764,13 +763,6 @@ impl Dashboard {
             Message::SetHid(value) => {
                 if self.settings.hid_forwarding() != value {
                     self.settings.set_hid_forwarding(value);
-                    self.settings_dirty = true;
-                }
-                Task::none()
-            }
-            Message::SetDebug(value) => {
-                if self.settings.debug_gui() != value {
-                    self.settings.set_debug_gui(value);
                     self.settings_dirty = true;
                 }
                 Task::none()

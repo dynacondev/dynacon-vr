@@ -23,7 +23,6 @@ _ALL_FLAGS = [
     "DCVR_USE_X264",
     "DCVR_USE_V4L2",
     "DCVR_USE_PIPEWIRE",
-    "DCVR_FEATURE_DEBUG_GUI",
     "DCVR_FEATURE_RENDERDOC",
     "DCVR_FEATURE_STEAMVR_LIGHTHOUSE",
     "DCVR_FEATURE_SOLARXR",
@@ -39,7 +38,6 @@ def _dynacon_vr_config_impl(ctx):
         "DCVR_USE_X264": ctx.attr.use_x264,
         "DCVR_USE_V4L2": ctx.attr.use_v4l2,
         "DCVR_USE_PIPEWIRE": ctx.attr.use_pipewire,
-        "DCVR_FEATURE_DEBUG_GUI": ctx.attr.feature_debug_gui,
         "DCVR_FEATURE_RENDERDOC": ctx.attr.feature_renderdoc,
         "DCVR_FEATURE_STEAMVR_LIGHTHOUSE": ctx.attr.feature_steamvr_lighthouse,
         "DCVR_FEATURE_SOLARXR": ctx.attr.feature_solarxr,
@@ -103,10 +101,6 @@ dynacon_vr_config = rule(
         "use_pipewire": attr.string(
             default = "1",
             doc = "DCVR_USE_PIPEWIRE (old CMake default ON).",
-        ),
-        "feature_debug_gui": attr.string(
-            default = "0",
-            doc = "DCVR_FEATURE_DEBUG_GUI (old CMake default OFF).",
         ),
         "feature_renderdoc": attr.string(
             default = "0",

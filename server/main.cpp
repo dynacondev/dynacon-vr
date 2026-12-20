@@ -156,9 +156,6 @@ std::unique_ptr<children_manager> children;
 bool quitting_main_loop;
 bool do_fork;
 bool do_active_runtime;
-#if DCVR_FEATURE_DEBUG_GUI
-bool show_debug_gui;
-#endif
 dcvr::service_publication publication;
 
 guint listener_watch;
@@ -227,11 +224,7 @@ void start_server(configuration config) {
     ipc_server_main_info server_info{
         .udgci = {
             .window_title = "DCVR",
-#if DCVR_FEATURE_DEBUG_GUI
-            .open = (config.debug_gui or show_debug_gui) ? U_DEBUG_GUI_OPEN_ALWAYS : U_DEBUG_GUI_OPEN_AUTO,
-#else
             .open = U_DEBUG_GUI_OPEN_NEVER,
-#endif
         },
         .no_stdin = true,
     };
@@ -1032,9 +1025,6 @@ int main(int argc, char* argv[]) {
   auto no_fork = app.add_flag("--no-fork")->description("disable fork to serve connection")->group("Debug");
   auto no_publish = app.add_flag("--no-publish-service")->description("disable publishing the service over mDNS");
   auto no_encrypt = app.add_flag("--no-encrypt")->description("disable encryption")->group("Debug");
-#if DCVR_FEATURE_DEBUG_GUI
-  auto debug_gui = app.add_flag("--debug-gui")->description("show the debug GUI")->group("Debug");
-#endif
 
   CLI11_PARSE(app, argc, argv);
 
@@ -1060,10 +1050,6 @@ int main(int argc, char* argv[]) {
     publication = dcvr::service_publication::none;
   else
     publication = configuration().publication;
-
-#if DCVR_FEATURE_DEBUG_GUI
-  show_debug_gui = bool(*debug_gui);
-#endif
 
   try {
     return inner_main(argc, argv, not *no_instructions);

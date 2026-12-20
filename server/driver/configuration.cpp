@@ -463,9 +463,6 @@ configuration::configuration() {
       }
     }
 
-    if (auto it = json.find("debug-gui"); it != json.end())
-      debug_gui = *it;
-
     if (auto it = json.find("use-steamvr-lh"); it != json.end())
       use_steamvr_lh = *it;
 
