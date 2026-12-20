@@ -1,8 +1,7 @@
 #pragma once
 
-#include <spdlog/fmt/fmt.h>
-
 #include <glm/fwd.hpp>
+#include <spdlog/fmt/fmt.h>
 
 // /usr/include/fmt/chrono.h:2017
 

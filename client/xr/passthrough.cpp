@@ -1,14 +1,12 @@
 #include "passthrough.h"
 
-#include <spdlog/spdlog.h>
-
-#include <algorithm>
-#include <cmath>
-
 #include "openxr/openxr.h"
 #include "session.h"
 #include "xr/check.h"
 #include "xr/instance.h"
+#include <algorithm>
+#include <cmath>
+#include <spdlog/spdlog.h>
 
 xr::passthrough_layer_fb::passthrough_layer_fb(instance& inst, session& s, const XrPassthroughLayerCreateInfoFB& info) : handle(inst.get_proc<PFN_xrDestroyPassthroughLayerFB>("xrDestroyPassthroughLayerFB")) {
   PFN_xrCreatePassthroughLayerFB xrCreatePassthroughLayerFB = inst.get_proc<PFN_xrCreatePassthroughLayerFB>("xrCreatePassthroughLayerFB");

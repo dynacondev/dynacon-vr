@@ -1,11 +1,10 @@
 #pragma once
 
-#include <mutex>
-#include <vector>
-
 #include "hand_joints_list.h"
 #include "pose_list.h"
 #include "xrt/xrt_device.h"
+#include <mutex>
+#include <vector>
 
 namespace dcvr {
 class dcvr_session;

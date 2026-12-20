@@ -1,11 +1,10 @@
 #include "video_encoder_x264.h"
 
-#include <stdexcept>
-
 #include "encoder/video_encoder.h"
 #include "encoder_settings.h"
 #include "util/u_logging.h"
 #include "utils/vk_bundle.h"
+#include <stdexcept>
 
 namespace dcvr {
 

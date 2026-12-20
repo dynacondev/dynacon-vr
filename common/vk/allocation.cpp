@@ -1,11 +1,9 @@
 #include "allocation.h"
 
-#include <vk_mem_alloc.h>
-
-#include <utility>
-
 #include "vk/check.h"
 #include "vulkan/vulkan_raii.hpp"
+#include <utility>
+#include <vk_mem_alloc.h>
 
 std::pair<vk::raii::Buffer, VmaAllocation> basic_allocation_traits<vk::Buffer>::create(
     vk::raii::Device& device,

@@ -1,8 +1,7 @@
 #include "hid.h"
 
-#include <spdlog/spdlog.h>
-
 #include "scene.h"
+#include <spdlog/spdlog.h>
 
 #define NUM_KEYCODES 226
 /// Maps Android KeyCodes to Linux key event codes

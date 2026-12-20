@@ -1,11 +1,10 @@
 #include "smp.h"
 
+#include <compare>
 #include <openssl/bn.h>
 #include <openssl/err.h>
 #include <openssl/evp.h>
 #include <openssl/rand.h>
-
-#include <compare>
 #include <stdexcept>
 
 static void throw_openssl_error() {

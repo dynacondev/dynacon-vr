@@ -1,15 +1,15 @@
 #pragma once
 
+#include <vulkan/vulkan.hpp>
+#include <vulkan/vulkan_format_traits.hpp>
+
+#include "utils/magic_hash.h"
 #include <cstddef>
 #include <glm/vec2.hpp>
 #include <glm/vec3.hpp>
 #include <glm/vec4.hpp>
 #include <string>
 #include <vector>
-#include <vulkan/vulkan.hpp>
-#include <vulkan/vulkan_format_traits.hpp>
-
-#include "utils/magic_hash.h"
 
 namespace renderer {
 struct vertex_layout {

@@ -1,14 +1,13 @@
 #pragma once
 
-#include <array>
-#include <cstdint>
-#include <inplace_vector.hpp>
-
 #include "utils/thread_safe.h"
 #include "view_list.h"
 #include "xrt/xrt_compositor.h"
 #include "xrt/xrt_device.h"
 #include "xrt/xrt_tracking.h"
+#include <array>
+#include <cstdint>
+#include <inplace_vector.hpp>
 
 namespace dcvr {
 class dcvr_session;

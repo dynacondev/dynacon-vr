@@ -1,7 +1,7 @@
 #include "kiosk_planes.h"
 
-#include <spdlog/spdlog.h>
-
+#include "application.h"
+#include "scene.h"
 #include <algorithm>
 #include <array>
 #include <cmath>
@@ -14,10 +14,8 @@
 #include <limits>
 #include <map>
 #include <numbers>
+#include <spdlog/spdlog.h>
 #include <string>
-
-#include "application.h"
-#include "scene.h"
 
 namespace {
 // tuning knobs, all device-tunable: model is ~13.4m wingspan in file units

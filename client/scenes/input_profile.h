@@ -1,16 +1,14 @@
 #pragma once
 
-#include <openxr/openxr.h>
-#include <xr/space.h>
-
+#include "scene.h"
 #include <cstdint>
 #include <entt/fwd.hpp>
 #include <filesystem>
 #include <glm/glm.hpp>
 #include <magic_enum_containers.hpp>
+#include <openxr/openxr.h>
 #include <span>
-
-#include "scene.h"
+#include <xr/space.h>
 
 struct input_profile {
   std::string id;

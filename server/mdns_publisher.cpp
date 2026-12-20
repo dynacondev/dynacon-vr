@@ -1,7 +1,6 @@
 #include "mdns_publisher.h"
 
 #include <dcvr_mdns.h>
-
 #include <stdexcept>
 #include <vector>
 

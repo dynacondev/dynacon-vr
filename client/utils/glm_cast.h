@@ -1,8 +1,7 @@
 #pragma once
 
-#include <openxr/openxr.h>
-
 #include <glm/gtc/quaternion.hpp>
+#include <openxr/openxr.h>
 
 inline glm::quat glm_cast(const XrQuaternionf& q) {
   return glm::quat::wxyz(q.w, q.x, q.y, q.z);

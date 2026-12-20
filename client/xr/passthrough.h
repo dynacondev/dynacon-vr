@@ -1,13 +1,12 @@
 #pragma once
 
+#include "openxr/openxr.h"
+#include "utils/handle.h"
 #include <cstdint>
 #include <map>
 #include <string>
 #include <variant>
 #include <vector>
-
-#include "openxr/openxr.h"
-#include "utils/handle.h"
 
 namespace xr {
 class instance;

@@ -1,13 +1,12 @@
 #pragma once
 
-#include <atomic>
-#include <mutex>
-#include <optional>
-
 #include "packets.h"
 #include "polynomial_interpolator.h"
 #include "utils/csv_logger.h"
 #include "xrt/xrt_defines.h"
+#include <atomic>
+#include <mutex>
+#include <optional>
 
 namespace dcvr {
 struct clock_offset;

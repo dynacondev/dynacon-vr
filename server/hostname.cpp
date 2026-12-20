@@ -1,10 +1,9 @@
 #include "hostname.h"
 
+#include "util/u_logging.h"
 #include <gio/gio.h>
 #include <limits.h>
 #include <unistd.h>
-
-#include "util/u_logging.h"
 
 static std::string _hostname() {
   GError* error = NULL;

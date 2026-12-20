@@ -1,10 +1,8 @@
 #include "renderdoc.h"
 
-#include <dlfcn.h>
-
-#include <iostream>
-
 #include "renderdoc_app.h"
+#include <dlfcn.h>
+#include <iostream>
 
 static RENDERDOC_API_1_0_0* renderdoc_init() {
   RENDERDOC_API_1_0_0* renderdoc_api = nullptr;

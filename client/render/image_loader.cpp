@@ -1,20 +1,20 @@
 #include "image_loader.h"
 
-#include <ktx.h>
-#include <ktxvulkan.h>
-#include <spdlog/spdlog.h>
-
-#include <cstdint>
-#include <memory>
-#include <span>
-#include <stdexcept>
-#include <tuple>
 #include <vulkan/vulkan_raii.hpp>
+
+#include <ktxvulkan.h>
 
 #include "application.h"
 #include "utils/thread_safe.h"
 #include "vk/allocation.h"
 #include "vk/vk_allocator.h"
+#include <cstdint>
+#include <ktx.h>
+#include <memory>
+#include <span>
+#include <spdlog/spdlog.h>
+#include <stdexcept>
+#include <tuple>
 
 #define STB_IMAGE_IMPLEMENTATION
 #define STBI_ONLY_JPEG

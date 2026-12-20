@@ -1,15 +1,14 @@
 #pragma once
 
-#include <ffnvcodec/dynlink_cuda.h>
-#include <ffnvcodec/dynlink_loader.h>
-#include <ffnvcodec/nvEncodeAPI.h>
-
-#include <array>
 #include <vulkan/vulkan_raii.hpp>
 
 #include "utils/gpu_timestamp_pool.h"
 #include "video_encoder.h"
 #include "video_encoder_nvenc_shared_state.h"
+#include <array>
+#include <ffnvcodec/dynlink_cuda.h>
+#include <ffnvcodec/dynlink_loader.h>
+#include <ffnvcodec/nvEncodeAPI.h>
 
 namespace dcvr {
 

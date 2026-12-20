@@ -1,13 +1,11 @@
 #include "marker_tracker.h"
 
-#include <spdlog/spdlog.h>
-
-#include <algorithm>
-#include <cmath>
-
 #include "session.h"
 #include "xr/instance.h"
 #include "xr/system.h"
+#include <algorithm>
+#include <cmath>
+#include <spdlog/spdlog.h>
 
 namespace {
 // Discovery/query component sets. Shared by start_discovery() and

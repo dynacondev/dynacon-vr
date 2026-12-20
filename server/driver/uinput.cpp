@@ -1,22 +1,20 @@
 #include "uinput.h"
 
-#include <fcntl.h>
-#include <linux/input-event-codes.h>
-#include <linux/uinput.h>
-#include <sys/ioctl.h>
-#include <sys/time.h>
-#include <unistd.h>
-
+#include "gamepad_map.h"
+#include "utils/overloaded.h"
 #include <algorithm>
 #include <array>
 #include <cerrno>
 #include <cmath>
 #include <cstdio>
 #include <cstring>
+#include <fcntl.h>
+#include <linux/input-event-codes.h>
+#include <linux/uinput.h>
+#include <sys/ioctl.h>
+#include <sys/time.h>
 #include <system_error>
-
-#include "gamepad_map.h"
-#include "utils/overloaded.h"
+#include <unistd.h>
 
 namespace {
 dcvr::fd_base open_uinput_or_throw(int flags = O_WRONLY) {

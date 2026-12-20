@@ -1,13 +1,12 @@
 #include "generic_tracker.h"
 
-#include <format>
-
 #include "session.h"
 #include "util/u_device_id.h"
 #include "util/u_logging.h"
 #include "utils/method.h"
 #include "xrt/xrt_defines.h"
 #include "xrt/xrt_results.h"
+#include <format>
 
 namespace dcvr {
 

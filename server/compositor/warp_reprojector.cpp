@@ -1,15 +1,14 @@
 #include "warp_reprojector.h"
 
+#include "math/m_space.h"
+#include "util/u_logging.h"
+#include "utils/vk_bundle.h"
+#include "vk/specialization_constants.h"
 #include <cmath>
 #include <cstdint>
 #include <cstring>
 #include <format>
 #include <vector>
-
-#include "math/m_space.h"
-#include "util/u_logging.h"
-#include "utils/vk_bundle.h"
-#include "vk/specialization_constants.h"
 
 namespace {
 // GL-style asymmetric frustum projection matching a standard 0..1

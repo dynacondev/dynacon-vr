@@ -1,17 +1,15 @@
 #include "render/union_merge.h"
 
-#include <spdlog/spdlog.h>
-
+#include "render/feather_mask.h"
+#include "render/foveation_expand.h"
+#include "vk/shader.h"
 #include <algorithm>
 #include <cassert>
 #include <cstdint>
 #include <cstring>
+#include <spdlog/spdlog.h>
 #include <stdexcept>
 #include <vector>
-
-#include "render/feather_mask.h"
-#include "render/foveation_expand.h"
-#include "vk/shader.h"
 
 namespace {
 // Mirrors union_merge_mv.frag.glsl Push: active input count (1..8)

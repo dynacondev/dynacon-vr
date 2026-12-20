@@ -1,8 +1,9 @@
 #pragma once
 
+#include <vulkan/vulkan_raii.hpp>
+
 #include <span>
 #include <vector>
-#include <vulkan/vulkan_raii.hpp>
 
 class growable_descriptor_pool {
   friend struct descriptor_set;

@@ -1,11 +1,10 @@
 #pragma once
 
-#include <imgui.h>
-#include <openxr/openxr.h>
-
 #include <array>
 #include <cstdint>
 #include <glm/glm.hpp>
+#include <imgui.h>
+#include <openxr/openxr.h>
 
 namespace constants::gui {
 // Minimum distance between a GUI layer and a fingertip/controller to register a click

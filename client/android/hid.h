@@ -1,13 +1,11 @@
 #pragma once
 
+#include "scene.h"
 #include <android_native_app_glue.h>
-#include <linux/input-event-codes.h>
-
 #include <cstdint>
+#include <linux/input-event-codes.h>
 #include <mutex>
 #include <vector>
-
-#include "scene.h"
 
 namespace android_hid {
 

@@ -1,12 +1,5 @@
 #pragma once
 
-#include <openxr/openxr.h>
-
-#include <chrono>
-#include <optional>
-#include <span>
-#include <string>
-#include <vector>
 #include <vulkan/vulkan_raii.hpp>
 
 #include "hand_tracker.h"
@@ -14,6 +7,12 @@
 #include "space.h"
 #include "utils/handle.h"
 #include "utils/thread_safe.h"
+#include <chrono>
+#include <openxr/openxr.h>
+#include <optional>
+#include <span>
+#include <string>
+#include <vector>
 
 namespace xr {
 class instance;

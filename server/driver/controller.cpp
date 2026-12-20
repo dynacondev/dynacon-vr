@@ -1,12 +1,5 @@
 #include "controller.h"
 
-#include <array>
-#include <format>
-#include <magic_enum.hpp>
-#include <numbers>
-#include <optional>
-#include <stdexcept>
-
 #include "configuration.h"
 #include "dcvr_config.h"
 #include "driver/xrt_cast.h"
@@ -17,6 +10,12 @@
 #include "util/u_logging.h"
 #include "utils/method.h"
 #include "xrt/xrt_defines.h"
+#include <array>
+#include <format>
+#include <magic_enum.hpp>
+#include <numbers>
+#include <optional>
+#include <stdexcept>
 
 namespace dcvr {
 

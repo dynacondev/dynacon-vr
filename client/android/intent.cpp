@@ -1,8 +1,7 @@
 #include "intent.h"
 
-#include <unordered_map>
-
 #include "application.h"
+#include <unordered_map>
 
 static int next_request_code;
 static std::unordered_map<int, std::function<void(int, intent&&)>> callbacks;

@@ -1,8 +1,5 @@
 #pragma once
 
-#include <atomic>
-#include <unordered_map>
-
 #include "driver/generic_tracker.h"
 #include "history.h"
 #include "packets.h"
@@ -10,6 +7,8 @@
 #include "utils/thread_safe.h"
 #include "xrt/xrt_defines.h"
 #include "xrt/xrt_device.h"
+#include <atomic>
+#include <unordered_map>
 
 namespace dcvr {
 class dcvr_session;

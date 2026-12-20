@@ -3,10 +3,9 @@
 
 #include "xr/boundary.h"
 
-#include <spdlog/spdlog.h>
-
 #include <algorithm>
 #include <cmath>
+#include <spdlog/spdlog.h>
 #include <vector>
 
 namespace xr {

@@ -3,11 +3,6 @@
 
 #pragma once
 
-#include <array>
-#include <atomic>
-#include <memory>
-#include <thread>
-
 #include "encoder/encoder_settings.h"
 #include "foveation.h"
 #include "layer_squasher.h"
@@ -17,6 +12,10 @@
 #include "util/u_logging.h"
 #include "utils/vk_bundle.h"
 #include "warp_reprojector.h"
+#include <array>
+#include <atomic>
+#include <memory>
+#include <thread>
 
 namespace dcvr {
 

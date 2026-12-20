@@ -1,16 +1,14 @@
 #pragma once
 
-#include <poll.h>
-
-#include <atomic>
-#include <optional>
-#include <stdexcept>
-#include <stop_token>
-#include <system_error>
-
 #include "ipc.h"
 #include "packets.h"
 #include "sockets.h"
+#include <atomic>
+#include <optional>
+#include <poll.h>
+#include <stdexcept>
+#include <stop_token>
+#include <system_error>
 
 namespace dcvr {
 class incorrect_pin : public std::runtime_error {

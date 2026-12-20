@@ -1,10 +1,11 @@
 #pragma once
 
+#include <vulkan/vulkan.hpp>
+
 #include <array>
 #include <cstdint>
 #include <tuple>
 #include <type_traits>
-#include <vulkan/vulkan.hpp>
 
 template <typename... Args>
 class specialization_constants {

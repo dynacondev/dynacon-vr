@@ -1,11 +1,11 @@
 #pragma once
 
-#include <array>
 #include <vulkan/vulkan_raii.hpp>
 
 #include "foveation.h"
 #include "vk/allocation.h"
 #include "xrt/xrt_defines.h"
+#include <array>
 
 // Push mirror of server/compositor/shaders/warp_vert.vert.
 // The clip->clip product is folded on the CPU (one mat4-vector per

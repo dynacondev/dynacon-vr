@@ -1,10 +1,9 @@
 #pragma once
 
+#include "packets.h"
 #include <map>
 #include <optional>
 #include <string>
-
-#include "packets.h"
 
 namespace dcvr {
 struct vk_bundle;

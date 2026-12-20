@@ -1,8 +1,7 @@
 #pragma once
 
-#include <unistd.h>
-
 #include <filesystem>
+#include <unistd.h>
 #include <vector>
 
 namespace dcvr {

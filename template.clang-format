@@ -1,0 +1,16 @@
+BasedOnStyle: Google
+ColumnLimit: 0
+IncludeBlocks: Regroup
+IndentWidth: 2
+Language: Cpp
+SortIncludes: true
+UseTab: Never
+IncludeCategories:
+  - Regex: '^<vulkan/'
+    Priority: 1
+  - Regex: '^<openxr/openxr_platform\.h>$'
+    Priority: 2
+  - Regex: '^<ktxvulkan\.h>$'
+    Priority: 2
+  - Regex: '.*'
+    Priority: 3

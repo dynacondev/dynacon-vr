@@ -1,7 +1,9 @@
 #pragma once
 
-#include <sys/mman.h>
+#include <vulkan/vulkan_raii.hpp>
 
+#include "decoder/decoder.h"
+#include "sockets.h"
 #include <cstdint>
 #include <deque>
 #include <exception>
@@ -11,12 +13,9 @@
 #include <span>
 #include <stop_token>
 #include <string>
+#include <sys/mman.h>
 #include <thread>
 #include <vector>
-#include <vulkan/vulkan_raii.hpp>
-
-#include "decoder/decoder.h"
-#include "sockets.h"
 
 namespace scenes {
 class stream;

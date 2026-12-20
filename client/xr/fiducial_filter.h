@@ -1,12 +1,11 @@
 #pragma once
 
-#include <openxr/openxr.h>
-
 #include <cstddef>
 #include <cstdint>
 #include <deque>
 #include <glm/gtc/quaternion.hpp>
 #include <glm/vec3.hpp>
+#include <openxr/openxr.h>
 #include <optional>
 
 // Continuous-mode pose filter for fiducial-anchored passthrough meshes.

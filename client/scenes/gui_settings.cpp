@@ -4,16 +4,6 @@
 
 #include "gui_settings.h"
 
-#include <spdlog/fmt/fmt.h>
-
-#include <algorithm>
-#include <array>
-#include <cmath>
-#include <functional>
-#include <optional>
-#include <string>
-#include <vector>
-
 #include "application.h"
 #include "configuration.h"
 #include "decoder/decoder.h"
@@ -27,6 +17,14 @@
 #include "xr/instance.h"
 #include "xr/session.h"
 #include "xr/system.h"
+#include <algorithm>
+#include <array>
+#include <cmath>
+#include <functional>
+#include <optional>
+#include <spdlog/fmt/fmt.h>
+#include <string>
+#include <vector>
 
 namespace ui = dcvr::ui;
 

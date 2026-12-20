@@ -1,11 +1,10 @@
 #pragma once
 
-#include <glib.h>
-#include <sys/types.h>
-
 #include <functional>
+#include <glib.h>
 #include <optional>
 #include <string>
+#include <sys/types.h>
 #include <unordered_map>
 #include <vector>
 

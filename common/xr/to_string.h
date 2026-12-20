@@ -1,8 +1,7 @@
 #pragma once
 
-#include <openxr/openxr_reflection.h>
-
 #include <format>
+#include <openxr/openxr_reflection.h>
 #include <string>
 
 namespace xr {

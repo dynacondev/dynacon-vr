@@ -1,15 +1,15 @@
 #pragma once
 
-#include <fastgltf/tools.hpp>
-#include <fastgltf/types.hpp>
-#include <span>
-#include <vector>
 #include <vulkan/vulkan.hpp>
 
 #include "application.h"
 #include "utils/alignment.h"
 #include "utils/contains.h"
 #include "vk/allocation.h"
+#include <fastgltf/tools.hpp>
+#include <fastgltf/types.hpp>
+#include <span>
+#include <vector>
 
 class gpu_buffer {
   std::vector<std::byte> bytes;

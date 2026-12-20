@@ -1,9 +1,8 @@
 #pragma once
 
+#include "packets.h"
 #include <memory>
 #include <string>
-
-#include "packets.h"
 
 namespace dcvr {
 class dcvr_session;

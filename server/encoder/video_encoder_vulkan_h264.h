@@ -1,10 +1,10 @@
 #pragma once
 
-#include <memory>
-#include <vector>
 #include <vulkan/vulkan.hpp>
 
 #include "video_encoder_vulkan.h"
+#include <memory>
+#include <vector>
 
 namespace dcvr {
 class video_encoder_vulkan_h264 : public video_encoder_vulkan {

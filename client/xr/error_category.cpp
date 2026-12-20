@@ -1,7 +1,6 @@
-#include <system_error>
-
 #include "xr/check.h"
 #include "xr/to_string.h"
+#include <system_error>
 
 namespace {
 struct : std::error_category {

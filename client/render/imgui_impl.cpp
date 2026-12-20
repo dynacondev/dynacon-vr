@@ -1,20 +1,5 @@
 #include "imgui_impl.h"
 
-#include <backends/imgui_impl_vulkan.h>
-#include <imgui.h>
-#include <imgui_internal.h>
-#include <spdlog/spdlog.h>
-
-#include <algorithm>
-#include <cmath>
-#include <cstddef>
-#include <glm/gtc/matrix_access.hpp>
-#include <glm/gtc/quaternion.hpp>
-#include <limits>
-#include <optional>
-#include <ranges>
-#include <string_view>
-
 #include "application.h"
 #include "constants.h"
 #include "image_loader.h"
@@ -28,6 +13,19 @@
 #include "vulkan/vulkan_handles.hpp"
 #include "vulkan/vulkan_to_string.hpp"
 #include "xr/space.h"
+#include <algorithm>
+#include <backends/imgui_impl_vulkan.h>
+#include <cmath>
+#include <cstddef>
+#include <glm/gtc/matrix_access.hpp>
+#include <glm/gtc/quaternion.hpp>
+#include <imgui.h>
+#include <imgui_internal.h>
+#include <limits>
+#include <optional>
+#include <ranges>
+#include <spdlog/spdlog.h>
+#include <string_view>
 
 #ifdef __ANDROID__
 #include <android/font.h>

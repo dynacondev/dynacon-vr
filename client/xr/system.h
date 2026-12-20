@@ -5,7 +5,11 @@
 #include <jni.h>
 #endif
 
+#include <vulkan/vulkan.hpp>
+#include <vulkan/vulkan_raii.hpp>
+
 #include <openxr/openxr.h>
+
 // NB: vulkan.h must come before openxr_platform.h (OpenXR requirement:
 // the Vulkan graphics-binding structs use Vk* types). The old order
 // happened to work with the NDK-bundled headers; the hermetic 1.4.328
@@ -14,8 +18,6 @@
 
 #include <optional>
 #include <vector>
-#include <vulkan/vulkan.hpp>
-#include <vulkan/vulkan_raii.hpp>
 
 namespace xr {
 class instance;

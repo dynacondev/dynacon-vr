@@ -1,11 +1,10 @@
 #include "animation.h"
 
+#include "render/scene_components.h"
 #include <algorithm>
 #include <cmath>
 #include <entt/entt.hpp>
 #include <glm/ext/quaternion_geometric.hpp>
-
-#include "render/scene_components.h"
 
 namespace {
 

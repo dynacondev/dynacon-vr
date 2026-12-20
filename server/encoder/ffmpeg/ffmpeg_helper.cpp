@@ -1,7 +1,8 @@
 #include "ffmpeg_helper.h"
 
-#include <libdrm/drm_fourcc.h>
 #include <vulkan/vulkan.h>
+
+#include <libdrm/drm_fourcc.h>
 
 extern "C" {
 #include <libavcodec/avcodec.h>

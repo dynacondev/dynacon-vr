@@ -1,9 +1,8 @@
 #pragma once
 
-#include <atomic>
-
 #include "decoder.h"
 #include "vk/allocation.h"
+#include <atomic>
 
 namespace dcvr {
 class raw_decoder : public decoder {

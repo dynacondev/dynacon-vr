@@ -1,12 +1,11 @@
 #include "video_encoder_vulkan_h265.h"
 
 #include <vulkan/vulkan_core.h>
-
-#include <cstdint>
 #include <vulkan/vulkan_enums.hpp>
 
 #include "encoder/encoder_settings.h"
 #include "utils/vk_bundle.h"
+#include <cstdint>
 
 static StdVideoH265LevelIdc choose_level(uint32_t w, uint32_t h, float fps) {
   const uint64_t pixrate = uint64_t(w) * uint64_t(h) * uint64_t(fps + 0.5f);

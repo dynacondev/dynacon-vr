@@ -2,21 +2,6 @@
 
 #include <vulkan/vulkan_core.h>
 
-#include <array>
-#include <cstddef>
-#include <deque>
-#include <filesystem>
-#include <map>
-#include <mutex>
-#include <optional>
-#include <queue>
-#include <set>
-#include <shared_mutex>
-#include <span>
-#include <thread>
-#include <unordered_map>
-#include <vector>
-
 #include "application.h"
 #include "audio/audio.h"
 #include "client.h"
@@ -42,6 +27,20 @@
 #include "xr/hand_tracker.h"
 #include "xr/marker_tracker.h"
 #include "xr/space.h"
+#include <array>
+#include <cstddef>
+#include <deque>
+#include <filesystem>
+#include <map>
+#include <mutex>
+#include <optional>
+#include <queue>
+#include <set>
+#include <shared_mutex>
+#include <span>
+#include <thread>
+#include <unordered_map>
+#include <vector>
 
 namespace scenes {
 class stream : public scene_impl<stream>, public std::enable_shared_from_this<stream> {

@@ -1,12 +1,10 @@
 #include "fb_face_tracker2.h"
 
-#include <openxr/openxr.h>
-
-#include <cstdint>
-
 #include "packets.h"
 #include "xr/instance.h"
 #include "xr/session.h"
+#include <cstdint>
+#include <openxr/openxr.h>
 
 xr::fb_face_tracker2::fb_face_tracker2(instance& inst, session& s) : handle(inst.get_proc<PFN_xrDestroyFaceTracker2FB>("xrDestroyFaceTracker2FB")) {
   auto xrCreateFaceTracker2FB = inst.get_proc<PFN_xrCreateFaceTracker2FB>("xrCreateFaceTracker2FB");

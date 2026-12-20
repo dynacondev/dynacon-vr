@@ -1,14 +1,14 @@
 #pragma once
 
+#include <vulkan/vulkan_raii.hpp>
+
+#include "vk/allocation.h"
+#include "xr/swapchain.h"
 #include <array>
 #include <cstddef>
 #include <cstdint>
 #include <glm/mat4x4.hpp>
 #include <vector>
-#include <vulkan/vulkan_raii.hpp>
-
-#include "vk/allocation.h"
-#include "xr/swapchain.h"
 
 // World-space debug gizmo renderer: thin triangles (position + RGBA)
 // composited as ONE transparent projection layer (standard alpha blend,

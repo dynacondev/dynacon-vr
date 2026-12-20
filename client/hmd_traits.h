@@ -1,15 +1,13 @@
 #pragma once
 
-#include <openxr/openxr.h>
-
+#include "configuration.h"
+#include "xr/space.h"
 #include <glm/glm.hpp>
 #include <glm/gtc/quaternion.hpp>
 #include <magic_enum_containers.hpp>
+#include <openxr/openxr.h>
 #include <string>
 #include <utility>
-
-#include "configuration.h"
-#include "xr/space.h"
 
 using hmd_permissions = magic_enum::containers::array<feature, const char*>;
 

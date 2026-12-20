@@ -2,9 +2,8 @@
 
 #include <gio/gio.h>
 #include <glib.h>
-#include <unistd.h>
-
 #include <iostream>
+#include <unistd.h>
 
 sleep_inhibitor::sleep_inhibitor() {
   GError* error = nullptr;

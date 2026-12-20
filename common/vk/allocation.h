@@ -1,10 +1,10 @@
 #pragma once
 
-#include <cstdint>
 #include <vulkan/vulkan_raii.hpp>
 
 #include "vk_allocator.h"
 #include "vk_mem_alloc.h"
+#include <cstdint>
 
 template <typename T>
 struct basic_allocation_traits {

@@ -1,15 +1,14 @@
 #include "video_encoder_vulkan.h"
 
-#include <iostream>
-#include <ranges>
-#include <stdexcept>
-
 #include "encoder/encoder_settings.h"
 #include "inplace_vector.hpp"
 #include "os/os_time.h"
 #include "util/u_logging.h"
 #include "utils/trace.h"
 #include "utils/vk_bundle.h"
+#include <iostream>
+#include <ranges>
+#include <stdexcept>
 
 namespace {
 class dpb_state : public dcvr::idr_handler {

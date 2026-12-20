@@ -1,16 +1,3 @@
-#include <IconsFontAwesome7.h>
-#include <openxr/openxr.h>
-#include <spdlog/spdlog.h>
-
-#include <array>
-#include <chrono>
-#include <cmath>
-#include <glm/ext.hpp>
-#include <glm/ext/matrix_transform.hpp>
-#include <glm/gtc/matrix_access.hpp>
-#include <limits>
-#include <ranges>
-
 #include "application.h"
 #include "configuration.h"
 #include "constants.h"
@@ -23,6 +10,17 @@
 #include "render/ui_widgets.h"
 #include "stream.h"
 #include "utils/ranges.h"
+#include <IconsFontAwesome7.h>
+#include <array>
+#include <chrono>
+#include <cmath>
+#include <glm/ext.hpp>
+#include <glm/ext/matrix_transform.hpp>
+#include <glm/gtc/matrix_access.hpp>
+#include <limits>
+#include <openxr/openxr.h>
+#include <ranges>
+#include <spdlog/spdlog.h>
 
 namespace {
 float compute_plot_max_value(float* data, int count, ptrdiff_t stride) {

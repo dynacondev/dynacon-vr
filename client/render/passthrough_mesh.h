@@ -1,9 +1,8 @@
 #pragma once
 
-#include <openxr/openxr.h>
-
 #include <cstdint>
 #include <filesystem>
+#include <openxr/openxr.h>
 #include <vector>
 
 namespace passthrough_mesh {

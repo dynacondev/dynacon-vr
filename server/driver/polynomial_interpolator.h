@@ -8,6 +8,8 @@
 #undef Complex
 #endif
 
+#include "dcvr_config.h"
+#include "openxr/openxr.h"
 #include <Eigen/Cholesky>
 #include <Eigen/Core>
 #include <Eigen/QR>
@@ -15,9 +17,6 @@
 #include <limits>
 #include <optional>
 #include <ranges>
-
-#include "dcvr_config.h"
-#include "openxr/openxr.h"
 
 template <int N, bool quaternion = false, int polynomial_order = 2, int stored_samples = 30>
 class polynomial_interpolator {

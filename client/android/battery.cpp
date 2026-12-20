@@ -1,10 +1,8 @@
 #include "battery.h"
 
-#include <spdlog/spdlog.h>
-
-#include <mutex>
-
 #include "android/jnipp.h"
+#include <mutex>
+#include <spdlog/spdlog.h>
 
 namespace {
 std::mutex last_status_lock;

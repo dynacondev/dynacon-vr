@@ -1,5 +1,7 @@
 #include "steam_info.h"
 
+#include "vdf.h"
+#include "xdg_base_directory.h"
 #include <bit>
 #include <charconv>
 #include <cstring>
@@ -7,9 +9,6 @@
 #include <fstream>
 #include <iostream>
 #include <nlohmann/json.hpp>
-
-#include "vdf.h"
-#include "xdg_base_directory.h"
 
 namespace {
 

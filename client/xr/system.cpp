@@ -1,9 +1,8 @@
 #include "system.h"
 
-#include <openxr/openxr_platform.h>
+#include <vulkan/vulkan.h>
 
-#include <cassert>
-#include <stdexcept>
+#include <openxr/openxr_platform.h>
 
 #include "body_tracker.h"
 #include "details/enumerate.h"
@@ -13,6 +12,8 @@
 #include "vk/check.h"
 #include "xr/check.h"
 #include "xr/instance.h"
+#include <cassert>
+#include <stdexcept>
 
 xr::system::system(xr::instance& inst, XrFormFactor formfactor) {
   if (!inst)

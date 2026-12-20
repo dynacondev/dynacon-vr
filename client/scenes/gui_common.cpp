@@ -1,14 +1,12 @@
 #include "gui_common.h"
 
-#include <IconsFontAwesome7.h>
-#include <spdlog/fmt/fmt.h>
-
-#include <cmath>
-
 #include "battery.h"
 #include "imgui.h"
 #include "render/ui_theme.h"
 #include "render/ui_widgets.h"
+#include <IconsFontAwesome7.h>
+#include <cmath>
+#include <spdlog/fmt/fmt.h>
 
 namespace dcvr::gui {
 float toggle_width() {

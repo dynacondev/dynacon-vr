@@ -1,9 +1,8 @@
 #pragma once
 
+#include "util/u_pacing.h"
 #include <mutex>
 #include <vector>
-
-#include "util/u_pacing.h"
 
 namespace dcvr {
 

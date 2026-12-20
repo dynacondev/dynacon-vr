@@ -1,24 +1,16 @@
-#include <openxr/openxr.h>
-
-#include <glm/gtc/matrix_access.hpp>
-#include <glm/gtc/matrix_inverse.hpp>
-#include <glm/gtc/quaternion.hpp>
-#include <magic_enum.hpp>
-
 #include "constants.h"
 #include "xr/body_tracker.h"
 #include "xr/face_tracker.h"
 #include "xr/fb_face_tracker2.h"
 #include "xr/space.h"
 #include "xr/system.h"
+#include <glm/gtc/matrix_access.hpp>
+#include <glm/gtc/matrix_inverse.hpp>
+#include <glm/gtc/quaternion.hpp>
+#include <magic_enum.hpp>
+#include <openxr/openxr.h>
 #define GLM_FORCE_RADIANS
 
-#include <algorithm>
-#include <chrono>
-#include <cmath>
-#include <mutex>
-#include <ranges>
-#include <thread>
 #include <vulkan/vulkan_raii.hpp>
 
 #include "application.h"
@@ -31,6 +23,12 @@
 #include "stream.h"
 #include "utils/named_thread.h"
 #include "utils/ranges.h"
+#include <algorithm>
+#include <chrono>
+#include <cmath>
+#include <mutex>
+#include <ranges>
+#include <thread>
 #if DCVR_FEATURE_RENDERDOC
 #include "vk/renderdoc.h"
 #endif

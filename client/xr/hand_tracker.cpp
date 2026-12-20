@@ -1,14 +1,12 @@
 #include "hand_tracker.h"
 
-#include <spdlog/spdlog.h>
-
-#include <algorithm>
-#include <cassert>
-
 #include "xr/check.h"
 #include "xr/instance.h"
 #include "xr/session.h"
 #include "xr/to_string.h"
+#include <algorithm>
+#include <cassert>
+#include <spdlog/spdlog.h>
 
 xr::hand_tracker::hand_tracker(instance& inst, session& session, const XrHandTrackerCreateInfoEXT& info) : handle(inst.get_proc<PFN_xrDestroyHandTrackerEXT>("xrDestroyHandTrackerEXT")) {
   auto xrCreateHandTrackerEXT = inst.get_proc<PFN_xrCreateHandTrackerEXT>("xrCreateHandTrackerEXT");

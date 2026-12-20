@@ -1,17 +1,15 @@
 #pragma once
 
-#include <gio/gio.h>
-
+#include "start_application.h"
+#include "systemd_manager.h"
+#include "systemd_unit.h"
 #include <functional>
+#include <gio/gio.h>
 #include <memory>
 #include <string>
 #include <unordered_map>
 #include <unordered_set>
 #include <vector>
-
-#include "start_application.h"
-#include "systemd_manager.h"
-#include "systemd_unit.h"
 
 namespace dcvr {
 

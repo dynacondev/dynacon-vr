@@ -1,14 +1,12 @@
 #include "render/depth_overlay.h"
 
-#include <spdlog/spdlog.h>
-
+#include "render/foveation_expand.h"
+#include "vk/shader.h"
 #include <array>
 #include <cstring>
 #include <span>
+#include <spdlog/spdlog.h>
 #include <vector>
-
-#include "render/foveation_expand.h"
-#include "vk/shader.h"
 
 static_assert(sizeof(depth_overlay_renderer::viz_params) == 12);
 static_assert(sizeof(depth_overlay_renderer::viz_push) == 16);

@@ -1,12 +1,12 @@
 #pragma once
 
-#include <cassert>
-#include <mutex>
 #include <vulkan/vulkan_raii.hpp>
 
 #include "packets.h"
 #include "vk/allocation.h"
 #include "xrt/xrt_defines.h"
+#include <cassert>
+#include <mutex>
 
 struct render_resources;
 

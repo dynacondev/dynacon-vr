@@ -14,11 +14,6 @@
 
 #include "layer_squasher.h"
 
-#include <algorithm>
-#include <array>
-#include <format>
-#include <ranges>
-
 #include "driver/hmd.h"
 #include "main/comp_compositor.h"
 #include "math/m_space.h"
@@ -28,6 +23,10 @@
 #include "util/comp_render_helpers.h"
 #include "utils/vk_bundle.h"
 #include "vk/specialization_constants.h"
+#include <algorithm>
+#include <array>
+#include <format>
+#include <ranges>
 
 namespace {
 const uint32_t view_count = 2;

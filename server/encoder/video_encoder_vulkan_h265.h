@@ -1,11 +1,11 @@
 #pragma once
 
-#include <deque>
-#include <memory>
-#include <vector>
 #include <vulkan/vulkan.hpp>
 
 #include "video_encoder_vulkan.h"
+#include <deque>
+#include <memory>
+#include <vector>
 
 namespace dcvr {
 

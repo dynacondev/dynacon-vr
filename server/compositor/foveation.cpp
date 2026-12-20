@@ -1,12 +1,5 @@
 #include "foveation.h"
 
-#include <openxr/openxr.h>
-
-#include <array>
-#include <cmath>
-#include <format>
-#include <ranges>
-#include <stdexcept>
 #include <vulkan/vulkan_raii.hpp>
 #include <vulkan/vulkan_structs.hpp>
 
@@ -16,6 +9,12 @@
 #include "vk/specialization_constants.h"
 #include "xrt/xrt_defines.h"
 #include "xrt/xrt_limits.h"
+#include <array>
+#include <cmath>
+#include <format>
+#include <openxr/openxr.h>
+#include <ranges>
+#include <stdexcept>
 
 #define RENDER_FOVEATION_BUFFER_DIMENSIONS (4096 + 1)
 

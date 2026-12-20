@@ -1,11 +1,10 @@
 #include "application.h"
 
+#include "utils/steam_info.h"
+#include "utils/xdg_base_directory.h"
 #include <filesystem>
 #include <fstream>
 #include <nlohmann/json.hpp>
-
-#include "utils/steam_info.h"
-#include "utils/xdg_base_directory.h"
 
 namespace dcvr {
 

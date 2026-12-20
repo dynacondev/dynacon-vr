@@ -1,13 +1,12 @@
 #include "start_application.h"
 
-#include <stdlib.h>
-#include <sys/wait.h>
-#include <unistd.h>
-
 #include <cassert>
 #include <filesystem>
 #include <iomanip>
 #include <iostream>
+#include <stdlib.h>
+#include <sys/wait.h>
+#include <unistd.h>
 
 namespace dcvr {
 

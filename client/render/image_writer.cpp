@@ -1,8 +1,7 @@
 #include "image_writer.h"
 
-#include <cassert>
-
 #include "utils/thread_safe.h"
+#include <cassert>
 
 #define STB_IMAGE_WRITE_IMPLEMENTATION
 // stb_image_write.h has an unannotated fall-through (upstream style); quell

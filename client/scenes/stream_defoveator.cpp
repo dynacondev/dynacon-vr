@@ -1,12 +1,6 @@
 #include "stream_defoveator.h"
 
-#include <spdlog/spdlog.h>
-#include <vk_mem_alloc.h>
 #include <vulkan/vulkan_core.h>
-
-#include <array>
-#include <glm/glm.hpp>
-#include <glm/gtx/quaternion.hpp>
 #include <vulkan/vulkan_raii.hpp>
 
 #include "application.h"
@@ -15,6 +9,11 @@
 #include "vk/pipeline.h"
 #include "vk/shader.h"
 #include "vk/specialization_constants.h"
+#include <array>
+#include <glm/glm.hpp>
+#include <glm/gtx/quaternion.hpp>
+#include <spdlog/spdlog.h>
+#include <vk_mem_alloc.h>
 
 struct stream_defoveator::vertex {
   // output image position

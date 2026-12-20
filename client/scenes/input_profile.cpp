@@ -1,25 +1,23 @@
 #include "input_profile.h"
 
-#include <openxr/openxr.h>
-#include <simdjson.h>
-#include <spdlog/spdlog.h>
-
+#include "application.h"
+#include "render/scene_components.h"
+#include "utils/mapped_file.h"
+#include "xr/space.h"
 #include <array>
 #include <entt/entity/fwd.hpp>
 #include <entt/entt.hpp>
 #include <glm/gtc/matrix_access.hpp>
 #include <glm/gtc/quaternion.hpp>
 #include <magic_enum.hpp>
+#include <openxr/openxr.h>
+#include <simdjson.h>
+#include <spdlog/spdlog.h>
 #include <stdexcept>
 #include <string>
 #include <unordered_map>
 #include <utility>
 #include <variant>
-
-#include "application.h"
-#include "render/scene_components.h"
-#include "utils/mapped_file.h"
-#include "xr/space.h"
 
 namespace components {
 namespace details {

@@ -13,10 +13,12 @@
 #if DCVR_CLIENT_DEBUG_MENU
 #include "utils/ranges.h"
 #endif
-#include <spdlog/fmt/fmt.h>
-#include <uni_algo/case.h>
-#include <utils/strings.h>
+#include <vulkan/vulkan_to_string.hpp>
 
+#include "IconsFontAwesome7.h"
+#include "IconsFontAwesome7Brands.h"
+#include "version.h"
+#include "xr/body_tracker.h"
 #include <algorithm>
 #include <cassert>
 #include <chrono>  // IWYU pragma: keep
@@ -30,14 +32,11 @@
 #include <magic_enum.hpp>
 #include <memory>
 #include <ranges>
+#include <spdlog/fmt/fmt.h>
 #include <string>
+#include <uni_algo/case.h>
 #include <utility>
-#include <vulkan/vulkan_to_string.hpp>
-
-#include "IconsFontAwesome7.h"
-#include "IconsFontAwesome7Brands.h"
-#include "version.h"
-#include "xr/body_tracker.h"
+#include <utils/strings.h>
 
 using namespace std::chrono_literals;
 

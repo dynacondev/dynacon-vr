@@ -1,8 +1,9 @@
 #pragma once
 
+#include <vulkan/vulkan.hpp>
+
 #include <optional>
 #include <vector>
-#include <vulkan/vulkan.hpp>
 
 namespace vk {
 class pipeline_builder {

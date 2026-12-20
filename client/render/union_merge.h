@@ -27,6 +27,12 @@
 // no depth, no mat3/ternaries (Adreno rule). Own swapchain, render
 // thread only.
 
+#include <vulkan/vulkan_raii.hpp>
+
+#include "decoder/decoder.h"
+#include "render/passthrough_mesh.h"
+#include "vk/allocation.h"
+#include "xr/swapchain.h"
 #include <array>
 #include <cstddef>
 #include <cstdint>
@@ -39,12 +45,6 @@
 #include <string>
 #include <utility>
 #include <vector>
-#include <vulkan/vulkan_raii.hpp>
-
-#include "decoder/decoder.h"
-#include "render/passthrough_mesh.h"
-#include "vk/allocation.h"
-#include "xr/swapchain.h"
 
 namespace xr {
 class instance;

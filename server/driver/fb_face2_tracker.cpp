@@ -1,9 +1,5 @@
 #include "fb_face2_tracker.h"
 
-#include <openxr/openxr.h>
-
-#include <cstdint>
-
 #include "packets.h"
 #include "session.h"
 #include "util/u_device_id.h"
@@ -12,6 +8,8 @@
 #include "xrt/xrt_defines.h"
 #include "xrt/xrt_device.h"
 #include "xrt/xrt_results.h"
+#include <cstdint>
+#include <openxr/openxr.h>
 
 namespace dcvr {
 

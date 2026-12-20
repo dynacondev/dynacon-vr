@@ -1,11 +1,5 @@
 #pragma once
 
-#include <map>
-#include <memory>
-#include <mutex>
-#include <optional>
-#include <thread>
-
 #include "app_pacer.h"
 #include "body_tracker.h"
 #include "clock_offset.h"
@@ -23,6 +17,11 @@
 #include "utils/thread_safe.h"
 #include "xrt/xrt_results.h"
 #include "xrt/xrt_system.h"
+#include <map>
+#include <memory>
+#include <mutex>
+#include <optional>
+#include <thread>
 
 struct b_system;
 struct ipc_server;

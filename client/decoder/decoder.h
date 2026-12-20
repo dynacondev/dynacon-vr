@@ -1,12 +1,12 @@
 #pragma once
 
-#include <cstdint>
-#include <memory>
-#include <span>
 #include <vulkan/vulkan_raii.hpp>
 
 #include "dcvr_config.h"
 #include "packets.h"
+#include <cstdint>
+#include <memory>
+#include <span>
 
 namespace scenes {
 class stream;

@@ -2,7 +2,6 @@
 
 #include <openxr/openxr.h>
 #include <spdlog/spdlog.h>
-
 #include <type_traits>
 #include <utility>
 #include <variant>

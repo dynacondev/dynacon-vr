@@ -1,20 +1,18 @@
 #include "discover.h"
 
+#include "application.h"
+#include "mdns.h"
+#include "utils/named_thread.h"
+#include "utils/overloaded.h"
 #include <arpa/inet.h>
 #include <ifaddrs.h>
 #include <net/if.h>
 #include <poll.h>
 #include <spdlog/spdlog.h>
-#include <sys/ioctl.h>
-
 #include <string>
+#include <sys/ioctl.h>
 #include <variant>
 #include <vector>
-
-#include "application.h"
-#include "mdns.h"
-#include "utils/named_thread.h"
-#include "utils/overloaded.h"
 
 using namespace std::chrono;
 

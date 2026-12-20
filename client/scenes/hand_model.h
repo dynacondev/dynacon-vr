@@ -1,12 +1,10 @@
 #pragma once
 
-#include <openxr/openxr.h>
-
-#include <entt/fwd.hpp>
-#include <filesystem>
-
 #include "scene.h"
 #include "xr/hand_tracker.h"
+#include <entt/fwd.hpp>
+#include <filesystem>
+#include <openxr/openxr.h>
 
 namespace hand_model {
 void add_hand(scene& scene,

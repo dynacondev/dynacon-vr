@@ -1,14 +1,12 @@
 #pragma once
 
-#include <openxr/openxr.h>
-
-#include <array>
-#include <cmath>
-
 #include "history.h"
 #include "packets.h"
 #include "xrt/xrt_defines.h"
 #include "xrt/xrt_device.h"
+#include <array>
+#include <cmath>
+#include <openxr/openxr.h>
 
 namespace dcvr {
 

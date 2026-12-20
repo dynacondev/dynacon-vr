@@ -1,19 +1,17 @@
 #pragma once
 
-#include <fcntl.h>
-#include <netinet/ip.h>
-
+#include "crypto.h"
+#include "serialization.h"
 #include <atomic>
 #include <cassert>
 #include <exception>
+#include <fcntl.h>
 #include <memory>
 #include <mutex>
+#include <netinet/ip.h>
 #include <span>
 #include <utility>
 #include <vector>
-
-#include "crypto.h"
-#include "serialization.h"
 
 namespace dcvr {
 class socket_shutdown : public std::exception {

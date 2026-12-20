@@ -1,14 +1,13 @@
 #pragma once
 
+#include "packets.h"
+#include "utils/ring_buffer.h"
 #include <atomic>
 #include <condition_variable>
 #include <cstddef>
 #include <memory>
 #include <mutex>
 #include <thread>
-
-#include "packets.h"
-#include "utils/ring_buffer.h"
 
 struct pw_main_loop;
 struct pw_stream;

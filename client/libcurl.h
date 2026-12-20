@@ -1,10 +1,9 @@
 #pragma once
 
-#include <curl/curl.h>
-
 #include <atomic>
 #include <cassert>
 #include <cstdint>
+#include <curl/curl.h>
 #include <filesystem>
 #include <fstream>
 #include <memory>

@@ -1,11 +1,10 @@
-#include <systemd/sd-bus.h>
-
 #include <CLI/CLI.hpp>
 #include <chrono>
 #include <format>
 #include <iostream>
 #include <ranges>
 #include <string_view>
+#include <systemd/sd-bus.h>
 #include <type_traits>
 
 struct deleter {

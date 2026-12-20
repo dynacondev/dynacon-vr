@@ -1,15 +1,13 @@
 #include "headset_cache.h"
 
-#include <unistd.h>
-
+#include "util/u_logging.h"
+#include "utils/xdg_base_directory.h"
 #include <cmath>
 #include <fstream>
 #include <magic_enum.hpp>
 #include <nlohmann/json.hpp>
 #include <string>
-
-#include "util/u_logging.h"
-#include "utils/xdg_base_directory.h"
+#include <unistd.h>
 
 namespace dcvr {
 

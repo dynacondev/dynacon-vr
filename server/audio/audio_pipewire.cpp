@@ -1,15 +1,13 @@
 #include "audio_pipewire.h"
 
-#include <pipewire/pipewire.h>
-#include <spa/param/audio/format-utils.h>
-
-#include <magic_enum.hpp>
-#include <memory>
-
 #include "driver/session.h"
 #include "os/os_time.h"
 #include "util/u_logging.h"
 #include "utils/ring_buffer.h"
+#include <magic_enum.hpp>
+#include <memory>
+#include <pipewire/pipewire.h>
+#include <spa/param/audio/format-utils.h>
 
 namespace dcvr {
 

@@ -1,9 +1,8 @@
 #pragma once
 
-#include <jni.h>
-
 #include <algorithm>
 #include <cassert>
+#include <jni.h>
 #include <string>
 #include <tuple>
 #include <type_traits>

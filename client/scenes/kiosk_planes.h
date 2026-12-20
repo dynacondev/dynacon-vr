@@ -1,17 +1,15 @@
 #pragma once
 
-#include <openxr/openxr.h>
-
+#include "render/scene_components.h"
+#include "xr/hand_tracker.h"
 #include <entt/entity/fwd.hpp>
 #include <glm/gtc/quaternion.hpp>
 #include <glm/vec3.hpp>
 #include <memory>
+#include <openxr/openxr.h>
 #include <optional>
 #include <random>
 #include <vector>
-
-#include "render/scene_components.h"
-#include "xr/hand_tracker.h"
 
 class scene;
 

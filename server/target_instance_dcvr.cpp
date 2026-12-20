@@ -1,7 +1,5 @@
 #include "target_instance_dcvr.h"
 
-#include <assert.h>
-
 #include "b_system.h"
 #include "driver/session.h"
 #include "ipc.h"
@@ -9,6 +7,7 @@
 #include "utils/trace.h"
 #include "xrt/xrt_instance.h"
 #include "xrt/xrt_system.h"
+#include <assert.h>
 
 namespace dcvr {
 xrt_result_t instance::is_system_available(bool* out_available) {

@@ -1,10 +1,5 @@
 #include "pose_list.h"
 
-#include <Eigen/Core>
-#include <Eigen/Geometry>
-#include <iostream>
-#include <magic_enum.hpp>
-
 #include "driver/clock_offset.h"
 #include "driver/polynomial_interpolator.h"
 #include "math/m_api.h"
@@ -13,6 +8,10 @@
 #include "math/m_vec3.h"
 #include "os/os_time.h"
 #include "xrt/xrt_defines.h"
+#include <Eigen/Core>
+#include <Eigen/Geometry>
+#include <iostream>
+#include <magic_enum.hpp>
 
 using namespace xrt::auxiliary::math;
 

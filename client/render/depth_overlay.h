@@ -1,14 +1,14 @@
 #pragma once
 
-#include <array>
-#include <cstddef>
-#include <cstdint>
-#include <vector>
 #include <vulkan/vulkan_raii.hpp>
 
 #include "decoder/decoder.h"
 #include "vk/allocation.h"
 #include "xr/swapchain.h"
+#include <array>
+#include <cstddef>
+#include <cstdint>
+#include <vector>
 
 // Fullscreen environment-depth visualizer: samples the runtime's D16
 // depth array texture and false-colors it green (nearZ) to red (farZ).

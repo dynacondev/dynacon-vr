@@ -28,11 +28,10 @@
 #ifndef FFNV_CUDA_DYNLINK_LOADER_H
 #define FFNV_CUDA_DYNLINK_LOADER_H
 
-#include <stdlib.h>
-
 #include "dynlink_cuda.h"
 #include "dynlink_nvcuvid.h"
 #include "nvEncodeAPI.h"
+#include <stdlib.h>
 
 #if defined(_WIN32) && (!defined(FFNV_LOAD_FUNC) || !defined(FFNV_SYM_FUNC) || !defined(FFNV_LIB_HANDLE))
 #include <windows.h>

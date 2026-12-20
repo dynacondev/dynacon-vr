@@ -1,12 +1,12 @@
 #pragma once
 
-#include <array>
-#include <vector>
 #include <vulkan/vulkan_raii.hpp>
 
 #include "ffmpeg_helper.h"
 #include "utils/gpu_timestamp_pool.h"
 #include "video_encoder_ffmpeg.h"
+#include <array>
+#include <vector>
 
 namespace dcvr {
 struct encoder_settings;

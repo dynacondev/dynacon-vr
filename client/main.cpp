@@ -1,19 +1,17 @@
-#include <arpa/inet.h>
-#include <netdb.h>
-#include <sys/socket.h>
-#include <sys/types.h>
-
 #include "application.h"
 #include "scenes/lobby.h"
 #include "spdlog/async.h"
 #include "spdlog/spdlog.h"
 #include "version.h"
+#include <arpa/inet.h>
+#include <netdb.h>
+#include <sys/socket.h>
+#include <sys/types.h>
 
 #ifdef __ANDROID__
+#include "spdlog/sinks/android_sink.h"
 #include <android/native_window.h>
 #include <android_native_app_glue.h>
-
-#include "spdlog/sinks/android_sink.h"
 #else
 #include "spdlog/sinks/stdout_color_sinks.h"
 #endif

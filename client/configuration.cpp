@@ -1,16 +1,15 @@
 #include "configuration.h"
 
+#include "application.h"
+#include "packets.h"
+#include "utils/contains.h"
+#include "utils/json_string.h"
 #include <fstream>
 #include <functional>
 #include <magic_enum.hpp>
 #include <string_view>
 #include <type_traits>
 #include <vector>
-
-#include "application.h"
-#include "packets.h"
-#include "utils/contains.h"
-#include "utils/json_string.h"
 
 #ifdef __ANDROID__
 #include "android/permissions.h"

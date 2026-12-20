@@ -1,5 +1,10 @@
 #pragma once
 
+#include <vulkan/vulkan_raii.hpp>
+
+#include "utils/magic_hash.h"
+#include "vertex_layout.h"
+#include "vk/allocation.h"
 #include <array>
 #include <entt/entity/entity.hpp>
 #include <glm/ext/quaternion_float.hpp>
@@ -10,11 +15,6 @@
 #include <utility>
 #include <variant>
 #include <vector>
-#include <vulkan/vulkan_raii.hpp>
-
-#include "utils/magic_hash.h"
-#include "vertex_layout.h"
-#include "vk/allocation.h"
 
 namespace renderer {
 struct sampler_info {

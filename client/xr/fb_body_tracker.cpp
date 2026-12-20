@@ -1,16 +1,14 @@
 #include "fb_body_tracker.h"
 
-#include <openxr/openxr.h>
-
-#include <stdexcept>
-#include <variant>
-
 #include "packets.h"
 #include "spdlog/spdlog.h"
 #include "utils/overloaded.h"
 #include "xr/instance.h"
 #include "xr/session.h"
 #include "xr/to_string.h"
+#include <openxr/openxr.h>
+#include <stdexcept>
+#include <variant>
 
 xr::fb_body_tracker::fb_body_tracker(instance& inst, session& s, bool full_body) : handle(inst.get_proc<PFN_xrDestroyBodyTrackerFB>("xrDestroyBodyTrackerFB")),
                                                                                    xrRequestBodyTrackingFidelityMETA(inst.has_extension(XR_META_BODY_TRACKING_FIDELITY_EXTENSION_NAME)

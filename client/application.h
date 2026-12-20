@@ -1,11 +1,12 @@
 #pragma once
 
 #ifdef __ANDROID__
+#include "android/hid.h"
 #include <android_native_app_glue.h>
 #include <jni.h>
-
-#include "android/hid.h"
 #endif
+
+#include <vulkan/vulkan.hpp>
 
 #include <openxr/openxr.h>
 // NB: vulkan.h must come before openxr_platform.h (OpenXR requirement:
@@ -13,20 +14,6 @@
 // happened to work with the NDK-bundled headers; the hermetic 1.4.328
 // headers do not tolerate it, so keep this order.
 #include <openxr/openxr_platform.h>
-#include <openxr/openxr_reflection.h>
-#include <spdlog/spdlog.h>
-
-#include <atomic>
-#include <chrono>
-#include <filesystem>
-#include <glm/glm.hpp>
-#include <glm/gtc/quaternion.hpp>
-#include <mutex>
-#include <optional>
-#include <unordered_map>
-#include <unordered_set>
-#include <vulkan/vulkan.hpp>
-#include <vulkan/vulkan_raii.hpp>
 
 #include "configuration.h"
 #include "hmd_traits.h"
@@ -39,6 +26,17 @@
 #include "xr/session.h"
 #include "xr/swapchain.h"
 #include "xr/system.h"
+#include <atomic>
+#include <chrono>
+#include <filesystem>
+#include <glm/glm.hpp>
+#include <glm/gtc/quaternion.hpp>
+#include <mutex>
+#include <openxr/openxr_reflection.h>
+#include <optional>
+#include <spdlog/spdlog.h>
+#include <unordered_map>
+#include <unordered_set>
 
 class scene;
 

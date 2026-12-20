@@ -1,12 +1,14 @@
 #include "environment_depth.h"
 
+#include <vulkan/vulkan.h>
+
 #include <openxr/openxr_platform.h>
-#include <spdlog/spdlog.h>
 
 #include "xr/instance.h"
 #include "xr/session.h"
 #include "xr/system.h"
 #include "xr/to_string.h"
+#include <spdlog/spdlog.h>
 
 #ifdef XR_META_ENVIRONMENT_DEPTH_EXTENSION_NAME
 static bool query_depth_properties(xr::instance& inst, xr::system& sys, XrSystemEnvironmentDepthPropertiesMETA& out);

@@ -1,7 +1,6 @@
 #include "passthrough_mesh.h"
 
-#include <spdlog/spdlog.h>
-
+#include "utils/mapped_file.h"
 #include <algorithm>
 #include <bit>
 #include <cmath>
@@ -12,10 +11,9 @@
 #include <glm/ext.hpp>
 #include <glm/gtc/quaternion.hpp>
 #include <numeric>
+#include <spdlog/spdlog.h>
 #include <unordered_map>
 #include <unordered_set>
-
-#include "utils/mapped_file.h"
 
 // File-scope bake helpers (needed both inside append_primitive's anonymous
 // namespace and by the global conforming pass in flatten_gltf below).

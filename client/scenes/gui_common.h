@@ -1,11 +1,9 @@
 #pragma once
 
+#include "render/ui_widgets.h"
 #include <openxr/openxr.h>
-
 #include <optional>
 #include <string>
-
-#include "render/ui_widgets.h"
 
 class configuration;
 class imgui_context;

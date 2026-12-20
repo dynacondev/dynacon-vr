@@ -1,5 +1,6 @@
 #include "crypto.h"
 
+#include <array>
 #include <openssl/core_names.h>
 #include <openssl/ec.h>
 #include <openssl/err.h>
@@ -7,8 +8,6 @@
 #include <openssl/kdf.h>
 #include <openssl/params.h>
 #include <openssl/pem.h>
-
-#include <array>
 #include <stdexcept>
 #include <string>
 

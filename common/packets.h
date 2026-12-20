@@ -1,23 +1,21 @@
 #pragma once
 
-#include <netinet/in.h>
-#include <openssl/aes.h>
-#include <openxr/openxr.h>
-
+#include "packed_quaternion.h"
+#include "serialization_types.h"
+#include "smp.h"
 #include <array>
 #include <chrono>
 #include <cstdint>
 #include <magic_enum.hpp>
+#include <netinet/in.h>
+#include <openssl/aes.h>
+#include <openxr/openxr.h>
 #include <optional>
 #include <span>
 #include <string>
 #include <type_traits>
 #include <variant>
 #include <vector>
-
-#include "packed_quaternion.h"
-#include "serialization_types.h"
-#include "smp.h"
 
 namespace dcvr {
 

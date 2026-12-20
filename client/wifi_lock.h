@@ -2,9 +2,8 @@
 #include <memory>
 
 #ifdef __ANDROID__
-#include <mutex>
-
 #include "android/jnipp.h"
+#include <mutex>
 #endif
 
 class wifi_lock : public std::enable_shared_from_this<wifi_lock> {

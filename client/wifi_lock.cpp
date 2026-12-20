@@ -1,12 +1,11 @@
 #include "wifi_lock.h"
 
 #ifdef __ANDROID__
-#include <android/native_activity.h>
-#include <sys/system_properties.h>
-
 #include "android/jnipp.h"
 #include "application.h"
 #include "spdlog/spdlog.h"
+#include <android/native_activity.h>
+#include <sys/system_properties.h>
 
 wifi_lock::wifi_lock(decltype(multicast_) m, decltype(wifi_) w) : multicast_(std::move(m)), wifi_(std::move(w)) {}
 

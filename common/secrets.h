@@ -1,10 +1,9 @@
 #pragma once
 
+#include "crypto.h"
 #include <array>
 #include <cstdint>
 #include <string>
-
-#include "crypto.h"
 
 struct secrets {
   std::array<std::uint8_t, 16> control_key;

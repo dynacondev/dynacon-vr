@@ -1,11 +1,9 @@
 #pragma once
 
-#include <openxr/openxr.h>
-
+#include "pose_list.h"
 #include <array>
 #include <mutex>
-
-#include "pose_list.h"
+#include <openxr/openxr.h>
 
 namespace dcvr {
 

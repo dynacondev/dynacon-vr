@@ -1,11 +1,10 @@
 #pragma once
 
+#include "packets.h"
+#include "utils/ring_buffer.h"
 #include <atomic>
 #include <mutex>
 #include <thread>
-
-#include "packets.h"
-#include "utils/ring_buffer.h"
 
 struct AAudioStreamStruct;
 struct AAudioStreamBuilderStruct;

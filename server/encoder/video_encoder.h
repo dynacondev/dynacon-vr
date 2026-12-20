@@ -1,5 +1,10 @@
 #pragma once
 
+#include <vulkan/vulkan_raii.hpp>
+
+#include "driver/clock_offset.h"
+#include "idr_handler.h"
+#include "packets.h"
 #include <atomic>
 #include <condition_variable>
 #include <cstdint>
@@ -9,11 +14,6 @@
 #include <memory>
 #include <mutex>
 #include <thread>
-#include <vulkan/vulkan_raii.hpp>
-
-#include "driver/clock_offset.h"
-#include "idr_handler.h"
-#include "packets.h"
 
 namespace dcvr {
 

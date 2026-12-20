@@ -1,12 +1,11 @@
 #pragma once
 
-#include <array>
-#include <mutex>
-
 #include "packets.h"
 #include "xrt/xrt_defines.h"
 #include "xrt/xrt_device.h"
 #include "xrt/xrt_tracking.h"
+#include <array>
+#include <mutex>
 
 namespace dcvr {
 class dcvr_session;

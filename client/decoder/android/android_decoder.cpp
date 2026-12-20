@@ -1,24 +1,23 @@
 #include "android_decoder.h"
 
-#include <android/hardware_buffer.h>
-#include <media/NdkImage.h>
-#include <media/NdkImageReader.h>
-#include <media/NdkMediaCodec.h>
-#include <media/NdkMediaFormat.h>
-#include <spdlog/spdlog.h>
-#include <vulkan/vulkan_android.h>
-
-#include <cassert>
-#include <magic_enum.hpp>
-#include <mutex>
-#include <ranges>
-#include <thread>
 #include <vulkan/vulkan.hpp>
+#include <vulkan/vulkan_android.h>
 #include <vulkan/vulkan_raii.hpp>
 
 #include "application.h"
 #include "scenes/stream.h"
 #include "utils/named_thread.h"
+#include <android/hardware_buffer.h>
+#include <cassert>
+#include <magic_enum.hpp>
+#include <media/NdkImage.h>
+#include <media/NdkImageReader.h>
+#include <media/NdkMediaCodec.h>
+#include <media/NdkMediaFormat.h>
+#include <mutex>
+#include <ranges>
+#include <spdlog/spdlog.h>
+#include <thread>
 
 DEUGLIFY(AMediaFormat)
 

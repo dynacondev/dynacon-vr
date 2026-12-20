@@ -1,9 +1,8 @@
 #pragma once
 
-#include <variant>
-
 #include "fb_face_tracker2.h"
 #include "xr/system.h"
+#include <variant>
 
 namespace xr {
 

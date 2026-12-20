@@ -1,10 +1,9 @@
 #pragma once
 
+#include "packets.h"
 #include <cstdint>
 #include <mutex>
 #include <variant>
-
-#include "packets.h"
 
 namespace dcvr {
 

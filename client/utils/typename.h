@@ -1,8 +1,7 @@
 #pragma once
 
-#include <cxxabi.h>
-
 #include <cassert>
+#include <cxxabi.h>
 #include <string>
 
 template <typename T>

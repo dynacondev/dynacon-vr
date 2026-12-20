@@ -1,12 +1,12 @@
 #pragma once
 
-#include <entt/core/fwd.hpp>
-#include <filesystem>
-#include <functional>
 #include <vulkan/vulkan_raii.hpp>
 
 #include "scene_components.h"
 #include "utils/thread_safe.h"
+#include <entt/core/fwd.hpp>
+#include <filesystem>
+#include <functional>
 
 class scene_loader {
   vk::raii::Device& device;

@@ -1,10 +1,9 @@
 #pragma once
 
-#include <openssl/bn.h>
-
 #include <array>
 #include <cassert>
 #include <memory>
+#include <openssl/bn.h>
 #include <string>
 
 namespace crypto {

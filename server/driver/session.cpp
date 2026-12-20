@@ -1,21 +1,6 @@
 #include "session.h"
 
-#include <multi/comp_multi_interface.h>
-#include <string.h>
 #include <vulkan/vulkan.h>
-
-#include <algorithm>
-#include <cerrno>
-#include <chrono>
-#include <cstring>
-#include <filesystem>
-#include <fstream>
-#include <iomanip>
-#include <magic_enum.hpp>
-#include <span>
-#include <sstream>
-#include <stdexcept>
-#include <utility>
 
 #include "accept_connection.h"
 #include "application.h"
@@ -43,6 +28,20 @@
 #include "xrt/xrt_defines.h"
 #include "xrt/xrt_device.h"
 #include "xrt/xrt_session.h"
+#include <algorithm>
+#include <cerrno>
+#include <chrono>
+#include <cstring>
+#include <filesystem>
+#include <fstream>
+#include <iomanip>
+#include <magic_enum.hpp>
+#include <multi/comp_multi_interface.h>
+#include <span>
+#include <sstream>
+#include <stdexcept>
+#include <string.h>
+#include <utility>
 
 #if DCVR_FEATURE_STEAMVR_LIGHTHOUSE
 #include "steamvr_lh_interface.h"

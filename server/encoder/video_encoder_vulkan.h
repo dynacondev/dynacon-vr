@@ -1,7 +1,5 @@
 #pragma once
 
-#include <unordered_map>
-#include <vector>
 #include <vulkan/vulkan_raii.hpp>
 #include <vulkan/vulkan_structs.hpp>
 
@@ -9,6 +7,8 @@
 #include "utils/vk_bundle.h"
 #include "video_encoder.h"
 #include "vk/allocation.h"
+#include <unordered_map>
+#include <vector>
 
 namespace dcvr {
 class video_encoder_vulkan : public video_encoder {

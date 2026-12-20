@@ -1,11 +1,9 @@
-#include <linux/uinput.h>
-
-#include <cstdint>
-#include <map>
-#include <vector>
-
 #include "packets.h"
 #include "sockets.h"
+#include <cstdint>
+#include <linux/uinput.h>
+#include <map>
+#include <vector>
 
 class dcvr_uinput {
  public:

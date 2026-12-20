@@ -1,8 +1,7 @@
 #pragma once
 
-#include <future>
-
 #include "utils/mapped_file.h"
+#include <future>
 
 struct file_picker_result {
   bool accepted = false;

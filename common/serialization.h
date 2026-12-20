@@ -1,5 +1,9 @@
 #pragma once
 
+#include "boost/pfr/core.hpp"
+#include "boost/pfr/tuple_size.hpp"
+#include "serialization_types.h"
+#include "smp.h"
 #include <array>
 #include <boost/pfr.hpp>
 #include <chrono>
@@ -17,11 +21,6 @@
 #include <type_traits>
 #include <variant>
 #include <vector>
-
-#include "boost/pfr/core.hpp"
-#include "boost/pfr/tuple_size.hpp"
-#include "serialization_types.h"
-#include "smp.h"
 
 namespace dcvr {
 

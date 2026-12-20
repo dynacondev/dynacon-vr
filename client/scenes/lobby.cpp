@@ -1,24 +1,5 @@
 #include "lobby.h"
 
-#include <arpa/inet.h>
-#include <netdb.h>
-#include <simdjson.h>
-#include <spdlog/spdlog.h>
-#include <sys/poll.h>
-#include <sys/socket.h>
-#include <sys/types.h>
-
-#include <chrono>
-#include <filesystem>
-#include <fstream>
-#include <glm/ext.hpp>
-#include <glm/ext/matrix_transform.hpp>
-#include <glm/gtc/matrix_access.hpp>
-#include <glm/gtc/quaternion.hpp>
-#include <glm/matrix.hpp>
-#include <magic_enum.hpp>
-#include <ranges>
-#include <string>
 #include <vulkan/vulkan_raii.hpp>
 
 #include "application.h"
@@ -40,6 +21,24 @@
 #include "utils/glm_cast.h"
 #include "xr/passthrough.h"
 #include "xr/space.h"
+#include <arpa/inet.h>
+#include <chrono>
+#include <filesystem>
+#include <fstream>
+#include <glm/ext.hpp>
+#include <glm/ext/matrix_transform.hpp>
+#include <glm/gtc/matrix_access.hpp>
+#include <glm/gtc/quaternion.hpp>
+#include <glm/matrix.hpp>
+#include <magic_enum.hpp>
+#include <netdb.h>
+#include <ranges>
+#include <simdjson.h>
+#include <spdlog/spdlog.h>
+#include <string>
+#include <sys/poll.h>
+#include <sys/socket.h>
+#include <sys/types.h>
 #if DCVR_FEATURE_RENDERDOC
 #include "vk/renderdoc.h"
 #endif

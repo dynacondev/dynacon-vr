@@ -1,10 +1,5 @@
 #include "hmd.h"
 
-#include <openxr/openxr.h>
-#include <stdio.h>
-
-#include <cstdint>
-
 #include "configuration.h"
 #include "dcvr_config.h"
 #include "os/os_time.h"
@@ -15,6 +10,9 @@
 #include "utils/method.h"
 #include "xrt/xrt_defines.h"
 #include "xrt/xrt_device.h"
+#include <cstdint>
+#include <openxr/openxr.h>
+#include <stdio.h>
 
 #ifndef NDEBUG
 #include "math/m_api.h"

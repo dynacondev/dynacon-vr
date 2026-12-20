@@ -1,17 +1,5 @@
 #pragma once
 
-#include <openxr/openxr.h>
-
-#include <cstdint>
-#include <entt/entity/registry.hpp>
-#include <filesystem>
-#include <functional>
-#include <inplace_vector.hpp>
-#include <span>
-#include <string>
-#include <unordered_map>
-#include <vector>
-
 #include "render/image_loader.h"
 #include "render/scene_loader.h"
 #include "render/scene_renderer.h"
@@ -21,6 +9,16 @@
 #include "xr/session.h"
 #include "xr/swapchain.h"
 #include "xr/system.h"
+#include <cstdint>
+#include <entt/entity/registry.hpp>
+#include <filesystem>
+#include <functional>
+#include <inplace_vector.hpp>
+#include <openxr/openxr.h>
+#include <span>
+#include <string>
+#include <unordered_map>
+#include <vector>
 
 // See http://www.nirfriedman.com/2018/04/29/unforgettable-factory/
 // for automatic registration of scenes

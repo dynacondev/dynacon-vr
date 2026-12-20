@@ -1,20 +1,18 @@
 #include "lobby_keyboard.h"
 
-#include <spdlog/spdlog.h>
-#include <uni_algo/case.h>
-#include <uni_algo/ranges_grapheme.h>
-
-#include <array>
-#include <cassert>
-#include <cctype>
-#include <limits>
-#include <string_view>
-#include <utility>
-
 #include "IconsFontAwesome7.h"
 #include "imgui.h"
 #include "imgui_internal.h"
 #include "render/ui_theme.h"
+#include <array>
+#include <cassert>
+#include <cctype>
+#include <limits>
+#include <spdlog/spdlog.h>
+#include <string_view>
+#include <uni_algo/case.h>
+#include <uni_algo/ranges_grapheme.h>
+#include <utility>
 
 static const ImGuiKey key_layout = (ImGuiKey)(ImGuiKey_NamedKey_END + 1);
 static const ImGuiKey key_symbols_letter = (ImGuiKey)(ImGuiKey_NamedKey_END + 2);

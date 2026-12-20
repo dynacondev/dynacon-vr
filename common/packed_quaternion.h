@@ -1,12 +1,11 @@
 #pragma once
 
-#include <openxr/openxr.h>
-
 #include <algorithm>
 #include <cassert>
 #include <cmath>
 #include <cstdint>
 #include <cstdlib>
+#include <openxr/openxr.h>
 
 struct packed_quaternion {
   uint32_t value;

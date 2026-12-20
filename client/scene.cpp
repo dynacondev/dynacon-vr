@@ -1,11 +1,5 @@
 #include "scene.h"
 
-#include <openxr/openxr.h>
-#include <spdlog/spdlog.h>
-
-#include <cstring>
-#include <entt/core/fwd.hpp>
-#include <magic_enum.hpp>
 #include <vulkan/vulkan_raii.hpp>
 
 #include "application.h"
@@ -13,6 +7,11 @@
 #include "utils/contains.h"
 #include "utils/overloaded.h"
 #include "utils/ranges.h"
+#include <cstring>
+#include <entt/core/fwd.hpp>
+#include <magic_enum.hpp>
+#include <openxr/openxr.h>
+#include <spdlog/spdlog.h>
 
 // TODO remove constants
 #include "constants.h"

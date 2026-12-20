@@ -1,17 +1,15 @@
 #pragma once
 
-#include <netinet/in.h>
-
+#include "wifi_lock.h"
 #include <chrono>
 #include <map>
 #include <memory>
 #include <mutex>
+#include <netinet/in.h>
 #include <string>
 #include <thread>
 #include <variant>
 #include <vector>
-
-#include "wifi_lock.h"
 
 class dnssd_cache;
 

@@ -1,12 +1,12 @@
 #pragma once
 
-#include <list>
-#include <mutex>
 #include <vulkan/vulkan_raii.hpp>
 
 #include "video_encoder.h"
 #include "vk/allocation.h"
 #include "x264.h"
+#include <list>
+#include <mutex>
 
 namespace dcvr {
 

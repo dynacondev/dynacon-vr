@@ -1,24 +1,22 @@
 #include "libcurl.h"
 
+#include "utils/mapped_file.h"
+#include "utils/named_thread.h"
+#include "version.h"
+#include <algorithm>
+#include <cassert>
 #include <curl/curl.h>
 #include <curl/easy.h>
 #include <curl/multi.h>
-#include <spdlog/spdlog.h>
-
-#include <algorithm>
-#include <cassert>
 #include <exception>
 #include <filesystem>
 #include <fstream>
 #include <magic_enum.hpp>
 #include <mutex>
+#include <spdlog/spdlog.h>
 #include <stdexcept>
 #include <system_error>
 #include <thread>
-
-#include "utils/mapped_file.h"
-#include "utils/named_thread.h"
-#include "version.h"
 
 libcurl::transfer::~transfer() {}
 libcurl::transfer_file::~transfer_file() {}

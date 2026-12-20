@@ -4,8 +4,13 @@
 // ktxVulkanFunctions uses PFN_vk* types). The old order happened to work
 // with the NDK-bundled headers; the hermetic 1.4.328 headers do not tolerate
 // it, so keep this order.
+#include <vulkan/vulkan.hpp>
+
 #include <ktxvulkan.h>
 
+#include "utils/thread_safe.h"
+#include "vk/allocation.h"
+#include "vk/fwd.h"
 #include <cstddef>
 #include <filesystem>
 #include <glm/vec2.hpp>
@@ -14,11 +19,6 @@
 #include <span>
 #include <utility>
 #include <vector>
-#include <vulkan/vulkan.hpp>
-
-#include "utils/thread_safe.h"
-#include "vk/allocation.h"
-#include "vk/fwd.h"
 
 struct loaded_image {
   image_allocation image;

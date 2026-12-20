@@ -1,12 +1,10 @@
 #pragma once
 
-#include <poll.h>
-
-#include <chrono>
-
 #include "crypto.h"
 #include "packets.h"
 #include "sockets.h"
+#include <chrono>
+#include <poll.h>
 
 using namespace dcvr;
 

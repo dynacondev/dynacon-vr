@@ -1,10 +1,12 @@
 #include "application.h"
 
-#include <ctype.h>
+#include <vulkan/vulkan.h>
+
 #include <openxr/openxr_platform.h>
-#include <vk_mem_alloc.h>
 
 #include <algorithm>
+#include <ctype.h>
+#include <vk_mem_alloc.h>
 // BCR Boost.URL's error_category subclasses trip -Wnon-virtual-dtor (idiomatic
 // upstream code: the base already has a virtual dtor). Quell it locally so
 // the warning stays on for our own code.
@@ -12,13 +14,6 @@
 #pragma GCC diagnostic ignored "-Wnon-virtual-dtor"
 #include <boost/url/parse.hpp>
 #pragma GCC diagnostic pop
-#include <chrono>
-#include <cstring>
-#include <exception>
-#include <magic_enum.hpp>
-#include <string>
-#include <thread>
-#include <vector>
 #include <vulkan/vulkan_raii.hpp>
 
 #include "dcvr_config.h"
@@ -35,21 +30,26 @@
 #include "xr/check.h"
 #include "xr/color_space.h"
 #include "xr/to_string.h"
+#include <chrono>
+#include <cstring>
+#include <exception>
+#include <magic_enum.hpp>
+#include <string>
+#include <thread>
+#include <vector>
 
 #ifndef NDEBUG
 #include "utils/backtrace.h"
 #endif
 
 #ifdef __ANDROID__
-#include <android/native_activity.h>
-#include <sys/system_properties.h>
-
 #include "android/jnipp.h"
 #include "utils/named_thread.h"
+#include <android/native_activity.h>
+#include <sys/system_properties.h>
 #else
-#include <signal.h>
-
 #include "utils/xdg_base_directory.h"
+#include <signal.h>
 #endif
 
 using namespace std::chrono_literals;

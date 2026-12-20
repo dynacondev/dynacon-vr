@@ -1,8 +1,7 @@
 #pragma once
 
-#include <openxr/openxr.h>
-
 #include "xrt/xrt_defines.h"
+#include <openxr/openxr.h>
 
 xrt_pose xrt_cast(const XrPosef&);
 xrt_vec3 xrt_cast(const XrVector3f&);

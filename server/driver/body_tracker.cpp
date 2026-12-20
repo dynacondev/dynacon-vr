@@ -1,7 +1,5 @@
 #include "body_tracker.h"
 
-#include <unordered_map>
-
 #include "driver/generic_tracker.h"
 #include "driver/pose_list.h"
 #include "packets.h"
@@ -13,6 +11,7 @@
 #include "xrt/xrt_defines.h"
 #include "xrt/xrt_results.h"
 #include "xrt_cast.h"
+#include <unordered_map>
 
 static_assert(std::to_underlying(XR_BODY_JOINT_COUNT_FB) == std::to_underlying(XRT_BODY_JOINT_COUNT_FB));
 static_assert(std::to_underlying(XR_FULL_BODY_JOINT_COUNT_META) == std::to_underlying(XRT_FULL_BODY_JOINT_COUNT_META));

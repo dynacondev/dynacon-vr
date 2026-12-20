@@ -1,14 +1,13 @@
 #include "app_pacer.h"
 
-#include <algorithm>
-#include <cassert>
-#include <cmath>
-#include <ranges>
-
 #include "util/u_debug.h"
 #include "util/u_time.h"
 #include "util/u_var.h"
 #include "utils/method.h"
+#include <algorithm>
+#include <cassert>
+#include <cmath>
+#include <ranges>
 
 // Default value is half the compositor margin
 DEBUG_GET_ONCE_FLOAT_OPTION(min_margin_ms, "U_PACING_APP_MIN_MARGIN_MS", 1.5f)

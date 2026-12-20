@@ -1,15 +1,14 @@
 #include "active_runtime.h"
 
+#include "dcvr_config.h"
+#include "driver/configuration.h"
+#include "utils/overloaded.h"
+#include "utils/xdg_base_directory.h"
 #include <algorithm>
 #include <filesystem>
 #include <fstream>
 #include <iostream>
 #include <nlohmann/json.hpp>
-
-#include "dcvr_config.h"
-#include "driver/configuration.h"
-#include "utils/overloaded.h"
-#include "utils/xdg_base_directory.h"
 
 static std::vector<std::filesystem::path> filter_files(const std::filesystem::path& directory, const std::string prefix) {
   std::vector<std::filesystem::path> result;

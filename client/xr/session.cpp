@@ -5,10 +5,9 @@
 #ifdef __ANDROID__
 #include <jni.h>
 #endif
-#include <openxr/openxr_platform.h>
 #include <vulkan/vulkan.h>
 
-#include <ranges>
+#include <openxr/openxr_platform.h>
 
 #include "color_space.h"
 #include "details/enumerate.h"
@@ -17,6 +16,7 @@
 #include "xr/instance.h"
 #include "xr/system.h"
 #include "xr/to_string.h"
+#include <ranges>
 
 xr::session::session(xr::instance& inst, xr::system& sys, vk::raii::Instance& vk_inst, vk::raii::PhysicalDevice& pdev, vk::raii::Device& dev, thread_safe<vk::raii::Queue>& queue, int queue_family_index) : inst(&inst),
                                                                                                                                                                                                              queue(&queue) {

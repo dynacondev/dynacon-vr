@@ -1,12 +1,11 @@
 #include "shader.h"
 
-#include <spdlog/spdlog.h>
-#include <spirv_reflect.h>
-
-#include <magic_enum.hpp>
 #include <vulkan/vulkan_to_string.hpp>
 
 #include "dynacon_vr_shaders.h"
+#include <magic_enum.hpp>
+#include <spdlog/spdlog.h>
+#include <spirv_reflect.h>
 
 template <typename T, typename F>
 std::vector<T*> enumerate(F&& f, SpvReflectShaderModule& reflected_shader_module) {

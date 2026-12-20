@@ -1,9 +1,7 @@
-#include <spdlog/spdlog.h>
-
-#include <atomic>
-
 #include "application.h"
 #include "jni.h"
+#include <atomic>
+#include <spdlog/spdlog.h>
 
 std::atomic_bool link_properties_changed = false;
 

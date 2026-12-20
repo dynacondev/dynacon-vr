@@ -1,7 +1,6 @@
 #pragma once
 
 #include <openssl/evp.h>
-
 #include <span>
 #include <string_view>
 #include <vector>

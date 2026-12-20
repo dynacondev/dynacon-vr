@@ -8,17 +8,16 @@
 #include <jni.h>
 #endif
 #include <openxr/openxr_platform.h>
-#include <openxr/openxr_reflection.h>
-#include <spdlog/spdlog.h>
 
+#include "xr/details/enumerate.h"
+#include "xr/to_string.h"
 #include <algorithm>
 #include <cassert>
 #include <cstring>
 #include <map>
+#include <openxr/openxr_reflection.h>
 #include <set>
-
-#include "xr/details/enumerate.h"
-#include "xr/to_string.h"
+#include <spdlog/spdlog.h>
 
 static XrBool32 debug_callback(
     XrDebugUtilsMessageSeverityFlagsEXT messageSeverity,

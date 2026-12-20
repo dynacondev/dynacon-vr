@@ -1,7 +1,6 @@
 #include "render/feather_mask.h"
 
-#include <spdlog/spdlog.h>
-
+#include "vk/shader.h"
 #include <algorithm>
 #include <cassert>
 #include <chrono>
@@ -9,10 +8,9 @@
 #include <cstddef>
 #include <cstring>
 #include <map>
+#include <spdlog/spdlog.h>
 #include <stdexcept>
 #include <vector>
-
-#include "vk/shader.h"
 
 namespace {
 struct blur_push {

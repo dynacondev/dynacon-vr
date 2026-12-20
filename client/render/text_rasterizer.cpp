@@ -1,13 +1,5 @@
 #include "text_rasterizer.h"
 
-#include <hb-ft.h>
-#include <hb.h>
-#include <vk_mem_alloc.h>
-
-#include <cassert>
-#include <limits>
-#include <system_error>
-#include <vector>
 #include <vulkan/vulkan.hpp>
 #include <vulkan/vulkan_enums.hpp>
 #include <vulkan/vulkan_handles.hpp>
@@ -15,6 +7,13 @@
 
 #include "application.h"
 #include "vk/allocation.h"
+#include <cassert>
+#include <hb-ft.h>
+#include <hb.h>
+#include <limits>
+#include <system_error>
+#include <vector>
+#include <vk_mem_alloc.h>
 
 #ifdef __ANDROID__
 #include <android/font.h>

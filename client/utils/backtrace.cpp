@@ -1,15 +1,14 @@
 #include "backtrace.h"
 
+#include <cassert>
 #include <cxxabi.h>
 #include <dlfcn.h>
+#include <span>
 #include <spdlog/fmt/fmt.h>
 #include <stdlib.h>
-#include <unwind.h>
-
-#include <cassert>
-#include <span>
 #include <string>
 #include <unordered_map>
+#include <unwind.h>
 #include <vector>
 
 #ifndef _GNU_SOURCE

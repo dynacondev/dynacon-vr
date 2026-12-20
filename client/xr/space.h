@@ -1,8 +1,7 @@
 #pragma once
 
-#include <openxr/openxr.h>
-
 #include "utils/handle.h"
+#include <openxr/openxr.h>
 
 namespace xr {
 using space = utils::handle<XrSpace, xrDestroySpace>;

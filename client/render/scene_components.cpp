@@ -1,8 +1,7 @@
 #include "scene_components.h"
 
-#include <spdlog/spdlog.h>
-
 #include <entt/entt.hpp>
+#include <spdlog/spdlog.h>
 
 entt::entity find_node_by_name(entt::registry& scene, std::string_view name) {
   for (auto&& [entity, node] : scene.view<components::node>().each()) {

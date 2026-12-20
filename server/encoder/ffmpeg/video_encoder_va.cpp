@@ -2,13 +2,6 @@
 
 #include "video_encoder_va.h"
 
-#include <drm_fourcc.h>
-#include <libavutil/pixfmt.h>
-#include <unistd.h>
-
-#include <filesystem>
-#include <optional>
-#include <unordered_map>
 #include <vulkan/vulkan_raii.hpp>
 
 #include "encoder/encoder_settings.h"
@@ -16,6 +9,12 @@
 #include "util/u_logging.h"
 #include "utils/trace.h"
 #include "utils/vk_bundle.h"
+#include <drm_fourcc.h>
+#include <filesystem>
+#include <libavutil/pixfmt.h>
+#include <optional>
+#include <unistd.h>
+#include <unordered_map>
 
 extern "C" {
 #include <libavcodec/avcodec.h>

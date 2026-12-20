@@ -1,6 +1,15 @@
 BasedOnStyle: Google
 ColumnLimit: 0
 IncludeBlocks: Regroup
+IncludeCategories:
+- Priority: 1
+  Regex: ^<vulkan/
+- Priority: 2
+  Regex: ^<openxr/openxr_platform\.h>$
+- Priority: 2
+  Regex: ^<ktxvulkan\.h>$
+- Priority: 3
+  Regex: .*
 IndentWidth: 2
 Language: Cpp
 SortIncludes: true

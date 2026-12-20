@@ -1,9 +1,8 @@
 #pragma once
 
+#include "packets.h"
 #include <filesystem>
 #include <optional>
-
-#include "packets.h"
 
 namespace dcvr {
 

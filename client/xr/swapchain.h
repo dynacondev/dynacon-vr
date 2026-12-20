@@ -4,12 +4,11 @@
 #include <android_native_app_glue.h>
 #endif
 
-#include <openxr/openxr.h>
-
-#include <vector>
 #include <vulkan/vulkan_raii.hpp>
 
 #include "utils/handle.h"
+#include <openxr/openxr.h>
+#include <vector>
 
 namespace xr {
 class instance;

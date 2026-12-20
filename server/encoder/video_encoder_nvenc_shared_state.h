@@ -3,7 +3,6 @@
 #include <ffnvcodec/dynlink_cuda.h>
 #include <ffnvcodec/dynlink_loader.h>
 #include <ffnvcodec/nvEncodeAPI.h>
-
 #include <memory>
 
 class video_encoder_nvenc_shared_state {

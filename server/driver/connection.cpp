@@ -1,20 +1,18 @@
 #include "connection.h"
 
-#include <arpa/inet.h>
-#include <poll.h>
-#include <sys/socket.h>
-
-#include <algorithm>
-#include <chrono>
-#include <regex>
-#include <variant>
-
 #include "configuration.h"
 #include "ipc.h"
 #include "packets.h"
 #include "protocol_version.h"
 #include "secrets.h"
 #include "smp.h"
+#include <algorithm>
+#include <arpa/inet.h>
+#include <chrono>
+#include <poll.h>
+#include <regex>
+#include <sys/socket.h>
+#include <variant>
 
 using namespace std::chrono_literals;
 

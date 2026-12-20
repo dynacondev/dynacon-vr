@@ -1,8 +1,7 @@
 #pragma once
 
-#include <openxr/openxr.h>
-
 #include <cstdint>
+#include <openxr/openxr.h>
 #include <optional>
 #include <string>
 #include <vector>

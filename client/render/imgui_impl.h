@@ -1,17 +1,5 @@
 #pragma once
 
-#include <imgui.h>
-#include <implot.h>
-#include <openxr/openxr.h>
-
-#include <glm/glm.hpp>
-#include <glm/gtc/quaternion.hpp>
-#include <inplace_vector.hpp>
-#include <optional>
-#include <span>
-#include <unordered_map>
-#include <utility>
-#include <vector>
 #include <vulkan/vulkan_raii.hpp>
 
 #include "dcvr_config.h"
@@ -23,6 +11,17 @@
 #include "xr/hand_tracker.h"
 #include "xr/space.h"
 #include "xr/swapchain.h"
+#include <glm/glm.hpp>
+#include <glm/gtc/quaternion.hpp>
+#include <imgui.h>
+#include <implot.h>
+#include <inplace_vector.hpp>
+#include <openxr/openxr.h>
+#include <optional>
+#include <span>
+#include <unordered_map>
+#include <utility>
+#include <vector>
 
 class imgui_textures {
   struct texture_data {

@@ -1,10 +1,9 @@
 #include "tracking_control.h"
 
-#include <magic_enum_containers.hpp>
-#include <ranges>
-
 #include "dcvr_config.h"
 #include "driver/connection.h"
+#include <magic_enum_containers.hpp>
+#include <ranges>
 
 bool dcvr::tracking_control::advance(std::chrono::steady_clock::time_point now) {
   if (next > now)

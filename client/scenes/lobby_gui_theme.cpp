@@ -1,9 +1,8 @@
-#include <string>
-
 #include "application.h"
 #include "configuration.h"
 #include "lobby.h"
 #include "render/ui_theme.h"
+#include <string>
 
 namespace ui = dcvr::ui;
 

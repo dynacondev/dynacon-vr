@@ -1,14 +1,13 @@
 #pragma once
 
-#include <freetype/freetype.h>
-#include <ft2build.h>
-#include <hb.h>
-
-#include <string_view>
-#include <vector>
 #include <vulkan/vulkan_raii.hpp>
 
 #include "vk/allocation.h"
+#include <freetype/freetype.h>
+#include <ft2build.h>
+#include <hb.h>
+#include <string_view>
+#include <vector>
 
 struct text {
   vk::Extent2D size;

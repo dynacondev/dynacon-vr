@@ -1,10 +1,9 @@
 #include "body_tracker.h"
 
-#include <openxr/openxr.h>
-
 #include "xr/fb_body_tracker.h"
 #include "xr/instance.h"
 #include "xr/system.h"
+#include <openxr/openxr.h>
 
 xr::body_tracker_type xr::body_tracker_supported(xr::instance& instance, xr::system& system) {
   if (instance.has_extension(XR_FB_BODY_TRACKING_EXTENSION_NAME)) {

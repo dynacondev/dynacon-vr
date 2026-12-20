@@ -1,7 +1,6 @@
+#include <algorithm>
 #include <spdlog/fmt/chrono.h>
 #include <spdlog/spdlog.h>
-
-#include <algorithm>
 // BCR Boost.URL's error_category subclasses trip -Wnon-virtual-dtor (idiomatic
 // upstream code: the base already has a virtual dtor). Quell it locally so
 // the warning stays on for our own code.
@@ -10,8 +9,6 @@
 #include <boost/url/url.hpp>
 #include <boost/url/url_view.hpp>
 #pragma GCC diagnostic pop
-#include <chrono>
-
 #include "IconsFontAwesome7.h"
 #include "application.h"
 #include "constants.h"
@@ -25,6 +22,7 @@
 #include "utils/files.h"
 #include "utils/json_string.h"
 #include "vk/allocation.h"
+#include <chrono>
 
 using namespace std::chrono_literals;
 

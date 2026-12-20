@@ -1,12 +1,10 @@
-#include <spdlog/spdlog.h>
-#include <uni_algo/case.h>
-
-#include <algorithm>
-#include <fstream>
-
 #include "application.h"
 #include "stream.h"
 #include "utils/named_thread.h"
+#include <algorithm>
+#include <fstream>
+#include <spdlog/spdlog.h>
+#include <uni_algo/case.h>
 
 void scenes::stream::process_packets() {
 #ifdef __ANDROID__

@@ -1,10 +1,11 @@
 #pragma once
 
+#include <vulkan/vulkan_raii.hpp>
+
 #include <cstdint>
 #include <optional>
 #include <string>
 #include <vector>
-#include <vulkan/vulkan_raii.hpp>
 
 namespace dcvr {
 struct vk_bundle;

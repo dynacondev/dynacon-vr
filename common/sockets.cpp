@@ -1,22 +1,20 @@
 #include "sockets.h"
 
+#include "crypto.h"
+#include <algorithm>
 #include <arpa/inet.h>
+#include <cassert>
+#include <memory>
 #include <netdb.h>
 #include <netinet/ip.h>
 #include <netinet/tcp.h>
 #include <string.h>
+#include <string>
 #include <sys/socket.h>
 #include <sys/types.h>
 #include <sys/uio.h>
-#include <unistd.h>
-
-#include <algorithm>
-#include <cassert>
-#include <memory>
-#include <string>
 #include <system_error>
-
-#include "crypto.h"
+#include <unistd.h>
 
 thread_local crypto::encrypt_context dcvr::UDP::encrypter{EVP_aes_128_ctr()};
 std::atomic<uint64_t> dcvr::UDP::iv_counter;

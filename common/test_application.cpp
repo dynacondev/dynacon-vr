@@ -1,6 +1,5 @@
-#include <iostream>
-
 #include "application.h"
+#include <iostream>
 
 int main() {
   auto apps = dcvr::list_applications();

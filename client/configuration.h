@@ -1,18 +1,16 @@
 #pragma once
 
-#include <openxr/openxr.h>
-#include <simdjson.h>
-
+#include "discover.h"
+#include "packets.h"
 #include <filesystem>
 #include <map>
 #include <mutex>
+#include <openxr/openxr.h>
 #include <optional>
+#include <simdjson.h>
 #include <string>
 #include <type_traits>
 #include <vector>
-
-#include "discover.h"
-#include "packets.h"
 
 namespace xr {
 class session;

@@ -1,9 +1,8 @@
 #pragma once
 
+#include "packets.h"
 #include <magic_enum_containers.hpp>
 #include <mutex>
-
-#include "packets.h"
 
 namespace dcvr {
 class dcvr_connection;

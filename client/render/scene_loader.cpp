@@ -1,8 +1,17 @@
 #include "scene_loader.h"
 
-#include <simdjson.h>
-#include <spdlog/spdlog.h>
+#include <vulkan/vulkan_format_traits.hpp>
 
+#include "gpu_buffer.h"
+#include "hmd_traits.h"
+#include "image_loader.h"
+#include "render/scene_components.h"
+#include "render/vertex_layout.h"
+#include "utils/files.h"
+#include "utils/json_string.h"
+#include "utils/mapped_file.h"
+#include "utils/ranges.h"
+#include "vk/shader.h"
 #include <algorithm>
 #include <cctype>
 #include <cstdint>
@@ -20,19 +29,9 @@
 #include <glm/fwd.hpp>
 #include <limits>
 #include <ranges>
+#include <simdjson.h>
+#include <spdlog/spdlog.h>
 #include <string>
-#include <vulkan/vulkan_format_traits.hpp>
-
-#include "gpu_buffer.h"
-#include "hmd_traits.h"
-#include "image_loader.h"
-#include "render/scene_components.h"
-#include "render/vertex_layout.h"
-#include "utils/files.h"
-#include "utils/json_string.h"
-#include "utils/mapped_file.h"
-#include "utils/ranges.h"
-#include "vk/shader.h"
 
 namespace fastgltf {
 // glm_element_traits.hpp is missing all the glm::vec<1, T> and glm:::vec<n, int32_t> specializations

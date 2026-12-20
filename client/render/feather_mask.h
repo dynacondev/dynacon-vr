@@ -22,8 +22,10 @@
 // Swapchain images only allow COLOR_ATTACHMENT output, which is why the
 // silhouette is a raster pass and not a buffer copy.
 
-#include <openxr/openxr.h>
+#include <vulkan/vulkan_raii.hpp>
 
+#include "render/passthrough_mesh.h"
+#include "vk/allocation.h"
 #include <algorithm>
 #include <array>
 #include <glm/mat4x4.hpp>
@@ -31,15 +33,12 @@
 #include <glm/vec4.hpp>
 #include <map>
 #include <memory>
+#include <openxr/openxr.h>
 #include <optional>
 #include <string>
 #include <unordered_map>
 #include <utility>
 #include <vector>
-#include <vulkan/vulkan_raii.hpp>
-
-#include "render/passthrough_mesh.h"
-#include "vk/allocation.h"
 
 class feather_mask_renderer {
  public:

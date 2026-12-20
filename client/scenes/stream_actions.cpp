@@ -1,9 +1,7 @@
-#include <spdlog/spdlog.h>
-
-#include <algorithm>
-
 #include "application.h"
 #include "stream.h"
+#include <algorithm>
+#include <spdlog/spdlog.h>
 
 void scenes::stream::read_actions() {
   from_headset::inputs inputs;

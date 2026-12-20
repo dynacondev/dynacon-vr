@@ -4,16 +4,14 @@
 #include <android_native_app_glue.h>
 #endif
 
+#include "utils/handle.h"
+#include "utils/strings.h"
+#include "xr/check.h"
 #include <openxr/openxr.h>
-
 #include <string>
 #include <string_view>
 #include <unordered_map>
 #include <vector>
-
-#include "utils/handle.h"
-#include "utils/strings.h"
-#include "xr/check.h"
 
 namespace xr {
 union event {

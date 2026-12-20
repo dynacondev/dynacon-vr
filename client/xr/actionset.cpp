@@ -1,9 +1,8 @@
 #include "actionset.h"
 
-#include <cstring>
-
 #include "xr/check.h"
 #include "xr/instance.h"
+#include <cstring>
 
 xr::actionset::actionset(xr::instance& inst, const std::string& name, const std::string& localized_name, uint32_t priority) {
   this->inst = &inst;

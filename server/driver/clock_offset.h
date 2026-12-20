@@ -1,11 +1,10 @@
 #pragma once
 
+#include "packets.h"
 #include <atomic>
 #include <chrono>
 #include <cstdint>
 #include <mutex>
-
-#include "packets.h"
 
 namespace dcvr {
 

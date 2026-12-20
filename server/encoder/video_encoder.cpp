@@ -1,14 +1,13 @@
 // Include first because of incompatibility between Eigen and X includes
 #include "video_encoder.h"
 
-#include <string>
-
 #include "dcvr_config.h"
 #include "driver/session.h"
 #include "encoder_settings.h"
 #include "os/os_time.h"
 #include "util/u_logging.h"
 #include "utils/trace.h"
+#include <string>
 
 #if DCVR_USE_NVENC
 #include "video_encoder_nvenc.h"

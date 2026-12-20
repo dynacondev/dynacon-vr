@@ -1,10 +1,8 @@
 #pragma once
 
-#include <linux/input-event-codes.h>
-
-#include <cstdint>
-
 #include "packets.h"
+#include <cstdint>
+#include <linux/input-event-codes.h>
 
 namespace dcvr {
 enum gp_input {

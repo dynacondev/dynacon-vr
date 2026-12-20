@@ -1,9 +1,10 @@
 #pragma once
 
+#include <vulkan/vulkan.hpp>
+
 #include <bit>
 #include <boost/pfr/core.hpp>
 #include <type_traits>
-#include <vulkan/vulkan.hpp>
 
 namespace utils {
 template <typename T>

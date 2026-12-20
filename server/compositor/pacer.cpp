@@ -1,12 +1,11 @@
 #include "pacer.h"
 
-#include <algorithm>
-#include <cmath>
-
 #include "driver/clock_offset.h"
 #include "os/os_time.h"
 #include "util/u_debug.h"
 #include "util/u_var.h"
+#include <algorithm>
+#include <cmath>
 
 DEBUG_GET_ONCE_FLOAT_OPTION(client_margin_ms, "DCVR_CLIENT_MARGIN_MS", 1.f)
 

@@ -1,10 +1,9 @@
 #pragma once
 
+#include "utils/thread_safe.h"
 #include <concepts>
 #include <memory>
 #include <unordered_map>
-
-#include "utils/thread_safe.h"
 
 namespace utils {
 template <typename Key, typename Asset, typename Loader>

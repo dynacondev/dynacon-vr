@@ -1,16 +1,14 @@
 #include "start_systemd_unit.h"
 
-#include <gio/gio.h>
-#include <glib-object.h>
-
-#include <chrono>
-#include <filesystem>
-#include <format>
-#include <iostream>
-
 #include "systemd_manager.h"
 #include "systemd_unit.h"
 #include "utils/strings.h"
+#include <chrono>
+#include <filesystem>
+#include <format>
+#include <gio/gio.h>
+#include <glib-object.h>
+#include <iostream>
 
 namespace dcvr {
 

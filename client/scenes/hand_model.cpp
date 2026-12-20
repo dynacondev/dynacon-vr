@@ -1,7 +1,9 @@
 #include "hand_model.h"
 
-#include <spdlog/spdlog.h>
-
+#include "openxr/openxr.h"
+#include "render/gpu_buffer.h"
+#include "render/scene_components.h"
+#include "vk/shader.h"
 #include <algorithm>
 #include <cctype>
 #include <cstddef>
@@ -10,14 +12,10 @@
 #include <glm/gtc/matrix_transform.hpp>
 #include <glm/gtx/quaternion.hpp>
 #include <magic_enum.hpp>
+#include <spdlog/spdlog.h>
 #include <stdexcept>
 #include <string>
 #include <string_view>
-
-#include "openxr/openxr.h"
-#include "render/gpu_buffer.h"
-#include "render/scene_components.h"
-#include "vk/shader.h"
 
 namespace components {
 struct hand_joint {

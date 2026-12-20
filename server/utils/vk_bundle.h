@@ -1,14 +1,13 @@
 #pragma once
 
-#include <pthread.h>
-
-#include <cstdint>
-#include <inplace_vector.hpp>
-#include <type_traits>
-#include <vector>
 #include <vulkan/vulkan_raii.hpp>
 
 #include "vk/vk_allocator.h"
+#include <cstdint>
+#include <inplace_vector.hpp>
+#include <pthread.h>
+#include <type_traits>
+#include <vector>
 
 namespace dcvr {
 

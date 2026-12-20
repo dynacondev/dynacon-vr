@@ -12,8 +12,6 @@
 #include "android/permissions.h"
 #endif
 
-#include <spdlog/spdlog.h>
-
 #include <algorithm>
 #include <chrono>
 #include <cmath>
@@ -21,6 +19,7 @@
 #include <glm/gtc/quaternion.hpp>
 #include <map>
 #include <set>
+#include <spdlog/spdlog.h>
 #include <string>
 #include <tuple>
 #include <vector>

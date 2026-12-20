@@ -1,8 +1,7 @@
 #pragma once
 
-#include <openxr/openxr.h>
-
 #include <cstdint>
+#include <openxr/openxr.h>
 #include <span>
 
 namespace xr {

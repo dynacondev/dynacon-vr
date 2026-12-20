@@ -1,16 +1,15 @@
 #include "ui_widgets.h"
 
+#include "IconsFontAwesome7.h"
+#include "imgui.h"
+#include "imgui_internal.h"
+#include "ui_theme.h"
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
 #include <functional>
 #include <unordered_map>
 #include <vector>
-
-#include "IconsFontAwesome7.h"
-#include "imgui.h"
-#include "imgui_internal.h"
-#include "ui_theme.h"
 
 // drag-to-scroll helper, defined in imgui_impl.cpp
 void ScrollWhenDragging();

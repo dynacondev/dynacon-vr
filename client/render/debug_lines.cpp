@@ -1,14 +1,12 @@
 #include "render/debug_lines.h"
 
-#include <spdlog/spdlog.h>
-
+#include "vk/shader.h"
 #include <algorithm>
 #include <cstddef>
 #include <cstring>
 #include <glm/mat4x4.hpp>
 #include <glm/vec4.hpp>
-
-#include "vk/shader.h"
+#include <spdlog/spdlog.h>
 
 namespace {
 struct push {

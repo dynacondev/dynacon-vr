@@ -1,9 +1,8 @@
 #pragma once
 
-#include <array>
-
 #include "video_encoder.h"
 #include "vk/allocation.h"
+#include <array>
 
 namespace dcvr {
 

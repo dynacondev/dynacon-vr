@@ -1,14 +1,13 @@
 #pragma once
 
+#include "main/comp_target.h"
+#include "packets.h"
+#include "util/u_var.h"
 #include <condition_variable>
 #include <cstdint>
 #include <mutex>
 #include <thread>
 #include <vector>
-
-#include "main/comp_target.h"
-#include "packets.h"
-#include "util/u_var.h"
 
 namespace dcvr {
 

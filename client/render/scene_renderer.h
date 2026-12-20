@@ -1,5 +1,14 @@
 #pragma once
 
+#include <vulkan/vulkan.hpp>
+#include <vulkan/vulkan_raii.hpp>
+
+#include "render/scene_components.h"
+#include "render/vertex_layout.h"
+#include "utils/cache.h"
+#include "utils/thread_safe.h"
+#include "vk/allocation.h"
+#include "vk/shader.h"
 #include <array>
 #include <cstdint>
 #include <glm/mat4x4.hpp>
@@ -11,15 +20,6 @@
 #include <tuple>
 #include <unordered_map>
 #include <vector>
-#include <vulkan/vulkan.hpp>
-#include <vulkan/vulkan_raii.hpp>
-
-#include "render/scene_components.h"
-#include "render/vertex_layout.h"
-#include "utils/cache.h"
-#include "utils/thread_safe.h"
-#include "vk/allocation.h"
-#include "vk/shader.h"
 
 struct renderpass_info {
   vk::Format color_format;

@@ -6,28 +6,6 @@
  * @brief  Main file for DCVR Monado service.
  */
 
-#include <gio/gio.h>
-#include <glib-unix.h>
-#include <glib.h>
-#include <poll.h>
-#include <shared/ipc_protocol.h>
-#include <sys/signalfd.h>
-#include <sys/un.h>
-#include <sys/wait.h>
-#include <unistd.h>
-#include <util/u_file.h>
-
-#include <CLI/CLI.hpp>
-#include <chrono>  // IWYU pragma: keep
-#include <cstdint>
-#include <filesystem>
-#include <fstream>
-#include <iostream>
-#include <magic_enum.hpp>
-#include <memory>
-#include <random>
-#include <thread>
-
 #include "active_runtime.h"
 #include "application.h"
 #include "dcvr_config.h"
@@ -48,6 +26,26 @@
 #include "util/u_trace_marker.h"
 #include "utils/overloaded.h"
 #include "version.h"
+#include <CLI/CLI.hpp>
+#include <chrono>  // IWYU pragma: keep
+#include <cstdint>
+#include <filesystem>
+#include <fstream>
+#include <gio/gio.h>
+#include <glib-unix.h>
+#include <glib.h>
+#include <iostream>
+#include <magic_enum.hpp>
+#include <memory>
+#include <poll.h>
+#include <random>
+#include <shared/ipc_protocol.h>
+#include <sys/signalfd.h>
+#include <sys/un.h>
+#include <sys/wait.h>
+#include <thread>
+#include <unistd.h>
+#include <util/u_file.h>
 
 // Insert the on load constructor to init trace marker.
 U_TRACE_TARGET_SETUP(U_TRACE_WHICH_SERVICE)

@@ -1,23 +1,21 @@
 #include "v4l2_decoder.h"
 
-#include <fcntl.h>
-#include <linux/videodev2.h>
-#include <poll.h>
-#include <sys/eventfd.h>
-#include <sys/ioctl.h>
-#include <sys/mman.h>
-#include <unistd.h>
-
+#include "application.h"
+#include "scenes/stream.h"
+#include "spdlog/spdlog.h"
 #include <algorithm>
 #include <array>
 #include <cerrno>
 #include <cstring>
+#include <fcntl.h>
 #include <filesystem>
+#include <linux/videodev2.h>
+#include <poll.h>
 #include <stdexcept>
-
-#include "application.h"
-#include "scenes/stream.h"
-#include "spdlog/spdlog.h"
+#include <sys/eventfd.h>
+#include <sys/ioctl.h>
+#include <sys/mman.h>
+#include <unistd.h>
 
 namespace dcvr::v4l2 {
 namespace {

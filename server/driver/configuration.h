@@ -1,5 +1,8 @@
 #pragma once
 
+#include "dcvr_config.h"
+#include "hostname.h"
+#include "packets.h"
 #include <array>
 #include <chrono>
 #include <filesystem>
@@ -8,10 +11,6 @@
 #include <optional>
 #include <string>
 #include <variant>
-
-#include "dcvr_config.h"
-#include "hostname.h"
-#include "packets.h"
 
 namespace dcvr {
 

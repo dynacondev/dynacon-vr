@@ -1,11 +1,10 @@
 #pragma once
 
-#include <openxr/openxr.h>
-
 #include <vulkan/vulkan_raii.hpp>
 
 #include "packets.h"
 #include "vk/allocation.h"
+#include <openxr/openxr.h>
 
 class stream_defoveator {
   struct vertex;

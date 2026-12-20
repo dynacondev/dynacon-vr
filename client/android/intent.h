@@ -1,8 +1,7 @@
 #pragma once
 
-#include <functional>
-
 #include "jnipp.h"
+#include <functional>
 
 class intent {
   jni::object<"android/content/Intent"> obj;

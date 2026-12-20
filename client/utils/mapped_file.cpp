@@ -1,14 +1,12 @@
 #include "mapped_file.h"
 
+#include "application.h"
 #include <asm-generic/mman-common.h>
 #include <fcntl.h>
-#include <sys/mman.h>
-#include <unistd.h>
-
 #include <string>
+#include <sys/mman.h>
 #include <system_error>
-
-#include "application.h"
+#include <unistd.h>
 
 #ifdef __ANDROID__
 #include <android/asset_manager.h>

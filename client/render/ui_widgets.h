@@ -1,8 +1,7 @@
 #pragma once
 
-#include <imgui.h>
-
 #include <functional>
+#include <imgui.h>
 #include <string>
 #include <vector>
 

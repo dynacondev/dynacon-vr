@@ -1,5 +1,11 @@
 #include "client.h"
 
+#include "application.h"
+#include "packets.h"
+#include "protocol_version.h"
+#include "secrets.h"
+#include "smp.h"
+#include "spdlog/common.h"
 #include <arpa/inet.h>
 #include <ifaddrs.h>
 #include <linux/ipv6.h>
@@ -7,18 +13,10 @@
 #include <netinet/ip.h>
 #include <poll.h>
 #include <spdlog/spdlog.h>
+#include <stdexcept>
 #include <sys/ioctl.h>
 #include <sys/socket.h>
 #include <unistd.h>
-
-#include <stdexcept>
-
-#include "application.h"
-#include "packets.h"
-#include "protocol_version.h"
-#include "secrets.h"
-#include "smp.h"
-#include "spdlog/common.h"
 
 #ifndef IPTOS_DSCP_EF
 // constant is not defined in Android ip.h

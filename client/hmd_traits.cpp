@@ -1,7 +1,7 @@
 #include "hmd_traits.h"
 
-#include <spdlog/spdlog.h>
-
+#include "utils/overloaded.h"
+#include "utils/strings.h"
 #include <boost/pfr.hpp>
 #include <cassert>
 #include <cctype>
@@ -12,16 +12,13 @@
 #include <glm/ext/quaternion_trigonometric.hpp>
 #include <limits>
 #include <optional>
+#include <spdlog/spdlog.h>
 #include <string>
 #include <type_traits>
 
-#include "utils/overloaded.h"
-#include "utils/strings.h"
-
 #ifdef __ANDROID__
-#include <sys/system_properties.h>
-
 #include "utils/wrap_lambda.h"
+#include <sys/system_properties.h>
 
 static std::optional<std::string> get_property(const char* property) {
   auto info = __system_property_find(property);

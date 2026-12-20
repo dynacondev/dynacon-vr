@@ -1,20 +1,5 @@
 #include "render/scene_renderer.h"
 
-#include <spdlog/spdlog.h>
-#include <vk_mem_alloc.h>
-
-#include <algorithm>
-#include <boost/pfr/core.hpp>
-#include <cstdlib>
-#include <entt/entity/entity.hpp>
-#include <entt/entt.hpp>
-#include <glm/ext/matrix_transform.hpp>
-#include <glm/gtc/matrix_access.hpp>
-#include <glm/gtc/type_ptr.hpp>
-#include <glm/gtx/quaternion.hpp>
-#include <memory>
-#include <numeric>
-#include <ranges>
 #include <vulkan/vulkan.hpp>
 #include <vulkan/vulkan_enums.hpp>
 #include <vulkan/vulkan_handles.hpp>
@@ -31,6 +16,20 @@
 #include "vk/pipeline.h"
 #include "vk/shader.h"
 #include "vk/specialization_constants.h"
+#include <algorithm>
+#include <boost/pfr/core.hpp>
+#include <cstdlib>
+#include <entt/entity/entity.hpp>
+#include <entt/entt.hpp>
+#include <glm/ext/matrix_transform.hpp>
+#include <glm/gtc/matrix_access.hpp>
+#include <glm/gtc/type_ptr.hpp>
+#include <glm/gtx/quaternion.hpp>
+#include <memory>
+#include <numeric>
+#include <ranges>
+#include <spdlog/spdlog.h>
+#include <vk_mem_alloc.h>
 
 namespace {
 struct frustum {

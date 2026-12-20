@@ -1,13 +1,11 @@
 #pragma once
 
-#include <openxr/openxr.h>
-
+#include "clock_offset.h"
+#include "util/u_time.h"
 #include <algorithm>
 #include <cstddef>
 #include <mutex>
-
-#include "clock_offset.h"
-#include "util/u_time.h"
+#include <openxr/openxr.h>
 
 namespace dcvr {
 

@@ -1,24 +1,22 @@
 #include "audio.h"
 
-#include <pipewire/pipewire.h>
-#include <spa/param/audio/format-utils.h>
-#include <spa/utils/result.h>
-
+#include "client.h"
+#include "spdlog/spdlog.h"
+#include "utils/named_thread.h"
+#include "xr/instance.h"
 #include <algorithm>
 #include <chrono>
 #include <cstring>
 #include <format>
 #include <memory>
 #include <mutex>
+#include <pipewire/pipewire.h>
+#include <spa/param/audio/format-utils.h>
+#include <spa/utils/result.h>
 #include <stdexcept>
 #include <string>
 #include <string_view>
 #include <vector>
-
-#include "client.h"
-#include "spdlog/spdlog.h"
-#include "utils/named_thread.h"
-#include "xr/instance.h"
 
 namespace dcvr::linux_audio {
 void pipewire_deleter::operator()(pw_main_loop* loop) const noexcept {

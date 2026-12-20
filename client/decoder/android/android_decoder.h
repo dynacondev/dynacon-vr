@@ -1,20 +1,19 @@
 #pragma once
 
-#include <media/NdkImage.h>
-#include <media/NdkImageReader.h>
-#include <media/NdkMediaCodec.h>
-#include <media/NdkMediaFormat.h>
-
-#include <functional>
-#include <memory>
-#include <span>
-#include <thread>
-#include <unordered_map>
 #include <vulkan/vulkan_raii.hpp>
 
 #include "decoder/decoder.h"
 #include "packets.h"
 #include "utils/sync_queue.h"
+#include <functional>
+#include <media/NdkImage.h>
+#include <media/NdkImageReader.h>
+#include <media/NdkMediaCodec.h>
+#include <media/NdkMediaFormat.h>
+#include <memory>
+#include <span>
+#include <thread>
+#include <unordered_map>
 
 #define DEUGLIFY(x)           \
   struct x##_deleter {        \

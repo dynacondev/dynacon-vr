@@ -4,12 +4,6 @@
 #include "compositor.h"
 
 // Monado includes
-#include <algorithm>
-#include <atomic>
-#include <cmath>
-#include <format>
-#include <string>
-
 #include "driver/configuration.h"
 #include "driver/session.h"
 #include "driver/xrt_cast.h"
@@ -26,6 +20,11 @@
 #include "utils/trace.h"
 #include "vk/vk_helpers.h"
 #include "xrt/xrt_config_build.h"  // IWYU pragma: keep
+#include <algorithm>
+#include <atomic>
+#include <cmath>
+#include <format>
+#include <string>
 #ifdef XRT_FEATURE_RENDERDOC
 #include "renderdoc_app.h"
 

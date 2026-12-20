@@ -1,9 +1,8 @@
 #include "file_picker.h"
 
-#include <exception>
-
 #include "application.h"
 #include "utils/mapped_file.h"
+#include <exception>
 
 #ifdef __ANDROID__
 #include "android/intent.h"

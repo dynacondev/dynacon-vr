@@ -1,15 +1,14 @@
 #include "xr/board_solver.h"
 
-#include <manif/SE3.h>
-#include <spdlog/spdlog.h>
-#include <tiny_solver.h>
-
 #include <Eigen/Dense>
 #include <Eigen/Geometry>
 #include <algorithm>
 #include <chrono>
 #include <cmath>
 #include <cstdio>
+#include <manif/SE3.h>
+#include <spdlog/spdlog.h>
+#include <tiny_solver.h>
 
 namespace xr {
 namespace {

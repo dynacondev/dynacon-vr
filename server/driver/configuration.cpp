@@ -2,6 +2,9 @@
 
 #include "configuration.h"
 
+#include "dcvr_config.h"
+#include "util/u_logging.h"
+#include "utils/xdg_base_directory.h"
 #include <algorithm>
 #include <array>
 #include <chrono>
@@ -18,10 +21,6 @@
 #include <string>
 #include <utility>
 #include <vector>
-
-#include "dcvr_config.h"
-#include "util/u_logging.h"
-#include "utils/xdg_base_directory.h"
 
 static auto resolve_path(std::filesystem::path path) {
   std::error_code ec;

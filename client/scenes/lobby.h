@@ -1,12 +1,5 @@
 #pragma once
 
-#include <openxr/openxr.h>
-#include <uni_algo/case.h>
-
-#include <compare>
-#include <glm/gtc/quaternion.hpp>
-#include <optional>
-#include <vector>
 #include <vulkan/vulkan_raii.hpp>
 
 #include "configuration.h"
@@ -23,6 +16,12 @@
 #include "utils/mapped_file.h"
 #include "utils/thread_safe.h"
 #include "xr/face_tracker.h"
+#include <compare>
+#include <glm/gtc/quaternion.hpp>
+#include <openxr/openxr.h>
+#include <optional>
+#include <uni_algo/case.h>
+#include <vector>
 
 class dcvr_session;
 

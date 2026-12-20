@@ -1,15 +1,3 @@
-#include <spdlog/spdlog.h>
-
-#include <algorithm>
-#include <cmath>
-#include <cstdint>
-#include <glm/glm.hpp>
-#include <glm/gtc/quaternion.hpp>
-#include <magic_enum.hpp>
-#include <magic_enum_containers.hpp>
-#include <ranges>
-#include <thread>
-
 #include "application.h"
 #include "battery.h"
 #include "packets.h"
@@ -19,6 +7,16 @@
 #include "xr/face_tracker.h"
 #include "xr/fb_body_tracker.h"
 #include "xr/to_string.h"
+#include <algorithm>
+#include <cmath>
+#include <cstdint>
+#include <glm/glm.hpp>
+#include <glm/gtc/quaternion.hpp>
+#include <magic_enum.hpp>
+#include <magic_enum_containers.hpp>
+#include <ranges>
+#include <spdlog/spdlog.h>
+#include <thread>
 
 namespace {
 

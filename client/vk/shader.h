@@ -1,8 +1,9 @@
 #pragma once
 
+#include <vulkan/vulkan_raii.hpp>
+
 #include <string>
 #include <vector>
-#include <vulkan/vulkan_raii.hpp>
 
 struct shader {
   struct input {

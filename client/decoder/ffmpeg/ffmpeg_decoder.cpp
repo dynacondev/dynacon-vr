@@ -1,10 +1,10 @@
 #include "ffmpeg_decoder.h"
 
-#include <cassert>
 #include <vulkan/vulkan.hpp>
 
 #include "scenes/stream.h"
 #include "spdlog/spdlog.h"
+#include <cassert>
 
 extern "C" {
 #include <libavcodec/avcodec.h>

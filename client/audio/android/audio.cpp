@@ -1,12 +1,11 @@
 #include "audio.h"
 
-#include <aaudio/AAudio.h>
-
 #include "application.h"
 #include "client.h"
 #include "spdlog/spdlog.h"
 #include "utils/named_thread.h"
 #include "xr/instance.h"
+#include <aaudio/AAudio.h>
 
 void dcvr::android::audio::exit() {
   exiting = true;

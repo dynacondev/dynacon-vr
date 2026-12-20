@@ -1,8 +1,5 @@
 #include "encoder_settings.h"
 
-#include <magic_enum.hpp>
-#include <span>
-#include <string>
 #include <vulkan/vulkan.hpp>
 
 #include "dcvr_config.h"
@@ -12,14 +9,16 @@
 #include "util/u_logging.h"
 #include "utils/vk_bundle.h"
 #include "video_encoder.h"
+#include <magic_enum.hpp>
+#include <span>
+#include <string>
 
 #if DCVR_USE_NVENC
 #include "video_encoder_nvenc.h"
 #endif
 #if DCVR_USE_VAAPI
-#include <libavutil/ffversion.h>
-
 #include "ffmpeg/video_encoder_va.h"
+#include <libavutil/ffversion.h>
 #endif
 #if DCVR_USE_VULKAN_ENCODE
 #include "video_encoder_vulkan_h265.h"

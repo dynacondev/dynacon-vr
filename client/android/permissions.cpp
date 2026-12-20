@@ -1,11 +1,10 @@
 #include "permissions.h"
 
+#include "application.h"
+#include "jnipp.h"
 #include <map>
 #include <mutex>
 #include <set>
-
-#include "application.h"
-#include "jnipp.h"
 
 static std::mutex permission_callbacks_mutex;
 static std::map<int, std::pair<std::string, std::function<void(bool)>>> permission_callbacks;

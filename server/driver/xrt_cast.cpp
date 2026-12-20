@@ -1,9 +1,8 @@
 #include "xrt_cast.h"
 
+#include "packets.h"
 #include <cstring>
 #include <type_traits>
-
-#include "packets.h"
 
 namespace {
 template <typename Out, typename In>

@@ -1,7 +1,6 @@
+#include "strings.h"
 #include <cstdlib>
 #include <filesystem>
-
-#include "strings.h"
 
 std::filesystem::path xdg_config_home() {
   if (const char* xdg_config_home = std::getenv("XDG_CONFIG_HOME"))
