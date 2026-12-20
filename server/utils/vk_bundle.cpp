@@ -4,11 +4,11 @@
 #include <ranges>
 #include <set>
 
+#include "dcvr_config.h"
 #include "driver/configuration.h"
+#include "dynacon_vr_server_shaders.h"
 #include "util/u_debug.h"
 #include "util/u_logging.h"
-#include "dynacon_vr_server_shaders.h"
-#include "dcvr_config.h"
 
 DEBUG_GET_ONCE_NUM_OPTION(force_gpu_index, "XRT_COMPOSITOR_FORCE_GPU_INDEX", -1)
 
@@ -104,9 +104,9 @@ int get_queue_index(const std::vector<vk::QueueFamilyProperties>& queues, std::v
 }  // namespace
 
 dcvr::vk_bundle::vk_bundle() : instance(nullptr),
-                                physical_device(nullptr),
-                                device(nullptr),
-                                debug(nullptr) {
+                               physical_device(nullptr),
+                               device(nullptr),
+                               debug(nullptr) {
   // Create instance
   vk::ApplicationInfo app_info{
       .pApplicationName = "DCVR server",

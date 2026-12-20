@@ -4,8 +4,8 @@ version = "0.1.0"
 edition = "2021"
 publish = false
 
-[dependencies]
-mdns-sd = "0.23.1"
-
 [lib]
 crate-type = ["staticlib"]
+
+[dependencies]
+mdns-sd = "0.23.1"

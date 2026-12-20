@@ -20,8 +20,8 @@
 
 #include "boost/pfr/core.hpp"
 #include "boost/pfr/tuple_size.hpp"
-#include "smp.h"
 #include "serialization_types.h"
+#include "smp.h"
 
 namespace dcvr {
 

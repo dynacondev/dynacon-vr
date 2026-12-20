@@ -1,11 +1,11 @@
 #include "gamepad.h"
 
+#include "gamepad_map.h"
 #include "os/os_time.h"
+#include "session.h"
 #include "util/u_device_id.h"
 #include "util/u_logging.h"
 #include "utils/method.h"
-#include "gamepad_map.h"
-#include "session.h"
 #include "xrt/xrt_defines.h"
 #include "xrt/xrt_device.h"
 
@@ -14,22 +14,22 @@ namespace dcvr {
 static_assert(gp_count == 18);
 
 dcvr_gamepad::dcvr_gamepad(dcvr::dcvr_session& cnx) : xrt_device{
-                                                              .id = u_device_id_generate(),
-                                                              .name = XRT_DEVICE_XBOX_CONTROLLER,
-                                                              .device_type = XRT_DEVICE_TYPE_GAMEPAD,
-                                                              .str = "DCVR Gamepad",
-                                                              .serial = "DCVR Gamepad",
-                                                              .tracking_origin = &origin,
-                                                              .update_inputs = method_pointer<&dcvr_gamepad::update_inputs>,
-                                                              .get_tracked_pose = method_pointer<&dcvr_gamepad::get_tracked_pose>,
-                                                              .set_output = method_pointer<&dcvr_gamepad::set_output>,
-                                                              .destroy = [](xrt_device*) {},
-                                                          },
-                                                          origin{
-                                                              .type = XRT_TRACKING_TYPE_OTHER,
-                                                              .initial_offset = XRT_POSE_IDENTITY,
-                                                          },
-                                                          cnx(&cnx) {
+                                                          .id = u_device_id_generate(),
+                                                          .name = XRT_DEVICE_XBOX_CONTROLLER,
+                                                          .device_type = XRT_DEVICE_TYPE_GAMEPAD,
+                                                          .str = "DCVR Gamepad",
+                                                          .serial = "DCVR Gamepad",
+                                                          .tracking_origin = &origin,
+                                                          .update_inputs = method_pointer<&dcvr_gamepad::update_inputs>,
+                                                          .get_tracked_pose = method_pointer<&dcvr_gamepad::get_tracked_pose>,
+                                                          .set_output = method_pointer<&dcvr_gamepad::set_output>,
+                                                          .destroy = [](xrt_device*) {},
+                                                      },
+                                                      origin{
+                                                          .type = XRT_TRACKING_TYPE_OTHER,
+                                                          .initial_offset = XRT_POSE_IDENTITY,
+                                                      },
+                                                      cnx(&cnx) {
   inputs_array = {};
   inputs_staging = {};
   inputs = inputs_array.data();

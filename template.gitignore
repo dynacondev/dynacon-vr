@@ -10,5 +10,3 @@ dev.keystore
 /third_party/ndk-cxx-runtime/
 # Machine-local conda-forge include/lib symlink trees (mise postinstall hook)
 /third_party/conda/*/
-# Rust dashboard build artifacts
-/dashboard/target/

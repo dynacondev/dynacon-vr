@@ -7,8 +7,8 @@
 #include <vulkan/vulkan_raii.hpp>
 
 #include "decoder/decoder.h"
-#include "vk/allocation.h"
 #include "packets.h"
+#include "vk/allocation.h"
 
 namespace dcvr {
 class shard_accumulator;

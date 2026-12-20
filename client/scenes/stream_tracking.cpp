@@ -12,9 +12,9 @@
 
 #include "application.h"
 #include "battery.h"
+#include "packets.h"
 #include "stream.h"
 #include "utils/overloaded.h"
-#include "packets.h"
 #include "xr/body_tracker.h"
 #include "xr/face_tracker.h"
 #include "xr/fb_body_tracker.h"

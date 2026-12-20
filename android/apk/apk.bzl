@@ -87,7 +87,7 @@ def _android_strings_impl(ctx):
 android_strings = rule(
     implementation = _android_strings_impl,
     attrs = {
-        },
+    },
 )
 
 def _apk_output_impl(ctx):
@@ -175,4 +175,3 @@ stage_apk_assets = rule(
         ),
     },
 )
-

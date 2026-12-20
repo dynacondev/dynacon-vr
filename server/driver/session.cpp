@@ -23,23 +23,22 @@
 #include "b_body_tracker.h"
 #include "b_hand_tracker.h"
 #include "b_system.h"
+#include "body_tracker.h"
 #include "configuration.h"
+#include "dcvr_config.h"
 #include "driver/app_pacer.h"
 #include "driver/headset_cache.h"
 #include "driver/xrt_cast.h"
-#include "server/ipc_server.h"
-#include "target_builder_helpers.h"
-#include "util/u_logging.h"
-
-#include "utils/method.h"
-#include "utils/scoped_lock.h"
-#include "utils/trace.h"
-#include "body_tracker.h"
-#include "dcvr_config.h"
 #include "eye_tracker.h"
 #include "fb_face2_tracker.h"
 #include "ipc.h"
 #include "packets.h"
+#include "server/ipc_server.h"
+#include "target_builder_helpers.h"
+#include "util/u_logging.h"
+#include "utils/method.h"
+#include "utils/scoped_lock.h"
+#include "utils/trace.h"
 #include "xr/to_string.h"
 #include "xrt/xrt_defines.h"
 #include "xrt/xrt_device.h"
@@ -63,24 +62,24 @@ bool is_forced_extension(const char* ext_name) {
 }
 
 dcvr::dcvr_session::dcvr_session(std::unique_ptr<dcvr_connection> connection, b_system& system) : xrt_system_devices{
-                                                                                                          .get_roles = method_pointer<&dcvr_session::get_roles>,
-                                                                                                          .create_body_tracker = b_body_tracker_create,
-                                                                                                          .create_hand_tracker = b_hand_tracker_create,
-                                                                                                          .feature_inc = method_pointer<&dcvr_session::feature_inc>,
-                                                                                                          .feature_dec = method_pointer<&dcvr_session::feature_dec>,
-                                                                                                          .destroy = method_pointer<&dcvr_session::destroy>,
-                                                                                                      },
-                                                                                                      connection(std::move(connection)),
-                                                                                                      headset_info(this->connection->info()),
-                                                                                                      settings(get_info().settings),
-                                                                                                      compositor(*this),
-                                                                                                      xrt_system(system),
-                                                                                                      control(*this->connection),
-                                                                                                      hmd(this, get_info()),
-                                                                                                      left_controller(XRT_DEVICE_TOUCH_CONTROLLER, 0, &hmd, this),
-                                                                                                      right_controller(XRT_DEVICE_TOUCH_CONTROLLER, 1, &hmd, this),
-                                                                                                      left_hand_interaction(XRT_DEVICE_EXT_HAND_INTERACTION, 0, &hmd, this),
-                                                                                                      right_hand_interaction(XRT_DEVICE_EXT_HAND_INTERACTION, 1, &hmd, this) {
+                                                                                                      .get_roles = method_pointer<&dcvr_session::get_roles>,
+                                                                                                      .create_body_tracker = b_body_tracker_create,
+                                                                                                      .create_hand_tracker = b_hand_tracker_create,
+                                                                                                      .feature_inc = method_pointer<&dcvr_session::feature_inc>,
+                                                                                                      .feature_dec = method_pointer<&dcvr_session::feature_dec>,
+                                                                                                      .destroy = method_pointer<&dcvr_session::destroy>,
+                                                                                                  },
+                                                                                                  connection(std::move(connection)),
+                                                                                                  headset_info(this->connection->info()),
+                                                                                                  settings(get_info().settings),
+                                                                                                  compositor(*this),
+                                                                                                  xrt_system(system),
+                                                                                                  control(*this->connection),
+                                                                                                  hmd(this, get_info()),
+                                                                                                  left_controller(XRT_DEVICE_TOUCH_CONTROLLER, 0, &hmd, this),
+                                                                                                  right_controller(XRT_DEVICE_TOUCH_CONTROLLER, 1, &hmd, this),
+                                                                                                  left_hand_interaction(XRT_DEVICE_EXT_HAND_INTERACTION, 0, &hmd, this),
+                                                                                                  right_hand_interaction(XRT_DEVICE_EXT_HAND_INTERACTION, 1, &hmd, this) {
   try {
     audio_handle = audio_device::create(
         "dcvr.source",
@@ -226,10 +225,10 @@ dcvr_session::~dcvr_session() {
 }
 
 xrt_result_t dcvr::dcvr_session::create_session(std::unique_ptr<dcvr_connection> connection,
-                                                  b_system& system,
-                                                  xrt_system_devices** out_xsysd,
-                                                  xrt_space_overseer** out_xspovrs,
-                                                  xrt_system_compositor** out_xsysc) {
+                                                b_system& system,
+                                                xrt_system_devices** out_xsysd,
+                                                xrt_space_overseer** out_xspovrs,
+                                                xrt_system_compositor** out_xsysc) {
   std::unique_ptr<dcvr_session> self;
   try {
     self.reset(new dcvr_session(std::move(connection), system));

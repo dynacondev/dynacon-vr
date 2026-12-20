@@ -561,8 +561,8 @@ void dcvr_discover::discover(std::string service_name) {
 }
 
 dcvr_discover::dcvr_discover(std::string service_name) : multicast{application::get_wifi_lock().get_multicast_lock()},
-                                                           cache(std::make_unique<dnssd_cache>()),
-                                                           dnssd_thread(utils::named_thread("dnssd_thread", &dcvr_discover::discover, this, service_name)) {
+                                                         cache(std::make_unique<dnssd_cache>()),
+                                                         dnssd_thread(utils::named_thread("dnssd_thread", &dcvr_discover::discover, this, service_name)) {
 }
 
 dcvr_discover::~dcvr_discover() {

@@ -2,10 +2,10 @@
 
 #include <format>
 
+#include "session.h"
 #include "util/u_device_id.h"
 #include "util/u_logging.h"
 #include "utils/method.h"
-#include "session.h"
 #include "xrt/xrt_defines.h"
 #include "xrt/xrt_results.h"
 
@@ -24,20 +24,20 @@ void tracker_pose_list::update_tracking(XrTime produced_timestamp, XrTime timest
 }
 
 dcvr_generic_tracker::dcvr_generic_tracker(std::string name, xrt_device* hmd, dcvr_session& cnx) : xrt_device{
-                                                                                                          .id = u_device_id_generate(),
-                                                                                                          .name = XRT_DEVICE_VIVE_TRACKER,
-                                                                                                          .device_type = XRT_DEVICE_TYPE_GENERIC_TRACKER,
-                                                                                                          .hmd = nullptr,
-                                                                                                          .tracking_origin = hmd->tracking_origin,
-                                                                                                          .supported = {
-                                                                                                              .orientation_tracking = true,
-                                                                                                              .position_tracking = true,
-                                                                                                          },
-                                                                                                          .update_inputs = method_pointer<&dcvr_generic_tracker::update_inputs>,
-                                                                                                          .get_tracked_pose = method_pointer<&dcvr_generic_tracker::get_tracked_pose>,
-                                                                                                          .destroy = [](xrt_device*) {},
-                                                                                                      },
-                                                                                                      cnx(cnx) {
+                                                                                                       .id = u_device_id_generate(),
+                                                                                                       .name = XRT_DEVICE_VIVE_TRACKER,
+                                                                                                       .device_type = XRT_DEVICE_TYPE_GENERIC_TRACKER,
+                                                                                                       .hmd = nullptr,
+                                                                                                       .tracking_origin = hmd->tracking_origin,
+                                                                                                       .supported = {
+                                                                                                           .orientation_tracking = true,
+                                                                                                           .position_tracking = true,
+                                                                                                       },
+                                                                                                       .update_inputs = method_pointer<&dcvr_generic_tracker::update_inputs>,
+                                                                                                       .get_tracked_pose = method_pointer<&dcvr_generic_tracker::get_tracked_pose>,
+                                                                                                       .destroy = [](xrt_device*) {},
+                                                                                                   },
+                                                                                                   cnx(cnx) {
   auto unique_name = std::format("DCVR generic tracker ({})", name);
   strlcpy(str, unique_name.c_str(), std::size(str));
   {

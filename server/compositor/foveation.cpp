@@ -11,9 +11,9 @@
 #include <vulkan/vulkan_structs.hpp>
 
 #include "driver/xrt_cast.h"
+#include "packets.h"
 #include "utils/vk_bundle.h"
 #include "vk/specialization_constants.h"
-#include "packets.h"
 #include "xrt/xrt_defines.h"
 #include "xrt/xrt_limits.h"
 
@@ -360,16 +360,16 @@ void foveation::compute_params(int slot) {
 }
 
 foveation::foveation(dcvr::vk_bundle& bundle, vk::Extent3D foveated_size) : foveated_size(foveated_size),
-                                                                             // normal sight line is between 10° and 15° below horizontal
-                                                                             // https://apps.dtic.mil/sti/tr/pdf/AD0758339.pdf pages 393-394
-                                                                             // testing shows 10° looks better
-                                                                             angle_offset(10 * M_PI / 180),
-                                                                             convergence_distance(1 /* meter*/),
-                                                                             sampler(make_sampler(bundle)),
-                                                                             ds_layout(make_ds_layout(bundle)),
-                                                                             layout(make_layout(bundle, ds_layout)),
-                                                                             pipeline(make_pipelines(bundle, layout, foveated_size.width / 2)),
-                                                                             descriptor_pool(make_ds_pool(bundle)) {
+                                                                            // normal sight line is between 10° and 15° below horizontal
+                                                                            // https://apps.dtic.mil/sti/tr/pdf/AD0758339.pdf pages 393-394
+                                                                            // testing shows 10° looks better
+                                                                            angle_offset(10 * M_PI / 180),
+                                                                            convergence_distance(1 /* meter*/),
+                                                                            sampler(make_sampler(bundle)),
+                                                                            ds_layout(make_ds_layout(bundle)),
+                                                                            layout(make_layout(bundle, ds_layout)),
+                                                                            pipeline(make_pipelines(bundle, layout, foveated_size.width / 2)),
+                                                                            descriptor_pool(make_ds_pool(bundle)) {
   // Table indices are foveated-texel based (W+1 valid entries in a
   // 4097-wide buffer): anything wider reads OOB. Loud fail, never
   // silent corruption.

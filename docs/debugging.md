@@ -15,7 +15,6 @@ This guide covers debugging techniques for DCVR, including log collection, crash
 - [Crash Debugging](#crash-debugging)
   - [Server Crashes](#server-crashes)
   - [HMD Client Crashes](#hmd-client-crashes)
-- [Performance Profiling](#performance-profiling)
 - [USB Tunneling](#usb-tunneling)
 - [Game Debugging](#game-debugging)
 - [Environment Variables Reference](#environment-variables-reference)

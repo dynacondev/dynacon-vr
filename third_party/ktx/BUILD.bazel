@@ -68,14 +68,14 @@ cc_library(
 cmake(
     name = "ktx_tool_build",
     cache_entries = with_cmake_build_type(_COMMON_CACHE_ENTRIES | {
-# fmt (vendored) uses malloc/free without including <cstdlib>; newer
-# libstdc++ headers no longer pull it in transitively.
+        # fmt (vendored) uses malloc/free without including <cstdlib>; newer
+        # libstdc++ headers no longer pull it in transitively.
         "CMAKE_CXX_FLAGS": "-include cstdlib",
-# Tools declare cxx_std_17, but the LLVM toolchain defaults to C++23 (compile features never lower the standard) and KTX 4.4.2's tools code + vendored fmt predate Clang 19's consteval enforcement (P2564). Pin 17 to match the tools' own declared level (how upstream builds).
+        # Tools declare cxx_std_17, but the LLVM toolchain defaults to C++23 (compile features never lower the standard) and KTX 4.4.2's tools code + vendored fmt predate Clang 19's consteval enforcement (P2564). Pin 17 to match the tools' own declared level (how upstream builds).
         "CMAKE_CXX_STANDARD": "17",
         "KTX_FEATURE_TOOLS": "ON",
         "KTX_FEATURE_TOOLS_CTS": "OFF",
-# Tarball path (no .git in the http_archive): skip git describe and stamp the known version (upstream supports this exact knob).
+        # Tarball path (no .git in the http_archive): skip git describe and stamp the known version (upstream supports this exact knob).
         "KTX_GIT_VERSION_FULL": "v4.4.2",
     }),
     install = True,

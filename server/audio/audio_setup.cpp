@@ -1,7 +1,7 @@
 #include "audio_setup.h"
 
-#include "util/u_logging.h"
 #include "dcvr_config.h"
+#include "util/u_logging.h"
 
 #if DCVR_USE_PIPEWIRE
 #include "audio_pipewire.h"

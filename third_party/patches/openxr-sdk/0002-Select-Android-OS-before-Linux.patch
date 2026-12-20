@@ -2,7 +2,7 @@
 +++ b/src/CMakeLists.txt	2026-12-17 13:32:54
 @@ -213,13 +213,15 @@
  )
- 
+
  # Several files use these compile time OS switches
 -if(WIN32)
 +# NOTE (DynaconVR): rules_foreign_cc's NDK crosstool sets CMAKE_SYSTEM_NAME=Linux
@@ -21,7 +21,7 @@
  endif()
 @@ -292,7 +294,13 @@
  endif()
- 
+
  # Several files use these compile time platform switches
 -if(WIN32)
 +if(ANDROID)

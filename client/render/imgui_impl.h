@@ -14,12 +14,12 @@
 #include <vector>
 #include <vulkan/vulkan_raii.hpp>
 
+#include "dcvr_config.h"
 #include "image_loader.h"
 #include "render/growable_descriptor_pool.h"
 #include "utils/cache.h"
 #include "utils/mapped_file.h"
 #include "utils/thread_safe.h"
-#include "dcvr_config.h"
 #include "xr/hand_tracker.h"
 #include "xr/space.h"
 #include "xr/swapchain.h"

@@ -8,14 +8,14 @@
 #include <stdexcept>
 
 #include "configuration.h"
+#include "dcvr_config.h"
 #include "driver/xrt_cast.h"
 #include "math/m_api.h"
 #include "os/os_time.h"
+#include "session.h"
 #include "util/u_device_id.h"
 #include "util/u_logging.h"
 #include "utils/method.h"
-#include "dcvr_config.h"
-#include "session.h"
 #include "xrt/xrt_defines.h"
 
 namespace dcvr {
@@ -395,41 +395,41 @@ xrt_binding_profile hand_interaction_binding_profiles[] = {
 }  // namespace
 
 dcvr_controller::dcvr_controller(xrt_device_name name,
-                                   int hand_id,
-                                   xrt_device* hmd,
-                                   dcvr::dcvr_session* cnx) : xrt_device{
-                                                                    .id = u_device_id_generate(),
-                                                                    .name = name,
-                                                                    .device_type = hand_id == 0 ? XRT_DEVICE_TYPE_LEFT_HAND_CONTROLLER : XRT_DEVICE_TYPE_RIGHT_HAND_CONTROLLER,
-                                                                    .hmd = nullptr,
-                                                                    .tracking_origin = hmd->tracking_origin,
-                                                                    .binding_profile_count = name != XRT_DEVICE_EXT_HAND_INTERACTION ? std::size(controller_binding_profiles) : std::size(hand_interaction_binding_profiles),
-                                                                    .binding_profiles = name != XRT_DEVICE_EXT_HAND_INTERACTION ? controller_binding_profiles : hand_interaction_binding_profiles,
-                                                                    .input_count = DCVR_CONTROLLER_INPUT_COUNT,
-                                                                    .supported = {
-                                                                        .orientation_tracking = true,
-                                                                        .position_tracking = true,
-                                                                        .hand_tracking = name != XRT_DEVICE_EXT_HAND_INTERACTION and cnx->get_info().hand_tracking,
-                                                                    },
-                                                                    .update_inputs = method_pointer<&dcvr_controller::update_inputs>,
-                                                                    .get_tracked_pose = method_pointer<&dcvr_controller::get_tracked_pose>,
-                                                                    .get_hand_tracking = method_pointer<&dcvr_controller::get_hand_tracking>,
-                                                                    .set_output = method_pointer<&dcvr_controller::set_output>,
-                                                                    .destroy = [](xrt_device*) {},
+                                 int hand_id,
+                                 xrt_device* hmd,
+                                 dcvr::dcvr_session* cnx) : xrt_device{
+                                                                .id = u_device_id_generate(),
+                                                                .name = name,
+                                                                .device_type = hand_id == 0 ? XRT_DEVICE_TYPE_LEFT_HAND_CONTROLLER : XRT_DEVICE_TYPE_RIGHT_HAND_CONTROLLER,
+                                                                .hmd = nullptr,
+                                                                .tracking_origin = hmd->tracking_origin,
+                                                                .binding_profile_count = name != XRT_DEVICE_EXT_HAND_INTERACTION ? std::size(controller_binding_profiles) : std::size(hand_interaction_binding_profiles),
+                                                                .binding_profiles = name != XRT_DEVICE_EXT_HAND_INTERACTION ? controller_binding_profiles : hand_interaction_binding_profiles,
+                                                                .input_count = DCVR_CONTROLLER_INPUT_COUNT,
+                                                                .supported = {
+                                                                    .orientation_tracking = true,
+                                                                    .position_tracking = true,
+                                                                    .hand_tracking = name != XRT_DEVICE_EXT_HAND_INTERACTION and cnx->get_info().hand_tracking,
                                                                 },
-                                                                grip(hand_id == 0 ? device_id::LEFT_GRIP : device_id::RIGHT_GRIP),
-                                                                aim(hand_id == 0 ? device_id::LEFT_AIM : device_id::RIGHT_AIM),
-                                                                palm(hand_id == 0 ? device_id::LEFT_PALM : device_id::RIGHT_PALM),
-                                                                pinch_ext(hand_id == 0 ? device_id::LEFT_PINCH_POSE : device_id::RIGHT_PINCH_POSE),
-                                                                poke_ext(hand_id == 0 ? device_id::LEFT_POKE : device_id::RIGHT_POKE),
-                                                                joints(hand_id),
-                                                                inputs_array(input_count, xrt_input{}),
-                                                                cnx(cnx) {
+                                                                .update_inputs = method_pointer<&dcvr_controller::update_inputs>,
+                                                                .get_tracked_pose = method_pointer<&dcvr_controller::get_tracked_pose>,
+                                                                .get_hand_tracking = method_pointer<&dcvr_controller::get_hand_tracking>,
+                                                                .set_output = method_pointer<&dcvr_controller::set_output>,
+                                                                .destroy = [](xrt_device*) {},
+                                                            },
+                                                            grip(hand_id == 0 ? device_id::LEFT_GRIP : device_id::RIGHT_GRIP),
+                                                            aim(hand_id == 0 ? device_id::LEFT_AIM : device_id::RIGHT_AIM),
+                                                            palm(hand_id == 0 ? device_id::LEFT_PALM : device_id::RIGHT_PALM),
+                                                            pinch_ext(hand_id == 0 ? device_id::LEFT_PINCH_POSE : device_id::RIGHT_PINCH_POSE),
+                                                            poke_ext(hand_id == 0 ? device_id::LEFT_POKE : device_id::RIGHT_POKE),
+                                                            joints(hand_id),
+                                                            inputs_array(input_count, xrt_input{}),
+                                                            cnx(cnx) {
   inputs = inputs_array.data();
 
   // Setup input.
-#define SET_INPUT(VENDOR, NAME)                                         \
-  do {                                                                  \
+#define SET_INPUT(VENDOR, NAME)                                        \
+  do {                                                                 \
     inputs[DCVR_CONTROLLER_##NAME].name = XRT_INPUT_##VENDOR##_##NAME; \
     inputs[DCVR_CONTROLLER_##NAME].active = true;                      \
   } while (0)

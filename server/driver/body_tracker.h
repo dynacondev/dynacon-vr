@@ -5,9 +5,9 @@
 
 #include "driver/generic_tracker.h"
 #include "history.h"
+#include "packets.h"
 #include "pose_list.h"
 #include "utils/thread_safe.h"
-#include "packets.h"
 #include "xrt/xrt_defines.h"
 #include "xrt/xrt_device.h"
 

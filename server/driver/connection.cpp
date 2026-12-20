@@ -10,11 +10,11 @@
 #include <variant>
 
 #include "configuration.h"
+#include "ipc.h"
+#include "packets.h"
 #include "protocol_version.h"
 #include "secrets.h"
 #include "smp.h"
-#include "ipc.h"
-#include "packets.h"
 
 using namespace std::chrono_literals;
 
@@ -39,17 +39,17 @@ static std::string clean_key(std::string key) {
 dcvr::incorrect_pin::incorrect_pin() : std::runtime_error("Incorrect PIN") {}
 
 dcvr::dcvr_connection::dcvr_connection(std::stop_token stop_token, encryption_state state, std::string pin, TCP&& tcp) : control(std::move(tcp)),
-                                                                                                                            stream(-1),
-                                                                                                                            pin(pin),
-                                                                                                                            state(state) {
+                                                                                                                         stream(-1),
+                                                                                                                         pin(pin),
+                                                                                                                         state(state) {
   init(stop_token);
 }
 
 dcvr::dcvr_connection::dcvr_connection(const from_headset::headset_info_packet& info, encryption_state state, std::string pin) : control(),
-                                                                                                                                    stream(-1),
-                                                                                                                                    pin(pin),
-                                                                                                                                    state(state),
-                                                                                                                                    info_packet(info) {
+                                                                                                                                 stream(-1),
+                                                                                                                                 pin(pin),
+                                                                                                                                 state(state),
+                                                                                                                                 info_packet(info) {
   active = false;
 }
 

@@ -4,10 +4,10 @@
 
 #include "driver/configuration.h"
 #include "driver/session.h"
-#include "util/u_logging.h"
-#include "utils/overloaded.h"
 #include "ipc.h"
 #include "sockets.h"
+#include "util/u_logging.h"
+#include "utils/overloaded.h"
 
 std::unique_ptr<dcvr::TCP> dcvr::accept_connection(dcvr_session& cnx, std::stop_token stop, std::function<void(dcvr_session&)> tick) {
   dcvr_ipc_socket_monado->send(from_monado::headset_disconnected{});

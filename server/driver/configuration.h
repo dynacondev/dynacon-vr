@@ -9,8 +9,8 @@
 #include <string>
 #include <variant>
 
-#include "hostname.h"
 #include "dcvr_config.h"
+#include "hostname.h"
 #include "packets.h"
 
 namespace dcvr {

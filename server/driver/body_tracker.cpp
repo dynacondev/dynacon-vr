@@ -2,14 +2,14 @@
 
 #include <unordered_map>
 
-#include "driver/pose_list.h"
 #include "driver/generic_tracker.h"
+#include "driver/pose_list.h"
+#include "packets.h"
+#include "session.h"
 #include "util/u_device_id.h"
 #include "util/u_logging.h"
 #include "utils/method.h"
 #include "utils/overloaded.h"
-#include "packets.h"
-#include "session.h"
 #include "xrt/xrt_defines.h"
 #include "xrt/xrt_results.h"
 #include "xrt_cast.h"
@@ -164,20 +164,20 @@ void body_joints_list::update_tracking(const dcvr::from_headset::meta_body& trac
 }
 
 dcvr_body_tracker::dcvr_body_tracker(xrt_device* hmd, dcvr::dcvr_session& cnx, std::function<void(xrt_device&)> device_add_callback) : xrt_device{
-                                                                                                                                               .id = u_device_id_generate(),
-                                                                                                                                               .name = XRT_DEVICE_FB_BODY_TRACKING,  // FIXME: replace with something more appropriate, when there is one
-                                                                                                                                               .device_type = XRT_DEVICE_TYPE_BODY_TRACKER,
-                                                                                                                                               .tracking_origin = hmd->tracking_origin,
-                                                                                                                                               .supported = {
-                                                                                                                                                   .body_tracking = true,
-                                                                                                                                               },
-                                                                                                                                               .update_inputs = method_pointer<&dcvr_body_tracker::update_inputs>,
-                                                                                                                                               .get_body_skeleton = method_pointer<&dcvr_body_tracker::get_body_skeleton>,
-                                                                                                                                               .get_body_joints = method_pointer<&dcvr_body_tracker::get_body_joints>,
-                                                                                                                                               .destroy = [](xrt_device*) {},
+                                                                                                                                           .id = u_device_id_generate(),
+                                                                                                                                           .name = XRT_DEVICE_FB_BODY_TRACKING,  // FIXME: replace with something more appropriate, when there is one
+                                                                                                                                           .device_type = XRT_DEVICE_TYPE_BODY_TRACKER,
+                                                                                                                                           .tracking_origin = hmd->tracking_origin,
+                                                                                                                                           .supported = {
+                                                                                                                                               .body_tracking = true,
                                                                                                                                            },
-                                                                                                                                           joints_list(cnx.get_info().body_tracking, *this),
-                                                                                                                                           cnx(cnx) {
+                                                                                                                                           .update_inputs = method_pointer<&dcvr_body_tracker::update_inputs>,
+                                                                                                                                           .get_body_skeleton = method_pointer<&dcvr_body_tracker::get_body_skeleton>,
+                                                                                                                                           .get_body_joints = method_pointer<&dcvr_body_tracker::get_body_joints>,
+                                                                                                                                           .destroy = [](xrt_device*) {},
+                                                                                                                                       },
+                                                                                                                                       joints_list(cnx.get_info().body_tracking, *this),
+                                                                                                                                       cnx(cnx) {
   static const std::unordered_map<from_headset::body_part_mask, std::string> body_part_pretty_names{
       {from_headset::body_part_mask::chest, "Chest"},
       {from_headset::body_part_mask::left_elbow, "Left Elbow"},

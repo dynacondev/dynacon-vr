@@ -5,13 +5,13 @@
 #include <string>
 #include <vulkan/vulkan.hpp>
 
+#include "dcvr_config.h"
 #include "driver/configuration.h"
 #include "driver/session.h"
+#include "packets.h"
 #include "util/u_logging.h"
 #include "utils/vk_bundle.h"
 #include "video_encoder.h"
-#include "dcvr_config.h"
-#include "packets.h"
 
 #if DCVR_USE_NVENC
 #include "video_encoder_nvenc.h"

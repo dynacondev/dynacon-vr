@@ -58,7 +58,7 @@ def _dynacon_vr_config_impl(ctx):
         out.path,
     ]
 
-# NB: no stamped values here (unlike version.cpp): the inputs are the template plus configuration, both fully tracked.
+    # NB: no stamped values here (unlike version.cpp): the inputs are the template plus configuration, both fully tracked.
     ctx.actions.run_shell(
         inputs = [ctx.file.src],
         outputs = [out],

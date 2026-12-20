@@ -311,4 +311,3 @@ void scenes::stream::operator()(to_headset::fiducial_model_chunk&& chunk) {
   spdlog::info("Cached fiducial model {} ({} bytes) at {}", chunk.model_hash, data.size(), path.string());
   fiducial_downloads.erase(chunk.model_hash);
 }
-

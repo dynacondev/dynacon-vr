@@ -6,13 +6,13 @@
 #include <cstdint>
 
 #include "configuration.h"
+#include "dcvr_config.h"
 #include "os/os_time.h"
+#include "session.h"
 #include "util/u_device.h"
 #include "util/u_device_id.h"
 #include "util/u_logging.h"
 #include "utils/method.h"
-#include "dcvr_config.h"
-#include "session.h"
 #include "xrt/xrt_defines.h"
 #include "xrt/xrt_device.h"
 
@@ -45,29 +45,29 @@ xrt_result_t dcvr_hmd::get_visibility_mask(xrt_visibility_mask_type type, uint32
 }
 
 dcvr_hmd::dcvr_hmd(dcvr::dcvr_session* cnx,
-                     const from_headset::headset_info_packet& info) : xrt_device{
-                                                                          .id = u_device_id_generate(),
-                                                                          .name = XRT_DEVICE_GENERIC_HMD,
-                                                                          .device_type = XRT_DEVICE_TYPE_HMD,
-                                                                          .str = "DCVR HMD",
-                                                                          .serial = "DCVR HMD",
-                                                                          .hmd = &hmd_parts,
-                                                                          .tracking_origin = &tracking_origin,
-                                                                          .supported = {
-                                                                              .orientation_tracking = true,
-                                                                              .position_tracking = true,
-                                                                              .presence = info.user_presence,
-                                                                              .battery_status = true,
-                                                                          },
-                                                                          .update_inputs = method_pointer<&dcvr_hmd::update_inputs>,
-                                                                          .get_tracked_pose = method_pointer<&dcvr_hmd::get_tracked_pose>,
-                                                                          .get_view_poses = method_pointer<&dcvr_hmd::get_view_poses>,
-                                                                          .get_visibility_mask = method_pointer<&dcvr_hmd::get_visibility_mask>,
-                                                                          .get_battery_status = method_pointer<&dcvr_hmd::get_battery_status>,
-                                                                          .destroy = [](xrt_device*) {},
-                                                                      },
-                                                                      presence(true, os_monotonic_get_ns()),
-                                                                      cnx(cnx) {
+                   const from_headset::headset_info_packet& info) : xrt_device{
+                                                                        .id = u_device_id_generate(),
+                                                                        .name = XRT_DEVICE_GENERIC_HMD,
+                                                                        .device_type = XRT_DEVICE_TYPE_HMD,
+                                                                        .str = "DCVR HMD",
+                                                                        .serial = "DCVR HMD",
+                                                                        .hmd = &hmd_parts,
+                                                                        .tracking_origin = &tracking_origin,
+                                                                        .supported = {
+                                                                            .orientation_tracking = true,
+                                                                            .position_tracking = true,
+                                                                            .presence = info.user_presence,
+                                                                            .battery_status = true,
+                                                                        },
+                                                                        .update_inputs = method_pointer<&dcvr_hmd::update_inputs>,
+                                                                        .get_tracked_pose = method_pointer<&dcvr_hmd::get_tracked_pose>,
+                                                                        .get_view_poses = method_pointer<&dcvr_hmd::get_view_poses>,
+                                                                        .get_visibility_mask = method_pointer<&dcvr_hmd::get_visibility_mask>,
+                                                                        .get_battery_status = method_pointer<&dcvr_hmd::get_battery_status>,
+                                                                        .destroy = [](xrt_device*) {},
+                                                                    },
+                                                                    presence(true, os_monotonic_get_ns()),
+                                                                    cnx(cnx) {
   const auto config = configuration();
 
   auto eye_width = info.render_eye_width;
@@ -139,12 +139,12 @@ void dcvr_hmd::update_battery(const from_headset::battery& new_battery) {
 }
 
 xrt_result_t dcvr_hmd::get_view_poses(const xrt_vec3* default_eye_relation,
-                                       int64_t at_timestamp_ns,
-                                       xrt_view_type view_type,
-                                       uint32_t view_count,
-                                       xrt_space_relation* out_head_relation,
-                                       xrt_fov* out_fovs,
-                                       xrt_pose* out_poses) {
+                                      int64_t at_timestamp_ns,
+                                      xrt_view_type view_type,
+                                      uint32_t view_count,
+                                      xrt_space_relation* out_head_relation,
+                                      xrt_fov* out_fovs,
+                                      xrt_pose* out_poses) {
   auto now = os_monotonic_get_ns();
   auto target_ns = std::min(now + max_extrapolation_ns, at_timestamp_ns);
   auto [production_timestamp, view] = views.get_at(target_ns);
@@ -178,8 +178,8 @@ xrt_result_t dcvr_hmd::get_view_poses(const xrt_vec3* default_eye_relation,
 }
 
 xrt_result_t dcvr_hmd::get_battery_status(bool* out_present,
-                                           bool* out_charging,
-                                           float* out_charge) {
+                                          bool* out_charging,
+                                          float* out_charge) {
   auto bat = battery.lock();
   *out_present = bat->present;
   *out_charging = bat->charging;

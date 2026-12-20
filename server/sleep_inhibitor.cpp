@@ -31,10 +31,10 @@ sleep_inhibitor::sleep_inhibitor() {
       "Inhibit",
       g_variant_new(
           "(ssss)",
-          "sleep:idle",                 // What
+          "sleep:idle",                // What
           "DCVR",                      // Who
           "A DCVR session is active",  // Why
-          "block"),                     // Mode
+          "block"),                    // Mode
       G_DBUS_CALL_FLAGS_NONE,
       -1,        // timeout_msec
       nullptr,   // fd_list

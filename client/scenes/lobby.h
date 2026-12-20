@@ -11,6 +11,8 @@
 
 #include "configuration.h"
 #include "crypto.h"
+#include "dcvr_config.h"
+#include "discover.h"
 #include "file_picker.h"
 #include "input_profile.h"
 #include "kiosk_planes.h"
@@ -20,8 +22,6 @@
 #include "utils/async.h"
 #include "utils/mapped_file.h"
 #include "utils/thread_safe.h"
-#include "dcvr_config.h"
-#include "discover.h"
 #include "xr/face_tracker.h"
 
 class dcvr_session;

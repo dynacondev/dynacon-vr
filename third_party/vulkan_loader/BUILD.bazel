@@ -28,7 +28,7 @@ cmake(
     ],
     install = True,
     lib_source = "@vulkan_loader_src//:src",
-# macOS cmake install produces .dylib/1.dylib (plus a .framework); Linux produces .so/.so.1.
+    # macOS cmake install produces .dylib/1.dylib (plus a .framework); Linux produces .so/.so.1.
     out_shared_libs = select({
         "@platforms//os:macos": [
             "libvulkan.dylib",

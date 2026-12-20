@@ -1,8 +1,8 @@
 #include "hand_joints_list.h"
 
 #include "math/m_space.h"
-#include "pose_list.h"
 #include "packets.h"
+#include "pose_list.h"
 #include "xrt_cast.h"
 
 static_assert(XRT_HAND_JOINT_COUNT == XR_HAND_JOINT_COUNT_EXT);

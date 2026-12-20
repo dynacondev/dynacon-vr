@@ -511,11 +511,11 @@ void video_encoder_va::push_frame(bool idr, uint8_t slot) {
 
   if (auto s = ts_pool.collect(slot)) {
     dcvr::trace::gpu_slice(dcvr::trace::gpu_track::va_copy,
-                            "vk_copy_luma_chroma",
-                            s->begin_ns,
-                            s->end_ns,
-                            s->frame_index,
-                            stream_idx);
+                           "vk_copy_luma_chroma",
+                           s->begin_ns,
+                           s->end_ns,
+                           s->frame_index,
+                           stream_idx);
   }
 
   auto& va_frame = in[slot].va_frame;

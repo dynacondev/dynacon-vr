@@ -4,9 +4,9 @@
 
 #include "b_system.h"
 #include "driver/session.h"
+#include "ipc.h"
 #include "utils/method.h"
 #include "utils/trace.h"
-#include "ipc.h"
 #include "xrt/xrt_instance.h"
 #include "xrt/xrt_system.h"
 

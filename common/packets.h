@@ -16,8 +16,8 @@
 #include <vector>
 
 #include "packed_quaternion.h"
-#include "smp.h"
 #include "serialization_types.h"
+#include "smp.h"
 
 namespace dcvr {
 

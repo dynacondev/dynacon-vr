@@ -33,7 +33,7 @@ cc_library(
 # NDK sysroot stubs for foreign_cc pre-seeds (e.g. OpenXR's ANDROID_LIBRARY / ANDROID_LOG_LIBRARY -D entries): single filegroup so cmake() rules can take it as data and address files at a deterministic sandbox path ($EXT_BUILD_ROOT/third_party/ndk-cxx-runtime/...). Same hook symlinks. data (not build_data): the os:android select sees target config; build_data is exec config where it would never match.
 filegroup(
     name = "ndk_sysroot_libs",
-# select(), not target_compatible_with: host consumers (e.g. plain `bazel build //third_party/...` on machines without the NDK, notably linux-aarch64 where provisioning is skipped) must keep resolving this to an empty, compatible target instead of skipping or failing.
+    # select(), not target_compatible_with: host consumers (e.g. plain `bazel build //third_party/...` on machines without the NDK, notably linux-aarch64 where provisioning is skipped) must keep resolving this to an empty, compatible target instead of skipping or failing.
     srcs = select({
         "@platforms//os:android": [
             ":ndk-cxx-runtime/libandroid.so",
@@ -61,4 +61,3 @@ filegroup(
         "//conditions:default": [],
     }),
 )
-

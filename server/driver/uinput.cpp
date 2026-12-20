@@ -15,8 +15,8 @@
 #include <cstring>
 #include <system_error>
 
-#include "utils/overloaded.h"
 #include "gamepad_map.h"
+#include "utils/overloaded.h"
 
 namespace {
 dcvr::fd_base open_uinput_or_throw(int flags = O_WRONLY) {

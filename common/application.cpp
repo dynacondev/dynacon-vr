@@ -7,7 +7,6 @@
 #include "utils/steam_info.h"
 #include "utils/xdg_base_directory.h"
 
-
 namespace dcvr {
 
 namespace {

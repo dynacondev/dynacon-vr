@@ -4,8 +4,8 @@
 
 #include <vulkan/vulkan_raii.hpp>
 
-#include "vk/allocation.h"
 #include "packets.h"
+#include "vk/allocation.h"
 
 class stream_defoveator {
   struct vertex;

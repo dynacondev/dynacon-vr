@@ -6,6 +6,7 @@ ANDROID_NDK_VERSION = "29.0.14206865"
 
 
 [tools]
+"core:rust" = "1.100.1"
 "core:python" = "3.15.3"                      # Used within rules_foreign_cc for monado as well as for some linting tools
 "core:java" = "temurin-25.0.5.1+2.0.LTS"      # Used for running sdkmanager to source ndk
 "aqua:bazelbuild/bazel" = "9.3.3"             # Bazel via Bzlmod (MODULE.bazel)
@@ -23,6 +24,7 @@ ANDROID_NDK_VERSION = "29.0.14206865"
 "aqua:lycheeverse/lychee" = "0.24.2"               # Used for checking for dead links
 "github:mongodb/kingfisher" = "v2.22.0"            # Used for checking for leaked credentials & secrets
 "github:kucherenko/jscpd" = "v5.4.3"               # Used for detecting code duplication
+"github:EmbarkStudios/cargo-deny" = "0.22.3"       # Used for enforcing rules for rust crates used
 "conda:clang-tools" = "23.1.7"                     # Used for clang-tidy for linting c++
 "conda:clang-format" = "23.1.7"                    # Used for formatting c++
 # Native link libs (FFmpeg, x264, libdrm, pipewire, libarchive) now come

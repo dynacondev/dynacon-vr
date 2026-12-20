@@ -16,8 +16,8 @@
 #include <optional>
 #include <ranges>
 
-#include "openxr/openxr.h"
 #include "dcvr_config.h"
+#include "openxr/openxr.h"
 
 template <int N, bool quaternion = false, int polynomial_order = 2, int stored_samples = 30>
 class polynomial_interpolator {

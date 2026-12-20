@@ -7,11 +7,9 @@
 #include <thread>
 
 #include "app_pacer.h"
+#include "body_tracker.h"
 #include "clock_offset.h"
 #include "compositor/compositor.h"
-#include "tracking_control.h"
-#include "utils/thread_safe.h"
-#include "body_tracker.h"
 #include "connection.h"
 #include "controller.h"
 #include "eye_tracker.h"
@@ -20,7 +18,9 @@
 #include "hmd.h"
 #include "ipc.h"
 #include "packets.h"
+#include "tracking_control.h"
 #include "uinput.h"
+#include "utils/thread_safe.h"
 #include "xrt/xrt_results.h"
 #include "xrt/xrt_system.h"
 

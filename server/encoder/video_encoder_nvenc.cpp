@@ -443,11 +443,11 @@ std::optional<video_encoder::data> video_encoder_nvenc::encode(uint8_t slot, uin
 
   if (auto s = ts_pool.collect(slot)) {
     dcvr::trace::gpu_slice(dcvr::trace::gpu_track::nvenc_copy,
-                            "vk_copy_image_to_buffer",
-                            s->begin_ns,
-                            s->end_ns,
-                            s->frame_index,
-                            stream_idx);
+                           "vk_copy_image_to_buffer",
+                           s->begin_ns,
+                           s->end_ns,
+                           s->frame_index,
+                           stream_idx);
   }
 
   CU_CHECK(shared_state->cuda_fn->cuCtxPushCurrent(shared_state->cuda));

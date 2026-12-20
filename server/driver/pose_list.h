@@ -4,9 +4,9 @@
 #include <mutex>
 #include <optional>
 
+#include "packets.h"
 #include "polynomial_interpolator.h"
 #include "utils/csv_logger.h"
-#include "packets.h"
 #include "xrt/xrt_defines.h"
 
 namespace dcvr {

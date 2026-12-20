@@ -4,8 +4,8 @@
 #include <mutex>
 #include <vulkan/vulkan_raii.hpp>
 
-#include "vk/allocation.h"
 #include "packets.h"
+#include "vk/allocation.h"
 #include "xrt/xrt_defines.h"
 
 struct render_resources;

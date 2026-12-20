@@ -14,11 +14,11 @@
 #include <stdexcept>
 
 #include "application.h"
+#include "packets.h"
 #include "protocol_version.h"
 #include "secrets.h"
 #include "smp.h"
 #include "spdlog/common.h"
-#include "packets.h"
 
 #ifndef IPTOS_DSCP_EF
 // constant is not defined in Android ip.h

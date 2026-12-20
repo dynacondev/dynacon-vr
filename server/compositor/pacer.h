@@ -7,8 +7,8 @@
 #include <vector>
 
 #include "main/comp_target.h"
-#include "util/u_var.h"
 #include "packets.h"
+#include "util/u_var.h"
 
 namespace dcvr {
 

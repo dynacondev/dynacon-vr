@@ -23,16 +23,16 @@ cc_library(
         "IMGUI_ENABLE_FREETYPE",
         "IMGUI_USE_WCHAR32",
     ],
-# Vulkan backend calls vk* directly: host links the hermetic source-built loader (same 1.4.328.1 line as the headers — every host consumer pays a full loader build, intentional for hermeticity); Android links the NDK stub (like -landroid at //client:dynacon_vr). The loader never builds for Android. Final binaries bundling this lib need //third_party:ndk_cxx_runtime on their own link (as the smoke tests do); it is not propagated here.
+    # Vulkan backend calls vk* directly: host links the hermetic source-built loader (same 1.4.328.1 line as the headers — every host consumer pays a full loader build, intentional for hermeticity); Android links the NDK stub (like -landroid at //client:dynacon_vr). The loader never builds for Android. Final binaries bundling this lib need //third_party:ndk_cxx_runtime on their own link (as the smoke tests do); it is not propagated here.
     linkopts = select({
         "@platforms//os:android": ["-lvulkan"],
         "//conditions:default": [],
     }),
-# Old CMake builds a static archive; also avoids host .so links, which the hermetic LLVM toolchain can't do on macOS (emits ELF-only -soname to ld64.lld). Static archives link into the final .so just fine.
+    # Old CMake builds a static archive; also avoids host .so links, which the hermetic LLVM toolchain can't do on macOS (emits ELF-only -soname to ld64.lld). Static archives link into the final .so just fine.
     linkstatic = True,
     deps = [
         "@freetype",
-# HarfBuzz rides with FreeType (BCR freetype edge + future text shaping).
+        # HarfBuzz rides with FreeType (BCR freetype edge + future text shaping).
         "@harfbuzz",
         "@imgui//:imgui_hdrs",
         "@implot//:implot_hdrs",
@@ -55,7 +55,7 @@ dynacon_vr_shaders(
 # libdynacon_vr.so (was old-build/client/CMakeLists.txt `dcvr` MODULE): Android only for now (target_compatible_with); the Linux executable variant (decoder/ffmpeg|v4l2, audio/linux, linux/, fontconfig) comes later on a Linux host. Named `dynacon_vr` so the linkshared output is libdynacon_vr.so, which is what the Java side loads (underscore because System.loadLibrary / Android native lib names follow that convention).
 cc_binary(
     name = "dynacon_vr",
-# Headers ride in srcs (cc_binary has no hdrs): they are not compiled, but listed here so they are visible to the compile and tracked. Linux-only dirs are excluded (Linux executable variant comes later).
+    # Headers ride in srcs (cc_binary has no hdrs): they are not compiled, but listed here so they are visible to the compile and tracked. Linux-only dirs are excluded (Linux executable variant comes later).
     srcs = glob(
         [
             "*.cpp",
@@ -84,7 +84,7 @@ cc_binary(
         "VK_USE_PLATFORM_ANDROID_KHR",
     ],
     includes = ["."],
-# -landroid (incl. the fastgltf Android-asset quirk, same as its smoke test) + NDK media/audio + Vulkan stubs from the NDK sysroot; the version script + ANativeActivity_onCreate replicate the old link.
+    # -landroid (incl. the fastgltf Android-asset quirk, same as its smoke test) + NDK media/audio + Vulkan stubs from the NDK sysroot; the version script + ANativeActivity_onCreate replicate the old link.
     linkopts = [
         "-Wl,--version-script,$(execpath :android/exported_symbols.txt)",
         "-Wl,--no-undefined-version",

@@ -271,7 +271,7 @@ void read_steam_shortcuts(
 }
 
 dcvr::steam::steam(std::filesystem::path root) : root(std::move(root)),
-                                                  default_userid(guess_steam_userid(this->root)) {
+                                                 default_userid(guess_steam_userid(this->root)) {
 }
 
 std::vector<dcvr::steam> dcvr::steam::find_installations() {

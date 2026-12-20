@@ -4,11 +4,11 @@
 
 #include <cstdint>
 
+#include "packets.h"
+#include "session.h"
 #include "util/u_device_id.h"
 #include "util/u_logging.h"
 #include "utils/method.h"
-#include "packets.h"
-#include "session.h"
 #include "xrt/xrt_defines.h"
 #include "xrt/xrt_device.h"
 #include "xrt/xrt_results.h"
@@ -16,27 +16,27 @@
 namespace dcvr {
 
 dcvr_fb_face2_tracker::dcvr_fb_face2_tracker(xrt_device* hmd,
-                                               dcvr::dcvr_session& cnx) : xrt_device{
-                                                                                .id = u_device_id_generate(),
-                                                                                .name = XRT_DEVICE_FB_FACE_TRACKING2,
-                                                                                .device_type = XRT_DEVICE_TYPE_FACE_TRACKER,
-                                                                                .str = "DCVR FB v2 Face Tracker",
-                                                                                .serial = "DCVR FB v2 Face Tracker",
-                                                                                .tracking_origin = hmd->tracking_origin,
-                                                                                .input_count = 1,
-                                                                                .inputs = &face_input,
-                                                                                .supported = {
-                                                                                    .face_tracking = true,
-                                                                                },
-                                                                                .update_inputs = method_pointer<&dcvr_fb_face2_tracker::update_inputs>,
-                                                                                .get_face_tracking = method_pointer<&dcvr_fb_face2_tracker::get_face_tracking>,
-                                                                                .destroy = [](xrt_device*) {},
+                                             dcvr::dcvr_session& cnx) : xrt_device{
+                                                                            .id = u_device_id_generate(),
+                                                                            .name = XRT_DEVICE_FB_FACE_TRACKING2,
+                                                                            .device_type = XRT_DEVICE_TYPE_FACE_TRACKER,
+                                                                            .str = "DCVR FB v2 Face Tracker",
+                                                                            .serial = "DCVR FB v2 Face Tracker",
+                                                                            .tracking_origin = hmd->tracking_origin,
+                                                                            .input_count = 1,
+                                                                            .inputs = &face_input,
+                                                                            .supported = {
+                                                                                .face_tracking = true,
                                                                             },
-                                                                            face_input{
-                                                                                .active = true,
-                                                                                .name = XRT_INPUT_FB_FACE_TRACKING2_VISUAL,
-                                                                            },
-                                                                            cnx(cnx) {
+                                                                            .update_inputs = method_pointer<&dcvr_fb_face2_tracker::update_inputs>,
+                                                                            .get_face_tracking = method_pointer<&dcvr_fb_face2_tracker::get_face_tracking>,
+                                                                            .destroy = [](xrt_device*) {},
+                                                                        },
+                                                                        face_input{
+                                                                            .active = true,
+                                                                            .name = XRT_INPUT_FB_FACE_TRACKING2_VISUAL,
+                                                                        },
+                                                                        cnx(cnx) {
 }
 
 xrt_result_t dcvr_fb_face2_tracker::update_inputs() {

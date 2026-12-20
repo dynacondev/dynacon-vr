@@ -52,15 +52,15 @@ struct decoder::ffmpeg_blit_handle : public dcvr::decoder::blit_handle {
       vk::ImageLayout& current_layout,
       int image_index,
       dcvr::ffmpeg::decoder* self) : dcvr::decoder::blit_handle{
-                                          feedback,
-                                          view_info,
-                                          image_view,
-                                          image,
-                                          extent,
-                                          current_layout,
-                                      },
-                                      image_index(image_index),
-                                      self(self) {}
+                                         feedback,
+                                         view_info,
+                                         image_view,
+                                         image,
+                                         extent,
+                                         current_layout,
+                                     },
+                                     image_index(image_index),
+                                     self(self) {}
 
   ~ffmpeg_blit_handle() {
     std::unique_lock lock(self->mutex);

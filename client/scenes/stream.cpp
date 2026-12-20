@@ -23,14 +23,14 @@
 
 #include "application.h"
 #include "audio/audio.h"
+#include "dcvr_config.h"
 #include "decoder/shard_accumulator.h"
 #include "inplace_vector.hpp"
+#include "packets.h"
 #include "spdlog/spdlog.h"
 #include "stream.h"
 #include "utils/named_thread.h"
 #include "utils/ranges.h"
-#include "dcvr_config.h"
-#include "packets.h"
 #if DCVR_FEATURE_RENDERDOC
 #include "vk/renderdoc.h"
 #endif

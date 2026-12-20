@@ -35,7 +35,7 @@
 +#define SIMDJSON_VERBOSE_LOGGING 0
 +#endif
 +
- 
+
  #if (defined(__x86_64__) || defined(_M_AMD64)) && !defined(_M_ARM64EC)
  #define SIMDJSON_IS_X86_64 1
 @@ -403,6 +434,49 @@
@@ -86,12 +86,12 @@
 +#ifndef SIMDJSON_IS_PPC_32BITS
 +#define SIMDJSON_IS_PPC_32BITS 0
  #endif
- 
+
  #if SIMDJSON_IS_32BITS
 @@ -525,7 +599,7 @@
  #define simdjson_strncasecmp strncasecmp
  #endif
- 
+
 -#if (defined(NDEBUG) || defined(__OPTIMIZE__) || (defined(_MSC_VER) && !defined(_DEBUG))) && !SIMDJSON_DEVELOPMENT_CHECKS
 +#if (defined(NDEBUG) || defined(__OPTIMIZE__) || (defined(_MSC_VER) && !defined(_DEBUG))) && (!defined(SIMDJSON_DEVELOPMENT_CHECKS) || !SIMDJSON_DEVELOPMENT_CHECKS)
  // If SIMDJSON_DEVELOPMENT_CHECKS is undefined or 0, we consider that we are in release mode.
@@ -99,7 +99,7 @@
  // then do away with asserts and use __assume.
 @@ -539,5 +539,5 @@
  #endif
- 
+
 -#else // defined(NDEBUG) || defined(__OPTIMIZE__) || (defined(_MSC_VER) && !defined(_DEBUG)) && !SIMDJSON_DEVELOPMENT_CHECKS
 +#else // defined(NDEBUG) || defined(__OPTIMIZE__) || (defined(_MSC_VER) && !defined(_DEBUG)) && (!defined(SIMDJSON_DEVELOPMENT_CHECKS) || !SIMDJSON_DEVELOPMENT_CHECKS)
  // This should only ever be enabled in debug mode.
@@ -114,7 +114,7 @@
 +#ifndef SIMDJSON_DEVELOPMENT_CHECKS
 +#define SIMDJSON_DEVELOPMENT_CHECKS 0
 +#endif
- 
+
  // The SIMDJSON_CHECK_EOF macro is a feature flag for the "don't require padding"
  // feature.
 @@ -12935,6 +13015,27 @@

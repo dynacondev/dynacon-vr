@@ -1,8 +1,8 @@
 # DCVR
 
-[![License: GPL v3](images/License-GPLv3-blue.svg)](https://www.gnu.org/licenses/gpl-3.0) ![CI](https://github.com/DCVR/DCVR/workflows/Build/badge.svg) ![Format](https://github.com/DCVR/DCVR/workflows/Format/badge.svg)
+[![License: GPL v3](assets/images/License-GPLv3-blue.svg)](https://www.gnu.org/licenses/gpl-3.0) ![CI](https://github.com/DCVR/DCVR/workflows/Build/badge.svg) ![Format](https://github.com/DCVR/DCVR/workflows/Format/badge.svg)
 
-![DCVR](images/dynacon-vr.svg)
+![DCVR](assets/images/dynacon-vr.svg)
 
 Fully FOSS PCVR streamer
 
@@ -12,13 +12,13 @@ DCVR is an application that wirelessly streams a virtual reality game to a stand
 
 DCVR support a wide range of VR devices:
 
-|      Headset      | Supported | Notes |
-| :---------------: | :-------: | :---: |
-|      Quest 3      |     ✓     |       |
-|     Quest 3s      |     ✓     |       |
-| Other Android VR  |     ?     | Generic fallback, cannot know |
-|  Non-Android VR   |     ✖     | Not Android |
-|  Non-VR Android   |     ✖     | VR required |
+|     Headset      | Supported | Notes |
+| :--------------: | :-------: | :---: |
+|     Quest 3      |     ✓     |       |
+|     Quest 3s     |     ✓     |       |
+| Other Android VR |     ?     | Generic fallback, cannot know |
+|  Non-Android VR  |     ✖     | Not Android |
+|  Non-VR Android  |     ✖     | VR required |
 
 A Linux client does exist, only for debugging. It has no audio or hardware decoding.
 

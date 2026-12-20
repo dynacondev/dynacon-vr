@@ -22,8 +22,11 @@
 #include <vulkan/vulkan_raii.hpp>
 
 #include "application.h"
+#include "client.h"
 #include "configuration.h"
 #include "constants.h"
+#include "dcvr_config.h"
+#include "discover.h"
 #include "glm/geometric.hpp"
 #include "hand_model.h"
 #include "imgui.h"
@@ -31,13 +34,10 @@
 #include "protocol_version.h"
 #include "render/animation.h"
 #include "render/scene_components.h"
+#include "sockets.h"
 #include "stream.h"
 #include "utils/files.h"
 #include "utils/glm_cast.h"
-#include "client.h"
-#include "dcvr_config.h"
-#include "discover.h"
-#include "sockets.h"
 #include "xr/passthrough.h"
 #include "xr/space.h"
 #if DCVR_FEATURE_RENDERDOC

@@ -1,7 +1,10 @@
 package(default_visibility = ["//visibility:public"])
 
 # Android manifest template + static resources, consumed by //client/apk.
-exports_files(["AndroidManifest.xml", "dev.keystore"])
+exports_files([
+    "AndroidManifest.xml",
+    "dev.keystore",
+])
 
 filegroup(
     name = "java_sources",

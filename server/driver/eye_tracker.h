@@ -3,8 +3,8 @@
 #include <cstdint>
 #include <mutex>
 
-#include "pose_list.h"
 #include "packets.h"
+#include "pose_list.h"
 #include "xrt/xrt_defines.h"
 #include "xrt/xrt_device.h"
 #include "xrt/xrt_tracking.h"

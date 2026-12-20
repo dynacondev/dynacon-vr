@@ -13,8 +13,8 @@
 #include <vulkan/vulkan_raii.hpp>
 
 #include "decoder/decoder.h"
-#include "utils/sync_queue.h"
 #include "packets.h"
+#include "utils/sync_queue.h"
 
 #define DEUGLIFY(x)           \
   struct x##_deleter {        \

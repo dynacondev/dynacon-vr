@@ -8,9 +8,9 @@
 #include <vector>
 
 #include "application.h"
+#include "packets.h"
 #include "utils/contains.h"
 #include "utils/json_string.h"
-#include "packets.h"
 
 #ifdef __ANDROID__
 #include "android/permissions.h"

@@ -14,7 +14,7 @@ genrule(
     outs = ["dynacon-vr.png"],
     cmd = "$(execpath //third_party/resvg:resvg) --stylesheet $(execpath //assets/images:stylesheet) --width 540 --height 540 $(execpath //assets/images:dynacon-vr.svg) $@",
     tools = [
-        "//third_party/resvg:resvg",
+        "//third_party/resvg",
     ],
 )
 
@@ -66,8 +66,15 @@ genrule(
 # --- WebXR controller profiles (2 profiles from @webxr_input_profiles) ---
 
 _WEBXR_PROFILES = {
-    "generic-trigger-squeeze": ["left.glb", "none.glb", "right.glb"],
-    "meta-quest-touch-plus": ["left.glb", "right.glb"],
+    "generic-trigger-squeeze": [
+        "left.glb",
+        "none.glb",
+        "right.glb",
+    ],
+    "meta-quest-touch-plus": [
+        "left.glb",
+        "right.glb",
+    ],
 }
 
 [
@@ -132,11 +139,11 @@ filegroup(
     srcs = [
         ":controllers",
         ":default_icon_ktx2",
+        ":dynacon_vr_ktx2",
         ":ground_glb",
         ":licenses",
         ":plane_kiosk_glb",
         ":vr_splash_png",
-        ":dynacon_vr_ktx2",
-        "//assets:assets",
+        "//assets",
     ],
 )

@@ -1411,34 +1411,34 @@ void compositor::send_video_stream_description()
 }
 
 compositor::compositor(dcvr_session& session) : comp_base{
-                                                     .base = {
-                                                         .base = {
-                                                             .info{},
-                                                             .begin_session = method_pointer<&compositor::begin_session>,
-                                                             .end_session = method_pointer<&compositor::end_session>,
-                                                             .predict_frame = method_pointer<&compositor::predict_frame>,
-                                                             .mark_frame = method_pointer<&compositor::mark_frame>,
-                                                             .begin_frame = method_pointer<&compositor::begin_frame>,
-                                                             .discard_frame = method_pointer<&compositor::discard_frame>,
-                                                             .layer_commit = method_pointer<&compositor::layer_commit>,
-                                                             .get_display_refresh_rate = method_pointer<&compositor::get_display_refresh_rate>,
-                                                             .request_display_refresh_rate = method_pointer<&compositor::request_display_refresh_rate>,
-                                                             .destroy = method_pointer<&compositor::destroy>,
-                                                         },
-                                                     },
-                                                 },
-                                                 log_level(debug_get_log_option_log()),
-                                                 session(session),
-                                                 settings(get_encoder_settings(vk, session)),
-                                                 images{make_images(vk, settings)},
-                                                 sem{make_semaphore(vk)},
-                                                 frame_rate(settings[0].fps),
-                                                 pacer(U_TIME_1S_IN_NS / frame_rate),
-                                                 squasher(vk, render_extent(session.get_info())),
-                                                 foveation(vk, images[0].image.info().extent),
-                                                 warper(vk, vk::Extent2D{render_extent(session.get_info()).width, render_extent(session.get_info()).height}, vk::Extent2D{images[0].image.info().extent.width, images[0].image.info().extent.height}, cached_warp_switches().source_reverse_z, cached_warp_switches().enabled),
-                                                 depth_pack(vk),
-                                                 warp_enabled(cached_warp_switches().enabled)
+                                                    .base = {
+                                                        .base = {
+                                                            .info{},
+                                                            .begin_session = method_pointer<&compositor::begin_session>,
+                                                            .end_session = method_pointer<&compositor::end_session>,
+                                                            .predict_frame = method_pointer<&compositor::predict_frame>,
+                                                            .mark_frame = method_pointer<&compositor::mark_frame>,
+                                                            .begin_frame = method_pointer<&compositor::begin_frame>,
+                                                            .discard_frame = method_pointer<&compositor::discard_frame>,
+                                                            .layer_commit = method_pointer<&compositor::layer_commit>,
+                                                            .get_display_refresh_rate = method_pointer<&compositor::get_display_refresh_rate>,
+                                                            .request_display_refresh_rate = method_pointer<&compositor::request_display_refresh_rate>,
+                                                            .destroy = method_pointer<&compositor::destroy>,
+                                                        },
+                                                    },
+                                                },
+                                                log_level(debug_get_log_option_log()),
+                                                session(session),
+                                                settings(get_encoder_settings(vk, session)),
+                                                images{make_images(vk, settings)},
+                                                sem{make_semaphore(vk)},
+                                                frame_rate(settings[0].fps),
+                                                pacer(U_TIME_1S_IN_NS / frame_rate),
+                                                squasher(vk, render_extent(session.get_info())),
+                                                foveation(vk, images[0].image.info().extent),
+                                                warper(vk, vk::Extent2D{render_extent(session.get_info()).width, render_extent(session.get_info()).height}, vk::Extent2D{images[0].image.info().extent.width, images[0].image.info().extent.height}, cached_warp_switches().source_reverse_z, cached_warp_switches().enabled),
+                                                depth_pack(vk),
+                                                warp_enabled(cached_warp_switches().enabled)
 // depth_images left default-constructed (empty) here and filled
 // below only when settings[3].enabled: no Vulkan depth staging
 // when the depth stream is disabled. All depth paths are guarded

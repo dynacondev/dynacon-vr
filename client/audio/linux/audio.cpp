@@ -15,9 +15,9 @@
 #include <string_view>
 #include <vector>
 
+#include "client.h"
 #include "spdlog/spdlog.h"
 #include "utils/named_thread.h"
-#include "client.h"
 #include "xr/instance.h"
 
 namespace dcvr::linux_audio {

@@ -5,9 +5,9 @@
 #include <stdexcept>
 #include <variant>
 
+#include "packets.h"
 #include "spdlog/spdlog.h"
 #include "utils/overloaded.h"
-#include "packets.h"
 #include "xr/instance.h"
 #include "xr/session.h"
 #include "xr/to_string.h"

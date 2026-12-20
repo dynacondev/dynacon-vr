@@ -1376,7 +1376,6 @@ void scenes::stream::draw_gui(XrTime predicted_display_time, XrDuration predicte
       ImGui::EndChild();
       ImGui::PopStyleVar();
       break;
-
   }
 
   ImGui::PopStyleVar(2);  // ImGuiStyleVar_WindowPadding, ImGuiStyleVar_FrameRounding

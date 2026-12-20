@@ -4,42 +4,42 @@
 
 #include <cstdint>
 
+#include "packets.h"
+#include "session.h"
 #include "util/u_device_id.h"
 #include "util/u_logging.h"
 #include "utils/method.h"
-#include "packets.h"
-#include "session.h"
 #include "xrt/xrt_defines.h"
 #include "xrt/xrt_device.h"
 
 namespace dcvr {
 
 dcvr_eye_tracker::dcvr_eye_tracker(dcvr_session& cnx) : xrt_device{
-                                                               .id = u_device_id_generate(),
-                                                               .name = XRT_DEVICE_EYE_GAZE_INTERACTION,
-                                                               .device_type = XRT_DEVICE_TYPE_EYE_TRACKER,
-                                                               .str = "DCVR Eye Tracker",
-                                                               .serial = "DCVR Eye Tracker",
-                                                               .tracking_origin = &origin,
-                                                               .input_count = 1,
-                                                               .inputs = &gaze_input,
-                                                               .supported = {
-                                                                   .eye_gaze = true,
-                                                               },
-                                                               .update_inputs = method_pointer<&dcvr_eye_tracker::update_inputs>,
-                                                               .get_tracked_pose = method_pointer<&dcvr_eye_tracker::get_tracked_pose>,
-                                                               .destroy = [](xrt_device*) {},
-                                                           },
-                                                           origin{
-                                                               .type = XRT_TRACKING_TYPE_ATTACHABLE,
-                                                               .initial_offset = XRT_POSE_IDENTITY,
-                                                           },
-                                                           gaze_input{
-                                                               .active = true,
-                                                               .name = XRT_INPUT_GENERIC_EYE_GAZE_POSE,
-                                                           },
-                                                           gaze(device_id::EYE_GAZE),
-                                                           cnx(cnx) {
+                                                            .id = u_device_id_generate(),
+                                                            .name = XRT_DEVICE_EYE_GAZE_INTERACTION,
+                                                            .device_type = XRT_DEVICE_TYPE_EYE_TRACKER,
+                                                            .str = "DCVR Eye Tracker",
+                                                            .serial = "DCVR Eye Tracker",
+                                                            .tracking_origin = &origin,
+                                                            .input_count = 1,
+                                                            .inputs = &gaze_input,
+                                                            .supported = {
+                                                                .eye_gaze = true,
+                                                            },
+                                                            .update_inputs = method_pointer<&dcvr_eye_tracker::update_inputs>,
+                                                            .get_tracked_pose = method_pointer<&dcvr_eye_tracker::get_tracked_pose>,
+                                                            .destroy = [](xrt_device*) {},
+                                                        },
+                                                        origin{
+                                                            .type = XRT_TRACKING_TYPE_ATTACHABLE,
+                                                            .initial_offset = XRT_POSE_IDENTITY,
+                                                        },
+                                                        gaze_input{
+                                                            .active = true,
+                                                            .name = XRT_INPUT_GENERIC_EYE_GAZE_POSE,
+                                                        },
+                                                        gaze(device_id::EYE_GAZE),
+                                                        cnx(cnx) {
 }
 
 xrt_result_t dcvr_eye_tracker::update_inputs() {

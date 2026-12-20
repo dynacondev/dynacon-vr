@@ -1,4 +1,5 @@
 #include "gpu_timestamp_pool.h"
+
 #include "vk_bundle.h"
 
 namespace dcvr {

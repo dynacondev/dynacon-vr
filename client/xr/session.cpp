@@ -5,8 +5,8 @@
 #ifdef __ANDROID__
 #include <jni.h>
 #endif
-#include <vulkan/vulkan.h>
 #include <openxr/openxr_platform.h>
+#include <vulkan/vulkan.h>
 
 #include <ranges>
 

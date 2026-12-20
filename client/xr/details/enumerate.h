@@ -9,13 +9,13 @@
 // the Vulkan graphics-binding structs use Vk* types). The old order
 // happened to work with the NDK-bundled headers; the hermetic 1.4.328
 // headers do not tolerate it, so keep this order.
-#include <vulkan/vulkan.hpp>
 #include <openxr/openxr_platform.h>
 #include <openxr/openxr_reflection.h>
 #include <vulkan/vulkan.h>
 
 #include <type_traits>
 #include <vector>
+#include <vulkan/vulkan.hpp>
 
 #include "utils/typename.h"
 #include "xr/check.h"

@@ -19,9 +19,11 @@
 
 #include "application.h"
 #include "audio/audio.h"
+#include "client.h"
 #include "configuration.h"
 #include "decoder/shard_accumulator.h"
 #include "kiosk_planes.h"
+#include "packets.h"
 #include "render/debug_lines.h"
 #include "render/depth_overlay.h"
 #include "render/feather_mask.h"
@@ -33,8 +35,6 @@
 #include "stream_defoveator.h"
 #include "utils/thread_safe.h"
 #include "wifi_lock.h"
-#include "client.h"
-#include "packets.h"
 #include "xr/board_solver.h"
 #include "xr/boundary.h"
 #include "xr/environment_depth.h"
@@ -81,7 +81,7 @@ class stream : public scene_impl<stream>, public std::enable_shared_from_this<st
   std::thread network_thread;
   thread_safe<to_headset::tracking_control> tracking_control{};
   std::array<std::atomic<interaction_profile>, 3> interaction_profiles;  // left hand, right hand, gamepad
-  std::atomic<XrTime> scheduled_derived_pose = 0;  // Tracking thread will compute derived pose when time is reached
+  std::atomic<XrTime> scheduled_derived_pose = 0;                        // Tracking thread will compute derived pose when time is reached
   std::atomic<bool> recenter_requested = false;
   std::atomic<bool> hid_forwarding = false;
   std::atomic<XrDuration> display_time_phase = 0;

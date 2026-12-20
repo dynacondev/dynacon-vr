@@ -2,7 +2,6 @@
 
 #ifdef __ANDROID__
 #include <android_native_app_glue.h>
-
 #include <jni.h>
 
 #include "android/hid.h"
@@ -13,7 +12,6 @@
 // the Vulkan graphics-binding structs use Vk* types). The old order
 // happened to work with the NDK-bundled headers; the hermetic 1.4.328
 // headers do not tolerate it, so keep this order.
-#include <vulkan/vulkan.hpp>
 #include <openxr/openxr_platform.h>
 #include <openxr/openxr_reflection.h>
 #include <spdlog/spdlog.h>
@@ -27,6 +25,7 @@
 #include <optional>
 #include <unordered_map>
 #include <unordered_set>
+#include <vulkan/vulkan.hpp>
 #include <vulkan/vulkan_raii.hpp>
 
 #include "configuration.h"

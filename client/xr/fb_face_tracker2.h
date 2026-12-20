@@ -2,8 +2,8 @@
 
 #include <openxr/openxr.h>
 
-#include "utils/handle.h"
 #include "packets.h"
+#include "utils/handle.h"
 
 namespace xr {
 class instance;

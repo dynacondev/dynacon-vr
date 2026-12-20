@@ -21,6 +21,7 @@
 #include <vector>
 #include <vulkan/vulkan_raii.hpp>
 
+#include "dcvr_config.h"
 #include "openxr/openxr.h"
 #include "scene.h"
 #include "spdlog/common.h"
@@ -30,7 +31,6 @@
 #include "utils/files.h"
 #include "vk/check.h"
 #include "wifi_lock.h"
-#include "dcvr_config.h"
 #include "xr/actionset.h"
 #include "xr/check.h"
 #include "xr/color_space.h"

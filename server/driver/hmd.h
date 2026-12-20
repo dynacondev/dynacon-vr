@@ -42,7 +42,7 @@ class dcvr_hmd : public xrt_device {
  public:
   using base_t = xrt_device;
   dcvr_hmd(dcvr::dcvr_session* cnx,
-            const from_headset::headset_info_packet& info);
+           const from_headset::headset_info_packet& info);
 
   void set_foveated_size(uint32_t width, uint32_t height);
 
