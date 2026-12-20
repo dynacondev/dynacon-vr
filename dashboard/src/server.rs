@@ -24,23 +24,35 @@ pub fn start_process() -> Task<Message> {
             std::path::PathBuf::from(p)
         } else {
             let exe = std::env::current_exe().ok();
-            let candidate = exe
-                .as_ref()
-                .and_then(|p| p.parent())
-                .map(|d| d.join("dynacon-vr-server"));
-            if candidate.as_ref().map(|p| p.exists()).unwrap_or(false) {
-                candidate.unwrap()
-            } else {
-                let candidate = exe
-                    .as_ref()
-                    .and_then(|p| p.parent())
-                    .map(|d| d.join("dcvr-server"));
-                if candidate.as_ref().map(|p| p.exists()).unwrap_or(false) {
-                    candidate.unwrap()
-                } else {
-                    std::path::PathBuf::from("dynacon-vr-server")
+            let mut candidates: Vec<std::path::PathBuf> = Vec::new();
+            if let Some(parent) = exe.as_ref().and_then(|p| p.parent()) {
+                candidates.push(parent.join("dynacon-vr-server"));
+                candidates.push(parent.join("dcvr-server"));
+                // Walk up for Bazel runfiles/build tree.
+                let mut dir = Some(parent);
+                for _ in 0..6 {
+                    if let Some(d) = dir {
+                        candidates.push(d.join("bazel-bin/server/dynacon-vr-server"));
+                        candidates.push(d.join("bazel-bin/server/dcvr-server"));
+                        dir = d.parent();
+                    } else {
+                        break;
+                    }
                 }
             }
+            // PATH lookup.
+            for name in ["dynacon-vr-server", "dcvr-server"] {
+                if let Ok(out) = std::process::Command::new("which").arg(name).output() {
+                    if out.status.success() {
+                        let p = String::from_utf8_lossy(&out.stdout).trim().to_string();
+                        if !p.is_empty() {
+                            candidates.push(std::path::PathBuf::from(p));
+                        }
+                    }
+                }
+            }
+            candidates.push(std::path::PathBuf::from("dynacon-vr-server"));
+            candidates.into_iter().find(|p| p.exists()).unwrap_or_else(|| std::path::PathBuf::from("dynacon-vr-server"))
         };
 
         let mut child = match Command::new(&path)
