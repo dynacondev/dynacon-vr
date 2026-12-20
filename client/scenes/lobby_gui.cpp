@@ -207,9 +207,36 @@ void scenes::lobby::gui_enter_pin(locked_notifiable<pin_request_data>& pin_reque
 }
 
 void scenes::lobby::gui_connected(XrTime predicted_display_time) {
+  namespace ui = dcvr::ui;
+  const ImGuiStyle& style = ImGui::GetStyle();
+  const auto& t = ui::current();
+
   assert(next_scene);
 
-  // (app launcher removed)
+  ImGui::Dummy({420, 0});
+
+  ImGui::PushFont(nullptr, style.FontSizeBase * ui::metrics::font_modal_title);
+  if (server_name == "")
+    ImGui::TextUnformatted("Connected");
+  else
+    ImGui::TextUnformatted(fmt::format("Connected to {}", server_name).c_str());
+  ImGui::PopFont();
+  ImGui::Dummy({0, style.ItemSpacing.y});
+
+  ImGui::PushStyleColor(ImGuiCol_Text, t.text_muted);
+  ImGui::TextWrapped("%s", "Waiting for stream...");
+  ImGui::PopStyleColor();
+  ImGui::Dummy({0, 12});
+
+  const std::string close_button_label = "Disconnect";
+  const float bw = ui::button_width(close_button_label);
+  ImGui::SetCursorPosX(ImGui::GetCursorPosX() + ImGui::GetContentRegionAvail().x - bw);
+  if (ui::button(close_button_label, ui::button_style::secondary, {bw, 0})) {
+    if (next_scene)
+      next_scene->exit();
+    disarm_server_restart_retry();
+    current_tab = tab::server_list;
+  }
 }
 
 void scenes::lobby::gui_disconnected() {

@@ -266,10 +266,12 @@ impl Dashboard {
     }
 
     pub fn view(&self) -> Element<'_, Message> {
-        let mut col = column![text("DynaconVR Dashboard")];
+        let mut col = column![text("DynaconVR Dashboard").size(24)]
+            .spacing(8)
+            .padding(12);
 
         // Server control
-        col = col.push(text("Server"));
+        col = col.push(text("Server").size(16));
         col = col.push(text(format!("Status: {:?}", self.server_status)));
         col = col.push(text(format!("D-Bus: {}", if self.dbus_connected { "connected" } else { "disconnected" })));
         {
@@ -284,7 +286,7 @@ impl Dashboard {
         }
 
         // Headset
-        col = col.push(text("Headset"));
+        col = col.push(text("Headset").size(16));
         col = col.push(text(format!("Connected: {}", if self.snapshot.headset_connected { self.snapshot.system_name.as_str() } else { "Not connected" })));
         col = col.push(text(format!("Session running: {}", self.snapshot.session_running)));
         if self.snapshot.headset_connected {
@@ -295,7 +297,7 @@ impl Dashboard {
         }
 
         // Pairing
-        col = col.push(text("Pairing"));
+        col = col.push(text("Pairing").size(16));
         col = col.push(text(format!("Pairing: {} {}", self.snapshot.pairing_enabled, self.snapshot.pin)));
         if !self.snapshot.pairing_enabled {
             col = col.push(button("Enable pairing").on_press(Message::EnablePairing));
@@ -316,7 +318,7 @@ impl Dashboard {
         }
 
         // Settings
-        col = col.push(text("Settings"));
+        col = col.push(text("Settings").size(16));
         col = col.push(pick_list(
             vec![settings::Encoder::Auto, settings::Encoder::Nvenc, settings::Encoder::Vaapi, settings::Encoder::X264, settings::Encoder::Vulkan],
             Some(self.settings.encoder()),
@@ -339,14 +341,14 @@ impl Dashboard {
         col = col.push(button("Save settings").on_press(Message::SaveSettings));
 
         // ADB
-        col = col.push(text("ADB"));
+        col = col.push(text("ADB").size(16));
         col = col.push(text(format!("Devices: {}", self.adb_devices.len())));
         for d in &self.adb_devices {
             col = col.push(text(d.clone()));
         }
 
         // Firewall
-        col = col.push(text("Firewall"));
+        col = col.push(text("Firewall").size(16));
         col = col.push(text(format!("Needs setup: {}", firewall::need_setup())));
         if firewall::need_setup() {
             col = col.push(button("Fix firewall").on_press(Message::FixFirewall));
