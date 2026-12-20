@@ -51,6 +51,7 @@ pub enum Message {
     FixFirewall,
     ConnectDbus,
     ServerError(String),
+    DisconnectClient,
     RevokeKey(String),
     BeginRename(String, String),
     RenameTextChanged(String),
@@ -201,6 +202,16 @@ impl Dashboard {
                 )
             }
             Message::ConnectDbus => server::connect_dbus(),
+            Message::DisconnectClient => Task::perform(
+                async {
+                    if let Ok(conn) = zbus::Connection::session().await {
+                        if let Ok(proxy) = crate::dbus::ServerProxy::new(&conn).await {
+                            let _ = proxy.disconnect().await;
+                        }
+                    }
+                },
+                |_| Message::SettingsSaved,
+            ),
             Message::ServerError(err) => {
                 self.logs.push(format!("[server] {err}\n"));
                 Task::none()
@@ -255,19 +266,43 @@ impl Dashboard {
     }
 
     pub fn view(&self) -> Element<'_, Message> {
-        let mut col = column![
-            text("DynaconVR Dashboard"),
-            text(format!("Server: {:?}", self.server_status)),
-            text(format!("D-Bus: {}", if self.dbus_connected { "connected" } else { "disconnected" })),
-            text(format!("Headset: {}", if self.snapshot.headset_connected { self.snapshot.system_name.as_str() } else { "Not connected" })),
-            text(format!("Session running: {}", self.snapshot.session_running)),
-            text(format!("Pairing: {} {}", self.snapshot.pairing_enabled, self.snapshot.pin)),
-            button("Start server").on_press(Message::StartServer),
-            button("Stop server").on_press(Message::StopServer),
-            button("Connect to running server").on_press(Message::ConnectDbus),
-        ];
+        let mut col = column![text("DynaconVR Dashboard")];
 
-        // Known headsets
+        // Server control
+        col = col.push(text("Server"));
+        col = col.push(text(format!("Status: {:?}", self.server_status)));
+        col = col.push(text(format!("D-Bus: {}", if self.dbus_connected { "connected" } else { "disconnected" })));
+        {
+            let (label, msg) = if !self.server_process_running && !self.dbus_connected {
+                ("Start server", Message::StartServer)
+            } else if !self.dbus_connected {
+                ("Connect to server", Message::ConnectDbus)
+            } else {
+                ("Stop server", Message::StopServer)
+            };
+            col = col.push(button(label).on_press(msg));
+        }
+
+        // Headset
+        col = col.push(text("Headset"));
+        col = col.push(text(format!("Connected: {}", if self.snapshot.headset_connected { self.snapshot.system_name.as_str() } else { "Not connected" })));
+        col = col.push(text(format!("Session running: {}", self.snapshot.session_running)));
+        if self.snapshot.headset_connected {
+            col = col.push(button("Disconnect headset").on_press(Message::DisconnectClient));
+        }
+        if !self.snapshot.steam_command.is_empty() {
+            col = col.push(text(format!("Steam command: {}", self.snapshot.steam_command)));
+        }
+
+        // Pairing
+        col = col.push(text("Pairing"));
+        col = col.push(text(format!("Pairing: {} {}", self.snapshot.pairing_enabled, self.snapshot.pin)));
+        if !self.snapshot.pairing_enabled {
+            col = col.push(button("Enable pairing").on_press(Message::EnablePairing));
+        } else {
+            col = col.push(button("Cancel pairing").on_press(Message::DisablePairing));
+            col = col.push(text(format!("PIN: {}", self.snapshot.pin)));
+        }
         for (name, key, _ts) in &self.snapshot.known_keys {
             let key = key.clone();
             let name = name.clone();
@@ -280,13 +315,8 @@ impl Dashboard {
             }
         }
 
-        if !self.snapshot.pairing_enabled {
-            col = col.push(button("Enable pairing").on_press(Message::EnablePairing));
-        } else {
-            col = col.push(button("Disable pairing").on_press(Message::DisablePairing));
-        }
-
-        // Settings controls
+        // Settings
+        col = col.push(text("Settings"));
         col = col.push(pick_list(
             vec![settings::Encoder::Auto, settings::Encoder::Nvenc, settings::Encoder::Vaapi, settings::Encoder::X264, settings::Encoder::Vulkan],
             Some(self.settings.encoder()),
@@ -309,25 +339,21 @@ impl Dashboard {
         col = col.push(button("Save settings").on_press(Message::SaveSettings));
 
         // ADB
-        col = col.push(text(format!("ADB devices: {}", self.adb_devices.len())));
+        col = col.push(text("ADB"));
+        col = col.push(text(format!("Devices: {}", self.adb_devices.len())));
         for d in &self.adb_devices {
             col = col.push(text(d.clone()));
         }
 
         // Firewall
-        col = col.push(text(format!("Firewall needs setup: {}", firewall::need_setup())));
+        col = col.push(text("Firewall"));
+        col = col.push(text(format!("Needs setup: {}", firewall::need_setup())));
         if firewall::need_setup() {
             col = col.push(button("Fix firewall").on_press(Message::FixFirewall));
         }
 
-        if !self.snapshot.steam_command.is_empty() {
-            col = col.push(text(format!("Steam command: {}", self.snapshot.steam_command)));
-        }
-
         col = col.push(text("Logs:"));
-        col = col.push(scrollable(
-            container(text(self.logs.join(""))).padding(4),
-        ));
+        col = col.push(scrollable(container(text(self.logs.join(""))).padding(4)));
 
         col.into()
     }
