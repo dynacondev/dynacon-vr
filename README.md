@@ -134,9 +134,6 @@ If the server list is empty in the headset app:
      ```
 
   - Depending on your install type, you may need to replace `tech.dynacon.vr` (Meta Store install) with:
-    - `tech.dynacon.vr.github` for [releases](https://github.com/DCVR/DCVR/releases) on Github
-    - `tech.dynacon.vr.github.nightly` for Github nightlies (wirvn-apk [repository](https://github.com/DCVR/DCVR-APK/releases))
-    - `tech.dynacon.vr.github.testing` for Github CI builds
     - `tech.dynacon.vr.local` for developer builds
 
 - You can now continue the pairing process as documented in the running section.

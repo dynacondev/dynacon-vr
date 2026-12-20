@@ -56,13 +56,14 @@ config_setting(name = "disable_vaapi", values = {"define": "dynacon_vr_use_vaapi
 config_setting(name = "disable_vulkan_encode", values = {"define": "dynacon_vr_use_vulkan_encode=0"})
 config_setting(name = "disable_x264", values = {"define": "dynacon_vr_use_x264=0"})
 
-# CSS flavor for SVG rasterization (old DCVR_CSS; default local). Applied to the 540px icon (dynacon-vr.ktx2/vr_splash.png) and the launcher mipmaps. Set via --define=dynacon_vr_css=nightly or =release.
+# Build flavor for app identity/logo (default local). A release-optimized build can still be local flavor.
+# Set via --define=dynacon_vr_flavor=release for store/official builds.
 config_setting(
-    name = "css_nightly",
-    values = {"define": "dynacon_vr_css=nightly"},
+    name = "flavor_local",
+    values = {"define": "dynacon_vr_flavor=local"},
 )
 
 config_setting(
-    name = "css_release",
-    values = {"define": "dynacon_vr_css=release"},
+    name = "flavor_release",
+    values = {"define": "dynacon_vr_flavor=release"},
 )

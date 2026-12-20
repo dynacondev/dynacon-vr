@@ -9,11 +9,6 @@
 #include <vulkan/vulkan_raii.hpp>
 
 #include <openxr/openxr.h>
-
-// NB: vulkan.h must come before openxr_platform.h (OpenXR requirement:
-// the Vulkan graphics-binding structs use Vk* types). The old order
-// happened to work with the NDK-bundled headers; the hermetic 1.4.328
-// headers do not tolerate it, so keep this order.
 #include <openxr/openxr_platform.h>
 
 #include <optional>

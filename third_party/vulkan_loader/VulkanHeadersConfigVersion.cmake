@@ -1,5 +1,5 @@
-# Accepts any requested version <= 1.4.328.1
-set(PACKAGE_VERSION "1.4.328.1")
+# Accepts any requested version <= 1.4.370.0
+set(PACKAGE_VERSION "1.4.370.0")
 
 if(PACKAGE_VERSION VERSION_LESS PACKAGE_FIND_VERSION)
     set(PACKAGE_VERSION_COMPATIBLE FALSE)

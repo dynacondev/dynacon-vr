@@ -181,7 +181,7 @@ manif::SE3d kabsch_init(const std::vector<board_vote>& votes, const std::vector<
         H += ww[i] * (cb - pbar) * (cw - qbar).transpose();
       }
   }
-  Eigen::JacobiSVD<Eigen::Matrix3d> svd(H, Eigen::ComputeFullU | Eigen::ComputeFullV);
+  Eigen::JacobiSVD<Eigen::Matrix3d, Eigen::ColPivHouseholderQRPreconditioner | Eigen::ComputeFullU | Eigen::ComputeFullV> svd(H);
   Eigen::Matrix3d R = svd.matrixV() * Eigen::Vector3d(1, 1, (svd.matrixV() * svd.matrixU().transpose()).determinant() > 0 ? 1 : -1).asDiagonal() *
                       svd.matrixU().transpose();
   Eigen::Quaterniond q(R);
@@ -233,7 +233,7 @@ manif::SE3d irls_solve(const std::vector<manif::SE3d>& z, const std::vector<Eige
   f.T0 = T_init;
   f.votes = z;
   f.white = white;
-  ceres::TinySolver<fusion_functor, 6 * kMaxTags> solver;
+  ceres::TinySolver<fusion_functor> solver;
   solver.options.max_num_iterations = 20;
   Eigen::Matrix<double, 6, 1> delta = Eigen::Matrix<double, 6, 1>::Zero();
   iters = 0;

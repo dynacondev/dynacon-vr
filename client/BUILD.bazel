@@ -23,7 +23,7 @@ cc_library(
         "IMGUI_ENABLE_FREETYPE",
         "IMGUI_USE_WCHAR32",
     ],
-    # Vulkan backend calls vk* directly: host links the hermetic source-built loader (same 1.4.328.1 line as the headers — every host consumer pays a full loader build, intentional for hermeticity); Android links the NDK stub (like -landroid at //client:dynacon_vr). The loader never builds for Android. Final binaries bundling this lib need //third_party:ndk_cxx_runtime on their own link (as the smoke tests do); it is not propagated here.
+    # Vulkan backend calls vk* directly: host links the hermetic source-built loader (same 1.4.370.0 line as the headers — every host consumer pays a full loader build, intentional for hermeticity); Android links the NDK stub (like -landroid at //client:dynacon_vr). The loader never builds for Android. Final binaries bundling this lib need //third_party:ndk_cxx_runtime on their own link; it is not propagated here.
     linkopts = select({
         "@platforms//os:android": ["-lvulkan"],
         "//conditions:default": [],
@@ -84,7 +84,7 @@ cc_binary(
         "VK_USE_PLATFORM_ANDROID_KHR",
     ],
     includes = ["."],
-    # -landroid (incl. the fastgltf Android-asset quirk, same as its smoke test) + NDK media/audio + Vulkan stubs from the NDK sysroot; the version script + ANativeActivity_onCreate replicate the old link.
+    # -landroid (incl. the fastgltf Android-asset quirk) + NDK media/audio + Vulkan stubs from the NDK sysroot; the version script + ANativeActivity_onCreate replicate the old link.
     linkopts = [
         "-Wl,--version-script,$(execpath :android/exported_symbols.txt)",
         "-Wl,--no-undefined-version",

@@ -17,7 +17,7 @@ cmake(
     out_shared_libs = [
         "libopenxr_loader.so",
         "libopenxr_loader.so.1",
-        "libopenxr_loader.so.1.1.59",
+        "libopenxr_loader.so.1.1.65",
     ],
     resource_size = "large",
     visibility = ["//visibility:public"],

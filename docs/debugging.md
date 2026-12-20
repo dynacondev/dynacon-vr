@@ -108,10 +108,7 @@ There will be multiple files in the directory, one for each video stream per cod
 The package name varies by build variant:
 
 - `tech.dynacon.vr` - for app store builds
-- `tech.dynacon.vr.github` - for GitHub release builds
 - `tech.dynacon.vr.local` - for locally built APK
-- `tech.dynacon.vr.github.testing` - for CI runs
-- `tech.dynacon.vr.github.nightly` - for APK repo
 
 Find your installed package with:
 

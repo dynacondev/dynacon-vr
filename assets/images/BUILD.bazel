@@ -9,12 +9,11 @@ filegroup(
     ]),
 )
 
-# Stylesheet selected by --define=dynacon_vr_css=nightly|release (default local); consumed by the SVG rasterizers in //client/assets and //client/apk.
+# Stylesheet selected by build flavor (default local); consumed by the SVG rasterizers in //client/assets and //client/apk.
 filegroup(
     name = "stylesheet",
     srcs = select({
-        "//:css_nightly": ["dynacon-vr-nightly.css"],
-        "//:css_release": ["dynacon-vr-release.css"],
+        "//:flavor_release": ["dynacon-vr-release.css"],
         "//conditions:default": ["dynacon-vr-local.css"],
     }),
 )

@@ -25,7 +25,7 @@ DYNACON_VR_COPTS = [
     "-Wno-nullability-extension",
     "-Wno-nullability-completeness",
     "-Wno-thread-safety-analysis",
-    # BCR boost.pfr 1.92 uses C++26 structured-binding packs/pack indexing even in C++23 mode (same family as the -Wno-c99-extensions entry).
+    # BCR boost.pfr 1.93 uses C++26 structured-binding packs/pack indexing even in C++23 mode (same family as the -Wno-c99-extensions entry).
     "-Wno-c++26-extensions",
     # Newer fmt (via BCR spdlog 1.17) touches infinity() in headers, which -ffast-math (finite-math-only, kept for old behavior parity) flags. Our own code avoids inf/nan construction for the same reason (bit_cast, 1e100 sentinels), so this masks nothing real.
     "-Wno-nan-infinity-disabled",

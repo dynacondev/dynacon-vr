@@ -88,7 +88,7 @@ cc_library(
 
 
 
-# dynacon-vr-common (was old-build/common/CMakeLists.txt dcvr-common; dcvr-common-server is the separate target above): Vulkan headers are the single hermetic 1.4.328.1 line on every platform (replaces the old system-headers/1.3.268.0-Android-download split); VMA_VULKAN_VERSION=1001000 carries the old Android-only define.
+# dynacon-vr-common (was old-build/common/CMakeLists.txt dcvr-common; dcvr-common-server is the separate target above): Vulkan headers are the single hermetic 1.4.370.0 line on every platform (replaces the old system-headers/1.3.268.0-Android-download split); VMA_VULKAN_VERSION=1001000 carries the old Android-only define.
 cc_library(
     name = "dynacon-vr-common",
     srcs = [

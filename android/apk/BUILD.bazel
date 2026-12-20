@@ -26,6 +26,10 @@ android_library(
 android_manifest(
     name = "release_manifest",
     debuggable = False,
+    flavor = select({
+        "//:flavor_release": "release",
+        "//conditions:default": "local",
+    }),
     target_compatible_with = _ANDROID,
     template = "//android:AndroidManifest.xml",
 )
@@ -33,12 +37,20 @@ android_manifest(
 android_manifest(
     name = "debug_manifest",
     debuggable = True,
+    flavor = select({
+        "//:flavor_release": "release",
+        "//conditions:default": "local",
+    }),
     target_compatible_with = _ANDROID,
     template = "//android:AndroidManifest.xml",
 )
 
 android_strings(
     name = "strings_xml",
+    flavor = select({
+        "//:flavor_release": "release",
+        "//conditions:default": "local",
+    }),
     target_compatible_with = _ANDROID,
 )
 

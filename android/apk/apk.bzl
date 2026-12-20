@@ -13,7 +13,11 @@ def _xml_escape_attr(value):
     return value.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;").replace("\"", "&quot;").replace("'", "&apos;")
 
 def _android_manifest_impl(ctx):
-    application_id = "tech.dynacon.vr.local"
+    base = ctx.attr.application_id_base
+    if ctx.attr.flavor == "release":
+        application_id = base
+    else:
+        application_id = base + ".local"
     out = ctx.actions.declare_file(ctx.label.name + "/AndroidManifest.xml")
     ctx.actions.expand_template(
         template = ctx.file.template,
@@ -35,6 +39,10 @@ android_manifest = rule(
             allow_single_file = [".xml"],
             mandatory = True,
             doc = "android/AndroidManifest.xml template with ${...} placeholders.",
+        ),
+        "flavor": attr.string(
+            default = "local",
+            doc = "Build flavor: local or release. Controls application id suffix.",
         ),
         "application_id_base": attr.string(
             default = "tech.dynacon.vr",
@@ -72,7 +80,10 @@ def _android_string_escape(value):
     return escaped
 
 def _android_strings_impl(ctx):
-    app_name = "DynaconVR Local"
+    if ctx.attr.flavor == "release":
+        app_name = "DynaconVR"
+    else:
+        app_name = "DynaconVR Local"
     out = ctx.actions.declare_file("res/values/strings.xml")
     ctx.actions.write(
         output = out,
@@ -87,6 +98,10 @@ def _android_strings_impl(ctx):
 android_strings = rule(
     implementation = _android_strings_impl,
     attrs = {
+        "flavor": attr.string(
+            default = "local",
+            doc = "Build flavor: local or release. Controls app name.",
+        ),
     },
 )
 

@@ -4,9 +4,9 @@ module(
     name = "dynaconvr",
 )
 
-bazel_dep(name = "rules_cc", version = "0.2.30")
+bazel_dep(name = "rules_cc", version = "0.2.31")
 bazel_dep(name = "rules_python", version = "2.5.2")
-bazel_dep(name = "rules_rust", version = "0.76.0")
+bazel_dep(name = "rules_rust", version = "0.76.1")
 
 # resvg (hermetic SVG rasterization: build-time CLI tool + C API static lib).
 # One pinned upstream tree is the single source of truth for everything — the
@@ -79,7 +79,7 @@ bazel_dep(name = "toolchains_llvm", version = "1.14.0")
 bazel_dep(name = "bazel_skylib", version = "1.9.2")
 bazel_dep(name = "platforms", version = "1.1.0")
 bazel_dep(name = "rules_android_ndk", version = "0.1.5")
-bazel_dep(name = "rules_android", version = "0.8.2")
+bazel_dep(name = "rules_android", version = "0.8.3")
 bazel_dep(name = "rules_java", version = "10.0.0")
 
 android_ndk_repository_extension = use_extension("@rules_android_ndk//:extension.bzl", "android_ndk_repository_extension")
@@ -174,16 +174,16 @@ single_version_override(
     version = "0.1.5",
 )
 
-bazel_dep(name = "boost.pfr", version = "1.92.0")
-bazel_dep(name = "boost.url", version = "1.92.0")
-bazel_dep(name = "boost.iostreams", version = "1.92.0")
+bazel_dep(name = "boost.pfr", version = "1.93.0")
+bazel_dep(name = "boost.url", version = "1.93.0")
+bazel_dep(name = "boost.iostreams", version = "1.93.0")
 bazel_dep(name = "simdjson", version = "5.4.0")
 bazel_dep(name = "fastgltf", version = "1.0.2")
 bazel_dep(name = "glm", version = "1.0.3.bcr.1")
 bazel_dep(name = "spdlog", version = "1.17.0")
 bazel_dep(name = "curl", version = "8.23.0")
-bazel_dep(name = "eigen", version = "3.4.1.bcr.2")
-bazel_dep(name = "openssl", version = "4.1.1.bcr.1")
+bazel_dep(name = "eigen", version = "5.0.1.bcr.5")
+bazel_dep(name = "openssl", version = "4.1.1.bcr.2")
 bazel_dep(name = "nlohmann_json", version = "3.12.0.bcr.3")
 bazel_dep(name = "cli11", version = "2.7.2")
 bazel_dep(name = "freetype", version = "2.15.0")
@@ -199,9 +199,9 @@ _imgui(
         "//third_party/patches/imgui:0001-Change-ImGui-ButtonBehavior-default-flags-when-using.patch",
         "//third_party/patches/imgui:0002-Add-ImGuiWindowFlags_NoFocusOnClick-flag.patch",
     ],
-    sha256 = "af97ed649182c39314320514a672b82008ab462b9293fe23d37b30bfa5d05519",
-    strip_prefix = "imgui-1.92.9",
-    urls = ["https://github.com/ocornut/imgui/archive/refs/tags/v1.92.9.tar.gz"],
+    sha256 = "ab054563b427b32d3096a1bd975813d355aaabecfeb537f13cfda9d1dedfe2af",
+    strip_prefix = "imgui-1.93.1",
+    urls = ["https://github.com/ocornut/imgui/archive/refs/tags/v1.93.1.tar.gz"],
 )
 
 _stb = use_repo_rule("@bazel_tools//tools/build_defs/repo:http.bzl", "http_archive")
@@ -209,9 +209,9 @@ _stb = use_repo_rule("@bazel_tools//tools/build_defs/repo:http.bzl", "http_archi
 _stb(
     name = "stb",
     build_file = "//third_party:stb.BUILD",
-    sha256 = "b7f476902bbef1b30f8ecc2d9d95c459c32302c8b559d09b589b5955463b7af8",
-    strip_prefix = "stb-013ac3beddff3dbffafd5177e7972067cd2b5083",
-    urls = ["https://github.com/nothings/stb/archive/013ac3beddff3dbffafd5177e7972067cd2b5083.zip"],
+    sha256 = "29989d2654989c2212bbecfe689c36f54a77b383d02fdf647c90ea6c1ebca396",
+    strip_prefix = "stb-21866938dc8288aec83f31bb02e655a0d3847cd7",
+    urls = ["https://github.com/nothings/stb/archive/21866938dc8288aec83f31bb02e655a0d3847cd7.zip"],
 )
 
 _implot = use_repo_rule("@bazel_tools//tools/build_defs/repo:http.bzl", "http_archive")
@@ -219,9 +219,9 @@ _implot = use_repo_rule("@bazel_tools//tools/build_defs/repo:http.bzl", "http_ar
 _implot(
     name = "implot",
     build_file = "//third_party:implot.BUILD",
-    sha256 = "20ca14d5a46f36a650746096c74eba8bea99c9432cd3c877343b96b17a6ae566",
-    strip_prefix = "implot-v1.0",
-    urls = ["https://github.com/epezent/implot/releases/download/v1.0/implot-v1.0.tar.gz"],
+    sha256 = "f13e1e111db2df1687e1568644429c2184eb5115867dc76bb0a8bd17a2e72ae8",
+    strip_prefix = "implot-1.1",
+    urls = ["https://github.com/epezent/implot/archive/refs/tags/v1.1.tar.gz"],
 )
 
 _uni_algo = use_repo_rule("@bazel_tools//tools/build_defs/repo:http.bzl", "http_archive")
@@ -250,9 +250,9 @@ _spirv_reflect = use_repo_rule("@bazel_tools//tools/build_defs/repo:http.bzl", "
 _spirv_reflect(
     name = "spirv_reflect",
     build_file = "//third_party:spirv_reflect.BUILD",
-    sha256 = "77f4b5b5630d960d7c17e39ddd5bf2e7dd62e6d8da24259ed14ca5b59783ea35",
-    strip_prefix = "SPIRV-Reflect-vulkan-sdk-1.4.328.1",
-    urls = ["https://github.com/KhronosGroup/SPIRV-Reflect/archive/refs/tags/vulkan-sdk-1.4.328.1.tar.gz"],
+    sha256 = "958d707efc1d43b245d233b750f66ca3b3f9faf17617874a38b25b765a6f4b94",
+    strip_prefix = "SPIRV-Reflect-vulkan-sdk-1.4.370.0",
+    urls = ["https://github.com/KhronosGroup/SPIRV-Reflect/archive/refs/tags/vulkan-sdk-1.4.370.0.tar.gz"],
 )
 
 _vulkan_headers = use_repo_rule("@bazel_tools//tools/build_defs/repo:http.bzl", "http_archive")
@@ -260,9 +260,9 @@ _vulkan_headers = use_repo_rule("@bazel_tools//tools/build_defs/repo:http.bzl", 
 _vulkan_headers(
     name = "vulkan_headers",
     build_file = "//third_party:vulkan_headers.BUILD",
-    sha256 = "c465aa56757e7746ac707f582b6e2d51546569a4a2488c1172fb543aa5fdfc2c",
-    strip_prefix = "Vulkan-Headers-vulkan-sdk-1.4.328.1",
-    urls = ["https://github.com/KhronosGroup/Vulkan-Headers/archive/vulkan-sdk-1.4.328.1.tar.gz"],
+    sha256 = "e5c30210ffe513138552c12f5e3cc98224c9982df6ed93a4b7c76e7a8524ac1e",
+    strip_prefix = "Vulkan-Headers-vulkan-sdk-1.4.370.0",
+    urls = ["https://github.com/KhronosGroup/Vulkan-Headers/archive/vulkan-sdk-1.4.370.0.tar.gz"],
 )
 
 _vvl = use_repo_rule("@bazel_tools//tools/build_defs/repo:http.bzl", "http_archive")
@@ -270,20 +270,20 @@ _vvl = use_repo_rule("@bazel_tools//tools/build_defs/repo:http.bzl", "http_archi
 _vvl(
     name = "vulkan_validation_layers",
     build_file = "//third_party:vulkan_validation_layers.BUILD",
-    sha256 = "af0b635992b0f4cc20cb04ac17f5915c36d81eb492c65d63e3d4975c2e409465",
-    strip_prefix = "android-binaries-1.4.328.1",
-    urls = ["https://github.com/KhronosGroup/Vulkan-ValidationLayers/releases/download/vulkan-sdk-1.4.328.1/android-binaries-1.4.328.1.zip"],
+    sha256 = "fc64f2a2276d78fbc77b9b35fe186d6ac835ff2585a89305d9b2d2c5eff63bf2",
+    strip_prefix = "android-binaries-1.4.370.0",
+    urls = ["https://github.com/KhronosGroup/Vulkan-ValidationLayers/releases/download/vulkan-sdk-1.4.370.0/android-binaries-1.4.370.0.zip"],
 )
 
-# Vulkan-Loader (same 1.4.328.1 SDK line as headers): hermetic libvulkan.so for host links (monado pre-seed, //server final link). WSI off (headless compositor; debug-GUI would need revisiting), tests/codegen off.
+# Vulkan-Loader (same 1.4.370.0 SDK line as headers): hermetic libvulkan.so for host links (monado pre-seed, //server final link). WSI off (headless compositor; debug-GUI would need revisiting), tests/codegen off.
 _vulkan_loader = use_repo_rule("@bazel_tools//tools/build_defs/repo:http.bzl", "http_archive")
 
 _vulkan_loader(
     name = "vulkan_loader_src",
     build_file = "//third_party:vulkan_loader_src.BUILD",
-    sha256 = "65a2a063a8a33ff298848bb1e70deff8499f1ea8aa486feaa8b2f507d8e9989d",
-    strip_prefix = "Vulkan-Loader-vulkan-sdk-1.4.328.1",
-    urls = ["https://github.com/KhronosGroup/Vulkan-Loader/archive/refs/tags/vulkan-sdk-1.4.328.1.tar.gz"],
+    sha256 = "9cee8f35624609197e5d9893867bd49b6be2c527099925bf782c916883abaff3",
+    strip_prefix = "Vulkan-Loader-vulkan-sdk-1.4.370.0",
+    urls = ["https://github.com/KhronosGroup/Vulkan-Loader/archive/refs/tags/vulkan-sdk-1.4.370.0.tar.gz"],
 )
 
 _ktx_src = use_repo_rule("@bazel_tools//tools/build_defs/repo:http.bzl", "http_archive")
@@ -307,9 +307,9 @@ _openxr(
         "//third_party/patches/openxr-sdk:0001-Skip-presentation-backend-without-samples-or-tests.patch",
         "//third_party/patches/openxr-sdk:0002-Select-Android-OS-before-Linux.patch",
     ],
-    sha256 = "d45d12d71cbe381a6fc510ec95ec84a88fe30724674e63bb038dfc9a481d8885",
-    strip_prefix = "OpenXR-SDK-release-1.1.59",
-    urls = ["https://github.com/KhronosGroup/OpenXR-SDK/archive/refs/tags/release-1.1.59.tar.gz"],
+    sha256 = "27aa797baf680c5f836b6138e78e59e2f72d6becfef6d4587ed9a57756d6d3b3",
+    strip_prefix = "OpenXR-SDK-release-1.1.65",
+    urls = ["https://github.com/KhronosGroup/OpenXR-SDK/archive/refs/tags/release-1.1.65.tar.gz"],
 )
 
 _monado = use_repo_rule("@bazel_tools//tools/build_defs/repo:http.bzl", "http_archive")
@@ -341,6 +341,7 @@ _manif = use_repo_rule("@bazel_tools//tools/build_defs/repo:http.bzl", "http_arc
 _manif(
     name = "manif",
     build_file = "//third_party:manif.BUILD",
+    patch_cmds = ["sed -i '1i #include <cassert>' include/manif/impl/eigen.h"],
     sha256 = "246a781c54a5c57179d48096faca0d108944e120f69d8fd7fb69e3cb4a0a67fb",
     strip_prefix = "manif-0.0.5",
     urls = ["https://github.com/artivis/manif/archive/refs/tags/0.0.5.tar.gz"],
@@ -363,8 +364,8 @@ _simdjson_license(
 _tiny_solver(
     name = "tiny_solver_file",
     downloaded_file_path = "tiny_solver.h",
-    sha256 = "9afeaf8b9a4891197b0da81a3e25b47f0f340a51f03efb2733eecf181529b155",
-    urls = ["https://raw.githubusercontent.com/ceres-solver/ceres-solver/5ca5edf2a0b5/include/ceres/tiny_solver.h"],
+    sha256 = "9dc7a983b2c5e7b3c5209e259c30367d4554423c1d052d5626fd027c8f8b5e90",
+    urls = ["https://raw.githubusercontent.com/ceres-solver/ceres-solver/2.2.0/include/ceres/tiny_solver.h"],
 )
 
 # Ubuntu .debs (data.tar.xz: extractable with stock `tar`) for the A/V encode
@@ -440,9 +441,9 @@ _glib_src = use_repo_rule("@bazel_tools//tools/build_defs/repo:http.bzl", "http_
 _glib_src(
     name = "glib_src",
     build_file = "//third_party:glib_src.BUILD",
-    sha256 = "edf473b4f5ee70a31d2410622ee605dc4a2c8c46dbc0ec53c9abbaf3960232fd",
-    strip_prefix = "glib-2.90.2",
-    urls = ["https://download.gnome.org/sources/glib/2.90/glib-2.90.2.tar.xz"],
+    sha256 = "03210c169b2e5f122fd7e12070c7423f4fbf9139cecdeb9c6a11ef4d46773574",
+    strip_prefix = "glib-2.90.3",
+    urls = ["https://download.gnome.org/sources/glib/2.90/glib-2.90.3.tar.xz"],
 )
 
 _glslang(
@@ -458,9 +459,9 @@ _spirv_tools = use_repo_rule("@bazel_tools//tools/build_defs/repo:http.bzl", "ht
 _spirv_tools(
     name = "spirv_tools_src",
     build_file = "//third_party:spirv_tools_src.BUILD",
-    sha256 = "a8dc95612d2d8f75b3b5a71030043f3bfb72e5038c446d6ca49a997b50482521",
-    strip_prefix = "SPIRV-Tools-bae21b0eccf2959ae63addd37723403a30eb1070",
-    urls = ["https://github.com/KhronosGroup/SPIRV-Tools/archive/bae21b0eccf2959ae63addd37723403a30eb1070.tar.gz"],
+    sha256 = "0be17a836252c1337b9a9a77a77d3d9fcc7bf6f6c9b13b8c5106639b96a838a7",
+    strip_prefix = "SPIRV-Tools-vulkan-sdk-1.4.370.0",
+    urls = ["https://github.com/KhronosGroup/SPIRV-Tools/archive/refs/tags/vulkan-sdk-1.4.370.0.tar.gz"],
 )
 
 _spirv_headers = use_repo_rule("@bazel_tools//tools/build_defs/repo:http.bzl", "http_archive")
@@ -468,7 +469,7 @@ _spirv_headers = use_repo_rule("@bazel_tools//tools/build_defs/repo:http.bzl", "
 _spirv_headers(
     name = "spirv_headers_src",
     build_file = "//third_party:spirv_headers_src.BUILD",
-    sha256 = "392a1bdee677e72186fa1bebca50231bc66a3c266ea3288a8aec5f2ff61e0074",
-    strip_prefix = "SPIRV-Headers-fb1379425b16e58dcbdda7be0f8604a7f5cdce78",
-    urls = ["https://github.com/KhronosGroup/SPIRV-Headers/archive/fb1379425b16e58dcbdda7be0f8604a7f5cdce78.tar.gz"],
+    sha256 = "81774784df75dbb93a5eb0561e66e90f656bf412f5ddd232cce7360e13fe0263",
+    strip_prefix = "SPIRV-Headers-vulkan-sdk-1.4.370.0",
+    urls = ["https://github.com/KhronosGroup/SPIRV-Headers/archive/refs/tags/vulkan-sdk-1.4.370.0.tar.gz"],
 )

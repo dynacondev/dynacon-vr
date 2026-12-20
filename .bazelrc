@@ -52,9 +52,7 @@ build --@curl//:ssl_lib=openssl
 # (mirrors old-build/cmake/GitVersion.cmake) for stamped genrules (//common).
 build --workspace_status_command=tools/workspace_status.sh
 
-# Host executes test actions by default. //:toolchain_smoke_test is a
-# host-side sh_test: it only reads the built .so with `od`, never executing
-# device code (verified on macOS arm64; `file` is absent from CI images, hence
+# Host executes test actions by default. `file` is absent from CI images, hence
 # od). The extra_execution_platforms line below registers the target platform
 # for test execution (without it the test toolchain won't resolve under this
 # config). Plain cc_test targets produce host-runnable binaries; under this
