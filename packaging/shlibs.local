@@ -1,0 +1,21 @@
+# shlibs overrides for dpkg-shlibdeps.
+#
+# The server links against the SONAMEs from the pinned Ubuntu .debs in
+# @native_deps (ffmpeg 8.0.1 / x264 0.165 / glib 2.88 / pipewire 1.6 /
+# libdrm 2.4.134). The build host's dpkg database usually carries older
+# SONAMEs, so dpkg-shlibdeps cannot map these on its own; this file gives it
+# the package names directly.
+#
+# Format: <library> <major> <package> [<other package> ...]
+libavcodec 62 libavcodec62
+libavutil 60 libavutil60
+libswresample 6 libswresample6
+libswscale 9 libswscale9
+libx264 165 libx264-165
+libgio-2.0 0 libglib2.0-0t64
+libglib-2.0 0 libglib2.0-0t64
+libgmodule-2.0 0 libglib2.0-0t64
+libgobject-2.0 0 libglib2.0-0t64
+libgthread-2.0 0 libglib2.0-0t64
+libpipewire-0.3 0 libpipewire-0.3-0t64
+libdrm 2 libdrm2

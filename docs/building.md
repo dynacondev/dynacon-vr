@@ -11,6 +11,28 @@ cmake -B build-server . -GNinja -DDCVR_BUILD_CLIENT=OFF -DCMAKE_BUILD_TYPE=RelWi
 cmake --build build-server
 ```
 
+> **Note (xrizer / .deb packaging):** xrizer is **not** built by Bazel at the
+> moment. The `.deb` packaging (`bazel build //packaging:dcvr_deb`) keeps a
+> slot for a prebuilt xrizer runtime tarball (`libxrizer.so` + `resources/`),
+> which will be produced separately and bundled into `/opt/xrizer` when
+> available. See the `--xrizer-tarball` hook in `tools/build_deb.py`.
+
+### Debian package (.deb)
+
+The server, dashboard and dcvrctl are bundled into `dynaconvr.deb` together
+with the OpenXR runtime manifest, systemd user unit, firewalld profile and
+the desktop entry/icon. Runtime dependencies are auto-generated with
+`dpkg-shlibdeps`, which Bazel sources from pinned Ubuntu `.debs`
+(`@dpkg_tools`); the perl it needs is mise-pinned
+(`aqua:skaji/relocatable-perl`, see `.config/mise.toml`), so no host perl
+is required beyond mise itself.
+
+```bash
+bazel build //packaging:dcvr_deb
+```
+
+The package lands in `bazel-bin/packaging/dynaconvr.deb`.
+
 By default, all encoders are enabled. It is possible to disable them at build time with the following options:
 
 ```text

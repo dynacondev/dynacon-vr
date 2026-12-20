@@ -2,6 +2,11 @@ load("@rules_cc//cc:defs.bzl", "cc_library")
 
 package(default_visibility = ["//visibility:public"])
 
+# Exposed so //packaging can derive the native-deps library directory for
+# dpkg-shlibdeps' -l search path (the staged binaries' RPATHs point into the
+# Bazel execroot, which does not exist in the package tree).
+exports_files(["usr/lib/x86_64-linux-gnu/libavcodec.so.62"])
+
 cc_library(
     name = "glib",
     srcs = [

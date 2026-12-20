@@ -43,7 +43,7 @@ def _dynacon_vr_config_impl(ctx):
             value = values[flag],
         ))
     cmd += [
-        "-e 's,@CMAKE_INSTALL_PREFIX@,/usr/local,'",
+        "-e 's,@CMAKE_INSTALL_PREFIX@,/usr,'",
         "-e 's,@OVR_COMPAT_SEARCH_PATH@,/opt/xrizer:/usr/local/lib/OpenComposite:/usr/lib/OpenComposite:/opt/OpenComposite:/opt/opencomposite:/opt/VapoR:/usr/local/lib/VapoR,'",
         "-e 's,@DCVR_ENVIRONMENTS_URL@,https://github.com/WiVRn/WiVRn-environments/releases/latest/download/index.json,'",
         ctx.file.src.path,

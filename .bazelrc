@@ -52,6 +52,11 @@ build --@curl//:ssl_lib=openssl
 # (mirrors old-build/cmake/GitVersion.cmake) for stamped genrules (//common).
 build --workspace_status_command=tools/workspace_status.sh
 
+# mise tool location for genrules that need host tools not yet hermetic
+# (//packaging resolves the mise-pinned perl for dpkg-shlibdeps). Passing only
+# MISE_DATA_DIR keeps the sanitized action env otherwise untouched.
+build --action_env=MISE_DATA_DIR
+
 # Host executes test actions by default. `file` is absent from CI images, hence
 # od). The extra_execution_platforms line below registers the target platform
 # for test execution (without it the test toolchain won't resolve under this

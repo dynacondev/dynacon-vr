@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=DynaconVR Dashboard
+Comment=Manage the DynaconVR server
+Exec=/usr/bin/dcvr-dashboard
+Icon=dcvr
+Categories=Network;Utility;
+Terminal=false

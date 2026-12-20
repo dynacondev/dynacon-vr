@@ -13,6 +13,7 @@ ANDROID_NDK_VERSION = "29.0.14206865"
 "aqua:Kitware/CMake" = "4.5.2"                # CMake for rules_foreign_cc (OpenXR loader)
 "aqua:ninja-build/ninja" = "1.13.2"           # Ninja backend for rules_foreign_cc
 "vfox:mise-plugins/vfox-android-sdk" = "24.0" # Used for aquiring android sdk tools, which install the sdk using the mise postinstall script
+"aqua:skaji/relocatable-perl" = "5.44.0.1"     # Perl for the Bazel-sourced dpkg-shlibdeps in //packaging
 # Linting & Formatting
 "github:quasiflo/templatry" = "0.2.1"              # Used for generating config files
 "aqua:jdx/hk" = "2.18.0"                           # Used for linting, formatting & git hooks

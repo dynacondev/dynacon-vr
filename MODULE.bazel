@@ -371,9 +371,28 @@ _tiny_solver(
 # Ubuntu .debs (data.tar.xz: extractable with stock `tar`) for the A/V encode
 # stack and glib/dbus — everything else is source-built (BCR, http_archive or
 # crate_universe/Rust).
-native_deps = use_repo_rule("//third_party:deb_repository.bzl", "deb_repository")
+deb_repository = use_repo_rule("//third_party:deb_repository.bzl", "deb_repository")
 
-native_deps(
+# dpkg packaging tools sourced from pinned Ubuntu .debs: the .deb builder
+# (dpkg-deb) and the runtime-dependency generator (dpkg-shlibdeps).
+# //third_party:dpkg_tools.BUILD exposes the binaries plus marker files for
+# the extracted perl module/data trees.
+deb_repository(
+    name = "dpkg_tools",
+    build_file = "//third_party:dpkg_tools.BUILD",
+    sha256 = [
+        "c01f081c344b3b0f3a64e30762403e2ae25b6a7b972a922371bac52a9b7e823a",
+        "29abeb0622bc915ab0da3a74a0d061e278668009bfd6d430e08a94ed99cceada",
+        "940c42171d5cbbc203b896a39082d0edf180b602b006e93b10f95a616f2e339d",
+    ],
+    urls = [
+        "https://archive.ubuntu.com/ubuntu/pool/main/d/dpkg/dpkg_1.23.7ubuntu1.1_amd64.deb",
+        "https://archive.ubuntu.com/ubuntu/pool/main/d/dpkg/dpkg-dev_1.23.7ubuntu1.1_all.deb",
+        "https://archive.ubuntu.com/ubuntu/pool/main/d/dpkg/libdpkg-perl_1.23.7ubuntu1.1_all.deb",
+    ],
+)
+
+deb_repository(
     name = "native_deps",
     build_file = "//third_party:native_deps.BUILD",
     sha256 = [
