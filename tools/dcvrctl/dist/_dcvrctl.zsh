@@ -94,7 +94,6 @@ _dcvr_tabs() {
     "settings"
     "foveation_settings"
     "applications"
-    "application_launcher"
   )
   _describe -t tabs 'tab' tabs
 }

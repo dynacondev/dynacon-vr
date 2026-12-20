@@ -6,7 +6,7 @@
 
 #include "utils/steam_info.h"
 #include "utils/xdg_base_directory.h"
-#include "utils/xdg_icon_lookup.h"
+
 
 namespace dcvr {
 
@@ -124,12 +124,6 @@ std::optional<application> do_desktop_entry(const std::filesystem::path& filenam
       res->exec = unescape(item.value);
     if (item.key == "Path")
       res->path = unescape(item.value);
-    if (item.key == "Icon") {
-      try {
-        res->icon_path = xdg_icon_lookup(std::string{item.value}, 256);
-      } catch (...) {
-      }
-    }
   }
 
   if (res->exec.empty() or res->name.empty())
@@ -179,7 +173,6 @@ std::unordered_map<std::string, application> list_applications() {
                   application{
                       .name = std::move(app.name),
                       .exec = cmd + app.url,
-                      .icon_path = steam.get_icon(app.appid),
                   });
     }
   }

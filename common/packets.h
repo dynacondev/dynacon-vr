@@ -193,7 +193,6 @@ enum class stream_tab : uint8_t {
   settings,
   foveation_settings,
   applications,
-  application_launcher,
 };
 
 struct audio_data {
@@ -534,12 +533,6 @@ struct override_foveation_center {
   float distance;
 };
 
-struct get_application_list {};
-
-struct start_app {
-  std::string app_id;
-};
-
 struct get_running_applications {};
 
 struct set_active_application {
@@ -580,8 +573,6 @@ using packets = std::variant<
     user_presence_changed,
     stream_tab_changed,
     override_foveation_center,
-    get_application_list,
-    start_app,
     get_running_applications,
     fiducial_model_request,
     set_active_application,
@@ -790,19 +781,6 @@ struct stream_tab_change {
   stream_tab tab;
 };
 
-struct application_list {
-  struct application {
-    std::string id;
-    std::string name;
-  };
-  std::vector<application> applications;
-};
-
-struct application_icon {
-  std::string id;
-  std::vector<std::byte> image;  // In PNG
-};
-
 struct running_applications {
   struct application {
     std::string name;
@@ -964,8 +942,6 @@ using packets = std::variant<
     feature_control,
     refresh_rate_change,
     stream_tab_change,
-    application_list,
-    application_icon,
     running_applications,
     fiducial_map,
     fiducial_model_chunk>;

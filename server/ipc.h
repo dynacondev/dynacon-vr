@@ -28,7 +28,6 @@ struct server_error {
 using packets = std::variant<
     dcvr::from_headset::headset_info_packet,
     dcvr::from_headset::settings_changed,
-    dcvr::from_headset::start_app,
     dcvr::from_headset::stream_tab_changed,
     headset_connected,
     headset_disconnected,

@@ -47,16 +47,14 @@ cc_library(
     linkstatic = True,
 )
 
-# dynacon-vr-common-server (was dcvr-common-server): application discovery, .desktop/icon loading, INI/VDF/Steam metadata helpers. Only the server links it for now (dashboard later). Icon loading (SVG via resvg, ICO/ZIP/PNG via the Rust dcvr-icons crate) is fully hermetic; nlohmann_json/Boost.iostreams from BCR.
+# dynacon-vr-common-server (was dcvr-common-server): application discovery, INI/VDF/Steam metadata helpers. Only the server links it for now (dashboard later). nlohmann_json/Boost.iostreams from BCR.
 cc_library(
     name = "dynacon-vr-common-server",
     srcs = [
         "application.cpp",
         "utils/ini.cpp",
-        "utils/load_icon.cpp",
         "utils/steam_info.cpp",
         "utils/vdf.cpp",
-        "utils/xdg_icon_lookup.cpp",
     ],
     hdrs = [":common_hdrs"],
     copts = DYNACON_VR_COPTS + DYNACON_VR_RELEASE_COPTS + DYNACON_VR_ASAN_COPTS,
@@ -66,8 +64,6 @@ cc_library(
     target_compatible_with = ["@platforms//os:linux"],
     deps = [
         ":dynacon-vr-common-base",
-        "//third_party/dcvr_icons:icons",
-        "//third_party/resvg:c_api",
         "@boost.iostreams//:boost.iostreams",
         "@nlohmann_json//:json",
     ],

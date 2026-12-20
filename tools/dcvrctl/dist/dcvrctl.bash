@@ -15,7 +15,6 @@ stats
 settings
 foveation_settings
 applications
-application_launcher
 EOF
 }
 

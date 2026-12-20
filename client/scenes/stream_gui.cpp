@@ -1149,7 +1149,6 @@ void scenes::stream::draw_gui(XrTime predicted_display_time, XrDuration predicte
     case stream_tab::stats:
     case stream_tab::settings:
     case stream_tab::applications:
-    case stream_tab::application_launcher:
       break;
   }
   imgui_ctx->set_controllers_enabled(interactable and not recentering_context);
@@ -1198,7 +1197,6 @@ void scenes::stream::draw_gui(XrTime predicted_display_time, XrDuration predicte
       case stream_tab::stats:
       case stream_tab::settings:
       case stream_tab::applications:
-      case stream_tab::application_launcher:
         imgui_ctx->layers()[0].orientation = world_gui_orientation;
         imgui_ctx->layers()[0].position = world_gui_position;
         break;
@@ -1288,10 +1286,6 @@ void scenes::stream::draw_gui(XrTime predicted_display_time, XrDuration predicte
       ImGui::SetNextWindowPos(margin_around_window);
       ImGui::SetNextWindowSize(viewport_size - margin_around_window * 2);
       display_tabs = true;
-      break;
-    case stream_tab::application_launcher:
-      ImGui::SetNextWindowPos(margin_around_window);
-      ImGui::SetNextWindowSize(viewport_size - margin_around_window * 2);
       break;
   }
 
@@ -1383,9 +1377,6 @@ void scenes::stream::draw_gui(XrTime predicted_display_time, XrDuration predicte
       ImGui::PopStyleVar();
       break;
 
-    case stream_tab::application_launcher:
-      if (apps.draw_gui(*imgui_ctx, "Cancel") != app_launcher::None)
-        next_gui_status = stream_tab::applications;
   }
 
   ImGui::PopStyleVar(2);  // ImGuiStyleVar_WindowPadding, ImGuiStyleVar_FrameRounding
@@ -1475,11 +1466,6 @@ void scenes::stream::draw_gui(XrTime predicted_display_time, XrDuration predicte
       dcvr::ui::nav_section("STREAM");
       if (dcvr::ui::nav_item(ICON_FA_LIST, "Applications", gui_status == stream_tab::applications))
         next_gui_status = stream_tab::applications;
-      if (dcvr::ui::nav_item(ICON_FA_ROCKET, "Start", false)) {
-        apps.reset();
-        network_session->send_control(from_headset::get_application_list{});
-        next_gui_status = stream_tab::application_launcher;
-      }
       if (dcvr::ui::nav_item(ICON_FA_COMPUTER, "Statistics", gui_status == stream_tab::stats))
         next_gui_status = stream_tab::stats;
 

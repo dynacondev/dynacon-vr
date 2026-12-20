@@ -10,7 +10,6 @@ namespace dcvr {
 struct application {
   std::string name;
   std::string exec;
-  std::optional<std::filesystem::path> icon_path;
   std::optional<std::string> path;
 };
 

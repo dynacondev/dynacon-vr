@@ -31,7 +31,6 @@ class steam {
   static std::vector<steam> find_installations();
 
   std::vector<application> list_applications();
-  std::optional<std::filesystem::path> get_icon(uint64_t app_id);
   std::string get_steam_command() const;
 };
 

@@ -368,38 +368,6 @@ std::vector<dcvr::steam::application> dcvr::steam::list_applications() {
   return res;
 }
 
-std::optional<std::filesystem::path> dcvr::steam::get_icon(uint64_t appid) {
-  if (appid & 0x02000000) {
-    // Shortcut
-    auto it = shortcut_icons.find(appid >> 32);
-    if (it != shortcut_icons.end())
-      return it->second;
-    return {};
-  }
-
-  if (not icons) {
-    icons.emplace();
-    try {
-      read_steam_icons(root / "appcache/appinfo.vdf", *icons);
-    } catch (...) {
-    }
-  }
-  auto it = icons->find(appid);
-  if (it == icons->end())
-    return {};
-
-  auto icon_path = root / "steam/games" / (it->second.clienticon + ".ico");
-
-  if (std::filesystem::exists(icon_path))
-    return icon_path;
-
-  icon_path = root / "steam/games" / (it->second.linuxclienticon + ".zip");
-  if (std::filesystem::exists(icon_path))
-    return icon_path;
-
-  return {};
-}
-
 std::string dcvr::steam::get_steam_command() const {
   return "steam";
 }

@@ -209,11 +209,7 @@ void scenes::lobby::gui_enter_pin(locked_notifiable<pin_request_data>& pin_reque
 void scenes::lobby::gui_connected(XrTime predicted_display_time) {
   assert(next_scene);
 
-  if (next_scene->apps.draw_gui(*imgui_ctx, "Disconnect") == app_launcher::Cancel) {
-    next_scene->exit();
-    disarm_server_restart_retry();
-    current_tab = tab::server_list;
-  }
+  // (app launcher removed)
 }
 
 void scenes::lobby::gui_disconnected() {

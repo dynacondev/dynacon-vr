@@ -30,7 +30,7 @@
 #include "server/ipc_server.h"
 #include "target_builder_helpers.h"
 #include "util/u_logging.h"
-#include "utils/load_icon.h"
+
 #include "utils/method.h"
 #include "utils/scoped_lock.h"
 #include "utils/trace.h"
@@ -509,8 +509,6 @@ void dcvr_session::resume_session() {
 
   compositor.resume();
 
-  (*this)(from_headset::get_application_list{});
-
   send_fiducial_map();
 
   // resume session and notify clients
@@ -815,38 +813,6 @@ void dcvr_session::operator()(from_headset::refresh_rate_changed&& event) {
 
 void dcvr_session::operator()(from_headset::stream_tab_changed&& event) {
   send_to_main(std::move(event));
-}
-
-void dcvr_session::operator()(from_headset::get_application_list&&) {
-  to_headset::application_list response{};
-
-  auto apps = list_applications();
-
-  for (const auto& [id, app] : apps) {
-    response.applications.emplace_back(
-        std::move(id),
-        app.name);
-  }
-  send_control(std::move(response));
-
-  for (const auto& [id, app] : apps) {
-    if (app.icon_path) {
-      try {
-        const auto& icon = load_icon(*app.icon_path);
-
-        send_control(to_headset::application_icon{
-            .id = id,
-            .image = icon.png_data,
-        });
-      } catch (std::exception& e) {
-        U_LOG_W("Error loading icon %s: %s", app.icon_path->c_str(), e.what());
-      }
-    }
-  }
-}
-
-void dcvr_session::operator()(const from_headset::start_app& request) {
-  send_to_main(request);
 }
 
 void dcvr_session::operator()(const from_headset::get_running_applications&) {

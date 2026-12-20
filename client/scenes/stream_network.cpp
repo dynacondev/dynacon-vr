@@ -127,14 +127,6 @@ void scenes::stream::send_feedback(const dcvr::from_headset::feedback& feedback)
   }
 }
 
-void scenes::stream::operator()(to_headset::application_list&& l) {
-  apps(std::move(l));
-}
-
-void scenes::stream::operator()(to_headset::application_icon&& icon) {
-  apps(std::move(icon));
-}
-
 void scenes::stream::operator()(to_headset::running_applications&& apps) {
   // only the applications tab reads this now (the kiosk uses the video
   // decoders instead); polled on demand when that tab is visible
@@ -320,8 +312,3 @@ void scenes::stream::operator()(to_headset::fiducial_model_chunk&& chunk) {
   fiducial_downloads.erase(chunk.model_hash);
 }
 
-void scenes::stream::start_application(std::string appid) {
-  network_session->send_control(dcvr::from_headset::start_app{
-      .app_id = std::move(appid),
-  });
-}

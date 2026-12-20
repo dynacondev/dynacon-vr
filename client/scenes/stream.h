@@ -17,7 +17,6 @@
 #include <unordered_map>
 #include <vector>
 
-#include "app_launcher.h"
 #include "application.h"
 #include "audio/audio.h"
 #include "configuration.h"
@@ -54,8 +53,6 @@ class stream : public scene_impl<stream>, public std::enable_shared_from_this<st
     shutdown,
   };
   static const size_t image_buffer_size = 3;
-
-  app_launcher apps;
 
  private:
   static const size_t view_count = 2;
@@ -401,8 +398,6 @@ class stream : public scene_impl<stream>, public std::enable_shared_from_this<st
   void operator()(to_headset::video_stream_description&&);
   void operator()(to_headset::refresh_rate_change&&);
   void operator()(to_headset::stream_tab_change&&);
-  void operator()(to_headset::application_list&&);
-  void operator()(to_headset::application_icon&&);
   void operator()(to_headset::running_applications&&);
   void operator()(to_headset::fiducial_map&&);
   void operator()(to_headset::fiducial_model_chunk&&);
@@ -430,7 +425,6 @@ class stream : public scene_impl<stream>, public std::enable_shared_from_this<st
   }
 
   void exit();
-  void start_application(std::string appid);
 
   static meta& get_meta_scene();
   std::optional<std::string> pop_stream_error();

@@ -191,8 +191,8 @@ static const std::array supported_depth_formats{
     vk::Format::eX8D24UnormPack32,
 };
 
-scenes::stream::stream(std::string server_name, scene& parent_scene) : scene_impl<stream>(supported_color_formats, supported_depth_formats, parent_scene),
-                                                                       apps{*this, std::move(server_name)} {
+scenes::stream::stream(std::string server_name, scene& parent_scene) : scene_impl<stream>(supported_color_formats, supported_depth_formats, parent_scene) {
+  (void)server_name;
   auto views = system.view_configuration_views(viewconfig);
   width = views[0].recommendedImageRectWidth;
   height = views[0].recommendedImageRectHeight;
@@ -570,7 +570,6 @@ void scenes::stream::on_unfocused() {
   input.reset();
   left_hand.reset();
   right_hand.reset();
-  apps.reset();
 
   imgui_ctx.reset();
 }
@@ -809,7 +808,6 @@ bool scenes::stream::is_interactable(stream_tab tab) {
     case stream_tab::settings:
     case stream_tab::foveation_settings:
     case stream_tab::applications:
-    case stream_tab::application_launcher:
       return true;
 
     case stream_tab::hidden:
@@ -1078,8 +1076,6 @@ void scenes::stream::render(const XrFrameState& frame_state) {
   last_video_t = frame_state.predictedDisplayTime;
 
   if (state_ == state::stalled) {
-    network_session->send_control(from_headset::get_application_list{});
-
     next_gui_status = stream_tab::hidden;
     application::pop_scene();
   }
@@ -3304,7 +3300,6 @@ void scenes::stream::render(const XrFrameState& frame_state) {
       case stream_tab::stats:
       case stream_tab::settings:
       case stream_tab::applications:
-      case stream_tab::application_launcher:
         dimming = dimming + frame_state.predictedDisplayPeriod / (1e9 * constants::stream::fade_duration);
         break;
     }

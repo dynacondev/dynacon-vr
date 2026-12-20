@@ -54,13 +54,6 @@ crate.from_cargo(
 )
 use_repo(crate, "dcvr_mdns_crates")
 
-crate.from_cargo(
-    name = "dcvr_icons_crates",
-    cargo_lockfile = "//third_party/dcvr_icons:Cargo.lock",
-    manifests = ["//third_party/dcvr_icons:Cargo.toml"],
-)
-use_repo(crate, "dcvr_icons_crates")
-
 # Rust toolchain: resvg 0.51.0's MSRV is 1.89 and rules_rust's default pin is
 # older, so pin the newest stable release with a checksum in rules_rust's
 # known_shas (1.100.1). The generated repo names stay version-independent, so
