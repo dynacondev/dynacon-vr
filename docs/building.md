@@ -27,12 +27,6 @@ It can be disabled with
 -DDCVR_USE_DCVRCTL=OFF
 ```
 
-Lighthouse driver support for use with lighthouse-tracked devices
-
-```text
--DDCVR_FEATURE_STEAMVR_LIGHTHOUSE=ON
-```
-
 For a few dependencies it is possible to select system or embedded versions, check `DCVR_USE_SYSTEM_xxx` in case you are missing dependencies.
 
 ## Dashboard

@@ -131,7 +131,7 @@ pub enum Message {
     SetOpenvrOption(settings::OpenVrOption),
     OpenVrLibs(Vec<String>),
     SetHid(bool),
-    SetSteamvrLh(bool),
+
 
     // System
     FixFirewall,
@@ -765,13 +765,6 @@ impl Dashboard {
             Message::SetHid(value) => {
                 if self.settings.hid_forwarding() != value {
                     self.settings.set_hid_forwarding(value);
-                    self.settings_dirty = true;
-                }
-                Task::none()
-            }
-            Message::SetSteamvrLh(value) => {
-                if self.settings.steamvr_lh() != value {
-                    self.settings.set_steamvr_lh(value);
                     self.settings_dirty = true;
                 }
                 Task::none()

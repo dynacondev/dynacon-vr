@@ -43,13 +43,7 @@
 #include <string.h>
 #include <utility>
 
-#if DCVR_FEATURE_STEAMVR_LIGHTHOUSE
-#include "steamvr_lh_interface.h"
-#endif
 
-#if DCVR_FEATURE_SOLARXR
-#include "solarxr_interface.h"
-#endif
 
 namespace dcvr {
 
@@ -112,54 +106,6 @@ dcvr::dcvr_session::dcvr_session(std::unique_ptr<dcvr_connection> connection, b_
 
   auto conf = configuration();
 
-#if DCVR_FEATURE_STEAMVR_LIGHTHOUSE
-
-  auto use_steamvr_lh = conf.use_steamvr_lh || std::getenv("DCVR_USE_STEAMVR_LH");
-
-  if (use_steamvr_lh) {
-    if (conf.lh_stick_deadzone > 0.01f)
-      setenv("LH_STICK_DEADZONE", std::format("{:.2}", *conf.lh_stick_deadzone).c_str(), true);
-
-    if (conf.lh_max_extrapolation.has_value())
-      setenv("LH_MAX_EXTRAPOLATION_MS", std::format("{}", *conf.lh_max_extrapolation).c_str(), true);
-
-    U_LOG_W("=====================");
-    U_LOG_W("Disregard lighthousedb / chaperone related error messages from the lighthouse driver. These are irrelevant in case of DCVR.");
-    U_LOG_W("If getting a SIGSEGV right after this, you are likely using an unsupported SteamVR version!");
-    U_LOG_W("=====================");
-    int original_count = static_xdev_count;
-    if (steamvr_lh_create_devices(nullptr, this) == XRT_SUCCESS) {
-      for (int i = original_count; i < static_xdev_count; i++) {
-        auto lhdev = static_xdevs[i];
-        switch (lhdev->device_type) {
-          case XRT_DEVICE_TYPE_LEFT_HAND_CONTROLLER:
-            roles.left = i;
-            static_roles.hand_tracking.unobstructed.left = nullptr;
-            static_roles.hand_tracking.conforming.left = lhdev;
-            break;
-          case XRT_DEVICE_TYPE_RIGHT_HAND_CONTROLLER:
-            roles.right = i;
-            static_roles.hand_tracking.unobstructed.right = nullptr;
-            static_roles.hand_tracking.conforming.right = lhdev;
-            break;
-          case XRT_DEVICE_TYPE_ANY_HAND_CONTROLLER:
-            if (roles.left == left_controller_index) {
-              roles.left = i;
-              static_roles.hand_tracking.unobstructed.left = nullptr;
-              static_roles.hand_tracking.conforming.left = lhdev;
-            } else if (roles.right == right_controller_index) {
-              roles.right = i;
-              static_roles.hand_tracking.unobstructed.right = nullptr;
-              static_roles.hand_tracking.conforming.right = lhdev;
-            }
-            break;
-          default:
-            break;
-        }
-      }
-    }
-  }
-#endif
   if (get_info().eye_gaze || is_forced_extension("EXT_eye_gaze_interaction")) {
     // The tracker space needs to be attached to the head pose once the space overseer is created
     static_xdevs[static_xdev_count++] = static_roles.eyes = &eye_tracker.emplace(*this);
@@ -176,14 +122,7 @@ dcvr::dcvr_session::dcvr_session(std::unique_ptr<dcvr_connection> connection, b_
     });
   }
 
-#if DCVR_FEATURE_SOLARXR
-  uint32_t num_devs = solarxr_device_create_xdevs(static_cast<xrt_device>(hmd).tracking_origin, &static_xdevs[static_xdev_count], ARRAY_SIZE(static_xdevs) - static_xdev_count);
-  if (num_devs != 0) {
-    static_roles.body = static_xdevs[static_xdev_count];
-    solarxr_device_set_feeder_devices(static_roles.body, static_xdevs, static_xdev_count);
-  }
-  static_xdev_count += num_devs;
-#endif
+
 
   if (roles.left >= 0)
     roles.left_profile = static_xdevs[roles.left]->name;
@@ -212,10 +151,6 @@ dcvr::dcvr_session::dcvr_session(std::unique_ptr<dcvr_connection> connection, b_
 }
 
 dcvr_session::~dcvr_session() {
-#if DCVR_FEATURE_SOLARXR
-  solarxr_device_clear_feeder_devices(static_roles.body);
-#endif
-
   for (size_t i = 0; i < ARRAY_SIZE(static_xdevs); i++) {
     xrt_device_destroy(&static_xdevs[i]);
   }

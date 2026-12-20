@@ -92,6 +92,13 @@ filegroup(
     srcs = [":controller_" + profile.replace("-", "_") for profile in _WEBXR_PROFILES],
 )
 
+# --- Vulkan validation layer settings (debug only) ---
+genrule(
+    name = "vk_layer_settings",
+    outs = ["vk_layer_settings.txt"],
+    cmd = "printf '%s\\n' 'khronos_validation.debug_action = VK_DBG_LAYER_ACTION_LOG_MSG,VK_DBG_LAYER_ACTION_BREAK' 'khronos_validation.report_flags = error,warn' 'khronos_validation.log_filename = stdout' 'khronos_validation.disables =' 'khronos_validation.enables = VK_VALIDATION_FEATURE_ENABLE_THREAD_SAFETY_EXT' > $@",
+)
+
 # --- License files ---
 
 genrule(

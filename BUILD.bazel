@@ -50,6 +50,12 @@ config_setting(
     values = {"define": "dynacon_vr_debug_menu=1"},
 )
 
+# Encoder disable switches (old CMake WIVRN_USE_*). Default ON; disable with --define=dynacon_vr_use_<enc>=0.
+config_setting(name = "disable_nvenc", values = {"define": "dynacon_vr_use_nvenc=0"})
+config_setting(name = "disable_vaapi", values = {"define": "dynacon_vr_use_vaapi=0"})
+config_setting(name = "disable_vulkan_encode", values = {"define": "dynacon_vr_use_vulkan_encode=0"})
+config_setting(name = "disable_x264", values = {"define": "dynacon_vr_use_x264=0"})
+
 # CSS flavor for SVG rasterization (old DCVR_CSS; default local). Applied to the 540px icon (dynacon-vr.ktx2/vr_splash.png) and the launcher mipmaps. Set via --define=dynacon_vr_css=nightly or =release.
 config_setting(
     name = "css_nightly",

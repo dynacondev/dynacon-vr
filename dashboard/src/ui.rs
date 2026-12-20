@@ -637,15 +637,6 @@ fn settings_card(d: &Dashboard) -> Element<'_, Message> {
             .style(style::checkbox_style),
     ));
 
-    body = body.push(setting_row(
-        "SteamVR lighthouse",
-        checkbox(d.settings.steamvr_lh())
-            .label("Use SteamVR lighthouse driver")
-            .size(16.0)
-            .on_toggle(Message::SetSteamvrLh)
-            .style(style::checkbox_style),
-    ));
-
     // Footer: save state + action.
     let (hint, hint_color) = if !d.dbus_connected {
         ("Connect to the server to save settings.", style::FAINT)

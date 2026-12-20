@@ -29,9 +29,6 @@
 #include <mutex>
 #include <ranges>
 #include <thread>
-#if DCVR_FEATURE_RENDERDOC
-#include "vk/renderdoc.h"
-#endif
 
 using namespace dcvr;
 using namespace beman::inplace_vector;
@@ -1210,9 +1207,6 @@ void scenes::stream::render(const XrFrameState& frame_state) {
 
   std::array<int, view_count> image_indices;
 
-#if DCVR_FEATURE_RENDERDOC
-  renderdoc_begin(*vk_instance);
-#endif
   command_buffer.reset();
   command_buffer.begin(vk::CommandBufferBeginInfo{
       .flags = vk::CommandBufferUsageFlagBits::eOneTimeSubmit,
@@ -3251,9 +3245,6 @@ void scenes::stream::render(const XrFrameState& frame_state) {
       skip_submit.setCommandBuffers(*command_buffer);
       device.resetFences(*fence);
       queue.lock()->submit(skip_submit, *fence);
-#if DCVR_FEATURE_RENDERDOC
-      renderdoc_end(*vk_instance);
-#endif
       swapchain.release();
       // Masks already went out async ahead of the video wait:
       // release immediately (submission-before-release is the
@@ -3881,9 +3872,6 @@ void scenes::stream::render(const XrFrameState& frame_state) {
 
     device.resetFences(*fence);
     queue.lock()->submit(submit_info, *fence);
-#if DCVR_FEATURE_RENDERDOC
-    renderdoc_end(*vk_instance);
-#endif
     swapchain.release();
     // Release immediately after submit: submission-before-release
     // is the runtime contract (device-side sync is the runtime's

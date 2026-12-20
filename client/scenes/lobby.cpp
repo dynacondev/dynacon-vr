@@ -39,9 +39,6 @@
 #include <sys/poll.h>
 #include <sys/socket.h>
 #include <sys/types.h>
-#if DCVR_FEATURE_RENDERDOC
-#include "vk/renderdoc.h"
-#endif
 
 #ifdef __ANDROID__
 #include "android/usb.h"
@@ -939,9 +936,6 @@ void scenes::lobby::render(const XrFrameState& frame_state) {
   session.begin_frame();
   renderer->debug_draw_clear();
 
-#if DCVR_FEATURE_RENDERDOC
-  renderdoc_begin(*vk_instance);
-#endif
 
   // Locating everything against this instead of the raw world space lets the configured
   // player height offset be previewed here, the same shift a stream would apply.
@@ -1167,9 +1161,6 @@ void scenes::lobby::render(const XrFrameState& frame_state) {
 
   render_end();
 
-#if DCVR_FEATURE_RENDERDOC
-  renderdoc_end(*vk_instance);
-#endif
 }
 
 void scenes::lobby::on_focused() {

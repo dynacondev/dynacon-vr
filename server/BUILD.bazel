@@ -5,9 +5,55 @@ load("//tools:git_version.bzl", "git_version")
 
 package(default_visibility = ["//visibility:public"])
 
-exports_files(["dist/openxr_manifest.in.json"])
-
 _LINUX_ONLY = ["@platforms//os:linux"]
+
+exports_files(["dist/openxr_manifest.in.json", "dist/dcvr.service.in", "dist/firewalld-dcvr.xml"])
+
+# Systemd user service (mirrors old CMake configure_file(dist/wivrn.service.in)).
+genrule(
+    name = "dcvr_service",
+    srcs = ["dist/dcvr.service.in"],
+    outs = ["dcvr.service"],
+    cmd = "sed -e 's|@CMAKE_INSTALL_PREFIX@|/usr/local|g' $(execpath dist/dcvr.service.in) > $@",
+    target_compatible_with = _LINUX_ONLY,
+)
+
+# Release OpenXR runtime manifests (mirrors old CMake generate_openxr_runtime_manifest).
+genrule(
+    name = "openxr_dcvr_manifest_relative",
+    srcs = ["dist/openxr_manifest.in.json"],
+    outs = ["openxr_dcvr-relative.json"],
+    cmd = "$(execpath @python_3_12_host//:python) $(execpath @monado_src//:cmake/generate_openxr_runtime_manifest.py) installed --out-file $@ --template $(execpath dist/openxr_manifest.in.json) --path-type relative --runtime-filename libopenxr_dcvr.so --runtime-dir-relative-to-manifest ../../../lib/wivrn --relative-runtime-dir lib/wivrn --libmonado-filename libmonado.so",
+    tools = [
+        "@python_3_12_host//:python",
+        "@monado_src//:cmake/generate_openxr_runtime_manifest.py",
+    ],
+    target_compatible_with = _LINUX_ONLY,
+)
+
+genrule(
+    name = "openxr_dcvr_manifest_absolute",
+    srcs = ["dist/openxr_manifest.in.json"],
+    outs = ["openxr_dcvr-absolute.json"],
+    cmd = "$(execpath @python_3_12_host//:python) $(execpath @monado_src//:cmake/generate_openxr_runtime_manifest.py) installed --out-file $@ --template $(execpath dist/openxr_manifest.in.json) --path-type absolute --install-prefix /usr/local --relative-runtime-dir lib/wivrn --runtime-filename libopenxr_dcvr.so --libmonado-filename libmonado.so",
+    tools = [
+        "@python_3_12_host//:python",
+        "@monado_src//:cmake/generate_openxr_runtime_manifest.py",
+    ],
+    target_compatible_with = _LINUX_ONLY,
+)
+
+genrule(
+    name = "openxr_dcvr_manifest_soname",
+    srcs = ["dist/openxr_manifest.in.json"],
+    outs = ["openxr_dcvr-soname.json"],
+    cmd = "$(execpath @python_3_12_host//:python) $(execpath @monado_src//:cmake/generate_openxr_runtime_manifest.py) installed --out-file $@ --template $(execpath dist/openxr_manifest.in.json) --path-type soname --runtime-filename libopenxr_dcvr.so --relative-runtime-dir lib/wivrn --libmonado-filename libmonado.so",
+    tools = [
+        "@python_3_12_host//:python",
+        "@monado_src//:cmake/generate_openxr_runtime_manifest.py",
+    ],
+    target_compatible_with = _LINUX_ONLY,
+)
 
 # Stamped u_git_tag.cpp (old-build/cmake/GitVersion.cmake generated it next to version.cpp from the same STABLE_GIT_* workspace-status keys).
 git_version(
@@ -129,18 +175,9 @@ cc_binary(
         "driver/view_list.cpp",
         "driver/xrt_cast.cpp",
         "encoder/encoder_settings.cpp",
-        "encoder/ffmpeg/ffmpeg_helper.cpp",
-        "encoder/ffmpeg/video_encoder_ffmpeg.cpp",
-        "encoder/ffmpeg/video_encoder_va.cpp",
         "encoder/idr_handler.cpp",
         "encoder/video_encoder.cpp",
-        "encoder/video_encoder_nvenc.cpp",
-        "encoder/video_encoder_nvenc_shared_state.cpp",
         "encoder/video_encoder_raw.cpp",
-        "encoder/video_encoder_vulkan.cpp",
-        "encoder/video_encoder_vulkan_h264.cpp",
-        "encoder/video_encoder_vulkan_h265.cpp",
-        "encoder/video_encoder_x264.cpp",
         "hostname.cpp",
         "ipc.cpp",
         "ipc_server_cb.cpp",
@@ -156,7 +193,32 @@ cc_binary(
         ":dynacon_vr_server_shaders_cpp",
         ":dynacon_vr_server_shaders_h",
         ":u_git_tag",
-    ],
+    ] + select({
+        "//:disable_nvenc": [],
+        "//conditions:default": [
+            "encoder/video_encoder_nvenc.cpp",
+            "encoder/video_encoder_nvenc_shared_state.cpp",
+        ],
+    }) + select({
+        "//:disable_vaapi": [],
+        "//conditions:default": [
+            "encoder/ffmpeg/ffmpeg_helper.cpp",
+            "encoder/ffmpeg/video_encoder_ffmpeg.cpp",
+            "encoder/ffmpeg/video_encoder_va.cpp",
+        ],
+    }) + select({
+        "//:disable_vulkan_encode": [],
+        "//conditions:default": [
+            "encoder/video_encoder_vulkan.cpp",
+            "encoder/video_encoder_vulkan_h264.cpp",
+            "encoder/video_encoder_vulkan_h265.cpp",
+        ],
+    }) + select({
+        "//:disable_x264": [],
+        "//conditions:default": [
+            "encoder/video_encoder_x264.cpp",
+        ],
+    }),
     additional_linker_inputs = [":exports.map"],
     # C++23 via DYNACON_VR_COPTS: old-build sets CMAKE_CXX_STANDARD 23 globally and target_compile_features(cxx_std_20) only raises the floor, it does not downgrade; server sources use C++23 library features (ranges::contains). Eigen 3.4.1 (needed by manif 0.0.5) still uses the C++23-deprecated std::float_denorm_style aliases, which libc++ diagnoses under -Werror; old CMake linked distro Eigen against libstdc++ (not deprecated there). PipeWire's SPA headers use GNU statement expressions and ##__VA_ARGS__ (old CMake consumed them as SYSTEM include dirs via pkg-config).
     copts = DYNACON_VR_COPTS + [
@@ -187,11 +249,20 @@ cc_binary(
         "//third_party/vulkan_loader:vulkan_loader_build",
         "@cli11",
         "@eigen",
-        "@native_deps//:ffmpeg",
         "@native_deps//:glib",
-        "@native_deps//:libdrm",
         "@native_deps//:pipewire",
-        "@native_deps//:x264",
+    ] + select({
+        "//:disable_vaapi": [],
+        "//conditions:default": [
+            "@native_deps//:ffmpeg",
+            "@native_deps//:libdrm",
+        ],
+    }) + select({
+        "//:disable_x264": [],
+        "//conditions:default": [
+            "@native_deps//:x264",
+        ],
+    }) + [
         "@nlohmann_json//:json",
         "@vulkan_headers",
     ],

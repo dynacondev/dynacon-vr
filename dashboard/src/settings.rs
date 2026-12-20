@@ -406,47 +406,6 @@ impl Settings {
         self.json["hid-forwarding"] = Value::Bool(v);
     }
 
-    pub fn steamvr_lh(&self) -> bool {
-        self.json
-            .get("use-steamvr-lh")
-            .and_then(|v| v.as_bool())
-            .unwrap_or(false)
-    }
-    pub fn set_steamvr_lh(&mut self, v: bool) {
-        self.json["use-steamvr-lh"] = Value::Bool(v);
-    }
-
-    pub fn lh_max_extrapolation(&self) -> i64 {
-        self.json
-            .get("lh-max-extrapolation")
-            .and_then(|v| v.as_i64())
-            .unwrap_or(50)
-    }
-    pub fn set_lh_max_extrapolation(&mut self, v: i64) {
-        if v == -1 {
-            self.json
-                .as_object_mut()
-                .map(|o| o.remove("lh-max-extrapolation"));
-        } else {
-            self.json["lh-max-extrapolation"] = Value::Number(v.into());
-        }
-    }
-    pub fn lh_max_extrapolation_enabled(&self) -> bool {
-        self.json
-            .get("lh-max-extrapolation")
-            .map(|v| v.is_number())
-            .unwrap_or(false)
-    }
-
-    pub fn lh_stick_deadzone(&self) -> f64 {
-        self.json
-            .get("lh-stick-deadzone")
-            .and_then(|v| v.as_f64())
-            .unwrap_or(0.0)
-    }
-    pub fn set_lh_stick_deadzone(&mut self, v: f64) {
-        self.json["lh-stick-deadzone"] = serde_json::json!(v);
-    }
 }
 
 fn encoder_for_item(item: &Value) -> Encoder {

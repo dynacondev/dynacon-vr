@@ -6,8 +6,7 @@ BUILD file, so the header carries the right values for every consumer
 that -Wmacro-redefined would reject.
 
 The server-facing defaults below mirror the old CMake option defaults (the
-`server` preset): all four encoders and PipeWire ON, Lighthouse/SolarXR ON,
-debug-GUI/RenderDoc/V4L2 OFF. They are shared by every consumer because the
+`server` preset): all four encoders and PipeWire ON, V4L2 OFF. They are shared by every consumer because the
 header is generated once and rides //common's common_hdrs; //client currently
 only reads PipeWire behind #ifndef __ANDROID__ (and V4L2/RenderDoc, both 0),
 so Android is unaffected, but the shared default needs revisiting when the
@@ -23,9 +22,6 @@ _ALL_FLAGS = [
     "DCVR_USE_X264",
     "DCVR_USE_V4L2",
     "DCVR_USE_PIPEWIRE",
-    "DCVR_FEATURE_RENDERDOC",
-    "DCVR_FEATURE_STEAMVR_LIGHTHOUSE",
-    "DCVR_FEATURE_SOLARXR",
     "DCVR_CLIENT_DEBUG_MENU",
 ]
 
@@ -38,21 +34,18 @@ def _dynacon_vr_config_impl(ctx):
         "DCVR_USE_X264": ctx.attr.use_x264,
         "DCVR_USE_V4L2": ctx.attr.use_v4l2,
         "DCVR_USE_PIPEWIRE": ctx.attr.use_pipewire,
-        "DCVR_FEATURE_RENDERDOC": ctx.attr.feature_renderdoc,
-        "DCVR_FEATURE_STEAMVR_LIGHTHOUSE": ctx.attr.feature_steamvr_lighthouse,
-        "DCVR_FEATURE_SOLARXR": ctx.attr.feature_solarxr,
         "DCVR_CLIENT_DEBUG_MENU": ctx.attr.client_debug_menu,
     }
     cmd = ["sed"]
     for flag in _ALL_FLAGS:
-        cmd.append("-e 's/#cmakedefine01 {flag}/#define {flag} {value}/'".format(
+        cmd.append("-e 's/@{flag}@/{value}/g'".format(
             flag = flag,
             value = values[flag],
         ))
     cmd += [
         "-e 's,@CMAKE_INSTALL_PREFIX@,/usr/local,'",
         "-e 's,@OVR_COMPAT_SEARCH_PATH@,/opt/xrizer:/usr/local/lib/OpenComposite:/usr/lib/OpenComposite:/opt/OpenComposite:/opt/opencomposite:/opt/VapoR:/usr/local/lib/VapoR,'",
-        "-e 's,@DCVR_ENVIRONMENTS_URL@,https://github.com/DCVR/DCVR-environments/releases/latest/download/index.json,'",
+        "-e 's,@DCVR_ENVIRONMENTS_URL@,https://github.com/WiVRn/WiVRn-environments/releases/latest/download/index.json,'",
         ctx.file.src.path,
         ">",
         out.path,
@@ -101,18 +94,6 @@ dynacon_vr_config = rule(
         "use_pipewire": attr.string(
             default = "1",
             doc = "DCVR_USE_PIPEWIRE (old CMake default ON).",
-        ),
-        "feature_renderdoc": attr.string(
-            default = "0",
-            doc = "DCVR_FEATURE_RENDERDOC (old CMake default OFF).",
-        ),
-        "feature_steamvr_lighthouse": attr.string(
-            default = "1",
-            doc = "DCVR_FEATURE_STEAMVR_LIGHTHOUSE (old CMake default ON).",
-        ),
-        "feature_solarxr": attr.string(
-            default = "1",
-            doc = "DCVR_FEATURE_SOLARXR (old CMake default ON).",
         ),
     },
 )

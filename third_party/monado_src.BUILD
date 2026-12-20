@@ -36,11 +36,14 @@ cc_library(
         "src/xrt/auxiliary",
         "src/xrt/base",
         "src/xrt/compositor",
-        "src/xrt/drivers/solarxr",
-        "src/xrt/drivers/steamvr_lh",
         "src/xrt/include",
         "src/xrt/ipc",
         "src/xrt/targets/helpers",
     ],
+    visibility = ["//visibility:public"],
+)
+
+exports_files(
+    ["cmake/generate_openxr_runtime_manifest.py"],
     visibility = ["//visibility:public"],
 )
