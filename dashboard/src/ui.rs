@@ -290,6 +290,37 @@ fn headset_card(d: &Dashboard) -> Element<'_, Message> {
         );
     }
 
+    // USB connection: available whenever ADB sees an online device,
+    // independent of the current headset or server state.
+    let usb_available = !d.adb_devices.is_empty();
+    if d.usb_connecting || usb_available || d.usb_reverse_active {
+        let mut usb_row = Row::new().spacing(10).align_y(Alignment::Center);
+        if d.usb_connecting {
+            usb_row = usb_row.push(small_button("Connecting…", None, ButtonKind::Outline));
+        } else if usb_available {
+            usb_row = usb_row.push(small_button(
+                "Connect via USB",
+                Some(Message::ConnectUsb),
+                ButtonKind::Primary,
+            ));
+        }
+        if d.usb_reverse_active && !d.usb_connecting {
+            usb_row = usb_row.push(status_pill(
+                "Connected via USB",
+                style::GREEN_TINT,
+                style::GREEN,
+            ));
+        }
+        body = body.push(usb_row);
+    }
+    if let Some(err) = &d.usb_error {
+        body = body.push(
+            text(format!("USB connection failed: {err}"))
+                .size(12)
+                .color(style::RED),
+        );
+    }
+
     card_section("Headset", title_right, body).into()
 }
 
@@ -638,17 +669,20 @@ fn settings_card(d: &Dashboard) -> Element<'_, Message> {
     ));
 
     // Footer: save state + action.
+    let port_valid = settings::parse_port(&d.port_buf).is_some();
     let (hint, hint_color) = if !d.dbus_connected {
         ("Connect to the server to save settings.", style::FAINT)
     } else if d.saving {
         ("Saving…", style::MUTED)
+    } else if !port_valid {
+        ("Port must be a number between 1 and 65535.", style::RED)
     } else if d.settings_dirty {
         ("You have unsaved changes.", style::AMBER)
     } else {
         ("All changes are saved.", style::FAINT)
     };
 
-    let can_save = d.settings_dirty && !d.saving && d.dbus_connected;
+    let can_save = d.settings_dirty && !d.saving && d.dbus_connected && port_valid;
     let save_kind = if can_save {
         ButtonKind::Primary
     } else {

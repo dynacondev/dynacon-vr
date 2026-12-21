@@ -109,6 +109,8 @@ pub enum Message {
     // Headset
     DisconnectClient,
     ClientDisconnected(Result<(), String>),
+    ConnectUsb,
+    UsbConnected(u16, Result<(), String>),
 
     // Paired headsets
     RevokeKey(String),
@@ -134,14 +136,13 @@ pub enum Message {
     OpenVrLibs(Vec<String>),
     SetHid(bool),
 
-
     // System
     FixFirewall,
     FirewallChecked(FirewallStatus),
     FirewallFixed,
     PollAdb,
-    AdbChecked(bool, Vec<String>),
-    AdbDevices(Vec<String>),
+    AdbChecked(u64, bool, Vec<String>, bool),
+    AdbDevices(u64, Vec<String>, bool),
     PollServerDetect,
     ServerDetected(bool),
 
@@ -160,6 +161,14 @@ pub enum ServerStatus {
     Started,
     Stopping,
     Failed,
+}
+
+/// Settings snapshot captured when a save starts, committed on success.
+#[derive(Debug, Clone)]
+pub struct PendingSave {
+    pub settings: Settings,
+    pub port: i64,
+    pub port_text: String,
 }
 
 /// How the D-Bus listener should behave.
@@ -203,6 +212,18 @@ pub struct Dashboard {
 
     pub adb_available: bool,
     pub adb_devices: Vec<String>,
+    /// True when ADB has a reverse tunnel for the configured server port.
+    pub usb_reverse_active: bool,
+    /// True while the USB connect commands are running.
+    pub usb_connecting: bool,
+    /// Last USB connect error, shown until the next attempt succeeds.
+    pub usb_error: Option<String>,
+    /// Generation of the latest ADB poll; older poll results are ignored.
+    pub adb_poll_seq: u64,
+    /// True while the latest ADB poll task is still running.
+    pub adb_poll_in_flight: bool,
+    /// Settings save snapshot, applied when the save succeeds.
+    pub pending_save: Option<PendingSave>,
 
     /// Firewall state, once checked (with `firewall_checked_port`).
     pub firewall: Option<FirewallStatus>,
@@ -224,11 +245,13 @@ impl Dashboard {
             Self {
                 port_buf: Settings::default().port().to_string(),
                 firewall_checked_port: port,
+                adb_poll_seq: 1,
+                adb_poll_in_flight: true,
                 ..Self::default()
             },
             Task::batch([
-                Task::perform(adb::probe(), |(available, devices)| {
-                    Message::AdbChecked(available, devices)
+                Task::perform(adb::probe(port), |(available, devices, reverse_active)| {
+                    Message::AdbChecked(1, available, devices, reverse_active)
                 }),
                 Task::perform(
                     async move { firewall::check(port) },
@@ -249,6 +272,30 @@ impl Dashboard {
     pub fn pairing_remaining(&self) -> Option<Duration> {
         self.pairing_expiry
             .map(|exp| exp.saturating_duration_since(Instant::now()))
+    }
+
+    fn usb_port(&self) -> Option<u16> {
+        u16::try_from(self.settings.port())
+            .ok()
+            .filter(|port| *port != 0)
+    }
+
+    fn poll_adb(&mut self) -> Task<Message> {
+        self.adb_poll_seq = self.adb_poll_seq.saturating_add(1);
+        let seq = self.adb_poll_seq;
+        match self.usb_port() {
+            Some(port) => {
+                self.adb_poll_in_flight = true;
+                Task::perform(adb::poll(port), move |(devices, reverse_active)| {
+                    Message::AdbDevices(seq, devices, reverse_active)
+                })
+            }
+            None => {
+                self.adb_poll_in_flight = false;
+                self.usb_reverse_active = false;
+                Task::none()
+            }
+        }
     }
 
     fn push_log(&mut self, text: impl Into<String>, kind: LogKind) {
@@ -378,11 +425,14 @@ impl Dashboard {
                     self.server_status = ServerStatus::Started;
                 }
                 let mut tasks = Vec::new();
+                let mut port_changed = false;
                 // Keep local edits while the user has unsaved changes;
                 // otherwise follow the server's configuration.
                 if !self.settings_dirty {
+                    let old_port = self.settings.port();
                     self.settings = Settings::from_str(&snap.json_configuration);
                     self.port_buf = self.settings.port().to_string();
+                    port_changed = self.settings.port() != old_port;
 
                     // Re-derive the OpenVR entry point from the new value.
                     let value = self.settings.openvr();
@@ -398,6 +448,10 @@ impl Dashboard {
                             Message::FirewallChecked,
                         ));
                     }
+                }
+                if port_changed {
+                    self.usb_reverse_active = false;
+                    tasks.push(self.poll_adb());
                 }
                 if !snap.pairing_enabled {
                     self.pairing_expiry = None;
@@ -544,6 +598,62 @@ impl Dashboard {
                 );
                 Task::none()
             }
+            Message::ConnectUsb => {
+                if self.usb_connecting {
+                    return Task::none();
+                }
+                let Some(serial) = self.adb_devices.first().cloned() else {
+                    let msg =
+                        "Cannot connect over USB: no Android device is connected.".to_string();
+                    self.usb_error = Some(msg.clone());
+                    self.push_log(msg, LogKind::Error);
+                    return Task::none();
+                };
+                let Some(port) = self.usb_port() else {
+                    let msg = format!(
+                        "Cannot connect over USB: invalid server port {}.",
+                        self.settings.port()
+                    );
+                    self.usb_error = Some(msg.clone());
+                    self.push_log(msg, LogKind::Error);
+                    return Task::none();
+                };
+                self.usb_connecting = true;
+                self.usb_error = None;
+                self.push_log(
+                    format!("Connecting to the headset over USB ({serial})…"),
+                    LogKind::Internal,
+                );
+                let pin = self.snapshot.pin.clone();
+                Task::perform(
+                    async move { adb::connect_usb(&serial, port, &pin).await },
+                    move |result| Message::UsbConnected(port, result),
+                )
+            }
+            Message::UsbConnected(port, result) => {
+                self.usb_connecting = false;
+                let current_port = self.usb_port();
+                let refresh = self.poll_adb();
+                match result {
+                    Ok(()) => {
+                        self.usb_error = None;
+                        if current_port == Some(port) {
+                            self.usb_reverse_active = true;
+                        }
+                        self.push_log(
+                            format!(
+                                "USB tunnel set up on port {port} and the headset client was launched."
+                            ),
+                            LogKind::Internal,
+                        );
+                    }
+                    Err(err) => {
+                        self.usb_error = Some(err.clone());
+                        self.push_log(format!("Could not connect over USB: {err}"), LogKind::Error);
+                    }
+                }
+                refresh
+            }
 
             // -- paired headsets -------------------------------------------
             Message::RevokeKey(key) => {
@@ -640,11 +750,22 @@ impl Dashboard {
                     self.push_log("Connect to the server to save settings.", LogKind::Internal);
                     return Task::none();
                 }
-                if let Ok(port) = self.port_buf.parse::<i64>() {
-                    self.settings.set_port(port);
-                }
+                let Some(port) = settings::parse_port(&self.port_buf) else {
+                    self.push_log(
+                        "Could not save settings: the port must be a number between 1 and 65535.",
+                        LogKind::Error,
+                    );
+                    return Task::none();
+                };
+                let mut settings_to_save = self.settings.clone();
+                settings_to_save.set_port(port);
+                self.pending_save = Some(PendingSave {
+                    settings: settings_to_save.clone(),
+                    port,
+                    port_text: self.port_buf.clone(),
+                });
                 self.saving = true;
-                let json = self.settings.to_string_pretty();
+                let json = settings_to_save.to_string_pretty();
                 Task::perform(
                     async move {
                         let conn = zbus::Connection::session()
@@ -663,12 +784,26 @@ impl Dashboard {
             }
             Message::SettingsSaved(Ok(())) => {
                 self.saving = false;
-                self.settings_dirty = false;
+                let mut task = Task::none();
+                let pending = self.pending_save.take();
+                let mut dirty = false;
+                if let Some(pending) = pending {
+                    let old_port = self.settings.port();
+                    self.settings.set_port(pending.port);
+                    if self.settings.port() != old_port {
+                        self.usb_reverse_active = false;
+                        task = self.poll_adb();
+                    }
+                    // Keep edits made while the save was in flight.
+                    dirty = self.settings != pending.settings || self.port_buf != pending.port_text;
+                }
+                self.settings_dirty = dirty;
                 self.push_log("Settings saved.", LogKind::Internal);
-                Task::none()
+                task
             }
             Message::SettingsSaved(Err(err)) => {
                 self.saving = false;
+                self.pending_save = None;
                 self.push_log(format!("Could not save settings: {err}"), LogKind::Error);
                 Task::none()
             }
@@ -819,14 +954,31 @@ impl Dashboard {
                     Message::FirewallChecked,
                 )
             }
-            Message::PollAdb => Task::perform(adb::devices(), Message::AdbDevices),
-            Message::AdbChecked(available, devices) => {
+            Message::PollAdb => {
+                if self.usb_connecting || self.adb_poll_in_flight {
+                    Task::none()
+                } else {
+                    self.poll_adb()
+                }
+            }
+            Message::AdbChecked(seq, available, devices, reverse_active) => {
+                // Availability is independent of the poll generation.
                 self.adb_available = available;
+                if seq != self.adb_poll_seq {
+                    return Task::none();
+                }
+                self.adb_poll_in_flight = false;
                 self.adb_devices = devices;
+                self.usb_reverse_active = reverse_active;
                 Task::none()
             }
-            Message::AdbDevices(devices) => {
+            Message::AdbDevices(seq, devices, reverse_active) => {
+                if seq != self.adb_poll_seq {
+                    return Task::none();
+                }
+                self.adb_poll_in_flight = false;
                 self.adb_devices = devices;
+                self.usb_reverse_active = reverse_active;
                 Task::none()
             }
             Message::PollServerDetect => {

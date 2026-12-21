@@ -115,7 +115,7 @@ fn can10bit(c: Codec) -> bool {
     matches!(c, Codec::H265 | Codec::Av1)
 }
 
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct Settings {
     pub json: Value,
 }
@@ -405,7 +405,16 @@ impl Settings {
     pub fn set_hid_forwarding(&mut self, v: bool) {
         self.json["hid-forwarding"] = Value::Bool(v);
     }
+}
 
+/// Parse a valid TCP port from text (`1..=65535`).
+pub fn parse_port(value: &str) -> Option<i64> {
+    value
+        .trim()
+        .parse::<u16>()
+        .ok()
+        .filter(|port| *port != 0)
+        .map(i64::from)
 }
 
 fn encoder_for_item(item: &Value) -> Encoder {
@@ -510,5 +519,14 @@ mod tests {
         s.set_encoder(Encoder::Nvenc);
         s.set_codec(Codec::H265);
         assert!(s.can10bit());
+    }
+    #[test]
+    fn parses_valid_ports_only() {
+        assert_eq!(parse_port("9757"), Some(9757));
+        assert_eq!(parse_port(" 1234 "), Some(1234));
+        assert_eq!(parse_port("0"), None);
+        assert_eq!(parse_port("65536"), None);
+        assert_eq!(parse_port("-1"), None);
+        assert_eq!(parse_port("abc"), None);
     }
 }
