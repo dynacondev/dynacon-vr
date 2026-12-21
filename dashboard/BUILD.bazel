@@ -10,6 +10,7 @@ rust_library(
         "src/dbus.rs",
         "src/firewall.rs",
         "src/lib.rs",
+        "src/logs.rs",
         "src/server.rs",
         "src/settings.rs",
         "src/style.rs",

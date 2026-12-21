@@ -6,6 +6,7 @@
 //! the UI state instead of leaking background tasks.
 
 use crate::dbus::{self, INTERFACE, PATH, SERVICE};
+use crate::logs::ServerLog;
 use crate::{DbusMode, Message, ServerSnapshot};
 use futures::{Stream, StreamExt};
 use iced::Task;
@@ -13,7 +14,7 @@ use std::collections::HashMap;
 use std::ops::Deref;
 use std::pin::Pin;
 use std::process::Stdio;
-use std::sync::Mutex;
+use std::sync::{Arc, Mutex};
 use std::time::Duration;
 use tokio::io::{AsyncBufReadExt, BufReader};
 use tokio::process::Command;
@@ -76,6 +77,14 @@ pub fn start_process() -> Task<Message> {
                 .unwrap_or_else(|| std::path::PathBuf::from("dynacon-vr-server"))
         };
 
+        let log = match ServerLog::create() {
+            Ok(log) => Some(Arc::new(log)),
+            Err(e) => {
+                let _ = tx.send(Message::ServerLogFailed(e.to_string()));
+                None
+            }
+        };
+
         let mut child = match Command::new(&path)
             .kill_on_drop(true)
             .stdout(Stdio::piped())
@@ -93,18 +102,26 @@ pub fn start_process() -> Task<Message> {
 
         if let Some(stdout) = child.stdout.take() {
             let tx = tx.clone();
+            let log = log.clone();
             tokio::spawn(async move {
                 let mut lines = BufReader::new(stdout).lines();
                 while let Ok(Some(line)) = lines.next_line().await {
+                    if let Some(log) = &log {
+                        log.write_line(&line);
+                    }
                     let _ = tx.send(Message::ServerProcessLine(format!("{line}\n")));
                 }
             });
         }
         if let Some(stderr) = child.stderr.take() {
             let tx = tx.clone();
+            let log = log.clone();
             tokio::spawn(async move {
                 let mut lines = BufReader::new(stderr).lines();
                 while let Ok(Some(line)) = lines.next_line().await {
+                    if let Some(log) = &log {
+                        log.write_line(&line);
+                    }
                     let _ = tx.send(Message::ServerProcessLine(format!("{line}\n")));
                 }
             });

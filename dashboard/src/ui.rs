@@ -770,8 +770,8 @@ fn logs_card(d: &Dashboard) -> Element<'_, Message> {
         Row::new()
             .spacing(8)
             .push(small_button(
-                "Clear",
-                Some(Message::ClearLogs),
+                "Open log folder",
+                Some(Message::OpenLogs),
                 ButtonKind::Ghost,
             ))
             .into(),

@@ -4,6 +4,7 @@
 mod adb;
 mod dbus;
 mod firewall;
+mod logs;
 mod server;
 mod settings;
 pub mod style;
@@ -89,6 +90,7 @@ pub enum Message {
     ServerProcessLine(String),
     ServerProcessExited(Option<i32>),
     ServerSpawnFailed(String),
+    ServerLogFailed(String),
     ConnectDbus,
     DbusSnapshot(Box<ServerSnapshot>),
     DbusError(String),
@@ -145,7 +147,7 @@ pub enum Message {
 
     // Housekeeping
     Tick(Instant),
-    ClearLogs,
+    OpenLogs,
     WindowCloseRequested,
     AppExiting,
 }
@@ -344,6 +346,13 @@ impl Dashboard {
                 self.server_process_running = false;
                 self.server_status = ServerStatus::Failed;
                 self.push_log(err, LogKind::Error);
+                Task::none()
+            }
+            Message::ServerLogFailed(err) => {
+                self.push_log(
+                    format!("Could not create server log file: {err}"),
+                    LogKind::Error,
+                );
                 Task::none()
             }
             Message::ConnectDbus => {
@@ -844,8 +853,10 @@ impl Dashboard {
                 }
                 Task::none()
             }
-            Message::ClearLogs => {
-                self.logs.clear();
+            Message::OpenLogs => {
+                if let Err(err) = logs::open_log_dir() {
+                    self.push_log(err, LogKind::Error);
+                }
                 Task::none()
             }
             Message::WindowCloseRequested => {
