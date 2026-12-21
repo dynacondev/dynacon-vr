@@ -5,6 +5,9 @@
 #include "xrt/xrt_compositor.h"
 #include "xrt/xrt_device.h"
 #include "xrt/xrt_tracking.h"
+// monado main requires per-process unique tracking origin IDs; the space
+// overseer rejects origins (and hence their devices) without one.
+#include "util/u_tracking_origin_id.h"
 #include <array>
 #include <cstdint>
 #include <inplace_vector.hpp>
@@ -21,6 +24,7 @@ class dcvr_hmd : public xrt_device {
   beman::inplace_vector::inplace_vector<xrt_input, 2> inputs_array;
   xrt_hmd_parts hmd_parts{};
   xrt_tracking_origin tracking_origin{
+      .id = u_tracking_origin_id_generate(),
       .name = "DCVR origin",
       .type = XRT_TRACKING_TYPE_OTHER,
       .initial_offset = {

@@ -4,6 +4,7 @@
 #include "session.h"
 #include "util/u_device_id.h"
 #include "util/u_logging.h"
+#include "util/u_tracking_origin_id.h"
 #include "utils/method.h"
 #include "xrt/xrt_defines.h"
 #include "xrt/xrt_device.h"
@@ -29,6 +30,8 @@ dcvr_eye_tracker::dcvr_eye_tracker(dcvr_session& cnx) : xrt_device{
                                                             .destroy = [](xrt_device*) {},
                                                         },
                                                         origin{
+                                                            .id = u_tracking_origin_id_generate(),
+                                                            .name = "DCVR eye tracker origin",
                                                             .type = XRT_TRACKING_TYPE_ATTACHABLE,
                                                             .initial_offset = XRT_POSE_IDENTITY,
                                                         },
