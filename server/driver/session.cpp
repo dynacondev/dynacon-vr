@@ -22,6 +22,7 @@
 #include "server/ipc_server.h"
 #include "target_builder_helpers.h"
 #include "util/u_logging.h"
+#include "util/u_system_helpers.h"
 #include "utils/method.h"
 #include "utils/scoped_lock.h"
 #include "utils/trace.h"
@@ -131,6 +132,11 @@ dcvr::dcvr_session::dcvr_session(std::unique_ptr<dcvr_connection> connection, b_
     roles.right_profile = static_xdevs[roles.right]->name;
   if (roles.gamepad >= 0)
     roles.gamepad_profile = static_xdevs[roles.gamepad]->name;
+
+  // monado main: the runtime (over IPC) gates feature support and even
+  // XrSystemTrackingProperties on xrt_system_devices::supported; compute it
+  // from the registered static roles like upstream's finalize does.
+  u_system_devices_supported_from_static_roles(this, &supported);
 
   if (auto system_name = get_info().system_name; !system_name.empty()) {
     system_name += " on DCVR";
