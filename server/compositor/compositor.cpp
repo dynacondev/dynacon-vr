@@ -1272,7 +1272,9 @@ xrt_result_t compositor::get_view_config(
   const auto& session = reinterpret_cast<compositor*>(self)->session;
   const auto extent = render_extent(session.get_info());
   switch (view_type) {
+    case XRT_VIEW_TYPE_INVALID:
     case XRT_VIEW_TYPE_MONO:
+    case XRT_VIEW_TYPE_MAX:
       return XRT_ERROR_UNSUPPORTED_VIEW_TYPE;
     case XRT_VIEW_TYPE_STEREO:
       *out_view_config = {

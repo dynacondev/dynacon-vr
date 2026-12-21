@@ -314,6 +314,20 @@ _openxr(
 
 _monado = use_repo_rule("@bazel_tools//tools/build_defs/repo:http.bzl", "http_archive")
 
+# Pinned to monado main tip (2026-12-18): the newest release tag, v25.1.0
+# (2025-12-09), is ~1300 commits behind; the pin tracks upstream fixes
+# (e.g. layer-FOV/timewarp, IPC teardown hardening) that this runtime needs.
+# 0009 (ipc join client threads) was dropped: upstreamed as f07dd134 + 10c57897.
+# 0010 (m_relation_history_get_clamped) and 0012 (XR_VALVE_frame_controller_
+# interaction) were dropped: Steam Frame / lighthouse controllers unsupported.
+# 0015 adds Touch Plus -> touch_controller rebindings: monado removed
+# xrt_device::binding_profiles, and the dcvr controller driver (a fixed
+# XRT_DEVICE_TOUCH_CONTROLLER) now resolves alternate profiles through the
+# generated-rebindings registry instead.
+# 0016 stops monado generating its own u_git_tag.c (which would embed the
+# placeholder "unknown"); aux_util compiles the //server:u_git_tag source
+# instead so the client library and service report the same stamped version
+# (ipc_client_check_git_tag compares them at connect).
 _monado(
     name = "monado_src",
     build_file = "//third_party:monado_src.BUILD",
@@ -325,15 +339,14 @@ _monado(
         "//third_party/patches/monado:0004-st-oxr-forward-0-refresh-rate.patch",
         "//third_party/patches/monado:0006-st-oxr-push-XrEventDataInteractionProfileChanged-whe.patch",
         "//third_party/patches/monado:0007-don-t-verify-GL-stuff.patch",
-        "//third_party/patches/monado:0009-ipc-join-client-threads-before-teardown.patch",
-        "//third_party/patches/monado:0010-a-math-Add-m_relation_history_get_clamped.patch",
-        "//third_party/patches/monado:0012-frame-controller-interaction.patch",
         "//third_party/patches/monado:0013-bazel-eigen-config-package.patch",
         "//third_party/patches/monado:0014-bazel-udev-not-required.patch",
+        "//third_party/patches/monado:0015-bindings-touch-plus-rebinding.patch",
+        "//third_party/patches/monado:0016-configure-u-git-tag.patch",
     ],
-    sha256 = "8e2d35974d0d788758c4899c30fd8fd2967f65f982cf2028039494ec1e164bf5",
-    strip_prefix = "monado-09741cbcb45236f4f4f79790ea133cd90d68d5eb",
-    urls = ["https://gitlab.freedesktop.org/monado/monado/-/archive/09741cbcb45236f4f4f79790ea133cd90d68d5eb/monado-09741cbcb45236f4f4f79790ea133cd90d68d5eb.tar.gz"],
+    sha256 = "a1abdfd349b2c7339bfd82bcc8eac61f1ead13ec41ebcf4200be0f741c371556",
+    strip_prefix = "monado-3bb5acd1ab61127e738bf0f83d491548ed562fc5",
+    urls = ["https://gitlab.freedesktop.org/monado/monado/-/archive/3bb5acd1ab61127e738bf0f83d491548ed562fc5/monado-3bb5acd1ab61127e738bf0f83d491548ed562fc5.tar.gz"],
 )
 
 _manif = use_repo_rule("@bazel_tools//tools/build_defs/repo:http.bzl", "http_archive")

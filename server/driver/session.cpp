@@ -7,6 +7,7 @@
 #include "audio/audio_setup.h"
 #include "b_body_tracker.h"
 #include "b_hand_tracker.h"
+#include "b_io_cache.h"
 #include "b_system.h"
 #include "body_tracker.h"
 #include "configuration.h"
@@ -43,8 +44,6 @@
 #include <string.h>
 #include <utility>
 
-
-
 namespace dcvr {
 
 bool is_forced_extension(const char* ext_name) {
@@ -58,9 +57,13 @@ dcvr::dcvr_session::dcvr_session(std::unique_ptr<dcvr_connection> connection, b_
                                                                                                       .get_roles = method_pointer<&dcvr_session::get_roles>,
                                                                                                       .create_body_tracker = b_body_tracker_create,
                                                                                                       .create_hand_tracker = b_hand_tracker_create,
+                                                                                                      .create_io_cache = b_io_cache_create,
                                                                                                       .feature_inc = method_pointer<&dcvr_session::feature_inc>,
                                                                                                       .feature_dec = method_pointer<&dcvr_session::feature_dec>,
-                                                                                                      .destroy = method_pointer<&dcvr_session::destroy>,
+                                                                                                  },
+                                                                                                  xrt_system_node{
+                                                                                                      .break_apart = [](xrt_system_node* node) { static_cast<dcvr_session*>(node)->node_break_apart(); },
+                                                                                                      .destroy = [](xrt_system_node* node) { static_cast<dcvr_session*>(node)->node_destroy(); },
                                                                                                   },
                                                                                                   connection(std::move(connection)),
                                                                                                   headset_info(this->connection->info()),
@@ -122,8 +125,6 @@ dcvr::dcvr_session::dcvr_session(std::unique_ptr<dcvr_connection> connection, b_
     });
   }
 
-
-
   if (roles.left >= 0)
     roles.left_profile = static_xdevs[roles.left]->name;
   if (roles.right >= 0)
@@ -171,13 +172,25 @@ xrt_result_t dcvr::dcvr_session::create_session(std::unique_ptr<dcvr_connection>
     return XRT_ERROR_DEVICE_CREATION_FAILED;
   }
 
+  // Register for coordinated system teardown before any sibling node is
+  // created: nodes are broken apart and destroyed in reverse registration
+  // order, so the session (which owns the devices) is torn down last.
+  {
+    xrt_result_t xret_node = xrt_system_context_node_add(&system.ctx.base, self.get());
+    if (xret_node != XRT_SUCCESS) {
+      U_LOG_E("Failed to register session for system teardown: %s", u_str_xrt_result(xret_node));
+      return xret_node;
+    }
+  }
+
   const auto& info = self->get_info();
   send_to_main(info);
 
   auto sys_info{self->compositor.sys_info()};
-  auto xret = comp_multi_create_system_compositor(&self->compositor.base, &self->app_pacers, &compositor::get_view_config, &sys_info, false, out_xsysc);
+  auto xret = comp_multi_create_system_compositor(&self->xrt_system.ctx.base, &self->compositor.base, &self->app_pacers, &compositor::get_view_config, &sys_info, false, out_xsysc);
   if (xret != XRT_SUCCESS) {
     U_LOG_E("Failed to create system compositor: %s", u_str_xrt_result(xret));
+    xrt_system_context_node_remove(&system.ctx.base, self.get());
     return xret;
   }
   self->system_compositor = *out_xsysc;
@@ -185,7 +198,8 @@ xrt_result_t dcvr::dcvr_session::create_session(std::unique_ptr<dcvr_connection>
   struct xrt_pose t_stage_local = XRT_POSE_IDENTITY;
   t_stage_local.position.y = 1.6;
 
-  t_builder_create_space_overseer_legacy(
+  xret = t_builder_create_space_overseer_legacy(
+      &self->xrt_system.ctx.base,
       &self->xrt_system.broadcast,
       &self->hmd,
       self->static_roles.eyes,
@@ -198,6 +212,11 @@ xrt_result_t dcvr::dcvr_session::create_session(std::unique_ptr<dcvr_connection>
       &t_stage_local,
       false,
       out_xspovrs);
+  if (xret != XRT_SUCCESS) {
+    U_LOG_E("Failed to create space overseer: %s", u_str_xrt_result(xret));
+    xrt_system_context_node_remove(&system.ctx.base, self.get());
+    return xret;
+  }
   self->space_overseer = *out_xspovrs;
 
   if (self->eye_tracker) {
@@ -1240,7 +1259,13 @@ xrt_result_t dcvr_session::feature_dec(xrt_device_feature_type type) {
   }
 }
 
-void dcvr_session::destroy() {
+void dcvr_session::node_break_apart() {
+  // Stop our threads while the compositor and space-overseer nodes are still
+  // alive: break_apart runs on all nodes before any node is destroyed.
+  stop();
+}
+
+void dcvr_session::node_destroy() {
   delete this;
 }
 }  // namespace dcvr

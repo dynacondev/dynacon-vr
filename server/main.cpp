@@ -46,6 +46,8 @@
 #include <thread>
 #include <unistd.h>
 #include <util/u_file.h>
+// IPC default socket name (moved out of xrt_config_build.h in monado main).
+#include <target_ipc_defaults.h>
 
 // Insert the on load constructor to init trace marker.
 U_TRACE_TARGET_SETUP(U_TRACE_WHICH_SERVICE)
@@ -225,6 +227,10 @@ void start_server(configuration config) {
             .open = U_DEBUG_GUI_OPEN_NEVER,
         },
         .no_stdin = true,
+        // monado main: required; the externally-provided listen socket
+        // (listen_socket / socket activation) still takes precedence.
+        .socket_filename = XRT_IPC_MSG_SOCK_FILENAME,
+        .pid_filename = XRT_IPC_SERVICE_PID_FILENAME,
     };
 
     try {

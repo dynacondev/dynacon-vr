@@ -34,7 +34,13 @@ cc_library(
     includes = [
         "src/external/openxr_includes",
         "src/xrt/auxiliary",
+        # main (Dec 2026): upstream split the base headers into per-lib
+        # subdirs, each a PUBLIC include root of its static lib.
         "src/xrt/base",
+        "src/xrt/base/app",
+        "src/xrt/base/devices",
+        "src/xrt/base/sinks",
+        "src/xrt/base/space",
         "src/xrt/compositor",
         "src/xrt/include",
         "src/xrt/ipc",
@@ -44,6 +50,6 @@ cc_library(
 )
 
 exports_files(
-    ["cmake/generate_openxr_runtime_manifest.py"],
+    ["cmake/openxr_runtime/generate_openxr_runtime_manifest.py"],
     visibility = ["//visibility:public"],
 )

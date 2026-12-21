@@ -7,6 +7,15 @@ _MONADO_CACHE_ENTRIES = {
     "BUILD_TESTING": "OFF",
     # C++23 like old-build's global standard: the lighthouse driver uses C++20 <semaphore> (binary_semaphore); the toolchain default (17) rejects it. Old-build's target_compile_features(cxx_std_20) on dcvr-server only raises the floor, so //server stays C++23 too.
     "CMAKE_CXX_STANDARD": "23",
+    # Drop DT_NEEDED entries the shared libs (libopenxr_dcvr.so: libOpenGL)
+    # don't reference; keeps the .deb dependency set tight. The OpenXR runtime
+    # is a MODULE library, so set both linker-flag variables.
+    "CMAKE_SHARED_LINKER_FLAGS": "-Wl,--as-needed",
+    "CMAKE_MODULE_LINKER_FLAGS": "-Wl,--as-needed",
+    # aux_util compiles this (0016 patch) instead of monado's generated
+    # u_git_tag.c, so the client library reports the same stamped version
+    # as the service (ipc_client_check_git_tag compares the two).
+    "U_GIT_TAG_CPP": "$$EXT_BUILD_ROOT/$(execpath //server:u_git_tag)",
     "GIT_DESC": "unknown",
     "GLSLANGVALIDATOR_COMMAND": "$$EXT_BUILD_ROOT/$(execpath //third_party/glslang:validator_bin)",
     "Vulkan_INCLUDE_DIR": "$$EXT_BUILD_ROOT/external/+http_archive+vulkan_headers/include",
@@ -79,11 +88,13 @@ cmake(
         "//third_party/glslang:validator_bin",
         "//third_party/vulkan_loader:loader_lib",
         "@vulkan_headers//:src",
+        "//server:u_git_tag",
     ],
     cache_entries = with_cmake_build_type(_MONADO_CACHE_ENTRIES),
     install = False,
     lib_source = "@monado_src//:src",
     out_static_libs = [
+        "libaux_allocation.a",
         "libaux_htc.a",
         "libaux_math.a",
         "libaux_os.a",
@@ -95,7 +106,10 @@ cmake(
         "libaux_util_process.a",
         "libaux_util_sink.a",
         "libaux_vk.a",
-        "libbase.a",
+        "libbase_app.a",
+        "libbase_devices.a",
+        "libbase_sinks.a",
+        "libbase_space.a",
         "libcomp_multi.a",
         "libcomp_util.a",
         "libipc_server.a",
@@ -112,11 +126,15 @@ for h in xrt_config_build.h xrt_config_drivers.h xrt_config_have.h xrt_config_vu
   find $$BUILD_TMPDIR -name "$$h" -exec cp {} $$INSTALLDIR/include/xrt/ \\;
 done
 find $$BUILD_TMPDIR -name '*_generated.h' -exec cp {} $$INSTALLDIR/include/ \\;
+# main (Dec 2026): IPC default socket/pidfile names moved out of xrt_config_build.h
+# into this configured header; //server consumes XRT_IPC_MSG_SOCK_FILENAME from it.
+find $$BUILD_TMPDIR -name 'target_ipc_defaults.h' -exec cp {} $$INSTALLDIR/include/ \\;
 find $$BUILD_TMPDIR -name '*.h.inc' ! -name 'xrt_macro_lists.h.inc' -exec cp {} $$INSTALLDIR/include/ \\;
 find $$BUILD_TMPDIR -name 'libmonado.so' -exec cp -L {} $$INSTALLDIR/lib/libmonado.so \\;
 """,
     resource_size = "large",
     targets = [
+        "aux_allocation",
         "aux_htc",
         "aux_math",
         "aux_os",
@@ -128,7 +146,12 @@ find $$BUILD_TMPDIR -name 'libmonado.so' -exec cp -L {} $$INSTALLDIR/lib/libmona
         "aux_util_process",
         "aux_util_sink",
         "aux_vk",
-        "base",
+        # main (Dec 2026): upstream split 'base' into an INTERFACE umbrella
+        # over these four static libs.
+        "base_app",
+        "base_devices",
+        "base_sinks",
+        "base_space",
         "comp_multi",
         "comp_util",
         "ipc_server",
@@ -159,6 +182,7 @@ cmake(
         "//third_party/glslang:validator_bin",
         "//third_party/vulkan_loader:loader_lib",
         "@vulkan_headers//:src",
+        "//server:u_git_tag",
     ],
     cache_entries = with_cmake_build_type(_MONADO_CACHE_ENTRIES),
     install = False,

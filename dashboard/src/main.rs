@@ -11,6 +11,13 @@ fn main() -> iced::Result {
             size: Size::new(960.0, 900.0),
             min_size: Some(Size::new(660.0, 560.0)),
             exit_on_close_request: false,
+            // Must match the installed .desktop file basename
+            // (dcvr-dashboard.desktop): GNOME uses the Wayland app_id / X11
+            // WM_CLASS to group the window with the launcher's dock icon.
+            platform_specific: window::settings::PlatformSpecific {
+                application_id: "dcvr-dashboard".into(),
+                ..Default::default()
+            },
             ..window::Settings::default()
         })
         .run()

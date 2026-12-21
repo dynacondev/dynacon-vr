@@ -4,5 +4,8 @@ Name=DynaconVR Dashboard
 Comment=Manage the DynaconVR server
 Exec=/usr/bin/dcvr-dashboard
 Icon=dcvr
+# Matches the iced application_id (Wayland app_id / X11 WM_CLASS) set in
+# dashboard/src/main.rs, so window-to-launcher grouping works on both.
+StartupWMClass=dcvr-dashboard
 Categories=Network;Utility;
 Terminal=false

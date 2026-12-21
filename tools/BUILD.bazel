@@ -6,4 +6,7 @@ py_binary(
     name = "build_deb",
     srcs = ["build_deb.py"],
     main = "build_deb.py",
+    # Single-file script with no package structure; skip rules_python's
+    # deprecated implicit __init__.py creation.
+    legacy_create_init = 0,
 )

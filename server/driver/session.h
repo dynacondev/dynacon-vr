@@ -17,6 +17,7 @@
 #include "utils/thread_safe.h"
 #include "xrt/xrt_results.h"
 #include "xrt/xrt_system.h"
+#include "xrt/xrt_system_context.h"
 #include <map>
 #include <memory>
 #include <mutex>
@@ -35,7 +36,10 @@ class dcvr_fb_face2_tracker;
 class dcvr_body_tracker;
 struct audio_device;
 
-class dcvr_session : public xrt_system_devices {
+// monado main: teardown is unified via xrt_system_context; the session
+// registers itself as an xrt_system_node instead of implementing
+// xrt_system_devices::destroy.
+class dcvr_session : public xrt_system_devices, public xrt_system_node {
   std::unique_ptr<dcvr_connection> connection;
   from_headset::headset_info_packet headset_info;
   // run-time editable settings
@@ -209,7 +213,10 @@ class dcvr_session : public xrt_system_devices {
   xrt_result_t get_roles(xrt_system_roles* out_roles);
   xrt_result_t feature_inc(xrt_device_feature_type type);
   xrt_result_t feature_dec(xrt_device_feature_type type);
-  void destroy();
+
+  // xrt_system_node implementation (two-phase system teardown)
+  void node_break_apart();
+  void node_destroy();
 };
 
 }  // namespace dcvr

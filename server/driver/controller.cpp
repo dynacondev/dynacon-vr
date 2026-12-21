@@ -313,84 +313,14 @@ input_data map_input(device_id id) {
   throw std::range_error("bad input id " + std::string(magic_enum::enum_name(id)));
 }
 
-xrt_binding_input_pair simple_input_binding[] = {
-    {XRT_INPUT_SIMPLE_SELECT_CLICK, XRT_INPUT_TOUCH_TRIGGER_VALUE},
-    {XRT_INPUT_SIMPLE_MENU_CLICK, XRT_INPUT_TOUCH_MENU_CLICK},
-    {XRT_INPUT_SIMPLE_GRIP_POSE, XRT_INPUT_TOUCH_GRIP_POSE},
-    {XRT_INPUT_SIMPLE_AIM_POSE, XRT_INPUT_TOUCH_AIM_POSE},
-    {XRT_INPUT_HAND_PINCH_POSE, XRT_INPUT_HAND_PINCH_POSE},
-    {XRT_INPUT_HAND_POKE_POSE, XRT_INPUT_HAND_POKE_POSE},
-};
-
-xrt_binding_output_pair simple_output_binding[] = {
-    {XRT_OUTPUT_NAME_SIMPLE_VIBRATION, XRT_OUTPUT_NAME_TOUCH_HAPTIC},
-};
-
-xrt_binding_input_pair touch_plus_input_binding[] = {
-    {XRT_INPUT_TOUCH_PLUS_X_CLICK, XRT_INPUT_TOUCH_X_CLICK},
-    {XRT_INPUT_TOUCH_PLUS_X_TOUCH, XRT_INPUT_TOUCH_X_TOUCH},
-    {XRT_INPUT_TOUCH_PLUS_Y_CLICK, XRT_INPUT_TOUCH_Y_CLICK},
-    {XRT_INPUT_TOUCH_PLUS_Y_TOUCH, XRT_INPUT_TOUCH_Y_TOUCH},
-    {XRT_INPUT_TOUCH_PLUS_MENU_CLICK, XRT_INPUT_TOUCH_MENU_CLICK},
-    {XRT_INPUT_TOUCH_PLUS_A_CLICK, XRT_INPUT_TOUCH_A_CLICK},
-    {XRT_INPUT_TOUCH_PLUS_A_TOUCH, XRT_INPUT_TOUCH_A_TOUCH},
-    {XRT_INPUT_TOUCH_PLUS_B_CLICK, XRT_INPUT_TOUCH_B_CLICK},
-    {XRT_INPUT_TOUCH_PLUS_B_TOUCH, XRT_INPUT_TOUCH_B_TOUCH},
-    {XRT_INPUT_TOUCH_PLUS_SYSTEM_CLICK, XRT_INPUT_TOUCH_SYSTEM_CLICK},
-    {XRT_INPUT_TOUCH_PLUS_SQUEEZE_VALUE, XRT_INPUT_TOUCH_SQUEEZE_VALUE},
-    {XRT_INPUT_TOUCH_PLUS_TRIGGER_TOUCH, XRT_INPUT_TOUCH_TRIGGER_TOUCH},
-    {XRT_INPUT_TOUCH_PLUS_TRIGGER_PROXIMITY, XRT_INPUT_TOUCH_TRIGGER_PROXIMITY},
-    {XRT_INPUT_TOUCH_PLUS_TRIGGER_VALUE, XRT_INPUT_TOUCH_TRIGGER_VALUE},
-    {XRT_INPUT_TOUCH_PLUS_TRIGGER_FORCE, XRT_INPUT_TOUCH_PLUS_TRIGGER_FORCE},
-    {XRT_INPUT_TOUCH_PLUS_THUMBSTICK_CLICK, XRT_INPUT_TOUCH_THUMBSTICK_CLICK},
-    {XRT_INPUT_TOUCH_PLUS_THUMBSTICK_TOUCH, XRT_INPUT_TOUCH_THUMBSTICK_TOUCH},
-    {XRT_INPUT_TOUCH_PLUS_THUMBSTICK, XRT_INPUT_TOUCH_THUMBSTICK},
-    {XRT_INPUT_TOUCH_PLUS_THUMBREST_TOUCH, XRT_INPUT_TOUCH_THUMBREST_TOUCH},
-    {XRT_INPUT_TOUCH_PLUS_GRIP_POSE, XRT_INPUT_TOUCH_GRIP_POSE},
-    {XRT_INPUT_TOUCH_PLUS_AIM_POSE, XRT_INPUT_TOUCH_AIM_POSE},
-    {XRT_INPUT_TOUCH_PLUS_THUMB_PROXIMITY, XRT_INPUT_TOUCH_THUMB_PROXIMITY},
-    {XRT_INPUT_TOUCH_PLUS_TRIGGER_CURL, XRT_INPUT_TOUCH_PRO_TRIGGER_CURL},
-    {XRT_INPUT_TOUCH_PLUS_TRIGGER_SLIDE, XRT_INPUT_TOUCH_PRO_TRIGGER_SLIDE},
-    {XRT_INPUT_HAND_PINCH_POSE, XRT_INPUT_HAND_PINCH_POSE},
-    {XRT_INPUT_HAND_POKE_POSE, XRT_INPUT_HAND_POKE_POSE},
-};
-
-xrt_binding_output_pair touch_plus_output_binding[] = {
-    {XRT_OUTPUT_NAME_TOUCH_PLUS_HAPTIC, XRT_OUTPUT_NAME_TOUCH_HAPTIC},
-};
-
-xrt_binding_profile controller_binding_profiles[] = {
-    {
-        .name = XRT_DEVICE_SIMPLE_CONTROLLER,
-        .inputs = simple_input_binding,
-        .input_count = std::size(simple_input_binding),
-        .outputs = simple_output_binding,
-        .output_count = std::size(simple_output_binding),
-    },
-    {
-        .name = XRT_DEVICE_TOUCH_PLUS_CONTROLLER,
-        .inputs = touch_plus_input_binding,
-        .input_count = std::size(touch_plus_input_binding),
-        .outputs = touch_plus_output_binding,
-        .output_count = std::size(touch_plus_output_binding),
-    },
-};
-
-xrt_binding_input_pair hand_interaction_simple_input_binding[] = {
-    {XRT_INPUT_SIMPLE_SELECT_CLICK, XRT_INPUT_HAND_PINCH_VALUE},
-    {XRT_INPUT_SIMPLE_GRIP_POSE, XRT_INPUT_HAND_GRIP_POSE},
-    {XRT_INPUT_SIMPLE_AIM_POSE, XRT_INPUT_HAND_AIM_POSE},
-};
-
-xrt_binding_profile hand_interaction_binding_profiles[] = {
-    {
-        .name = XRT_DEVICE_SIMPLE_CONTROLLER,
-        .inputs = hand_interaction_simple_input_binding,
-        .input_count = std::size(hand_interaction_simple_input_binding),
-        .outputs = nullptr,
-        .output_count = 0,
-    },
-};
+// NOTE (DynaconVR): monado removed xrt_device::binding_profiles (legacy
+// driver-side input remapping). Alternate interaction profiles are now served
+// by generated OpenXR rebindings: the runtime resolves the profile reported
+// via xrt_system_roles::*_profile against rebindings whose target profile
+// binds to this device's name (XRT_DEVICE_TOUCH_CONTROLLER). Upstream
+// rebindings already cover khr/simple_controller, khr/generic_controller and
+// the hand-interaction sources; the Meta Touch Plus sources are added by the
+// monado-side 0015-bindings-touch-plus-rebinding patch.
 }  // namespace
 
 dcvr_controller::dcvr_controller(xrt_device_name name,
@@ -402,8 +332,6 @@ dcvr_controller::dcvr_controller(xrt_device_name name,
                                                                 .device_type = hand_id == 0 ? XRT_DEVICE_TYPE_LEFT_HAND_CONTROLLER : XRT_DEVICE_TYPE_RIGHT_HAND_CONTROLLER,
                                                                 .hmd = nullptr,
                                                                 .tracking_origin = hmd->tracking_origin,
-                                                                .binding_profile_count = name != XRT_DEVICE_EXT_HAND_INTERACTION ? std::size(controller_binding_profiles) : std::size(hand_interaction_binding_profiles),
-                                                                .binding_profiles = name != XRT_DEVICE_EXT_HAND_INTERACTION ? controller_binding_profiles : hand_interaction_binding_profiles,
                                                                 .input_count = DCVR_CONTROLLER_INPUT_COUNT,
                                                                 .supported = {
                                                                     .orientation_tracking = true,

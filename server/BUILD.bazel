@@ -23,10 +23,10 @@ genrule(
     name = "openxr_dcvr_manifest_relative",
     srcs = ["dist/openxr_manifest.in.json"],
     outs = ["openxr_dcvr-relative.json"],
-    cmd = "$(execpath @python_3_12_host//:python) $(execpath @monado_src//:cmake/generate_openxr_runtime_manifest.py) installed --out-file $@ --template $(execpath dist/openxr_manifest.in.json) --path-type relative --runtime-filename libopenxr_dcvr.so --runtime-dir-relative-to-manifest ../../../lib/dcvr --relative-runtime-dir lib/dcvr --libmonado-filename libmonado.so",
+    cmd = "$(execpath @python_3_12_host//:python) $(execpath @monado_src//:cmake/openxr_runtime/generate_openxr_runtime_manifest.py) installed --out-file $@ --template $(execpath dist/openxr_manifest.in.json) --path-type relative --runtime-filename libopenxr_dcvr.so --runtime-dir-relative-to-manifest ../../../lib/dcvr --relative-runtime-dir lib/dcvr --libmonado-filename libmonado.so",
     tools = [
         "@python_3_12_host//:python",
-        "@monado_src//:cmake/generate_openxr_runtime_manifest.py",
+        "@monado_src//:cmake/openxr_runtime/generate_openxr_runtime_manifest.py",
     ],
     target_compatible_with = _LINUX_ONLY,
 )
@@ -35,10 +35,10 @@ genrule(
     name = "openxr_dcvr_manifest_absolute",
     srcs = ["dist/openxr_manifest.in.json"],
     outs = ["openxr_dcvr-absolute.json"],
-    cmd = "$(execpath @python_3_12_host//:python) $(execpath @monado_src//:cmake/generate_openxr_runtime_manifest.py) installed --out-file $@ --template $(execpath dist/openxr_manifest.in.json) --path-type absolute --install-prefix /usr --relative-runtime-dir lib/dcvr --runtime-filename libopenxr_dcvr.so --libmonado-filename libmonado.so",
+    cmd = "$(execpath @python_3_12_host//:python) $(execpath @monado_src//:cmake/openxr_runtime/generate_openxr_runtime_manifest.py) installed --out-file $@ --template $(execpath dist/openxr_manifest.in.json) --path-type absolute --install-prefix /usr --relative-runtime-dir lib/dcvr --runtime-filename libopenxr_dcvr.so --libmonado-filename libmonado.so",
     tools = [
         "@python_3_12_host//:python",
-        "@monado_src//:cmake/generate_openxr_runtime_manifest.py",
+        "@monado_src//:cmake/openxr_runtime/generate_openxr_runtime_manifest.py",
     ],
     target_compatible_with = _LINUX_ONLY,
 )
@@ -47,10 +47,10 @@ genrule(
     name = "openxr_dcvr_manifest_soname",
     srcs = ["dist/openxr_manifest.in.json"],
     outs = ["openxr_dcvr-soname.json"],
-    cmd = "$(execpath @python_3_12_host//:python) $(execpath @monado_src//:cmake/generate_openxr_runtime_manifest.py) installed --out-file $@ --template $(execpath dist/openxr_manifest.in.json) --path-type soname --runtime-filename libopenxr_dcvr.so --relative-runtime-dir lib/dcvr --libmonado-filename libmonado.so",
+    cmd = "$(execpath @python_3_12_host//:python) $(execpath @monado_src//:cmake/openxr_runtime/generate_openxr_runtime_manifest.py) installed --out-file $@ --template $(execpath dist/openxr_manifest.in.json) --path-type soname --runtime-filename libopenxr_dcvr.so --relative-runtime-dir lib/dcvr --libmonado-filename libmonado.so",
     tools = [
         "@python_3_12_host//:python",
-        "@monado_src//:cmake/generate_openxr_runtime_manifest.py",
+        "@monado_src//:cmake/openxr_runtime/generate_openxr_runtime_manifest.py",
     ],
     target_compatible_with = _LINUX_ONLY,
 )
@@ -255,7 +255,7 @@ cc_binary(
         "//:disable_vaapi": [],
         "//conditions:default": [
             "@native_deps//:ffmpeg",
-            "@native_deps//:libdrm",
+            "@native_deps//:libdrm_headers",
         ],
     }) + select({
         "//:disable_x264": [],
