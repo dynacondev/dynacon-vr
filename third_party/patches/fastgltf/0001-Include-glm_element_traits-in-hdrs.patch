@@ -1,0 +1,16 @@
+--- a/BUILD.bazel
++++ b/BUILD.bazel
+@@ -68,10 +68,11 @@
+     ],
+     hdrs = glob(
+         ["include/fastgltf/**/*.hpp"],
+-        # These need glm / DirectXMath, which are not dependencies.
++        # dxmath_element_traits needs DirectXMath (Windows-only), which is not
++        # a dependency. glm_element_traits is included: consumers that use it
++        # (like this project's client) supply glm themselves.
+         exclude = [
+             "include/fastgltf/dxmath_element_traits.hpp",
+-            "include/fastgltf/glm_element_traits.hpp",
+         ],
+     ),
+     copts = select({

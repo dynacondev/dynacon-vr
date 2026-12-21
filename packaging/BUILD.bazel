@@ -1,0 +1,72 @@
+load("//tools:deb_version.bzl", "deb_version")
+
+package(default_visibility = ["//visibility:public"])
+
+# Debian package version + changelog date, stamped from the workspace status
+# (see tools/deb_version.bzl). Falls back to deterministic values when
+# stamping is disabled.
+deb_version(
+    name = "deb_version",
+)
+
+# Stage and build the Debian package from the Bazel build outputs.
+genrule(
+    name = "dcvr_deb",
+    srcs = [
+        "//server:dynacon-vr-server",
+        "//dashboard:dcvr-dashboard",
+        "//tools/dcvrctl:dcvrctl",
+        "//third_party/monado:monado_shared_build",
+        "//server:openxr_dcvr_manifest_absolute",
+        "//server:dcvr_service",
+        "//server:dist/firewalld-dcvr.xml",
+        "//assets/images:dynacon-vr.svg",
+        ":dcvr-dashboard.desktop",
+        ":control",
+        ":postinst",
+        ":copyright",
+        ":deb_version",
+        ":shlibs.local",
+        "@native_deps//:usr/lib/x86_64-linux-gnu/libavcodec.so.62",
+        # FUTURE: when a prebuilt xrizer runtime tarball is available, add its
+        # label here and pass --xrizer-tarball in the cmd below. The staging
+        # script already knows how to unpack it into /opt/xrizer.
+        "@dpkg_tools//:usr/share/perl5/Dpkg.pm",
+        "@dpkg_tools//:usr/share/dpkg/cputable",
+        "@dpkg_tools//:dpkg_data",
+        "@dpkg_tools//:dpkg_perl",
+    ],
+    outs = ["dynaconvr.deb"],
+    cmd = """
+      $(execpath //tools:build_deb) \
+        --out $(OUTS) \
+        --server $(execpath //server:dynacon-vr-server) \
+        --dashboard $(execpath //dashboard:dcvr-dashboard) \
+        --dcvrctl $(execpath //tools/dcvrctl:dcvrctl) \
+        --monado-files $(locations //third_party/monado:monado_shared_build) \
+        --openxr-manifest $(execpath //server:openxr_dcvr_manifest_absolute) \
+        --systemd-unit $(execpath //server:dcvr_service) \
+        --firewalld-profile $(execpath //server:dist/firewalld-dcvr.xml) \
+        --desktop-entry $(location :dcvr-dashboard.desktop) \
+        --desktop-icon $(execpath //assets/images:dynacon-vr.svg) \
+        --dpkg-deb $(execpath @dpkg_tools//:usr/bin/dpkg-deb) \
+        --dpkg-shlibdeps $(execpath @dpkg_tools//:usr/bin/dpkg-shlibdeps) \
+        --dpkg-perl-marker $(execpath @dpkg_tools//:usr/share/perl5/Dpkg.pm) \
+        --dpkg-data-marker $(execpath @dpkg_tools//:usr/share/dpkg/cputable) \
+        --shlibs-local $(location :shlibs.local) \
+        --native-deps-lib-marker $(execpath @native_deps//:usr/lib/x86_64-linux-gnu/libavcodec.so.62) \
+        --control $(location :control) \
+        --postinst $(location :postinst) \
+        --copyright $(location :copyright) \
+        --deb-version $(execpath :deb_version)
+    """,
+    tools = [
+        "//tools:build_deb",
+        "@dpkg_tools//:usr/bin/dpkg-deb",
+        "@dpkg_tools//:usr/bin/dpkg-shlibdeps",
+    ],
+    target_compatible_with = [
+        "@platforms//os:linux",
+        "@platforms//cpu:x86_64",
+    ],
+)

@@ -1,0 +1,258 @@
+load("@rules_android//android:rules.bzl", "android_binary")
+load("@rules_android//rules:rules.bzl", "android_library")
+load("@rules_cc//cc:defs.bzl", "cc_import", "cc_library")
+load("@rules_java//java:defs.bzl", "java_library")
+load(":apk.bzl", "android_manifest", "android_strings", "apk_output", "stage_apk_assets")
+
+package(default_visibility = ["//visibility:private"])
+
+# Everything in this package is Android APK packaging; skipped on host wildcards.
+_ANDROID = [
+    "@platforms//os:android",
+    "@platforms//cpu:arm64",
+]
+
+# DynaconVR Android APK packaging (rules_android android_binary). Usage:   bazel build //android/apk:dynaconvr-debug --config=android_arm64   bazel build //android/apk:dynaconvr-debug-with-validation-layer --config=android_arm64   bazel build //android/apk:dynaconvr-release --config=android_release        --define=dynacon_vr_css=nightly|release  --define=android_asan=1
+
+android_library(
+    name = "dynacon_vr_java",
+    srcs = ["//android:java_sources"],
+    custom_package = "tech.dynacon.vr",
+    target_compatible_with = _ANDROID,
+)
+
+# --- Manifest + resources ---
+
+android_manifest(
+    name = "release_manifest",
+    debuggable = False,
+    flavor = select({
+        "//:flavor_release": "release",
+        "//conditions:default": "local",
+    }),
+    target_compatible_with = _ANDROID,
+    template = "//android:AndroidManifest.xml",
+)
+
+android_manifest(
+    name = "debug_manifest",
+    debuggable = True,
+    flavor = select({
+        "//:flavor_release": "release",
+        "//conditions:default": "local",
+    }),
+    target_compatible_with = _ANDROID,
+    template = "//android:AndroidManifest.xml",
+)
+
+android_strings(
+    name = "strings_xml",
+    flavor = select({
+        "//:flavor_release": "release",
+        "//conditions:default": "local",
+    }),
+    target_compatible_with = _ANDROID,
+)
+
+_MIPMAPS = {
+    "mdpi": 48,
+    "hdpi": 72,
+    "xhdpi": 96,
+    "xxhdpi": 144,
+    "xxxhdpi": 192,
+}
+
+[
+    genrule(
+        name = "mipmap_" + dpi,
+        srcs = [
+            "//assets/images:dynacon-vr.svg",
+            "//assets/images:stylesheet",
+        ],
+        outs = ["res/mipmap-%s/ic_dynaconvr_launcher.png" % dpi],
+        cmd = "$(execpath //third_party/resvg:resvg) --stylesheet $(execpath //assets/images:stylesheet) --width %d --height %d $(execpath //assets/images:dynacon-vr.svg) $@" % (size, size),
+        target_compatible_with = _ANDROID,
+        tools = [
+            "//third_party/resvg",
+        ],
+    )
+    for dpi, size in _MIPMAPS.items()
+]
+
+filegroup(
+    name = "resources",
+    srcs = [":strings_xml"] + [
+        ":mipmap_" + dpi
+        for dpi in _MIPMAPS
+    ] + ["//android:resources"],
+    target_compatible_with = _ANDROID,
+)
+
+# --- Native libraries ---
+
+# libdynacon_vr.so is a cc_binary(linkshared) in //client; rules_android's android_binary.deps only accepts cc_library/aar/java rules, so wrap the shared object in cc_import for packaging.
+cc_import(
+    name = "dynacon_vr_native",
+    shared_library = "//client:dynacon_vr",
+    target_compatible_with = _ANDROID,
+)
+
+# Release keeps a stripped client library (debug variants stay unstripped for symbolication). //client:dynacon_vr.stripped is the cc_binary implicit output produced by the NDK cc_toolchain (--strip-unneeded in opt mode, see .bazelrc android_release). Copy it to the libdynacon_vr.so basename so rules_android packages it as lib/arm64-v8a/libdynacon_vr.so.
+genrule(
+    name = "release_dynacon_vr_stripped",
+    srcs = ["//client:dynacon_vr.stripped"],
+    outs = ["release_libs/libdynacon_vr.so"],
+    cmd = "cp $(SRCS) $@",
+    target_compatible_with = _ANDROID,
+)
+
+cc_import(
+    name = "release_dynacon_vr_native",
+    shared_library = ":release_dynacon_vr_stripped",
+    target_compatible_with = _ANDROID,
+)
+
+# The OpenXR Android loader is built with DYNAMIC_LOADER=ON, so libdynacon_vr.so has a DT_NEEDED on libopenxr_loader.so; re-export the cmake-built shared library through a cc_library so rules_android packages it alongside.
+cc_library(
+    name = "openxr_loader_native",
+    target_compatible_with = _ANDROID,
+    deps = ["//third_party/openxr_loader"],
+)
+
+# --- Assets ---
+
+# Stage generated assets (//client/assets) and static assets (//assets) into one tree artifact whose entries sit at the APK assets/ root.
+stage_apk_assets(
+    name = "apk_assets",
+    assets = ["//android/assets:assets"],
+    target_compatible_with = _ANDROID,
+)
+
+cc_import(
+    name = "vvl_native",
+    shared_library = "@vulkan_validation_layers//:arm64_v8a_lib",
+    target_compatible_with = _ANDROID,
+)
+
+# Selected only under --define=android_asan=1 (see //:asan): the shared ASan runtime (libdynacon_vr.so has a DT_NEEDED on it) + the NDK wrap.sh that LD_PRELOADs it before app startup.
+cc_import(
+    name = "asan_runtime_native",
+    shared_library = "//third_party:ndk_asan_runtime",
+    target_compatible_with = _ANDROID,
+)
+
+# wrap.sh is a Java resource at lib/arm64-v8a/wrap.sh (same trick old AGP used with src/main/resources/lib/<abi>/wrap.sh): rules_android packs Java resources into the APK root, bypassing cc_import's .so-only check.
+genrule(
+    name = "asan_wrap_resource",
+    srcs = ["//third_party:ndk_asan_wrap"],
+    outs = ["asan_wrap_res/lib/arm64-v8a/wrap.sh"],
+    cmd = "cp $(SRCS) $@",
+    target_compatible_with = _ANDROID,
+)
+
+java_library(
+    name = "asan_wrap_native",
+    resource_strip_prefix = "client/apk/asan_wrap_res",
+    resources = [":asan_wrap_resource"],
+    target_compatible_with = _ANDROID,
+)
+
+# --- APKs ---
+
+android_binary(
+    name = "release_binary",
+    assets = [":apk_assets"],
+    assets_dir = "apk_assets",
+    custom_package = "tech.dynacon.vr",
+    debug_key = "//android:dev.keystore",
+    manifest = ":release_manifest",
+    # minSdkVersion/targetSdkVersion also feed R8's --min-api.
+    manifest_values = {
+        "minSdkVersion": "29",
+        "targetSdkVersion": "32",
+    },
+    proguard_generate_mapping = True,
+    proguard_specs = ["proguard.cfg"],
+    resource_files = [":resources"],
+    shrink_resources = True,
+    target_compatible_with = _ANDROID,
+    deps = [
+        ":dynacon_vr_java",
+        ":openxr_loader_native",
+        ":release_dynacon_vr_native",
+    ],
+)
+
+android_binary(
+    name = "debug_binary",
+    assets = [":apk_assets"],
+    assets_dir = "apk_assets",
+    custom_package = "tech.dynacon.vr",
+    debug_key = "//android:dev.keystore",
+    manifest = ":debug_manifest",
+    resource_files = [":resources"],
+    target_compatible_with = _ANDROID,
+    deps = [
+        ":dynacon_vr_java",
+        ":dynacon_vr_native",
+        ":openxr_loader_native",
+    ] + select({
+        "//:asan": [
+            ":asan_runtime_native",
+            ":asan_wrap_native",
+        ],
+        "//conditions:default": [],
+    }),
+)
+
+android_binary(
+    name = "debug_with_validation_layer_binary",
+    assets = [":apk_assets"],
+    assets_dir = "apk_assets",
+    custom_package = "tech.dynacon.vr",
+    debug_key = "//android:dev.keystore",
+    manifest = ":debug_manifest",
+    resource_files = [":resources"],
+    target_compatible_with = _ANDROID,
+    deps = [
+        ":dynacon_vr_java",
+        ":dynacon_vr_native",
+        ":openxr_loader_native",
+        ":vvl_native",
+    ] + select({
+        "//:asan": [
+            ":asan_runtime_native",
+            ":asan_wrap_native",
+        ],
+        "//conditions:default": [],
+    }),
+)
+
+apk_output(
+    name = "dynaconvr-release",
+    binary = ":release_binary",
+    forbid_asan = select({
+        "//:asan": True,
+        "//conditions:default": False,
+    }),
+    out_name = "dynaconvr-release.apk",
+    require_opt = True,
+    target_compatible_with = _ANDROID,
+    visibility = ["//visibility:public"],
+)
+
+apk_output(
+    name = "dynaconvr-debug",
+    binary = ":debug_binary",
+    out_name = "dynaconvr-debug.apk",
+    target_compatible_with = _ANDROID,
+    visibility = ["//visibility:public"],
+)
+
+apk_output(
+    name = "dynaconvr-debug-with-validation-layer",
+    binary = ":debug_with_validation_layer_binary",
+    out_name = "dynaconvr-debug-with-validation-layer.apk",
+    target_compatible_with = _ANDROID,
+    visibility = ["//visibility:public"],
+)

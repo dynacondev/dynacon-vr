@@ -1,0 +1,69 @@
+package(default_visibility = ["//visibility:public"])
+
+# License texts consumed by the client asset pipeline (//client/assets).
+exports_files([
+    "LICENSE",
+    "LICENSE-OFL-1.1",
+])
+
+genrule(
+    name = "openxr_dcvr_dev_manifest",
+    srcs = ["//server:dist/openxr_manifest.in.json"],
+    outs = ["openxr_dcvr-dev.json"],
+    cmd = """
+      lib=""
+      for f in $(execpaths //third_party/monado:monado_shared_build); do
+        case "$$f" in
+          */libopenxr_dcvr.so) lib="$$f"; break ;;
+        esac
+      done
+      [ -n "$$lib" ] || { echo "libmonado.so not found in monado build outputs" >&2; exit 1; }
+      lib="$$(readlink -f "$$lib")"
+      sed -e "s|@target_path@|$$lib|" -e 's|@extra_fields@||' $(execpath //server:dist/openxr_manifest.in.json) > $@
+    """,
+    tools = ["//third_party/monado:monado_shared_build"],
+)
+
+platform(
+    name = "arm64-v8a",
+    constraint_values = [
+        "@platforms//os:android",
+        "@platforms//cpu:arm64",
+    ],
+)
+
+# Set via --define=android_asan=1.
+config_setting(
+    name = "asan",
+    values = {"define": "android_asan=1"},
+)
+
+# Compilation-mode opt (release APKs via --config=android_release): selects release-only copts such as -DNDEBUG. Debug variants stay fastbuild/dbg.
+config_setting(
+    name = "opt",
+    values = {"compilation_mode": "opt"},
+)
+
+# Set via --define=dynacon_vr_debug_menu=1 (old DCVR_CLIENT_DEBUG_MENU=ON).
+config_setting(
+    name = "client_debug_menu",
+    values = {"define": "dynacon_vr_debug_menu=1"},
+)
+
+# Encoder disable switches (old CMake WIVRN_USE_*). Default ON; disable with --define=dynacon_vr_use_<enc>=0.
+config_setting(name = "disable_nvenc", values = {"define": "dynacon_vr_use_nvenc=0"})
+config_setting(name = "disable_vaapi", values = {"define": "dynacon_vr_use_vaapi=0"})
+config_setting(name = "disable_vulkan_encode", values = {"define": "dynacon_vr_use_vulkan_encode=0"})
+config_setting(name = "disable_x264", values = {"define": "dynacon_vr_use_x264=0"})
+
+# Build flavor for app identity/logo (default local). A release-optimized build can still be local flavor.
+# Set via --define=dynacon_vr_flavor=release for store/official builds.
+config_setting(
+    name = "flavor_local",
+    values = {"define": "dynacon_vr_flavor=local"},
+)
+
+config_setting(
+    name = "flavor_release",
+    values = {"define": "dynacon_vr_flavor=release"},
+)

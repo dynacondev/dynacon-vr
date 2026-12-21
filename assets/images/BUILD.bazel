@@ -1,0 +1,22 @@
+package(default_visibility = ["//visibility:public"])
+
+# Exposed for //packaging:dcvr_deb (desktop icon, installed as dcvr.svg).
+exports_files(["dynacon-vr.svg"])
+
+# Declares the source files for cross-package references (//client/assets addresses them directly; the filegroup is the declaration mechanism, not just a convenience).
+filegroup(
+    name = "images",
+    srcs = glob([
+        "*.css",
+        "*.svg",
+    ]),
+)
+
+# Stylesheet selected by build flavor (default local); consumed by the SVG rasterizers in //client/assets and //client/apk.
+filegroup(
+    name = "stylesheet",
+    srcs = select({
+        "//:flavor_release": ["dynacon-vr-release.css"],
+        "//conditions:default": ["dynacon-vr-local.css"],
+    }),
+)

@@ -1,0 +1,63 @@
+load("@rules_cc//cc:defs.bzl", "cc_library")
+
+package(default_visibility = ["//visibility:public"])
+
+cc_library(
+    name = "ndk_cxx_runtime",
+    srcs = select({
+        "@platforms//os:android": [
+            ":ndk-cxx-runtime/libc++_static.a",
+            ":ndk-cxx-runtime/libc++abi.a",
+        ],
+        "//conditions:default": [],
+    }),
+)
+
+# Native-app glue with the NDK-canonical bare include (<android_native_app_glue.h>): the upstream @androidndk//:native_app_glue target exposes no include prefix, so copy the header into this package (hermetic, no execroot paths). The compiled object rides via deps. Android-only: the sources include <android/*> headers no host provides.
+genrule(
+    name = "native_app_glue_hdr",
+    srcs = ["@androidndk//:sources/android/native_app_glue/android_native_app_glue.h"],
+    outs = ["android_native_app_glue.h"],
+    cmd = "cp $(SRCS) $@",
+    target_compatible_with = ["@platforms//os:android"],
+)
+
+cc_library(
+    name = "native_app_glue",
+    hdrs = [":native_app_glue_hdr"],
+    includes = ["."],
+    target_compatible_with = ["@platforms//os:android"],
+    deps = ["@androidndk//:native_app_glue"],
+)
+
+# NDK sysroot stubs for foreign_cc pre-seeds (e.g. OpenXR's ANDROID_LIBRARY / ANDROID_LOG_LIBRARY -D entries): single filegroup so cmake() rules can take it as data and address files at a deterministic sandbox path ($EXT_BUILD_ROOT/third_party/ndk-cxx-runtime/...). Same hook symlinks. data (not build_data): the os:android select sees target config; build_data is exec config where it would never match.
+filegroup(
+    name = "ndk_sysroot_libs",
+    # select(), not target_compatible_with: host consumers (e.g. plain `bazel build //third_party/...` on machines without the NDK, notably linux-aarch64 where provisioning is skipped) must keep resolving this to an empty, compatible target instead of skipping or failing.
+    srcs = select({
+        "@platforms//os:android": [
+            ":ndk-cxx-runtime/libandroid.so",
+            ":ndk-cxx-runtime/libc++_static.a",
+            ":ndk-cxx-runtime/libc++abi.a",
+            ":ndk-cxx-runtime/liblog.so",
+        ],
+        "//conditions:default": [],
+    }),
+)
+
+# ASan runtime + NDK wrap script (hook symlinks; Android-only so host builds never resolve missing files on hosts where NDK provisioning is skipped).
+filegroup(
+    name = "ndk_asan_runtime",
+    srcs = select({
+        "@platforms//os:android": [":ndk-cxx-runtime/libclang_rt.asan-aarch64-android.so"],
+        "//conditions:default": [],
+    }),
+)
+
+filegroup(
+    name = "ndk_asan_wrap",
+    srcs = select({
+        "@platforms//os:android": [":ndk-cxx-runtime/wrap.sh"],
+        "//conditions:default": [],
+    }),
+)

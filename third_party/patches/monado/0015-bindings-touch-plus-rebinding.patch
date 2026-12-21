@@ -1,0 +1,68 @@
+diff --git a/src/xrt/auxiliary/bindings/rebindings/50-touch_controller_plus.json b/src/xrt/auxiliary/bindings/rebindings/50-touch_controller_plus.json
+new file mode 100644
+index 00000000..89425c9e
+--- /dev/null
++++ b/src/xrt/auxiliary/bindings/rebindings/50-touch_controller_plus.json
+@@ -0,0 +1,62 @@
++{
++	"touch_controller_plus_to_touch_controller": {
++		"source_profile": "/interaction_profiles/meta/touch_controller_plus",
++		"target_profile": "/interaction_profiles/oculus/touch_controller",
++		"helpers": [
++			"/helper/controller/identity/output",
++			"/helper/controller/identity/poses",
++			"/helper/controller/identity/squeeze",
++			"/helper/controller/identity/thumbstick",
++			"/helper/controller/identity/abxy",
++			"/helper/controller/identity/menu_and_system",
++			"/helper/controller/identity/trigger",
++			"/helper/controller/touch/stick_and_trigger_touch"
++		],
++		"bindings": {
++			"/user/hand/left/input/thumbrest/touch": true,
++			"/user/hand/right/input/thumbrest/touch": true,
++			"/user/hand/left/input/trigger/force": false,
++			"/user/hand/right/input/trigger/force": false,
++			"/user/hand/left/input/trigger/curl_meta": false,
++			"/user/hand/right/input/trigger/curl_meta": false,
++			"/user/hand/left/input/trigger/slide_meta": false,
++			"/user/hand/right/input/trigger/slide_meta": false,
++			"/user/hand/left/input/trigger/proximity_meta": "/user/hand/left/input/trigger/proximity",
++			"/user/hand/right/input/trigger/proximity_meta": "/user/hand/right/input/trigger/proximity",
++			"/user/hand/left/input/thumb_meta/proximity_meta": "/user/hand/left/input/thumb_resting_surfaces/proximity",
++			"/user/hand/right/input/thumb_meta/proximity_meta": "/user/hand/right/input/thumb_resting_surfaces/proximity"
++		}
++	},
++	"touch_plus_controller_to_touch_controller": {
++		"source_profile": "/interaction_profiles/meta/touch_plus_controller",
++		"target_profile": "/interaction_profiles/oculus/touch_controller",
++		"helpers": [
++			"/helper/controller/identity/output",
++			"/helper/controller/identity/poses",
++			"/helper/controller/identity/squeeze",
++			"/helper/controller/identity/thumbstick",
++			"/helper/controller/identity/abxy",
++			"/helper/controller/identity/menu_and_system",
++			"/helper/controller/identity/trigger",
++			"/helper/controller/touch/stick_and_trigger_touch"
++		],
++		"bindings": {
++			"/user/hand/left/input/thumbrest/touch": true,
++			"/user/hand/right/input/thumbrest/touch": true,
++			"/user/hand/left/input/trigger/proximity": true,
++			"/user/hand/right/input/trigger/proximity": true,
++			"/user/hand/left/input/thumb_resting_surfaces/proximity": true,
++			"/user/hand/right/input/thumb_resting_surfaces/proximity": true,
++			"/user/hand/left/input/trigger/force": false,
++			"/user/hand/right/input/trigger/force": false,
++			"/user/hand/left/input/trigger_curl": false,
++			"/user/hand/right/input/trigger_curl": false,
++			"/user/hand/left/input/trigger_curl/value": false,
++			"/user/hand/right/input/trigger_curl/value": false,
++			"/user/hand/left/input/trigger_slide": false,
++			"/user/hand/right/input/trigger_slide": false,
++			"/user/hand/left/input/trigger_slide/value": false,
++			"/user/hand/right/input/trigger_slide/value": false
++		}
++	}
++}

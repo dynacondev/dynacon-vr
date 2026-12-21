@@ -49,7 +49,7 @@ def main():
         tree = ET.parse(args.metainfo)
     else:
         default_metainfo = os.path.join(
-            os.path.dirname(__file__), "../dashboard/tech.dynacon.vr.metainfo.xml"
+            os.path.dirname(__file__), "../dashboard-old/tech.dynacon.vr.metainfo.xml"
         )
         with open(default_metainfo) as metainfo:
             tree = ET.parse(metainfo)

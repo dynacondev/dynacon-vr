@@ -1,0 +1,21 @@
+[package]
+name = "dcvr-dashboard"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[lib]
+name = "dcvr_dashboard"
+path = "src/lib.rs"
+
+[[bin]]
+name = "dcvr-dashboard"
+path = "src/main.rs"
+
+[dependencies]
+futures = "0.3"
+iced = { version = "0.14", features = ["tokio"] }
+serde_json = "1"
+tokio = { version = "1", features = ["full"] }
+tokio-stream = "0.1"
+zbus = { version = "6", default-features = false, features = ["proxy", "tokio"] }

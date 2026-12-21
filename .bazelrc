@@ -1,0 +1,66 @@
+test --test_output=errors
+
+# Auto-apply build:macos / build:linux / ... configs based on the host
+# (Bazel 9 defaults this off; without it the macOS lines below silently
+# never apply).
+common --enable_platform_specific_config
+
+# rules_android tool jars use Java 17 language features (pattern matching
+# instanceof, records); the Bazel default source level is 11. Runtime stays
+# on the Bazel-selected JDK.
+common --java_language_version=17
+common --java_runtime_version=17
+common --tool_java_language_version=17
+common --tool_java_runtime_version=17
+
+# macOS hosts build only the Android client (NDK), but the build still compiles
+# the host tools it consumes (shader codegen: glslangValidator, spirv-opt).
+# The LLVM toolchain's `bin/libtool` wrapper (llvm-libtool-darwin) rejects the
+# default ar-style archive flags (`rcsD ... -static` →
+# `error: -o option: must be specified`), so force libtool-style archives.
+# Command-line --features only reaches the target configuration (used by sh_test
+# `data` deps), so repeat it as --host_features for the exec configuration
+# (used by genrule `tools`, i.e. what the client shader pipeline will consume).
+# Linux CI keeps the defaults. No-op for Android (NDK) builds.
+build:macos --features=libtool
+build:macos --host_features=libtool
+
+build:android_arm64 --platforms=//:arm64-v8a
+
+# Release APKs: rules_android's aapt2 link marks non-opt builds debuggable
+# (--debug-mode), and the NDK cc_toolchain fully strips .stripped outputs
+# (--strip-unneeded) only in opt mode. Debug variants use the default
+# fastbuild mode (still marked debuggable by rules_android).
+build:android_release --platforms=//:arm64-v8a
+build:android_release --compilation_mode=opt
+# The NDK opt toolchain defaults to -Oz; use its opt-only speed feature so
+# toolchain flags say -O3 (replacing -Oz, not conflicting with it) for Bazel
+# C/C++ targets and rules_foreign_cc's CMake crosstools alike. Fastbuild/dbg
+# do not enable it and keep their unoptimized/-O0 flags.
+build:android_release --features=android_optimize_for_speed
+
+# Android core-library desugaring is unused: minSdk 29 provides the Java 8+
+# APIs and the small Java surface needs no j$ backport. Disabling it drops the
+# desugared-lib action and the redundant j$ dex (classes2.dex).
+build --@rules_android//flags:desugar_java8_libs=false
+
+# TLS stack: BCR curl defaults to BoringSSL, but //common needs OpenSSL 3.x
+# APIs (KDF/params), so force curl onto the same OpenSSL everywhere.
+build --@curl//:ssl_lib=openssl
+
+# Version stamping: tools/workspace_status.sh emits GIT_TAG/GIT_DESC/GIT_COMMIT
+# (mirrors old-build/cmake/GitVersion.cmake) for stamped genrules (//common).
+build --workspace_status_command=tools/workspace_status.sh
+
+# mise tool location for genrules that need host tools not yet hermetic
+# (//packaging resolves the mise-pinned perl for dpkg-shlibdeps). Passing only
+# MISE_DATA_DIR keeps the sanitized action env otherwise untouched.
+build --action_env=MISE_DATA_DIR
+
+# Host executes test actions by default. `file` is absent from CI images, hence
+# od). The extra_execution_platforms line below registers the target platform
+# for test execution (without it the test toolchain won't resolve under this
+# config). Plain cc_test targets produce host-runnable binaries; under this
+# config they produce Android ELF binaries that link but cannot execute on the
+# host (use `bazel build`, not `test`).
+test:android_arm64 --extra_execution_platforms=//:arm64-v8a

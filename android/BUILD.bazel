@@ -1,0 +1,18 @@
+package(default_visibility = ["//visibility:public"])
+
+# Android manifest template + static resources, consumed by //client/apk.
+exports_files([
+    "AndroidManifest.xml",
+    "dev.keystore",
+])
+
+filegroup(
+    name = "java_sources",
+    srcs = glob(["java/tech/dynacon/vr/*.java"]),
+    visibility = ["//visibility:public"],
+)
+
+filegroup(
+    name = "resources",
+    srcs = glob(["resources/**"]),
+)

@@ -1,0 +1,20 @@
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -98,7 +98,17 @@
+ # the version manually rather than using find_package
+ # version constraints.
+ #
++# NOTE (DynaconVR): Eigen headers come from Bazel-staged deps ($EXT_BUILD_DEPS
++# in the configure environment). Provide the target up front and give
++# find_package an empty config file to find; the version is set after the
++# call because find_package clears plain version vars.
++set(EIGEN3_INCLUDE_DIR "$ENV{EXT_BUILD_DEPS}/include" CACHE PATH "Eigen include dir (Bazel-provided)")
++add_library(Eigen3::Eigen INTERFACE IMPORTED)
++set_target_properties(Eigen3::Eigen PROPERTIES INTERFACE_INCLUDE_DIRECTORIES "${EIGEN3_INCLUDE_DIR}")
++file(WRITE "${CMAKE_BINARY_DIR}/Eigen3Config.cmake" "# Satisfied by caller-scope definitions above.\n")
++list(APPEND CMAKE_PREFIX_PATH "${CMAKE_BINARY_DIR}")
+ find_package(Eigen3 REQUIRED NO_MODULE)
++set(Eigen3_VERSION "5.0.1")
+ if(Eigen3_VERSION VERSION_LESS "3.3")
+ 	message(FATAL_ERROR "Eigen3 version ${Eigen3_VERSION} is too old, need at least 3.3")
+ endif()

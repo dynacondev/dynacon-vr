@@ -1,0 +1,3 @@
+exports_files([
+    "0001-tolerate-missing-ndk-clang-on-linux-arm64.patch",
+])

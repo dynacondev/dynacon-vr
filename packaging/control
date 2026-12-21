@@ -1,0 +1,14 @@
+Package: dynaconvr
+Version: @DEB_VERSION@
+Section: net
+Priority: optional
+Architecture: amd64
+Depends: ${shlibs:Depends}, libcap2-bin, libxkbcommon0
+Maintainer: DynaconVR Developers <dev@dynacon.dev>
+Description: OpenXR streaming application to a standalone headset
+ DynaconVR wirelessly connects a standalone VR headset to a Linux
+ computer. You can then play PCVR games on the headset while
+ processing is done on the computer.
+ .
+ It supports Meta Quest 3 and Quest 3S, with a generic fallback for
+ other Android based headsets.

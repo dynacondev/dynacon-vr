@@ -1,0 +1,78 @@
+package(default_visibility = ["//visibility:public"])
+
+# Hermetic gdbus-codegen, replacing the mise/conda-glib host tool (the last
+# non-hermetic build-time tool). glib's own script + python package are staged
+# from the pinned source tarball (@glib_src) in the layout the script's
+# uninstalled mode expects: the script sits inside a directory named
+# `codegen`, whose parent lands on sys.path, so `from codegen import ...`
+# finds the package next to it — no prefix, no env vars, no patching.
+#
+# The two @SUBSTITUTIONS@ in the tarball are never a problem: @PYTHON@ is only
+# the shebang (the script is invoked through the rules_python interpreter),
+# and @DATADIR@ is the hard-coded fallback the script never reaches because
+# the staged layout check succeeds. Only config.py.in needs real substitution
+# — its version constants feed the license headers of the generated files, so
+# they must match the pinned glib version (2.90.3) byte-for-byte.
+
+genrule(
+    name = "gdbus_codegen",
+    srcs = ["@glib_src//:gdbus_codegen_srcs"],
+    # The staged tree (script inside a dir named `codegen`). Consumers invoke
+    # the script via its file target:
+    #   $(execpath //third_party/gdbus_codegen:gdbus_codegen/codegen/gdbus-codegen)
+    outs = [
+        "gdbus_codegen/codegen/gdbus-codegen",
+        "gdbus_codegen/codegen/__init__.py",
+        "gdbus_codegen/codegen/codegen.py",
+        "gdbus_codegen/codegen/codegen_docbook.py",
+        "gdbus_codegen/codegen/codegen_main.py",
+        "gdbus_codegen/codegen/codegen_md.py",
+        "gdbus_codegen/codegen/codegen_rst.py",
+        "gdbus_codegen/codegen/config.py",
+        "gdbus_codegen/codegen/dbustypes.py",
+        "gdbus_codegen/codegen/parser.py",
+        "gdbus_codegen/codegen/utils.py",
+    ],
+    cmd = """
+      set -e
+      D="$(RULEDIR)/gdbus_codegen/codegen"
+      mkdir -p "$$D"
+      for f in $(execpaths @glib_src//:gdbus_codegen_srcs); do
+        b="$$(basename "$$f")"
+        case "$$b" in
+          gdbus-codegen.in)
+            cp "$$f" "$$D/gdbus-codegen"
+            ;;
+          config.py.in)
+            sed -e 's|@VERSION@|2.90.3|' -e 's|@MAJOR_VERSION@|2|' -e 's|@MINOR_VERSION@|90|' "$$f" > "$$D/config.py"
+            ;;
+          *.py)
+            cp "$$f" "$$D/$$b"
+            ;;
+        esac
+      done
+    """,
+)
+
+# All staged files as one group: consumers put this in genrule `tools` so the
+# whole tree materializes next to the script in the sandbox (the script
+# resolves its python package relative to its own location, so the siblings
+# must be present as declared inputs). Invoke the script through its
+# individual file target:
+#   $(execpath //third_party/gdbus_codegen:gdbus_codegen/codegen/gdbus-codegen)
+filegroup(
+    name = "gdbus_codegen_tree",
+    srcs = [
+        ":gdbus_codegen/codegen/__init__.py",
+        ":gdbus_codegen/codegen/codegen.py",
+        ":gdbus_codegen/codegen/codegen_docbook.py",
+        ":gdbus_codegen/codegen/codegen_main.py",
+        ":gdbus_codegen/codegen/codegen_md.py",
+        ":gdbus_codegen/codegen/codegen_rst.py",
+        ":gdbus_codegen/codegen/config.py",
+        ":gdbus_codegen/codegen/dbustypes.py",
+        ":gdbus_codegen/codegen/gdbus-codegen",
+        ":gdbus_codegen/codegen/parser.py",
+        ":gdbus_codegen/codegen/utils.py",
+    ],
+)

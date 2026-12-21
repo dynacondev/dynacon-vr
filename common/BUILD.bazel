@@ -1,0 +1,120 @@
+load("@rules_cc//cc:defs.bzl", "cc_binary", "cc_library")
+load("//tools:dynacon_vr_config.bzl", "dynacon_vr_config")
+load("//tools:dynacon_vr_copts.bzl", "DYNACON_VR_ASAN_COPTS", "DYNACON_VR_COPTS", "DYNACON_VR_RELEASE_COPTS")
+load("//tools:git_version.bzl", "git_version")
+
+package(default_visibility = ["//visibility:public"])
+
+# dcvr_config.h: single-sourced feature flags. Defaults mirror the old CMake server preset (encoders/PipeWire ON, V4L2 OFF). The header is shared by //common/#client/#server; today the client only reads PipeWire inside an #ifndef __ANDROID__ branch and reads V4L2/RenderDoc (both still 0), so Android is unaffected, but this shared default needs revisiting when the Linux client wires its own backends. The client debug menu still rides its --define switch via the rule below. Follow-up: wire --define + select() for the server flags (noted in //server/BUILD.bazel). Install prefix / compat search path / environments URL carry the old CMake defaults.
+dynacon_vr_config(
+    name = "dynacon_vr_config_h",
+    src = "config.h.in",
+    client_debug_menu = select({
+        "//:client_debug_menu": "1",
+        "//conditions:default": "0",
+    }),
+    use_nvenc = select({
+        "//:disable_nvenc": "0",
+        "//conditions:default": "1",
+    }),
+    use_vaapi = select({
+        "//:disable_vaapi": "0",
+        "//conditions:default": "1",
+    }),
+    use_vulkan_encode = select({
+        "//:disable_vulkan_encode": "0",
+        "//conditions:default": "1",
+    }),
+    use_x264 = select({
+        "//:disable_x264": "0",
+        "//conditions:default": "1",
+    }),
+)
+
+# version.cpp: stamped from version.cpp.in with STABLE_GIT_TAG/DESC/COMMIT from //tools:workspace_status.sh (mirrors old-build/cmake/GitVersion.cmake). A Starlark rule reads ctx.info_file: genrule cmd has no access to workspace status keys in modern Bazel. The status script emits no timestamps so plain rebuilds stay cached; new commits/tags change the stable keys and retrigger.
+git_version(
+    name = "version_cpp",
+    src = "version.cpp.in",
+)
+
+# Shared header set (mirrors the old include-directory semantics: consumers include bare "packets.h" etc. via includes=["."] below).
+filegroup(
+    name = "common_hdrs",
+    srcs = glob([
+        "*.h",
+        "utils/*.h",
+        "vk/*.h",
+        "xr/*.h",
+    ]) + [":dynacon_vr_config_h"],
+)
+
+# dynacon-vr-common-base (was old-build/common/CMakeLists.txt dcvr-common-base): std-only sources, no third-party deps.
+cc_library(
+    name = "dynacon-vr-common-base",
+    srcs = [
+        "utils/strings.cpp",
+        "utils/xdg_base_directory.cpp",
+        ":version_cpp",
+    ],
+    hdrs = [":common_hdrs"],
+    copts = DYNACON_VR_COPTS + DYNACON_VR_RELEASE_COPTS + DYNACON_VR_ASAN_COPTS,
+    includes = ["."],
+    # Old CMake builds STATIC libs; also avoids host .so links, which the hermetic LLVM toolchain can't do on macOS (emits ELF-only -soname to ld64.lld). Static PIC archives link into the final .so just fine.
+    linkstatic = True,
+)
+
+# dynacon-vr-common-server (was dcvr-common-server): application discovery, INI/VDF/Steam metadata helpers. Only the server links it for now (dashboard later). nlohmann_json/Boost.iostreams from BCR.
+cc_library(
+    name = "dynacon-vr-common-server",
+    srcs = [
+        "application.cpp",
+        "utils/ini.cpp",
+        "utils/steam_info.cpp",
+        "utils/vdf.cpp",
+    ],
+    hdrs = [":common_hdrs"],
+    copts = DYNACON_VR_COPTS + DYNACON_VR_RELEASE_COPTS + DYNACON_VR_ASAN_COPTS,
+    includes = ["."],
+    # Static like old CMake; the conda link libs are Linux-only anyway.
+    linkstatic = True,
+    target_compatible_with = ["@platforms//os:linux"],
+    deps = [
+        ":dynacon-vr-common-base",
+        "@boost.iostreams//:boost.iostreams",
+        "@nlohmann_json//:json",
+    ],
+)
+
+
+
+
+# dynacon-vr-common (was old-build/common/CMakeLists.txt dcvr-common; dcvr-common-server is the separate target above): Vulkan headers are the single hermetic 1.4.370.0 line on every platform (replaces the old system-headers/1.3.268.0-Android-download split); VMA_VULKAN_VERSION=1001000 carries the old Android-only define.
+cc_library(
+    name = "dynacon-vr-common",
+    srcs = [
+        "crypto.cpp",
+        "secrets.cpp",
+        "smp.cpp",
+        "sockets.cpp",
+        "vk/allocation.cpp",
+        "vk/error_category.cpp",
+        "vk/vk_allocator.cpp",
+        "vk/vk_mem_alloc.cpp",
+    ],
+    hdrs = [":common_hdrs"],
+    copts = DYNACON_VR_COPTS + DYNACON_VR_RELEASE_COPTS + DYNACON_VR_ASAN_COPTS,
+    defines = ["VULKAN_HPP_NO_STRUCT_CONSTRUCTORS"] + select({
+        "@platforms//os:android": ["VMA_VULKAN_VERSION=1001000"],
+        "//conditions:default": [],
+    }),
+    includes = ["."],
+    # See dynacon-vr-common-base: old CMake STATIC + no host .so links.
+    linkstatic = True,
+    deps = [
+        ":dynacon-vr-common-base",
+        "//third_party/vendored",
+        "@boost.pfr//:boost.pfr",
+        "@openssl//:crypto",
+        "@vulkan_headers",
+    ],
+)

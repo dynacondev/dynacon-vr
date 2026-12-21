@@ -2,7 +2,6 @@
 
 #include <string>
 
-namespace wivrn
-{
+namespace dcvr {
 std::string hostname();
 }

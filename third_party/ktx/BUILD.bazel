@@ -1,0 +1,103 @@
+load("@rules_cc//cc:defs.bzl", "cc_library")
+load("@rules_foreign_cc//foreign_cc:defs.bzl", "cmake")
+load("//third_party:cmake_build_type.bzl", "with_cmake_build_type")
+
+_COMMON_CACHE_ENTRIES = {
+    "BUILD_SHARED_LIBS": "OFF",
+    "BUILD_TESTING": "OFF",
+    "KTX_FEATURE_GL_UPLOAD": "OFF",
+    "KTX_FEATURE_LOADTEST_APPS": "OFF",
+    "KTX_FEATURE_TESTS": "OFF",
+    "KTX_FEATURE_TOOLS": "OFF",
+    "KTX_FEATURE_VK_UPLOAD": "ON",
+}
+
+cmake(
+    name = "ktx_build",
+    cache_entries = with_cmake_build_type(_COMMON_CACHE_ENTRIES),
+    install = True,
+    lib_source = "@ktx_src//:src",
+    out_static_libs = ["libktx.a"],
+    resource_size = "large",
+    visibility = ["//visibility:public"],
+)
+
+# NOTE: ANDROID_ABI is KTX's own cross-compile signal. Without it, CPU_ARCHITECTURE comes out x86_64 on x86_64 hosts, KTX picks the AVX2 astc-encoder backend, and clang rejects -mavx2 for the aarch64 target.
+cmake(
+    name = "ktx_build_android",
+    cache_entries = with_cmake_build_type(_COMMON_CACHE_ENTRIES | {
+        "ANDROID_ABI": "arm64-v8a",
+    }),
+    install = True,
+    lib_source = "@ktx_src//:src",
+    out_static_libs = ["libktx.a"],
+    resource_size = "large",
+    target_compatible_with = ["@platforms//os:android"],
+    visibility = ["//visibility:public"],
+)
+
+cc_library(
+    name = "ktx_source",
+    visibility = ["//visibility:public"],
+    deps = [
+        ":ktx_build",
+        "@ktx_src//:ktx_headers",
+    ],
+)
+
+cc_library(
+    name = "ktx_source_android",
+    visibility = ["//visibility:public"],
+    deps = [
+        ":ktx_build_android",
+        "@ktx_src//:ktx_headers",
+    ],
+)
+
+# Canonical label for all consumers (//client, later //server): source-built static libktx.a on every platform. No prebuilt, no system leg.
+cc_library(
+    name = "ktx",
+    visibility = ["//visibility:public"],
+    deps = select({
+        "@platforms//os:android": [":ktx_source_android"],
+        "//conditions:default": [":ktx_source"],
+    }),
+)
+
+# Hermetic ktx CLI built from source (4.4.2, same line as the lib builds above). Only the `ktxtools` target (OUTPUT_NAME ktx) is built: everything it links is either already built for the lib (ktx, astc-encoder) or vendored in-tree (imageio over lodepng/jpgd/tinyexr, fmt, cxxopts) — no fetches on this path. Fully static (BUILD_SHARED_LIBS OFF), so it runs anywhere. Host-only by design: asset genrules consume it as a tool on the exec configuration; Android never needs it.
+cmake(
+    name = "ktx_tool_build",
+    cache_entries = with_cmake_build_type(_COMMON_CACHE_ENTRIES | {
+        # fmt (vendored) uses malloc/free without including <cstdlib>; newer
+        # libstdc++ headers no longer pull it in transitively.
+        "CMAKE_CXX_FLAGS": "-include cstdlib",
+        # Tools declare cxx_std_17, but the LLVM toolchain defaults to C++23 (compile features never lower the standard) and KTX 4.4.2's tools code + vendored fmt predate Clang 19's consteval enforcement (P2564). Pin 17 to match the tools' own declared level (how upstream builds).
+        "CMAKE_CXX_STANDARD": "17",
+        "KTX_FEATURE_TOOLS": "ON",
+        "KTX_FEATURE_TOOLS_CTS": "OFF",
+        # Tarball path (no .git in the http_archive): skip git describe and stamp the known version (upstream supports this exact knob).
+        "KTX_GIT_VERSION_FULL": "v4.4.2",
+    }),
+    install = True,
+    lib_source = "@ktx_src//:src",
+    out_binaries = ["ktx"],
+    resource_size = "large",
+    visibility = ["//visibility:public"],
+)
+
+# Single-file alias for the CLI so genrules in other packages can use $(location) (multi-output targets can't). Copies the hermetic binary out of the install tree and marks it executable.
+genrule(
+    name = "ktx_bin",
+    srcs = [":ktx_tool_build"],
+    outs = ["ktx_bin"],
+    cmd = """
+      for f in $(execpaths :ktx_tool_build); do
+        case "$$f" in
+          */bin/ktx) cp "$$f" "$@" && chmod +x "$@" && exit 0 ;;
+        esac
+      done
+      echo "ktx not found" >&2
+      exit 1
+    """,
+    visibility = ["//visibility:public"],
+)

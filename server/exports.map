@@ -1,0 +1,12 @@
+/* Hide executable-internal symbols from the dynamic symbol table.
+ *
+ * The server statically links OpenSSL (BCR @openssl) and libc++abi, and also
+ * loads shared conda libraries (libarchive -> conda libcrypto.so.3, C++ codecs
+ * -> system libstdc++). Without this, static symbols are exported and would
+ * interpose the shared libraries' own definitions (and vice versa), causing
+ * subtle runtime/exception issues. The server is not a library and does not
+ * provide symbols to plugins. */
+{
+  local:
+    *;
+};

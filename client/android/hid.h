@@ -7,18 +7,16 @@
 #include <mutex>
 #include <vector>
 
-namespace android_hid
-{
+namespace android_hid {
 
-void request_pointer_capture(ANativeActivity * activity);
-void release_pointer_capture(ANativeActivity * activity);
+void request_pointer_capture(ANativeActivity* activity);
+void release_pointer_capture(ANativeActivity* activity);
 
-class input_handler
-{
-	uint32_t buttons_before = 0;
+class input_handler {
+  uint32_t buttons_before = 0;
 
-public:
-	bool handle_input(scene * current_scene, AInputEvent * event);
+ public:
+  bool handle_input(scene* current_scene, AInputEvent* event);
 };
 
-} // namespace android_hid
+}  // namespace android_hid

@@ -1,0 +1,33 @@
+--- a/rules.bzl
++++ b/rules.bzl
+@@ -52,11 +52,25 @@
+
+     result = ctx.execute([clang_directory + "/bin/clang", "--print-resource-dir"])
+     if result.return_code != 0:
+-        fail("Failed to execute clang: %s" % result.stderr)
+-    stdout = result.stdout.strip()
+-    if is_windows:
+-        stdout = stdout.replace("\\", "/")
+-    clang_resource_directory = stdout.split(clang_directory)[1].strip("/")
++        # NOTE (DynaconVR): NDK r29+ ships no linux-arm64 host toolchain, so
++        # this probe cannot execute on linux-aarch64 dev boxes. Degrade loudly
++        # instead of failing fetch: host-only builds never consult this
++        # toolchain (per-platform resolution), and any Android compile there
++        # still fails later at execution with a clear error. Everywhere else,
++        # keep failing fast so real breakage stays loud. getattr() guards
++        # older Bazel without ctx.os.arch; both spellings covered (Bazel
++        # reports "aarch64" here, Go-style tooling says "arm64").
++        if ctx.os.name == "linux" and getattr(ctx.os, "arch", "") in ["arm64", "aarch64"]:
++            print("WARNING: NDK clang probe failed on linux-aarch64 (no host toolchain in NDK r29+); " +
++                  "continuing fetch-only so host builds work. Android compiles require an x86_64 host; see BAZEL.md.")
++            clang_resource_directory = "lib/clang/UNKNOWN-linux-aarch64-no-host-toolchain"
++        else:
++            fail("Failed to execute clang: %s" % result.stderr)
++    else:
++        stdout = result.stdout.strip()
++        if is_windows:
++            stdout = stdout.replace("\\", "/")
++        clang_resource_directory = stdout.split(clang_directory)[1].strip("/")
+
+     # Use a label relative to the workspace from which this repository rule came
+     # to get the workspace name.

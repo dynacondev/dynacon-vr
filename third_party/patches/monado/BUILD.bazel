@@ -1,0 +1,12 @@
+exports_files([
+    "0001-c-multi-early-wake-of-compositor.patch",
+    "0002-Use-extern-socket-fd.patch",
+    "0003-change-environment-blend-mode-selection-logic.patch",
+    "0004-st-oxr-forward-0-refresh-rate.patch",
+    "0006-st-oxr-push-XrEventDataInteractionProfileChanged-whe.patch",
+    "0007-don-t-verify-GL-stuff.patch",
+    "0013-bazel-eigen-config-package.patch",
+    "0014-bazel-udev-not-required.patch",
+    "0015-bindings-touch-plus-rebinding.patch",
+    "0016-configure-u-git-tag.patch",
+])

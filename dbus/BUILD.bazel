@@ -1,0 +1,8 @@
+package(default_visibility = ["//visibility:public"])
+
+# DBus interface XML inputs for gdbus-codegen (//server codegen).
+exports_files([
+    "io.github.dcvr.Server.xml",
+    "org.freedesktop.systemd1.Manager.xml",
+    "org.freedesktop.systemd1.Unit.xml",
+])

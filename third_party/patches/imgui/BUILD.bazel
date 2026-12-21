@@ -1,0 +1,4 @@
+exports_files([
+    "0001-Change-ImGui-ButtonBehavior-default-flags-when-using.patch",
+    "0002-Add-ImGuiWindowFlags_NoFocusOnClick-flag.patch",
+])

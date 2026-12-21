@@ -1,0 +1,25 @@
+diff --git a/src/xrt/auxiliary/util/CMakeLists.txt b/src/xrt/auxiliary/util/CMakeLists.txt
+index ae4485dd..43bba977 100644
+--- a/src/xrt/auxiliary/util/CMakeLists.txt
++++ b/src/xrt/auxiliary/util/CMakeLists.txt
+@@ -10,11 +10,6 @@
+ # by applications like the OpenXR runtime library.
+ #
+ 
+-configure_file(
+-	"${CMAKE_CURRENT_SOURCE_DIR}/u_git_tag.c.in" "${CMAKE_CURRENT_BINARY_DIR}/u_git_tag.c"
+-	@ONLY
+-	)
+-
+ add_library(
+ 	aux_util STATIC
+ 	u_allocation_collection.h
+@@ -145,7 +140,7 @@ add_library(
+ 	u_worker.cpp
+ 	u_worker.h
+ 	u_worker.hpp
+-	"${CMAKE_CURRENT_BINARY_DIR}/u_git_tag.c"
++	"${U_GIT_TAG_CPP}"
+ 	)
+ target_link_libraries(
+ 	aux_util

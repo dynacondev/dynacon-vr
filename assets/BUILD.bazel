@@ -1,0 +1,10 @@
+package(default_visibility = ["//visibility:public"])
+
+# Static assets shipped verbatim (fonts, hand/ray/xyz models). Old Gradle merged this dir with the generated build/assets dir; the merged filegroup is //android/assets:assets.
+filegroup(
+    name = "assets",
+    srcs = glob(
+        ["**"],
+        exclude = ["BUILD.bazel"],
+    ),
+)
