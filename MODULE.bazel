@@ -354,7 +354,7 @@ _manif = use_repo_rule("@bazel_tools//tools/build_defs/repo:http.bzl", "http_arc
 _manif(
     name = "manif",
     build_file = "//third_party:manif.BUILD",
-    patch_cmds = ["sed -i '1i #include <cassert>' include/manif/impl/eigen.h"],
+    patch_cmds = ["{ printf '%s\\n' '#include <cassert>'; cat include/manif/impl/eigen.h; } > include/manif/impl/eigen.h.tmp && mv include/manif/impl/eigen.h.tmp include/manif/impl/eigen.h"],
     sha256 = "246a781c54a5c57179d48096faca0d108944e120f69d8fd7fb69e3cb4a0a67fb",
     strip_prefix = "manif-0.0.5",
     urls = ["https://github.com/artivis/manif/archive/refs/tags/0.0.5.tar.gz"],
